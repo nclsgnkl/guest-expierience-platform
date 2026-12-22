@@ -42,7 +42,6 @@ const menuItem = (key, de, en, icon, route, sortIndex, module = null) =>
   ({ key, label: L(de, en), icon, route, sortIndex, ...(module ? { module } : {}) });
 
 const infoModule = {
-  type: 'info',
   rows: [
     { label: L('WLAN', 'Wi-Fi'), value: L('Ferienwohnung-Gast', 'Ferienwohnung-Gast') },
     { label: L('Passwort', 'Password'), value: L('sonne-meer-2026', 'sonne-meer-2026') },

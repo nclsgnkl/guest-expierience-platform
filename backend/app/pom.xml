@@ -64,7 +64,7 @@
             <artifactId>quarkus-security</artifactId>
         </dependency>
         <dependency>
-            <!-- core @Scheduled only (constitution v1.7.0, owner decision 2026-08-25):
+            <!-- core @Scheduled only (owner decision 2026-08-25):
                  in-JVM, no job store, no cluster coordination. quarkus-quartz stays
                  deliberately un-added - one self-hosted box needs neither. -->
             <groupId>io.quarkus</groupId>
@@ -85,6 +85,17 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${project.build.directory}/generated-resources/openapi</directory>
+                <includes>
+                    <include>META-INF/openapi.yaml</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <!-- Contract-first toolchain: api/openapi.yaml is the source of truth.
@@ -128,6 +139,30 @@
                                 <returnResponse>false</returnResponse>
                                 <useTags>true</useTags>
                                 <useSwaggerAnnotations>false</useSwaggerAnnotations>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- the served API document (/q/openapi): the contract with
+                             every fragment $ref resolved into one file -->
+                        <id>generate-openapi-bundle</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/../../api/openapi.yaml</inputSpec>
+                            <generatorName>openapi-yaml</generatorName>
+                            <output>${project.build.directory}/generated-resources/openapi</output>
+                            <addCompileSourceRoot>false</addCompileSourceRoot>
+                            <!-- the document only: model and API processing would write
+                                 invented examples and defaults into it -->
+                            <generateApis>false</generateApis>
+                            <generateModels>false</generateModels>
+                            <generateSupportingFiles>true</generateSupportingFiles>
+                            <openapiNormalizer>NORMALIZE_31SPEC=true</openapiNormalizer>
+                            <configOptions>
+                                <outputFile>META-INF/openapi.yaml</outputFile>
                             </configOptions>
                         </configuration>
                     </execution>
@@ -203,8 +238,7 @@
 
     <profiles>
         <profile>
-            <!-- guest-frontend-integration D7 (REQ-526/527, constitution v1.5.0
-                 mechanism mirrored): the PREBUILT Angular production bundle is
+            <!-- The PREBUILT Angular production bundle is
                  copied into META-INF/resources so it rides target/quarkus-app
                  into the unchanged Dockerfile.jvm and is served at `/` on the
                  same HTTPS origin as /api. Auto-activated ONLY when a frontend

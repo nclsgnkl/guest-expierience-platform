@@ -20,6 +20,7 @@ public class ModuleContent {
     @Column(name = "schema_version", nullable = false)
     public int schemaVersion;
 
-    @Column(nullable = false)
+    // the type is named so that the dev-mode schema validation does not expect varchar
+    @Column(nullable = false, columnDefinition = "jsonb")
     public String content;
 }

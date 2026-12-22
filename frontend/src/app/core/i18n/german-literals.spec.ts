@@ -6,14 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { de } from './catalog/de';
 
 /**
- * S35 (part 2) — no German literal survives in the UI layer (REQ-124,
- * REQ-107, REQ-111).
+ * S35 (part 2) — no German literal survives in the UI layer.
  *
  * `frontend/CLAUDE.md`: *"If you are typing German into a `.html` file, you
  * are in the wrong file."* Every user-visible string is either app chrome
  * (`TranslationService`) or property-authored text (`PropertyContentService`
- * as a per-language map) — so `layout/`, `features/` and `app.routes.ts` must
- * contain neither.
+ * as a per-language map) — so `layout/`, `features/`, `modules/` (apart from
+ * a module's `*.texts.ts`) and `app.routes.ts` must contain neither.
  *
  * Two nets, because either alone lets something through:
  *
@@ -30,8 +29,12 @@ import { de } from './catalog/de';
  */
 const SRC = resolve(process.cwd(), 'src', 'app');
 
-/** Exactly the areas the TODO names: route-facing UI and app chrome. */
-const SCANNED_DIRECTORIES = [resolve(SRC, 'layout'), resolve(SRC, 'features')];
+/** Route-facing UI, app chrome and the module screens. */
+const SCANNED_DIRECTORIES = [
+  resolve(SRC, 'layout'),
+  resolve(SRC, 'features'),
+  resolve(SRC, 'modules'),
+];
 const SCANNED_FILES = [resolve(SRC, 'app.routes.ts')];
 
 interface SourceFile {
@@ -49,7 +52,9 @@ function collect(directory: string): string[] {
     } else if (
       entry.isFile() &&
       (entry.name.endsWith('.ts') || entry.name.endsWith('.html')) &&
-      !entry.name.endsWith('.spec.ts')
+      !entry.name.endsWith('.spec.ts') &&
+      // a module's own translation catalogue
+      !entry.name.endsWith('.texts.ts')
     ) {
       found.push(path);
     }

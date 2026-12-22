@@ -21,10 +21,10 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 /**
- * REQ-503 — the {@code %dev} seed, exercised under a dev-config-profile
+ * The {@code %dev} seed, exercised under a dev-config-profile
  * augmentation (the only build in which the {@code @IfBuildProfile("dev")}
  * bean exists at all; the plain {@code %test} suite proves the inverse —
- * {@code MigrationTest} keeps asserting zero devices there, REQ-504).
+ * {@code MigrationTest} keeps asserting zero devices there).
  *
  * <p>The profile points Dev Services at its own database name so this
  * instance's seed can never leak into the suite's shared {@code %test}
@@ -83,9 +83,9 @@ class DevDataSeederTest {
                 .body("property.brand.primary", equalTo("#f45aa8"))
                 .body("property.brand.primaryDeep", equalTo("#cc49af"))
                 .body("property.brand.secondary", equalTo("#8a5cf6"))
-                // REQ-906: the whole catalogue, V10's placeholder fixtures
-                // included — %dev flips their property-scope opt-out rows on,
-                // so overflow and the popover are the default dev experience.
+                // the release catalogue plus the seed's test entries, wlan
+                // switched on: overflow and the popover are the default
+                // dev experience
                 .body("menu.items", hasSize(13))
                 .body("standby.headline.de", equalTo("Meine Unterkunft"));
 
@@ -104,10 +104,10 @@ class DevDataSeederTest {
     private static final String INFO_MODULE = "menu.items.find { it.key == 'info' }.module";
 
     /**
-     * REQ-976 and REQ-967 together, because they are the same fact seen twice.
+     * Two facts together, because they are the same fact seen twice.
      * The {@code %dev} seed authors info.md's two-row copy table against the
      * {@code info} key, and row 1's value is RESOLVED server-side per offered
-     * language (REQ-964) — so the check-out time it renders must be the very
+     * language — so the check-out time it renders must be the very
      * time Home's first action card renders, both read from the one stay.
      */
     @Test
@@ -135,7 +135,7 @@ class DevDataSeederTest {
         assertTrue(time.find(), "row 1 must render a resolved check-out time, not a placeholder");
         assertEquals("Bis " + time.group() + " Uhr am Abreisetag",
                 body.getString("home.actionCards[0].description.de"),
-                "REQ-967: the check-out time is stored ONCE, in the stay, and rendered twice");
+                "the check-out time is stored ONCE, in the stay, and rendered twice");
     }
 
     @Test
@@ -147,10 +147,10 @@ class DevDataSeederTest {
         long enabledConfigs = scalar(PROPERTY_SCOPE_ENABLED);
 
         // Arrange a developer turning one section off after the first seed.
-        // Without it this case could not fail: enableCatalogueFixtures() is an
+        // Without it this case could not fail: enableWifiEntry() is an
         // idempotent UPDATE … SET enabled = true, so the count below is
         // identical whether or not it ran. The row is chosen key-free via
-        // min(id) — REQ-903 forbids a test depending on a fixture key.
+        // min(id) — the assertion needs no particular key.
         long turnedOff = scalar("select min(id) from menu_item_config"
                 + " where room_id is null and enabled = true");
         assertEquals(1, setEnabled(turnedOff, false),
@@ -167,11 +167,11 @@ class DevDataSeederTest {
                     "info module seed must be idempotent");
             assertEquals(enabledConfigs - 1, scalar(PROPERTY_SCOPE_ENABLED),
                     "re-seeding must not re-enable what a developer turned off — the"
-                            + " catalogue-fixture enablement sits inside the devDeviceExists()"
+                            + " wlan enablement sits inside the devDeviceExists()"
                             + " early return");
         } finally {
             // Restore the exact row, so the other case in this class still sees
-            // the full %dev catalogue whichever order the two run in.
+            // the full %dev menu whichever order the two run in.
             setEnabled(turnedOff, true);
         }
     }

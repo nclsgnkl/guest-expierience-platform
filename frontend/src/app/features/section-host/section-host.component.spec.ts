@@ -1,40 +1,36 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { Component, input, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, UrlSegment } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
-import type {
-  ResolvedMenuItem,
-  ResolvedModule,
-  ResolvedPropertyConfig,
-} from '../../core/content/property.model';
+import type { ResolvedMenuItem, ResolvedPropertyConfig } from '../../core/content/property.model';
+import { GUEST_MODULES, type ModuleDefinition } from '../../core/modules/module-api';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
 import { SectionHostComponent } from './section-host.component';
 
 /**
- * The component behind every catalogue section route (module-content REQ-974).
- * Its whole job is the two-arm choice, so the three cases below are the three
- * outcomes a guest can reach:
+ * The component behind every catalogue section route. The three outcomes a
+ * guest can reach:
  *
- *   - the section carries a module → its `<h1>` and the registered renderer;
- *   - the section carries none → `SectionPlaceholderComponent`'s
- *     `section.comingSoon`, sidebar entry intact (REQ-973's landing place);
+ *   - the section has module content → its `<h1>` and the module's screen;
+ *   - it has none → the placeholder's `section.comingSoon`;
  *   - no section claims the route → `section.unavailable`.
- *
- * The content double is a `PropertyContentService` stand-in, never the real
- * service and never a data file (`frontend/CLAUDE.md` → Tests).
  */
-const INFO_MODULE: ResolvedModule = {
-  type: 'info',
-  rows: [
-    { label: 'Check-out-Label', value: 'Bis 11:00 Uhr' },
-    { label: 'WLAN-Label', value: 'Meeresrauschen-77' },
-  ],
+@Component({ selector: 'app-note-module', template: '{{ content().note }}' })
+class NoteModuleComponent {
+  readonly content = input.required<{ note: string }>();
+}
+
+const NOTE_MODULE: ModuleDefinition = {
+  key: 'info',
+  parse: () => null,
+  resolve: (content) => content,
+  component: NoteModuleComponent,
 };
 
-function item(id: string, route: string, module: ResolvedModule | null): ResolvedMenuItem {
+function item(id: string, route: string, module: object | null): ResolvedMenuItem {
   return { id, label: `${id}-Label`, icon: 'phosphorCircle', route, module };
 }
 
@@ -44,7 +40,7 @@ const TEST_PROPERTY = {
   branding: null,
   menuItems: [
     item('home', '', null),
-    item('info', '/info', INFO_MODULE),
+    item('info', '/info', { note: 'Meeresrauschen-77' }),
     item('umgebung', '/umgebung', null),
   ],
   settings: item('einstellungen', '/einstellungen', null),
@@ -77,6 +73,7 @@ function renderAtUrl(path: string) {
     providers: [
       provideZonelessChangeDetection(),
       { provide: PropertyContentService, useClass: MockPropertyContentService },
+      { provide: GUEST_MODULES, useValue: [NOTE_MODULE] },
       {
         provide: PREFERENCE_GATEWAY,
         useValue: {
@@ -98,21 +95,20 @@ function renderAtUrl(path: string) {
 describe('SectionHostComponent', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('renders the section title and the registered renderer with the resolved module', () => {
+  it('renders the section title and the module screen with its content', () => {
     const { element, text } = renderAtUrl('/info');
 
     expect(element.querySelector('h1')?.textContent).toContain('info-Label');
-    expect(element.querySelector('app-info-module')).not.toBeNull();
-    expect(text()).toContain('Bis 11:00 Uhr');
+    expect(element.querySelector('app-note-module')).not.toBeNull();
     expect(text()).toContain('Meeresrauschen-77');
     /* The module arm never renders the placeholder. */
     expect(text()).not.toContain('Bald verfügbar.');
   });
 
-  it('renders the placeholder for a claimed route with no module (REQ-973)', () => {
+  it('renders the placeholder for a claimed route with nothing to show', () => {
     const { element, text } = renderAtUrl('/umgebung');
 
-    expect(element.querySelector('app-info-module')).toBeNull();
+    expect(element.querySelector('app-note-module')).toBeNull();
     /* The sidebar entry is untouched — the section still has its own label. */
     expect(text()).toContain('umgebung-Label');
     expect(text()).toContain('Bald verfügbar.');
@@ -127,12 +123,12 @@ describe('SectionHostComponent', () => {
 
   it('re-resolves when only :sectionKey changes, without a new instance', () => {
     const { fixture, element, url } = renderAtUrl('/info');
-    expect(element.querySelector('app-info-module')).not.toBeNull();
+    expect(element.querySelector('app-note-module')).not.toBeNull();
 
     url.next(segmentsOf('/umgebung'));
     fixture.detectChanges();
 
-    expect(element.querySelector('app-info-module')).toBeNull();
+    expect(element.querySelector('app-note-module')).toBeNull();
     expect(element.textContent).toContain('Bald verfügbar.');
   });
 });

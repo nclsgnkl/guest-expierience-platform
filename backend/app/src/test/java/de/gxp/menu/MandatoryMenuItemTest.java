@@ -21,7 +21,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 /**
- * {@code home} is mandatory (REQ-948, owner decision 2026-08-27): a manager
+ * {@code home} is mandatory (owner decision 2026-08-27): a manager
  * cannot remove it or move it, at either scope, and a row written before the
  * guard existed is INERT rather than a trap. The state the requirement asks
  * to be defined and tested is exactly that — {@code home} is always in the
@@ -53,11 +53,9 @@ class MandatoryMenuItemTest {
     }
 
     /**
-     * One case below replaces the property-scope menu config, which is a
-     * whole-set replace and therefore deletes V10's eight {@code enabled =
-     * false} opt-out rows. Restore them so the shared database is handed on in
-     * the state the migration left it (02-design.md §3.3). The native
-     * {@code home} row of the legacy case is removed here too.
+     * One case below replaces the property-scope menu config, which also deletes
+     * V8's opt-out row. The native {@code home} row of the legacy case is
+     * removed here too.
      */
     @AfterEach
     void cleanUp() {

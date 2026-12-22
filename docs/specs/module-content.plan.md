@@ -31,15 +31,15 @@
       (Postgres "Failing row contains ..." would put the WiFi password into logs)
 
 ## B. API docs, test menu entries, frontend registry
-- [ ] Serve the bundled contract: third execution of the existing generator (`openapi-yaml`) to
+- [x] Serve the bundled contract: third execution of the existing generator (`openapi-yaml`) to
       `META-INF/openapi.yaml`, `mp.openapi.scan.disable=true`; the denied-test reads that bundle
       (raw `$ref` paths would be skipped silently). Verify Authorize with the bearer scheme.
-- [ ] Docs on in `%prod` (`swagger-ui.always-include=true`, `validator-url=none`: no external call);
+- [x] Docs on in `%prod` (`swagger-ui.always-include=true`, `validator-url=none`: no external call);
       one switch env var for `smallrye-openapi.enabled` + `swagger-ui.enabled`, in compose + README;
       rewrite the old comments in `application.properties` and `OpenApiDisabledTest`
-- [ ] V8 keeps only `wlan`; the other seven entries (+ translations, enabled) move to `DevDataSeeder`;
+- [x] V8 keeps only `wlan`; the other seven entries (+ translations, enabled) move to `DevDataSeeder`;
       adapt `MenuFixtures`/catalogue tests to create what they need. Drop the local dev DB.
-- [ ] Frontend `core/modules/` + `modules/info/`, remove `core/guest/module-registry.ts` and the info union;
+- [x] Frontend `core/modules/` + `modules/info/`, remove `core/guest/module-registry.ts` and the info union;
       Vitest specs for import boundary and unique keys; german-literals scans `modules/` except `*.texts.ts`
 - [ ] Module structure in `backend/CLAUDE.md` and `frontend/CLAUDE.md` (replace outdated lines)
 

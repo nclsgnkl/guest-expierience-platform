@@ -31,13 +31,13 @@ import {
   PREFERENCE_GATEWAY,
   type PreferenceGateway,
 } from '../../core/preferences/preference-gateway';
+import { GUEST_MODULES } from '../../core/modules/module-api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ShellComponent } from '../../layout/shell/shell.component';
 import { SettingsComponent } from './settings.component';
 
 /**
- * S34 (part 2) — the Settings screen and its route (REQ-124, REQ-116,
- * REQ-117), which is also what validates S19, S20 and S21.
+ * S34 (part 2) — the Settings screen and its route, which is also what validates S19, S20 and S21.
  *
  * The **real** `PreferencesService` is used throughout: "changing one control
  * is reflected in the other" is true only because there is a single piece of
@@ -78,6 +78,7 @@ describe('SettingsComponent', () => {
       imports: [SettingsComponent],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: GUEST_MODULES, useValue: [] },
         provideIcons({ phosphorCheck, phosphorMoon, phosphorSun }),
         { provide: PREFERENCE_GATEWAY, useValue: SILENT_GATEWAY },
         { provide: PropertyContentService, useValue: { settingsConfig: signal(config) } },
@@ -196,9 +197,9 @@ describe('SettingsComponent', () => {
 });
 
 /**
- * The routing half (REQ-116, S21). Real routes, real shell, real content
+ * The routing half (S21). Real routes, real shell, real content
  * service — so this is also where the status bar and the Settings screen are
- * on screen together and REQ-117's "changing one is reflected in the other"
+ * on screen together and "changing one is reflected in the other"
  * is observable rather than argued.
  */
 describe('Settings routing', () => {
@@ -249,9 +250,10 @@ describe('Settings routing', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        { provide: GUEST_MODULES, useValue: [] },
         provideRouter(routes),
         { provide: PREFERENCE_GATEWAY, useValue: SILENT_GATEWAY },
-        /* The real routes carry the state guards (REQ-506/517/520): a paired,
+        /* The real routes carry the state guards: a paired,
            occupied, loaded kiosk is the state under test here. */
         { provide: DeviceTokenStore, useValue: { token: () => 'a-device-token' } },
         {
@@ -283,7 +285,7 @@ describe('Settings routing', () => {
       ],
     });
 
-    /* What the app initializer does at boot (02-design.md §6.4). Without it
+    /* What the app initializer does at boot. Without it
        no option list is configured and every guest choice is rejected — the
        harness does not run app initializers. */
     const preferences = TestBed.inject(PreferencesService);
@@ -324,7 +326,7 @@ describe('Settings routing', () => {
     });
   }
 
-  it('the status bar reflects a choice made on the Settings screen (REQ-117)', async () => {
+  it('the status bar reflects a choice made on the Settings screen', async () => {
     setup();
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/einstellungen', ShellComponent);

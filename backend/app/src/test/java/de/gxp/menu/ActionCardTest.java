@@ -17,7 +17,7 @@ import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
 
 /**
- * T-20 (REQ-308, REQ-312, REQ-313, REQ-317, REQ-322): whole-set replace,
+ * T-20: whole-set replace,
  * invariant 1 (0–4, unique sort), invariant 2 (unknown target 400 /
  * disabled-in-scope 409), template validation, and two cards sharing one
  * target (the shipped frontend data's shape). Card sets are cleared again.
@@ -28,13 +28,7 @@ class ActionCardTest {
     @Inject
     EntityManager entityManager;
 
-    /**
-     * This class replaces the property-scope menu config, which is a whole-set
-     * replace and therefore deletes V10's eight {@code enabled = false} opt-out
-     * rows. Restore them so the shared database is handed on in the state the
-     * migration left it — without this, the placeholder catalogue fixtures
-     * arrive ENABLED at whatever class runs next (02-design.md §3.3).
-     */
+    /** Replacing the property-scope config deletes V8's opt-out row. */
     @AfterEach
     void restoreCatalogueOptOut() {
         MenuFixtures.restoreCatalogueOptOut(entityManager);
@@ -205,7 +199,7 @@ class ActionCardTest {
                 .then().statusCode(201).extract().path("id");
         try {
             // the room opts out of umgebung but brings its OWN card set —
-            // the property cards never reach it (wholesale override, REQ-308)
+            // the property cards never reach it (wholesale override)
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
                     .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))

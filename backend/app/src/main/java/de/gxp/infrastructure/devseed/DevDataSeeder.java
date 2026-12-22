@@ -17,13 +17,12 @@ import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 /**
- * {@code %dev}-only convenience seed (guest-frontend-integration, REQ-503;
- * 02-design.md §7, decision D2 approved 2026-08-20): a fresh
+ * {@code %dev}-only convenience seed: a fresh
  * {@code quarkus:dev} database gets one paired device, an active stay and the
  * example-property content, so the Angular dev server renders a fully paired,
  * occupied kiosk with zero manual pairing.
  *
- * <p><b>{@code %prod} inertness is build-time</b> (REQ-504):
+ * <p><b>{@code %prod} inertness is build-time</b>:
  * {@code @IfBuildProfile("dev")} removes this bean from the container at
  * augmentation — it does not exist in the {@code %prod} or {@code %test}
  * artifact. The dev token literal below is deliberately public knowledge
@@ -50,7 +49,7 @@ import jakarta.transaction.Transactional;
 @IfBuildProfile("dev")
 public class DevDataSeeder {
 
-    /** Public, dev-only (D2/D3) — see the class comment and backend/README.md. */
+    /** Public, dev-only — see the class comment and backend/README.md. */
     public static final String DEV_DEVICE_TOKEN = "gxp-dev-device-token";
 
     private static final Map<String, Map<String, String>> PROPERTY_TRANSLATIONS = Map.of(
@@ -67,25 +66,22 @@ public class DevDataSeeder {
                     "standby_headline", "{property.name}",
                     "standby_message", "Welcome"));
 
+    private record TestMenuEntry(String key, String icon, int sortIndex, String labelDe, String labelEn) {
+    }
+
     /**
-     * The placeholder catalogue keys {@code V8__catalogue_expansion.sql}
-     * introduces. The migration writes them as property-scope
-     * {@code enabled = false} rows (owner decision D5, REQ-908) so a release
-     * never puts new sections on a running property's guest screens behind the
-     * manager's back; {@code %dev} turns them straight back on, so overflow,
-     * the popover and promotion are the DEFAULT developer and review
-     * experience instead of something that must be configured first
-     * (REQ-906, 02-design.md §3.4).
-     *
-     * <p>An explicit key list, deliberately NOT a join on
-     * {@code introduced_release}: that column stays inert (D5's rejected
-     * alternative). These rows are disposable fixtures — see the migration's
-     * header; this constant and {@code MenuFixtures} are the only other places
-     * a key may appear.
+     * Menu entries without a module, so that a dev kiosk has enough of them for
+     * the sidebar to overflow. No release ships them: nothing may depend on a
+     * particular key or label.
      */
-    private static final List<String> CATALOGUE_FIXTURE_KEYS = List.of(
-            "wlan", "anreise", "hausordnung", "muell",
-            "aerztliches", "parken", "gastronomie", "aktivitaeten");
+    private static final List<TestMenuEntry> TEST_MENU_ENTRIES = List.of(
+            new TestMenuEntry("anreise", "phosphorClock", 6, "Anreise & Abreise", "Arrival & departure"),
+            new TestMenuEntry("hausordnung", "phosphorFileText", 7, "Hausordnung", "House rules"),
+            new TestMenuEntry("muell", "phosphorRecycle", 8, "Müll & Recycling", "Waste & recycling"),
+            new TestMenuEntry("aerztliches", "phosphorFirstAid", 9, "Ärztliche Versorgung", "Medical care"),
+            new TestMenuEntry("parken", "phosphorCar", 10, "Parken", "Parking"),
+            new TestMenuEntry("gastronomie", "phosphorForkKnife", 11, "Essen & Trinken", "Food & drink"),
+            new TestMenuEntry("aktivitaeten", "phosphorPersonSimpleHike", 12, "Aktivitäten", "Things to do"));
 
     /** sortIndex, icon, targetKey, de title, de description, en title, en description. */
     private record Card(int sortIndex, String icon, String targetKey,
@@ -94,7 +90,7 @@ public class DevDataSeeder {
 
     private static final List<Card> CARDS = List.of(
             new Card(0, "phosphorKey", "info",
-                    // REQ-967: the check-out time is stored ONCE, in the stay, and
+                    // The check-out time is stored ONCE, in the stay, and
                     // rendered twice — here and in the info module's row 1. The
                     // literal "11:00" it replaced went stale the moment a developer
                     // moved the seeded stay. {stay.checkOut|time} is in
@@ -179,10 +175,10 @@ public class DevDataSeeder {
 
     /**
      * The previous static frontend config (`example-property.data.ts`,
-     * deleted by D6) moved here verbatim, with the one contract-mandated
+     * since deleted) moved here verbatim, with the one contract-mandated
      * adaptation: the client-side {@code {guestName}} placeholder becomes the
      * server template {@code {stay.displayName}} (the only greeting
-     * placeholder the template grammar knows — REQ-511).
+     * placeholder the template grammar knows).
      */
     private void seedExampleContent() {
         entityManager.createNativeQuery("update property set"
@@ -211,24 +207,41 @@ public class DevDataSeeder {
                     .setParameter("standbyMessage", fields.get("standby_message"))
                     .executeUpdate();
         }
-        enableCatalogueFixtures();
+        seedTestMenuEntries();
+        enableWifiEntry();
         seedActionCards();
         seedInfoModule();
     }
 
-    /**
-     * REQ-906: flip V8's property-scope opt-out rows to {@code enabled = true}.
-     * Runs only inside {@link #seedIfMissing()}'s {@code devDeviceExists()}
-     * early return, so the seeder keeps its stated contract — never overwrite
-     * what a developer changed since. Recorded consequence: a developer whose
-     * dev database already carries the dev device sees the fixtures disabled
-     * until the Dev Services volume is dropped or the rows are flipped through
-     * the manager API.
-     */
-    private void enableCatalogueFixtures() {
+    /** No config row: absence means enabled. */
+    private void seedTestMenuEntries() {
+        for (TestMenuEntry entry : TEST_MENU_ENTRIES) {
+            entityManager.createNativeQuery("insert into menu_item_definition"
+                    + " (key, default_icon, route, default_sort_index, introduced_release)"
+                    + " values (:key, :icon, :route, :sortIndex, '1.1.0') on conflict (key) do nothing")
+                    .setParameter("key", entry.key())
+                    .setParameter("icon", entry.icon())
+                    .setParameter("route", "/" + entry.key())
+                    .setParameter("sortIndex", entry.sortIndex())
+                    .executeUpdate();
+            seedMenuLabel(entry.key(), "de", entry.labelDe());
+            seedMenuLabel(entry.key(), "en", entry.labelEn());
+        }
+    }
+
+    private void seedMenuLabel(String key, String language, String label) {
+        entityManager.createNativeQuery("insert into menu_item_definition_translation (key, language, label)"
+                + " values (:key, :language, :label) on conflict (key, language) do nothing")
+                .setParameter("key", key)
+                .setParameter("language", language)
+                .setParameter("label", label)
+                .executeUpdate();
+    }
+
+    /** V8 ships the entry disabled; a dev kiosk shows it. */
+    private void enableWifiEntry() {
         entityManager.createNativeQuery("update menu_item_config set enabled = true"
-                + " where room_id is null and menu_item_key in (:keys)")
-                .setParameter("keys", CATALOGUE_FIXTURE_KEYS)
+                + " where room_id is null and menu_item_key = 'wlan'")
                 .executeUpdate();
     }
 
@@ -291,7 +304,7 @@ public class DevDataSeeder {
                 .executeUpdate();
     }
 
-    /** Hash-only insert — the raw token never touches the database (REQ-408 posture). */
+    /** Hash-only insert — the raw token never touches the database. */
     private void seedDevice(long roomId) {
         entityManager.createNativeQuery("insert into device (room_id, name, token_hash, created_at)"
                 + " values (:roomId, 'Dev-Kiosk', :hash, now())")

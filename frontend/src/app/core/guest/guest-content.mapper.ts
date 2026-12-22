@@ -7,7 +7,7 @@ import {
 } from '@gxp/api-client';
 
 import { TRANSLATION_CATALOGS } from '../i18n/catalog';
-import { MODULE_REGISTRY, mapWireModule } from './module-registry';
+import type { ModuleDefinition } from '../modules/module-api';
 import { CONTENT_FALLBACK_ICON, isRegisteredIcon } from '../icons/registered-icons';
 import type {
   ActionCard,
@@ -21,26 +21,24 @@ import type {
 import type { StoredPreferences } from '../preferences/preference-gateway';
 
 /**
- * Pure mapping + boundary validation for the guest wire payloads
- * (guest-frontend-integration REQ-510/512, 02-design.md §6). This is the one
+ * Pure mapping + boundary validation for the guest wire payloads. This is the one
  * place generated client models become the internal `PropertyConfig` shape —
  * nothing outside `core/guest/` and `core/api/` imports `@gxp/api-client`
  * models.
  *
- * Validation posture (02-design.md §6, verbatim): a *server* payload failing
+ * Validation posture: a *server* payload failing
  * validation must not throw the app away — `GuestDataService` catches
  * {@link GuestContentMappingError} and treats it as a failed fetch
  * (STALE/DISCONNECTED path). Two failure classes are deliberately softer:
  *
  *   - an invalid brand hex **rejects the branding only** (`branding: null`,
- *     token-layer defaults stay — REQ-512, an inline style is an injection
+ *     token-layer defaults stay — an inline style is an injection
  *     surface);
  *   - an unregistered icon name renders the neutral fallback glyph
  *     (`CONTENT_FALLBACK_ICON`), never a crash — the seeded catalogue names
  *     are already the registered Phosphor names.
  *
- * Nothing here logs — a payload could carry property content, and no log may
- * (constitution principle 3).
+ * Nothing here logs — a payload could carry property content, and no log may.
  */
 export class GuestContentMappingError extends Error {
   constructor(message: string) {
@@ -55,7 +53,7 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
  * and `GuestHome.actionCards.maxItems`. Both are boundary validation of an
  * untrusted wire, and both reject rather than truncate.
  *
- * `MAX_MENU_ITEMS` was `5` until REQ-901, and that was the bug: the number was
+ * `MAX_MENU_ITEMS` was once `5`, and that was the bug: the number was
  * invented here and its message cited a contract bound that did not exist, so a
  * legitimate sixth section was rejected. The contract now really declares
  * `maxItems: 50`, so the check is back at the real number and its message is
@@ -70,12 +68,15 @@ const MAX_CARDS = 4;
  * Maps the one content payload into the internal config. Throws
  * {@link GuestContentMappingError} on structural violations.
  *
- * **Occupied implies `home`** (guest-payload-consolidation §1.2): the server
+ * **Occupied implies `home`** (guest-payload-consolidation): the server
  * omits the whole stay-derived half exactly when the room is vacant, so an
  * OCCUPIED payload without `home` is a server bug — named here rather than
  * rendered as half a screen.
  */
-export function mapGuestContent(content: GuestContent): PropertyConfig {
+export function mapGuestContent(
+  content: GuestContent,
+  modules: readonly ModuleDefinition[],
+): PropertyConfig {
   const home = content.home ?? null;
   if (content.occupancy === OccupancyState.Occupied && home === null) {
     throw new GuestContentMappingError('occupancy is OCCUPIED but "home" is absent');
@@ -100,9 +101,9 @@ export function mapGuestContent(content: GuestContent): PropertyConfig {
     branding: mapBranding(content),
     // NOT re-sorted. `api/openapi.yaml` → `GuestMenu.items`: "Resolved-enabled
     // items only, ordered by resolved sort index." The delivered order IS the
-    // order (REQ-962), and `MenuItemShape` carries no `sortIndex` to re-derive
+    // order, and `MenuItemShape` carries no `sortIndex` to re-derive
     // it from — a client re-sort was a second, silent opinion about ordering.
-    menuItems: items.map((item) => mapMenuItem(item, defaultLanguage)),
+    menuItems: items.map((item) => mapMenuItem(item, modules, defaultLanguage)),
     settings: mapSettingsEntry(settingsEntry, defaultLanguage),
     settingsConfig,
     standbyHeadline: localized(content.standby?.headline, 'standby.headline', defaultLanguage),
@@ -174,24 +175,45 @@ function mapBranding(content: GuestContent): PropertyBranding | null {
   }
   const { primary, primaryDeep, secondary } = brand;
   if (!HEX_COLOR.test(primary) || !HEX_COLOR.test(primaryDeep) || !HEX_COLOR.test(secondary)) {
-    return null; // rejected — token-layer defaults stay in force (REQ-512)
+    return null; // rejected — token-layer defaults stay in force
   }
   return { primary, primaryDeep, secondary };
 }
 
-function mapMenuItem(item: GuestMenuItem, defaultLanguage: string): MenuItem {
+function mapMenuItem(
+  item: GuestMenuItem,
+  modules: readonly ModuleDefinition[],
+  defaultLanguage: string,
+): MenuItem {
   return {
     id: requireText(item.key, 'menu.items[].key'),
     label: localized(item.label, `menu.items[${item.key}].label`, defaultLanguage),
     icon: safeIcon(item.icon),
     route: requireRoute(item.route, `menu.items[${item.key}].route`),
-    // The whole of the per-type branching outside the registry (§3.1). `null`
-    // covers all three cases the guest is deliberately not asked to tell apart:
-    // nothing authored (D15), a type this build does not know (REQ-973), and a
-    // known type that failed validation (REQ-972). Returns, never throws — the
-    // envelope failures above must stay fatal, one bad module must not be.
-    module: mapWireModule(MODULE_REGISTRY, item.module, defaultLanguage),
+    module: mapModule(item, modules, defaultLanguage),
   };
+}
+
+/**
+ * A broken module costs its section the content and nothing else: this returns
+ * `null` for it, whereas an envelope failure stays fatal. Nothing is logged —
+ * module content may be a password.
+ */
+function mapModule(
+  item: GuestMenuItem,
+  modules: readonly ModuleDefinition[],
+  defaultLanguage: string,
+): object | null {
+  // the wire really sends `"module": null`, although the model says optional
+  if (item.module == null) {
+    return null;
+  }
+  const definition = modules.find((module) => module.key === item.key);
+  try {
+    return definition?.parse(item.module, defaultLanguage) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function mapSettingsEntry(entry: GuestSettingsEntry, defaultLanguage: string): MenuItem {
@@ -234,12 +256,7 @@ function mapHome(home: GuestHome, defaultLanguage: string): HomeContent {
  * A localized map is valid when it exists and carries a non-blank entry for
  * the property's default language — the same construction-time strictness the
  * static config enjoyed (`resolveText`'s fallback needs that entry).
- *
- * **This rule is stated twice.** `localizedOrNull` in
- * `core/guest/module-registry.ts` applies the same default-language contract
- * but returns `null` instead of throwing, because the module path may not be
- * wrapped in a `try`/`catch` (§3.2). The two are not shared code — change this
- * rule and change that one with it.
+
  */
 function localized(
   value: { [key: string]: string } | undefined,
