@@ -146,7 +146,7 @@ class CatalogueExpansionTest {
         // PINNED, NOT ENDORSED. `PUT /api/manager/menu-config` is a whole-set
         // replace: a client that submits a partial set DELETES D5's opt-out
         // rows, and absence resolves back to *enabled*. The opt-out is durable
-        // against the update channel — its purpose — but not against a
+        // against an automatic release — its purpose — but not against a
         // careless API consumer. The obligation on a future manager UI is
         // therefore: GET the scope, edit, PUT the whole set back. Making this
         // structurally impossible means making `introduced_release`
