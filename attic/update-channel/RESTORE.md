@@ -319,4 +319,83 @@ To restore: paste each fragment back at its stated location; `docker compose
 -f backend/compose.yaml config` and `docker compose build app` should be run
 afterward to confirm both files are valid again.
 
-<!-- T-16 through T-20 append their sections below this line (T-11 through T-15 make no RESTORE.md change). -->
+### Documentation
+
+Every document that asserted the channel was active was corrected to say
+**dormant, restorable per this file** rather than "removed" (which would be
+false) or left silently stale:
+
+- **`docs/system-context.md`** — the five component rows (Update contract,
+  `de.gxp.update`, `backend/updater/`, `tools/update/`, volume
+  `gxp-updates`) plus the `UpdateScheduler` row collapsed into one dormancy
+  row; original text preserved in `fragments/system-context-rows.md`.
+  "Scheduled housekeeping" now says three jobs. The "Update channel"
+  cross-cutting bullet, the deployment-model "No central patching" row and
+  the "Open security questions" → "How do instances get updated?" entry are
+  all re-stated as dormant with their history intact (resolved 2026-08-26 →
+  dormant 2026-12-22 → by hand on site for one apartment). The Flyway
+  version references in the `menu`, `guest`, `module-registry.ts` rows and
+  the `sidebar-catalogue-overflow` paragraph were renumbered (see
+  "Migrations" above).
+- **`backend/README.md`** — the whole `## Updates (update-channel)` section
+  (the file's last section) was replaced by a short `## Updating this box`
+  note (by hand, on site; names this file). Original text preserved in
+  `fragments/backend-README-updates.md`. The `.env`/`GXP_IMAGE` note in the
+  first-run comment block, which attributed `.env` rewriting to the host
+  updater, was reworded to drop that claim (fragment not needed — the
+  replacement sentence is self-contained).
+- **`backend/CLAUDE.md`** — its "non-Java pieces of the backend" bullet was
+  rewritten by `planner` before `dev` started (owner decision D8b, written
+  verbatim) to redirect its `backend/updater/`/`tools/update/` worked
+  example to this attic. Not touched again here.
+- **`docs/backend/specification.md`** §11 item 8 — the resolved "How do
+  instances get updated?" answer gained a dormancy note; the original
+  resolved answer was not deleted.
+- **`docs/backend/remote-operations.md`** — its Part C status row gained a
+  "then dormanted 2026-12-22" clause; §6 and the rest of that document are
+  the decision record for what was built and were not rewritten.
+- **`docs/features/index.md`** — the `update-channel` row's status became
+  *Dormant (attic)* with its review history intact; its two tracked items
+  ("Updater self-update", "Signing-key custody (D-2)") are marked **parked
+  with the feature, not discharged** — restoring the attic does not by
+  itself discharge either; a `remove-update-channel` row was added.
+- **Deliberately not touched:** `docs/features/update-channel/**` (the
+  pipeline record of the completed feature — historical, not attic
+  material) and `docs/features/instance-identity-and-certs/**` (its planned
+  `V10` migration now collides with this renumbering — a recorded finding,
+  not resolved here; re-plan its migration number when that feature is
+  picked up).
+
+To restore: reverse each bullet above — put the five-row breakdown and the
+"Update channel" mechanism bullet back in `docs/system-context.md`
+(fragment has the original text), restore `backend/README.md`'s "Updates"
+section from its fragment, and remove the dormancy language from the three
+`docs/backend/*` / `docs/features/index.md` edits (or update it to reflect
+whatever the restored mechanism actually is, if it has changed).
+
+---
+
+## Cross-check against Design §2 (the removal inventory)
+
+Every item in `docs/features/remove-update-channel/02-design.md` §2 is
+accounted for above: §2.1 "Move" → "Files moved"; §2.2 "Rename (migrations)"
+→ "Migrations"; §2.3 "Edit (fragment preserved)" → "Contract", "Generated
+client", "Properties", "Audit constants", "Pinned literals and floors",
+"Compose & Dockerfile", "Documentation", ".gitignore"; §2.4 "Delete
+outright" → nothing was deleted as a whole file, which is why there is no
+section by that name here. A reader who has never seen this feature should
+be able to restore every touch point by following the sections above, in
+order, without opening a diff.
+
+---
+
+## Closing note
+
+This document, the files it moved and the fragments it indexes are the
+whole restoration contract. Nothing about this capability was deleted —
+the two migrations and everything else moved, intact, under their original
+paths; the only text that exists solely here (not in the active build) is
+the handful of fragments of shared files that could not move whole. Follow
+Rule 1 and Rule 2 above, then the sections of "Restoration inventory" in
+order, and the capability comes back the way it left: deliberately, not by
+archaeology.

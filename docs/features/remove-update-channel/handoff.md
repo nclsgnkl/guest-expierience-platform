@@ -1,27 +1,93 @@
 # Handoff: `remove-update-channel`
 
 **Branch:** `refactor/remove-update-channel` (checked out by `lead`)
-**Last session:** 2026-12-22 — `dev` (T-01…T-12 implemented, in progress)
-**Phase reached:** `05_implement` — T-01…T-12 done, continuing at T-13
-**Next:** `05_implement` (`dev`), continuing at **T-13**
+**Last session:** 2026-12-22 — `dev` (T-01…T-21 implemented, complete)
+**Phase reached:** `05_implement` — **all 21 tasks done**, uncommitted work
+is none (each checkpoint committed as it landed — see "Commits" below)
+**Next:** `06_review` (hand off to `reviewer`, against constitution **v1.11.0**)
 **Governance:** `docs/constitution.md` **v1.11.0** (this feature produced it) —
 `06_review` runs against v1.11.0, not v1.10.0
 
-## `dev` session progress (2026-12-22)
+## Final state (2026-12-22) — T-01…T-21 all done
 
-**T-01…T-11 committed** at `41faf12` — "Decommission the update channel to
-attic/update-channel/ (T-01..T-11)". Backend `./mvnw verify`: **370 tests, 0
-failures, 0 errors**; `src/main/java` count **88** (102 − 14, matching the
-expected delta exactly). Frontend: `npm test` **333/333 in 37 files**; `npm
-run build` clean (473.85 kB / 108.40 kB initial). `packages/api-client`
-regenerated; the six orphaned `manager-updates`-only files removed;
-`deviceUpdateRequest.ts`/`guestPreferencesUpdate.ts` untouched.
+**Backend:** `./mvnw verify` → **BUILD SUCCESS, 371 tests, 0 failures, 0
+errors** (2 min 51 s). `src/main/java` **88** (102 − 14, the exact predicted
+delta); `src/test/java` **83** (96 − 13). All five architecture guards green.
+**Frontend:** `npm test` **333/333 in 37 files**; `npm run build` clean
+(473.85 kB / 108.40 kB initial, unchanged by this feature).
+`packages/api-client/` regenerated once (T-05) and stable since — no further
+drift from the T-16…T-18 doc-only commits.
 
-**T-12 — fresh-database verification, run against real Postgres (not Dev
-Services):** no stale `gxp-pgdata`/`gxp-updates` volume existed on this box
-(first-ever `docker compose` run here), so `down -v` had nothing to remove;
-ran `up -d --build` (image built clean from the renumbered migrations) and
-verified directly against the container:
+**Fresh-database verification (T-12), against real Postgres:** ten
+`flyway_schema_history` rows, `V1`…`V10`, all `success = true`, head `10`;
+`/api/system/ready` → 200; no `update_channel` table; `docker volume ls`
+shows exactly `gxp_gxp-pgdata` + `gxp_gxp-tls`, no `gxp-updates`. Full
+transcript below.
+
+**`PermanentStayTest` (T-14):** green in isolation and green in the full
+suite, run twice in a row with **identical results** (371/371 both times) —
+proving its `@AfterEach` cleanup actually works against the shared Dev
+Services database.
+
+**Repo-wide grep (T-21):** `grep -rniE 'de\.gxp\.update|gxp\.update\.|GXP_UPDATE|gxp-updates|manager-updates|UpdateScheduler|update_channel'`
+over `backend/app/src`, `api/`, `packages/`, `frontend/src`,
+`backend/compose.yaml` → **three matches, all test javadoc/comments that
+REQ-1009 itself requires** (naming a removal by name when lowering a pinned
+floor): `ScheduledJobInventoryTest`, `AuditCoverageTest`,
+`ContractSecuredOperationsDeniedTest`. None is live code, a property, a
+contract path or a compose line. Flagged explicitly rather than silently
+satisfying the grep's letter by deleting documentation REQ-1009 mandates —
+see T-21 in `03-todo.md` for the full breakdown. Everywhere else, zero
+matches outside `attic/**`, `docs/features/update-channel/**`,
+`docs/features/instance-identity-and-certs/**` /
+`docs/features/module-content/06-review.md` (other features' historical
+docs, untouched per design), this feature's own dormancy notes
+(`docs/system-context.md`, `docs/features/index.md`,
+`docs/backend/specification.md`, `docs/backend/remote-operations.md`), and
+`docs/constitution.md`'s amendment log.
+
+## Commits on `refactor/remove-update-channel`
+
+1. **`41faf12`** — T-01…T-11: the attic skeleton, every `git mv`, the
+   contract cut + client regen, the properties/audit/compose/Dockerfile
+   cuts, the Flyway renumbering, the four lowered pinned literals, first
+   green (`./mvnw verify` 370/370, `npm test` 333/333, `npm run build`
+   clean).
+2. **`30eca10`** — T-12: the fresh-database verification transcript,
+   recorded here and in `handoff.md`.
+3. **`2509600`** — T-13…T-18: the Stay chain re-verification (no code
+   change), `PermanentStayTest`, the `backend/README.md` "Permanent stays"
+   convention, and the `docs/system-context.md` / `backend/README.md`
+   ("Updating this box") / `docs/backend/specification.md` /
+   `docs/backend/remote-operations.md` / `docs/features/index.md` dormancy
+   documentation.
+4. **(this session, pending)** — T-20/T-21: `RESTORE.md`'s closing sections
+   (Documentation, the Design §2 cross-check, the closing note) and the
+   final green + scope check recorded above.
+
+No decision was escalated back to the owner during implementation — the
+one standing stop-condition (T-13: "if anything needs a Stay code change,
+stop") was not triggered; the chain was exactly as Design §D10.1 found it.
+
+## Open items for `06_review` to know about
+
+- **The three grep hits in test javadoc** (above) — a defensible reading of
+  REQ-1003 vs. REQ-1009's own mandate, not hidden, worth the reviewer's own
+  judgement call.
+- **`instance-identity-and-certs` still plans a colliding `V10`** (finding
+  N2/F4) — deliberately not touched here; whoever picks that feature up
+  must renumber its migration.
+- **The lost `SigningKeyResourceTest` private-key guard** (owner-accepted
+  regression, G3/D7(b)) — recorded in `RESTORE.md`'s "Known regression
+  while dormant" section, not re-litigated.
+
+## T-12 fresh-database transcript (referenced above)
+
+Run against real Postgres (not Dev Services): no stale
+`gxp-pgdata`/`gxp-updates` volume existed on this box (first-ever `docker
+compose` run here), so `down -v` had nothing to remove; ran `up -d --build`
+(image built clean from the renumbered migrations) and verified directly
+against the container:
 
 ```
 gxp=# select installed_rank, version, description, success from flyway_schema_history order by installed_rank;
@@ -49,18 +115,13 @@ HTTP 200. `docker volume ls | grep gxp` → exactly `gxp_gxp-pgdata` and
 leave the dev box clean. **Ten rows, head 10, no gaps, no update_channel
 table, ready 200 — the renumbering is proven against a real database.**
 
-**Next for `dev`:** T-13 (Stay chain re-verification — confirmation only,
-per Design §D10 and this file's earlier findings), T-14 (`PermanentStayTest`),
-T-15 (`backend/README.md` convention section), then Phase 5 documentation
-(T-16…T-18) and the closing T-19 (already done)/T-20/T-21.
-
 ## What exists
 
 | Document | State |
 |---|---|
 | [01-prd.md](01-prd.md) | **Approved** — REQ-1001…REQ-1020 in four parts (A removal, B scheduler, C Stay, D governance) |
 | [02-design.md](02-design.md) | **Approved** — decisions D1…D10, findings F1…F8, the removal inventory (§2), all five owner decisions resolved (§8) |
-| [03-todo.md](03-todo.md) | Not Started — T-00 ✅ and T-19 ✅ already applied; `dev` starts at **T-01**. T-05…T-10 are one compile unit committed together |
+| [03-todo.md](03-todo.md) | **All 21 tasks (T-00…T-21) done.** T-05…T-10 landed as one compile unit, committed together at T-11 (first green) per the owner's instruction never to commit mid-implementation |
 | [04-analyze.md](04-analyze.md) | **PASS** (round 2) — round 1's GAPS and its one blocking gap are recorded there, not erased |
 
 `docs/features/index.md` carries the registry row.
@@ -109,10 +170,28 @@ missing one as a defect, not a doc nit.
 - **N2** — `instance-identity-and-certs` plans a `V10`; the renumbering takes
   it. Reported, not resolved.
 
-## Counts to expect
+## Counts — predicted vs. achieved
 
-- `src/main/java`: **102 → 88** (13 + `UpdateScheduler`); 13 test classes leave.
-- Contract operations: **57 → 53**, secured **51 → 47**.
-- Audited Control methods: **28 → 25**. Scheduled jobs: **5 → 3**.
-- Flyway: head **12 → 10**, versions 1…10, no gaps.
-- Files moved to the attic: **~66** (+ 9 fragment files).
+All predictions held exactly:
+
+- `src/main/java`: predicted **102 → 88**, achieved **88**. 13 test classes
+  left `src/test/java` (96 → 83, achieved 83).
+- Contract operations: predicted **57 → 53**, secured **51 → 47** — pinned
+  and asserted green in `ContractSecuredOperationsDeniedTest` (48 cases ran).
+- Audited Control methods: predicted **28 → 25** — pinned and asserted green
+  in `AuditCoverageTest`.
+- Scheduled jobs: predicted **5 → 3** — pinned and asserted green in
+  `ScheduledJobInventoryTest`.
+- Flyway: predicted head **12 → 10**, versions 1…10, no gaps — achieved and
+  verified against both Dev Services (`MigrationTest`) and real Postgres
+  (T-12's transcript, above).
+- Files moved to the attic: **67** (`attic/update-channel/backend` +
+  `attic/update-channel/tools`, `git mv`, history preserved) plus **10**
+  fragment files (9 predicted, 1 more added:
+  `migrationtest-update-channel-assertions.java`, for the `MigrationTest`
+  cuts) and `RESTORE.md` itself.
+- Backend test total after the removal (T-11): **370**. After T-14 added
+  `PermanentStayTest`: **371**. Both are post-removal counts (the 13
+  `de.gxp.update` test classes and their methods had already left by T-11);
+  the authoritative number for either checkpoint is the `BUILD SUCCESS`
+  figure `./mvnw verify` reported, not a hand-derived arithmetic.

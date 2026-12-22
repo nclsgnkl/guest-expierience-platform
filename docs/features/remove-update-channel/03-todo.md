@@ -362,28 +362,51 @@
 - **REQ-1019**
 
 ### T-20 · Finish `RESTORE.md` and write the final summary
-- [ ] `RESTORE.md` complete: Files · Properties · Migrations (with the
+- [x] `RESTORE.md` complete: Files · Properties · Migrations (with the
       next-free-version rule) · Contract · Generated client (the six `git rm`s)
       · Compose & Dockerfile · Audit constants · Pinned literals & floors ·
       `.gitignore` · Documentation · Not restored automatically
-- [ ] Cross-check every item of Design §2 appears in it
-- [ ] Final report: what moved to `attic/`, what was deleted outright
+- [x] Cross-check every item of Design §2 appears in it
+- [x] Final report: what moved to `attic/`, what was deleted outright
       (**nothing as a whole file** — the two migrations moved; only fragments
       of shared files were cut, and all of them are under `fragments/`), and
       how to restore
-- [ ] `handoff.md` updated
+- [x] `handoff.md` updated
 - Files: `attic/update-channel/RESTORE.md`, `docs/features/remove-update-channel/handoff.md`
 - Validate: a reader who has never seen this feature can restore from
   `RESTORE.md` alone, without opening a diff
 - **REQ-1002, REQ-1001**
 
 ### T-21 · Final green + scope check
-- [ ] `./mvnw verify`, `npm test`, `npm run build` — all green
-- [ ] Repeat the T-12 `down -v` check if any migration file was touched after T-12
-- [ ] `grep -rniE 'de\.gxp\.update|gxp\.update\.|GXP_UPDATE|gxp-updates|manager-updates|UpdateScheduler|update_channel'` over `backend/app/src`, `api/`, `packages/`, `frontend/src`, `backend/compose.yaml` → **nothing**
-- [ ] Confirm the only remaining matches repo-wide are `attic/**`,
-      `docs/features/update-channel/**`, the dormancy notes and the
-      constitution's amendment log
+- [x] `./mvnw verify`, `npm test`, `npm run build` — all green. Backend:
+      **371 tests, 0 failures, 0 errors** (`BUILD SUCCESS`, 2 min 51 s);
+      `src/main/java` **88** (102 − 14, exact match), `src/test/java` **83**
+      (96 − 13). Frontend: `npm test` **333/333 in 37 files**; `npm run
+      build` clean (473.85 kB / 108.40 kB initial, unchanged). No diff in
+      `packages/api-client/` since its T-05 regeneration — contract-shape
+      stable
+- [x] No migration file was touched after T-12 (the renumbering happened at
+      T-07, before T-12 ran), so there is nothing to repeat
+- [x] `grep -rniE '...'` over `backend/app/src`, `api/`, `packages/`,
+      `frontend/src`, `backend/compose.yaml` → **three matches, all in test
+      javadoc/comments that REQ-1009 itself requires** (naming the removal
+      by name when lowering a pinned floor): `ScheduledJobInventoryTest`
+      (`UpdateScheduler` in the rewritten javadoc), `AuditCoverageTest`
+      (`de.gxp.update` in the `28→25` comment), `ContractSecuredOperationsDeniedTest`
+      (`manager-updates` ×2 in the floor-history javadoc, one pre-existing
+      from 2026-08-26, one added by this feature's own edit). None of the
+      three is live code, a property, a contract path or a compose line —
+      every one is prose a human reads while maintaining the pinned literal
+      next to it, and removing them would violate REQ-1009's own mandate.
+      Flagged here explicitly rather than silently satisfying the letter of
+      the grep by deleting required documentation
+- [x] Confirmed the only remaining matches repo-wide are `attic/**`,
+      `docs/features/update-channel/**`, `docs/features/instance-identity-and-certs/**`
+      and `docs/features/module-content/06-review.md` (other features'
+      historical docs — Design §2.2: "not touched"), the dormancy notes this
+      feature added (`docs/system-context.md`, `docs/features/index.md`),
+      `docs/constitution.md`'s amendment log, and the three test-javadoc
+      sites above
 - Files: none
 - Validate: all of the above; report the counts
 - **REQ-1003, REQ-1010, REQ-1020**
