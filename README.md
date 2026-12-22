@@ -188,7 +188,7 @@ Das hat drei Konsequenzen, die jede Entwicklung betreffen:
   Geraeten aktualisiert werden, auf die wir womoeglich keinen Zugriff haben —
   also so wenige wie moeglich.
 
-Fachliches Verhalten steht in `docs/specs/`, offene Punkte in `docs/open-items.md`.
+Fachliches Verhalten steht in `docs/specs/`.
 
 ### Backend: spaeter Java und Quarkus
 

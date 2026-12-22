@@ -37,7 +37,7 @@ session is fine for everything else.
 
 ## Reference
 
-- `docs/specs/`, `docs/open-items.md`
+- `docs/specs/`
 - `docs/design/tokens.md`, `docs/design/screens*/` — UI spec (`tokens.md` wins
   over `design-sheet.md`). Never query Figma directly; only `/design-import`,
   run by the user, may.

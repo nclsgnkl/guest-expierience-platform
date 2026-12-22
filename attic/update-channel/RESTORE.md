@@ -399,3 +399,8 @@ the handful of fragments of shared files that could not move whole. Follow
 Rule 1 and Rule 2 above, then the sections of "Restoration inventory" in
 order, and the capability comes back the way it left: deliberately, not by
 archaeology.
+
+## Before reactivating
+
+- Settle custody of the signing keys (passphrase on both private keys, offline backup of key 1, key 2 on a separate medium).
+- The host updater does not update itself through the channel; decide whether it should.
