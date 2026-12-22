@@ -10,12 +10,10 @@ routing logic for this project's spec-driven pipeline.
 - **Name:** Guest Experience Platform — an in-property guest info screen
   (welcome, house info, smart home, surroundings, services), one self-hosted
   instance per property.
-- **Stack:** Angular 22 + TypeScript (strict), standalone components, **zoneless**
-  change detection, Angular Router, signals for local UI state. Plain CSS with
-  custom properties — no Tailwind, no SCSS, no component library. Unit tests on
-  **Vitest + jsdom**; no end-to-end framework chosen yet. Content comes from
-  static TS/JSON via `PropertyContentService` — no backend, no auth.
-  Frontend lives in `frontend/`.
+- **Stack:** Angular frontend in `frontend/` (**zoneless**, signals for local UI
+  state; plain CSS with custom properties — no Tailwind, no SCSS, no component
+  library) and a Java/Quarkus backend in `backend/`. No end-to-end framework
+  chosen yet.
 - **Runs on premises, offline.** Every property runs its own instance on a local
   server on an untrusted LAN. No external runtime requests at all — fonts, icons
   and assets ship inside the build. See `docs/constitution.md` principle 4.

@@ -5,9 +5,7 @@ this file only adds what it does not already say.
 
 ## Structure
 
-- Standalone components only, no NgModules. `core/content/` holds the content
-  layer, `layout/` the app-wide shell (`ShellComponent`, `SidebarComponent`),
-  `features/<feature>/` everything route-specific.
+- Standalone components only, no NgModules.
 - Design tokens live in `src/styles/tokens.css` (primitives → semantic roles)
   and are imported once globally; `src/styles/global.css` holds resets, fonts
   and the few genuinely global rules. Components reference semantic tokens
