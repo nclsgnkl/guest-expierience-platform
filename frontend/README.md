@@ -59,7 +59,7 @@ write races the reload: measured on this box with a 2 s delay on
 the seeded run reported none. That race is exactly what the guard exists to
 catch, so run the grid seeded whenever its numbers are going to be quoted.
 
-Both report and assert nothing (`docs/constitution.md` v1.3.0: playwright is
+Both report and assert nothing (playwright is
 verification tooling only). `measure-states.mjs` drives backend state via the
 manager API (dev instance only) and restores it.
 

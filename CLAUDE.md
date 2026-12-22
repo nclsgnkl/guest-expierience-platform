@@ -1,74 +1,44 @@
-# Project Agent Setup
+# Guest Experience Platform
 
-This file is always loaded into context, in every session — including a
-plain `claude` session that is not running as any custom agent. Keep it
-short: it only orients Claude, it deliberately does **not** contain the
-routing logic for this project's spec-driven pipeline.
+In-property guest screen (welcome, house info, surroundings, services), one
+self-hosted instance per building. Angular frontend in `frontend/` (zoneless,
+signals, plain CSS), Java/Quarkus backend in `backend/`. Stack rules live in
+`frontend/CLAUDE.md` and `backend/CLAUDE.md`.
 
-## Project
+## Rules
 
-- **Name:** Guest Experience Platform — an in-property guest info screen
-  (welcome, house info, smart home, surroundings, services), one self-hosted
-  instance per property.
-- **Stack:** Angular frontend in `frontend/` (**zoneless**, signals for local UI
-  state; plain CSS with custom properties — no Tailwind, no SCSS, no component
-  library) and a Java/Quarkus backend in `backend/`. No end-to-end framework
-  chosen yet.
-- **Runs on premises, offline.** Every property runs its own instance on a local
-  server on an untrusted LAN. No external runtime requests at all — fonts, icons
-  and assets ship inside the build. See `docs/constitution.md` principle 4.
-- **Repo conventions:** stack-specific rules live in nested `CLAUDE.md` files —
-  see `frontend/CLAUDE.md`. Claude Code loads those automatically when working in
-  that directory.
+- **Offline, on premises.** No external runtime requests: no CDN, web fonts,
+  telemetry or remote images. Everything ships in the build.
+- **The LAN is untrusted.** Every endpoint is reachable by guests. The room is
+  derived only from the authenticated device token, never from a parameter.
+- **Never log guest-sensitive data** (door, key-box, alarm codes, WiFi
+  passwords, tokens), in any profile.
+- **Property content and branding are configuration, never code.**
+- **Ask before** adding a dependency, changing infrastructure, or deciding
+  business behaviour nobody specified. Don't ask about wording of docs.
+- Work on a feature branch, not on `main`.
 
-## How work is organized
+## Tests and docs
 
-This project's agent workflow (planning → implementation → review, with an
-optional architecture escalation) is **only** started explicitly:
+- Test behaviour and failure cases that can really happen. No tests for pixels
+  or code structure.
+- **Each fact lives in one place.** Don't write down what the code or git
+  already says. No handoffs, review reports, registries or change histories.
+- `docs/specs/<feature>.md` describes business behaviour (German, about 50
+  lines at most). Change behaviour → replace the sentence, don't append.
+- Code comments only for what the code can't say. Old comments mentioning a
+  "constitution", `REQ-…` or `docs/features/` point to documents that now only
+  exist in git history; drop such references when you edit the line's file.
 
-```
-claude --agent lead
-```
+## Workflow
 
-That runs the `lead` subagent (`.claude/agents/lead.md`) as the main session.
-It owns the routing table, the subagent roster, and every orchestration rule
-— see that file for the full logic. A plain `claude` session intentionally
-does not carry any of that.
-
-**If you are a generic/default session** and the user's request looks like it
-needs the pipeline (new feature, plan, PRD, a bug fix that should go through
-review, a refactor, an architecture/security concern): do not delegate to
-`planner`, `dev`, `reviewer`, or `architect` yourself. Tell the user to
-restart with `claude --agent lead` — do not silently take on orchestrator
-behavior. Answering direct questions, one-off explanations, or small
-standalone asks that don't need the pipeline is fine as normal.
-
-The slash commands (`/plan`, `/build`, `/review`, `/audit`, `/constitution`,
-`/improve` — see `.claude/commands/`) are explicit, user-invoked shortcuts to
-individual subagents. They work in any session, including a generic one,
-because the user is asking for them directly rather than Claude deciding to
-delegate. They don't replace `lead` for anything spanning multiple steps.
-
-**If a subagent you invoked returns `⏸ Awaiting decision`** — it hit something
-listed under `docs/constitution.md` → "Decisions Requiring Your Approval" (a
-new dependency, a datastore/infra choice, a new architectural pattern, or a
-proposed nested `CLAUDE.md` entry). Relay its recommendation to the user and
-wait for their answer, then re-invoke the subagent with the decision included.
-Never answer on the user's behalf, even if the recommendation looks obviously
-right — that gate exists precisely so these choices stay with the user.
+`claude --agent lead` for the plan → build → review pipeline; a plain `claude`
+session is fine for everything else.
 
 ## Reference
 
-- `docs/constitution.md` — project principles and constraints, governs every phase
-- `docs/system-context.md` — existing components and cross-cutting concerns
-- `docs/features/index.md` — feature registry (status of everything in flight)
-- `docs/design/tokens.md`, `docs/design/screens/` — the design spec for UI work
-  (the **as-built** record: exactly what exists in Figma and was extracted)
-- `docs/design/design-sheet.md` — the design system as a whole, including parts
-  not yet drawn (motion, status colours, voice, unbuilt components). Where it
-  conflicts with `tokens.md`, **`tokens.md` wins**
-
-**Design-tool access is metered.** Never query a Figma (or equivalent) MCP
-server directly — read `docs/design/**` instead. Only the `design-import`
-skill may spend a request, and only when the user explicitly runs
-`/design-import`.
+- `docs/specs/`, `docs/open-items.md`
+- `docs/design/tokens.md`, `docs/design/screens*/` — UI spec (`tokens.md` wins
+  over `design-sheet.md`). Never query Figma directly; only `/design-import`,
+  run by the user, may.
+- `docs/backend/` — read only when the task touches it.

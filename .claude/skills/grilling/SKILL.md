@@ -57,11 +57,7 @@ on a shared understanding.
 **Input** — any plan, design or proposal that needs refinement: a PRD/Design
 draft, a task breakdown, a migration plan.
 
-**Output** — a refined plan covering all aspects and dependencies, reflecting
-a shared understanding between agent and user. When the input was a PRD or
-Design draft (`docs/features/<slug>/01-prd.md` / `02-design.md`), **write the
-resolved decisions back into that document** — it stays the single source of
-truth driving implementation. Do not leave the outcome in chat only.
+**Output** — the decisions, written into the spec or plan file if there is one.
 
 ## When to Use
 

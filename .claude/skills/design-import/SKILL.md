@@ -60,8 +60,7 @@ frame. Say which path you are proposing, and what it costs, before starting.
   many requests have been used this period.
 - Confirm with the user: which screen/frame, which path (PNG or MCP), and how
   many requests it will cost. **Wait for confirmation** — this spends a
-  metered resource, so it is an approval-gated action under
-  `docs/constitution.md` → Decisions Requiring Your Approval.
+  metered resource.
 
 ### Step 2 — Plan the extraction
 Before any call, write down the complete checklist you intend to fill:
@@ -152,10 +151,8 @@ list any `[NEEDS CLARIFICATION]` markers for the user to resolve.
 
 The tokens file is a **specification, not an implementation**. How those
 tokens are realised — CSS custom properties, a Tailwind config, a theme
-object, a component library — is an architectural decision under
-`docs/constitution.md` → Decisions Requiring Your Approval. Propose an
+object, a component library — is the user's decision. Propose an
 approach with a recommendation and let the user decide; do not pick one while
 extracting.
 
-Once a screen spec exists, `planner` references it from the feature's
-`02-design.md` and `dev` implements against it.
+Once a screen spec exists, `dev` implements against it.
