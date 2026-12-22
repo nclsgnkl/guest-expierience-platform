@@ -31,7 +31,8 @@ Java 21 + Quarkus + Maven, imperative (no reactive).
 - No SQL, bind-parameter or request-body logging.
 
 ## Database, scheduling, config
-- Flyway only; **never edit an applied migration**, comments included
+- Flyway only. Nothing is deployed yet; from the first deployment on, **never
+  edit an applied migration**, comments included
   (checksum).
 - `@Scheduled` only in `de.gxp.infrastructure.scheduler`, never on a Boundary:
   one delegating call, cron (not `every`), `concurrentExecution = SKIP`, catch

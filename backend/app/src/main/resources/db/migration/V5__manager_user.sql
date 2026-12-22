@@ -1,10 +1,5 @@
--- V5: named manager accounts (auth-hardening A2, REQ-607 / REQ-613, design D16)
--- Replaces the single-row admin_credential (V3) with manager_user. The existing
--- credential row is CARRIED OVER as the active user `admin` with its hash
--- unchanged, so an upgraded instance logs in with the same password; a fresh
--- instance has zero rows until FirstUserSeeder writes the first one from
--- GXP_ADMIN_USERNAME / GXP_ADMIN_PASSWORD. password_hash keeps the
--- self-describing PBKDF2 format pbkdf2-sha256$<iterations>$<salt>$<hash>.
+-- Named manager accounts replace admin_credential; an existing credential is
+-- carried over as user `admin`. password_hash keeps the PBKDF2 format.
 CREATE TABLE manager_user (
     id            bigserial   PRIMARY KEY,
     username      text        NOT NULL UNIQUE CHECK (username ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
