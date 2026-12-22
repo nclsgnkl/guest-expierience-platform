@@ -1,12 +1,30 @@
 # Handoff: `remove-update-channel`
 
 **Branch:** `refactor/remove-update-channel` (checked out by `lead`)
-**Last session:** 2026-12-22 — `dev` (T-01…T-21 implemented, complete)
-**Phase reached:** `05_implement` — **all 21 tasks done**, uncommitted work
-is none (each checkpoint committed as it landed — see "Commits" below)
-**Next:** `06_review` (hand off to `reviewer`, against constitution **v1.11.0**)
+**Last session:** 2026-12-22 — `dev` fixed both 🟡 findings from `06_review`
+**Phase reached:** findings fixed, commit `a9ec053` — **awaiting `06_review`
+re-run to confirm PASS** (full original findings table in
+[06-review.md](06-review.md)). Both 🟡 findings are stale-prose misses (one in
+shipped main source, one in test javadoc) that REQ-1003's exact grep pattern
+did not catch and REQ-1009 does not require — neither blocks
+`./mvnw verify`/`ng build`, both were quick textual fixes.
+
+**Fix applied (commit `a9ec053235db5ab0ea3191e00a3db86bb9f7dcb2`):**
+- `backend/app/src/main/java/de/gxp/guest/control/GuestContentVersion.java:24-27`
+  — reworded `bootId`'s javadoc: "...and any release that used to be
+  delivered by the signed update channel (dormant in
+  `attic/update-channel/`)."
+- `backend/app/src/test/java/de/gxp/menu/CatalogueExpansionTest.java:148-149`
+  — reworded `partialConfigReplaceReEnablesTheFixtures()`'s comment: "The
+  opt-out is durable against an automatic release — its purpose — but not
+  against a careless API consumer."
+- Comment-only; no behavior change. Re-ran `./mvnw verify` →
+  **BUILD SUCCESS, Tests run: 371, Failures: 0, Errors: 0** — matches
+  pre-fix numbers exactly.
+
+**Next:** `06_review` re-runs to confirm PASS; no re-plan needed
 **Governance:** `docs/constitution.md` **v1.11.0** (this feature produced it) —
-`06_review` runs against v1.11.0, not v1.10.0
+`06_review` ran against v1.11.0
 
 ## Final state (2026-12-22) — T-01…T-21 all done
 
