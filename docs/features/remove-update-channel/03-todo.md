@@ -214,31 +214,49 @@
 ## Phase 4 — Stay: verify and document (no code change)
 
 ### T-13 · Re-verify Design §D10's chain against the code as it now stands
-- [ ] Walk the nine links of §D10.1 once more post-removal (nothing in Part A
+- [x] Walk the nine links of §D10.1 once more post-removal (nothing in Part A
       touches Stay, so this is a confirmation, not a re-derivation) and confirm
       the `Instant.MAX` bound of §D10.2 is unchanged
-- [ ] **If anything needs a Stay code/contract/schema change, stop and report
+- [x] **If anything needs a Stay code/contract/schema change, stop and report
       it as an owner decision — do not implement it** (REQ-1016)
+- **Confirmed, re-read against the code as it stands post-removal (2026-12-22),
+  findings list EMPTY:** `V2__domain_config.sql` — `check_in`/`check_out
+  timestamptz NOT NULL`, `ck_stay_range CHECK (check_in < check_out)`,
+  unchanged; `StayMapper` — `atOffset(ZoneOffset.UTC)` / `.toInstant()`
+  both ways, unchanged; `api/openapi.yaml`'s `StayDto.checkOut` —
+  `type: string, format: date-time`, no upper bound, unchanged;
+  `StayControl.validate` — only `checkIn.isBefore(checkOut)` plus the
+  offered-set check, no horizon limit, unchanged; `StayRepository.activeOf`
+  / `.overlapping` — same range queries, unchanged; `GuestContentVersion
+  .fingerprintOf` — still calls `stay.getCheckOut().toInstant()
+  .toEpochMilli()`, the one overflow point (§D10.2), unchanged;
+  `TemplateControl.valueOf` — `stay.checkOut|time`/`|date` still
+  `DateTimeFormatter.ofLocalizedTime(SHORT)` /
+  `.ofLocalizedDate(MEDIUM)` with the property locale + timezone,
+  unchanged. Nothing in Part A touched `de.gxp.stay`, `de.gxp.text` or the
+  guest content path, so this is a confirmation that the chain is exactly
+  as Design §D10.1 found it, not a re-derivation. **No Stay code, contract
+  or schema change is needed or made.**
 - Files: none
 - Validate: the findings list is either empty (stated explicitly) or in the
   final report
 - **REQ-1013, REQ-1016**
 
 ### T-14 · The permanent-stay test (Design §D10.5)
-- [ ] New `@QuarkusTest` in `de.gxp.stay` (rest-assured, real contract paths,
+- [x] New `@QuarkusTest` in `de.gxp.stay` (rest-assured, real contract paths,
       `ManagerFixtures` + `DeviceFixtures`), steps 1–8 of §D10.5 — including
       the resolved check-out text containing `9999`, the `304`, the successful
       guest preference write and the `409 stay-overlap`
-- [ ] **`@AfterEach` deletes the stay, device and room** — the suite shares one
+- [x] **`@AfterEach` deletes the stay, device and room** — the suite shares one
       Dev Services database (the `MenuFixtures.restoreCatalogueOptOut()` hazard)
-- [ ] **`[G5]`** Javadoc records the `Instant.MAX` / `toEpochMilli()` bound
+- [x] **`[G5]`** Javadoc records the `Instant.MAX` / `toEpochMilli()` bound
       (§D10.2) and why `9999-12-31T00:00:00Z` and not `23:59:59Z` (§D10.4).
       This javadoc is **half of D10b's entire mitigation** — the owner declined
       a contract-level guard on the explicit basis that the bound is written
       down, so it may not be dropped or thinned
-- [ ] **`[G4]`** The stay's `displayName` in the test is `"Niclas & Lisa"`
+- [x] **`[G4]`** The stay's `displayName` in the test is `"Niclas & Lisa"`
       (the decided literal), so the test and the documented convention agree
-- [ ] Assert on response bodies only — `displayName` is guest data and must
+- [x] Assert on response bodies only — `displayName` is guest data and must
       not reach a log (principle 3)
 - Files: `backend/app/src/test/java/de/gxp/stay/PermanentStayTest.java`
 - Validate: green in isolation **and** in the full suite; the full suite run
@@ -246,24 +264,24 @@
 - **REQ-1014, REQ-1013**
 
 ### T-15 · Document the permanent-stay convention
-- [ ] New `backend/README.md` section (after "Backup & restore", where
+- [x] New `backend/README.md` section (after "Backup & restore", where
       "Updates" used to be): the exact `POST /api/manager/stays` payload per
       room with `checkIn = 2000-01-01T00:00:00Z` / `checkOut =
       9999-12-31T00:00:00Z` and **`displayName: "Niclas & Lisa"`** (`[G4]` —
       the decided literal, same for every room)
-- [ ] **`[G5]`** why those values and **not `Instant.MAX`** — the
+- [x] **`[G5]`** why those values and **not `Instant.MAX`** — the
       `toEpochMilli()` overflow in `GuestContentVersion.fingerprintOf` would
       500 every `GET /api/guest/content` for that room permanently, and
       nothing validates the write. The owner declined a contract bound on the
       basis that this is documented, so this paragraph is load-bearing
-- [ ] The overlap consequence and how to put a real guest in the room later
+- [x] The overlap consequence and how to put a real guest in the room later
       (shorten the permanent stay or set it `CANCELLED`)
-- [ ] The never-reset language/appearance preference consequence
-- [ ] A **consequence note, not an instruction**: property text interpolating
+- [x] The never-reset language/appearance preference consequence
+- [x] A **consequence note, not an instruction**: property text interpolating
       `{stay.checkOut|…}` renders the far-future date (*"31.12.9999, 01:00"*)
       under this convention — the owner's to keep or change, since it is
       property **data** (principle 1)
-- [ ] **`[G4]` — NO template edit, no property-content edit, no `%dev` seed
+- [x] **`[G4]` — NO template edit, no property-content edit, no `%dev` seed
       edit.** The previously planned "edit the greeting template so it does not
       interpolate a guest name" step is **removed**: the owner's configured
       headline reads the **host's** name, so *"Willkommen im Airbnb von Niclas
@@ -278,28 +296,28 @@
 ## Phase 5 — documentation and governance
 
 ### T-16 · Update `docs/system-context.md` (Design §9)
-- [ ] Capture the removed rows/bullets to `fragments/system-context-rows.md`
-- [ ] Replace the five `update-channel` component rows + the `UpdateScheduler`
+- [x] Capture the removed rows/bullets to `fragments/system-context-rows.md`
+- [x] Replace the five `update-channel` component rows + the `UpdateScheduler`
       row with **one** dormancy row linking `attic/update-channel/RESTORE.md`
-- [ ] "Scheduled housekeeping": five jobs → **three**, all daily at 02:00
-- [ ] "Update channel" cross-cutting bullet → a dormancy sentence carrying the
+- [x] "Scheduled housekeeping": five jobs → **three**, all daily at 02:00
+- [x] "Update channel" cross-cutting bullet → a dormancy sentence carrying the
       key-custody and updater-self-update notes
-- [ ] Deployment-model ⚠️ "No central patching" row: amend its 2026-08-26 note
-- [ ] "Open security questions": **re-open** *"How do instances get updated?"*
+- [x] Deployment-model ⚠️ "No central patching" row: amend its 2026-08-26 note
+- [x] "Open security questions": **re-open** *"How do instances get updated?"*
       with its history intact (resolved 2026-08-26 → dormant 2026-12-22 → by
       hand on site for one apartment)
-- [ ] Renumber the Flyway/`V11`/`V12`/`V10` references in the `menu`, `guest`
+- [x] Renumber the Flyway/`V11`/`V12`/`V10` references in the `menu`, `guest`
       and Flyway rows and the `sidebar-catalogue-overflow` paragraph
 - Files: `docs/system-context.md`, the fragment
 - Validate: no row claims the channel is active; `grep -rn 'Five jobs\|five jobs' docs/system-context.md` → nothing
 - **REQ-1018, REQ-1011, REQ-1004, REQ-1005**
 
 ### T-17 · Update `backend/README.md` and `backend/CLAUDE.md`
-- [ ] Capture `## Updates (update-channel)` (line 473 → EOF) to
+- [x] Capture `## Updates (update-channel)` (line 473 → EOF) to
       `fragments/backend-README-updates.md`, then remove it
-- [ ] Remove the `.env`/`GXP_IMAGE`/updater note from the first-run comment
+- [x] Remove the `.env`/`GXP_IMAGE`/updater note from the first-run comment
       block (~45–47)
-- [ ] Add a short "Updating this box" note: by hand, on site; the channel is
+- [x] Add a short "Updating this box" note: by hand, on site; the channel is
       dormant in `attic/update-channel/`
 - [x] ~~**`backend/CLAUDE.md`: write the D8b text the owner approved,
       verbatim**~~ — ✅ **already written by `planner` at T-00** (2026-12-22).
@@ -311,17 +329,17 @@
 - **REQ-1018, REQ-1005**
 
 ### T-18 · Update `docs/backend/*` and `docs/features/index.md`
-- [ ] `docs/backend/specification.md` §11 item 8: add a dormancy note to the
+- [x] `docs/backend/specification.md` §11 item 8: add a dormancy note to the
       resolved answer (do not delete the answer)
-- [ ] `docs/backend/remote-operations.md` §12 status table: Part C *"Built,
+- [x] `docs/backend/remote-operations.md` §12 status table: Part C *"Built,
       architect review closed"* → *"Built, then dormanted 2026-12-22"*. **§6
       and the rest of that document are a decision record and are not
       rewritten**
-- [ ] `docs/features/index.md`: `update-channel` row status → **Dormant
+- [x] `docs/features/index.md`: `update-channel` row status → **Dormant
       (attic)** with its review history intact; the two tracked items
       ("Updater self-update", "Signing-key custody (D-2)") marked **parked with
       the feature, not discharged**; add the `remove-update-channel` row
-- [ ] **Do not touch `docs/features/instance-identity-and-certs/**`** — its
+- [x] **Do not touch `docs/features/instance-identity-and-certs/**`** — its
       `V10` now collides with the renumbering; that is finding F4/R7, reported
       to the owner, not resolved here
 - Files: `docs/backend/specification.md`, `docs/backend/remote-operations.md`,
