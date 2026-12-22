@@ -188,7 +188,7 @@ Das hat drei Konsequenzen, die jede Entwicklung betreffen:
   Geraeten aktualisiert werden, auf die wir womoeglich keinen Zugriff haben —
   also so wenige wie moeglich.
 
-Details und die offenen Sicherheitsfragen stehen in `docs/system-context.md`.
+Fachliches Verhalten steht in `docs/specs/`.
 
 ### Backend: spaeter Java und Quarkus
 

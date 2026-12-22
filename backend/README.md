@@ -1,8 +1,8 @@
 # Guest Experience Platform — Backend
 
-One self-hosted Quarkus instance per building. Governed by
-`docs/constitution.md` and `docs/backend/specification.md`; binding working
-conventions in `backend/CLAUDE.md` (approved 2026-08-19).
+One self-hosted Quarkus instance per building. Background in
+`docs/backend/specification.md`; binding working conventions in
+`backend/CLAUDE.md`.
 
 ## Pinned versions
 
@@ -20,7 +20,7 @@ TypeScript client correctly for this contract (verified: field-add and
 operation-remove both propagate; output is byte-identical across runs). No
 fallback to 3.0.x was needed.
 
-Note: the constitution's allow-list names `quarkus-junit5`; Quarkus 3.31
+Note: older documents name `quarkus-junit5`; Quarkus 3.31
 renamed that artifact to `quarkus-junit` (the old id is only a relocation
 pom). The pom uses the corrected name — same artifact, same intent.
 
@@ -30,8 +30,8 @@ Since `device-pairing-and-guest-api` the compose unit is **production-
 shaped**: `%prod` serves **HTTPS only** — no plain listener, no redirect
 (a redirect would still invite the first password over HTTP; decided
 2026-08-19). The instance generates its **own CA** and a CA-signed server
-certificate on first start (constitution: HTTPS on the untrusted LAN with an
-instance-generated CA distributed to kiosks at pairing).
+certificate on first start (HTTPS on the untrusted LAN, CA
+distributed to kiosks at pairing).
 
 Prerequisites: Docker (with the Compose plugin), Java 21 + the committed
 Maven wrapper for building.
@@ -78,7 +78,7 @@ names the variable and the ≥ 8 rule.
   start only, together with the password below.
 - `GXP_ADMIN_PASSWORD` — the first account's password, **read on first start
   only**, and the one variable compose does not require
-  (constitution v1.5.x password lifecycle): when no manager account exists
+  (password lifecycle): when no manager account exists
   the app creates one from the two variables, hashing the password (JDK
   PBKDF2, 600 000 iterations) into PostgreSQL, and refuses to start if the
   password is unset, blank, or shorter than 8 characters (or the username
@@ -534,7 +534,7 @@ five-digit year that still formats but is not what this convention intends.
   *"31.12.9999, 01:00"*) under this convention. This is a consequence to be
   aware of, not an instruction to change anything: the greeting, action-card
   and info-module text that may use those placeholders is property **data**
-  (constitution principle 1), and whether to keep or edit it is the
+  (configuration, not code), and whether to keep or edit it is the
   property owner's call, not something this convention makes for you.
 
 ## Updating this box
@@ -546,7 +546,7 @@ if you are not building from the working tree. Take a backup first (see
 "Backup & restore", above); the deployment carries no automatic rollback.
 
 An automatic, signed update channel was built and architect-reviewed for a
-fleet of boxes (`docs/features/update-channel/`), then **dormanted**
+fleet of boxes (`docs/specs/update-channel.md`), then **dormanted**
 2026-12-22 when the project scaled back to a small core for one apartment
 (`remove-update-channel`). It still exists, intact, in
 `attic/update-channel/`, restorable by following

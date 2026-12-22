@@ -1,13 +1,6 @@
--- V4: device pairing (device-pairing-and-guest-api, REQ-402)
--- Tables per docs/features/device-pairing-and-guest-api/02-design.md §Data
--- model, verbatim. V1–V3 untouched. No seeds — a fresh instance has zero
--- devices by definition.
---
--- device.token_hash holds the SHA-256 hex of the device token, NEVER the raw
--- value (the raw token exists exactly once, in the claiming poll response).
--- room_id is ON DELETE RESTRICT as the DB backstop of the Control-level
--- delete guard (409 room-has-devices naming active devices; revoked rows are
--- deleted with the room in the same transaction — domain-config precedent).
+-- Device pairing. device.token_hash is the SHA-256 hex of the device token,
+-- never the raw value. room_id is ON DELETE RESTRICT as a backstop for the
+-- Control's delete guard.
 
 CREATE TABLE device (
     id            bigserial   PRIMARY KEY,

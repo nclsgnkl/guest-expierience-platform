@@ -1,0 +1,11 @@
+# Manager-Anmeldung
+
+## Ziel
+Nur berechtigte Personen ändern die Konfiguration, auch wenn Gäste im selben WLAN sind.
+
+## Verhalten
+- Benannte Konten, alle mit Rolle `admin`. Beim ersten Start wird eines aus Umgebungsvariablen angelegt; ohne Passwort startet die App nicht.
+- Sitzung läuft nach 10 Minuten Inaktivität ab. Passwortwechsel, Reset oder Deaktivierung beenden die Sitzungen dieses Kontos sofort.
+- Nach 5 Fehlversuchen in 15 Minuten wird die Absenderadresse gebremst, nie das Konto und nie global.
+- Zweiter Faktor (TOTP mit Wiederherstellungscodes): Pflicht bei Zugriff über den vertrauenswürdigen Proxy (von außen), im LAN nie.
+- Ein Audit-Log hält fest, wer wann von wo welches Feld geändert hat, nie den Wert. Aufbewahrung 365 Tage.

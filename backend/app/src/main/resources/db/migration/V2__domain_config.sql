@@ -1,14 +1,5 @@
--- V2: domain & configuration (backend-domain-config, REQ-302..REQ-311, REQ-334)
--- Tables + checks + seeds per docs/features/backend-domain-config/02-design.md
--- §Data model. V1 / instance_info is untouched (REQ-302): it is PLATFORM
--- metadata behind /api/system/info, distinct from the property's name.
---
--- Seed content is deliberately NEUTRAL placeholder copy (constitution
--- principle 1: nothing property-specific in code or seed) — the manager edits
--- it. The menu catalogue seed mirrors the five real kiosk sections verbatim
--- from frontend/src/app/core/content/example-property.data.ts. The
--- structurally fixed settings entry (einstellungen) is NOT in the catalogue:
--- it is app chrome a manager must not be able to disable.
+-- Domain and configuration. Seeds are neutral placeholders the manager edits.
+-- `einstellungen` is app chrome, not a catalogue entry, so it can't be disabled.
 
 -- ---------------------------------------------------------------- asset
 CREATE TABLE asset (
@@ -23,7 +14,7 @@ CREATE TABLE asset (
 );
 
 -- ---------------------------------------------------------------- property
--- Invariant 4: exactly one property row, DB-enforced.
+-- Exactly one property row, DB-enforced.
 CREATE TABLE property (
     id                  smallint PRIMARY KEY CHECK (id = 1),
     name                text NOT NULL,
@@ -112,9 +103,8 @@ CREATE TABLE menu_item_config_translation (
     PRIMARY KEY (config_id, language)
 );
 
--- Invariant 1 by construction: sort_index 0..3 + per-scope uniqueness = <=4
--- rows per scope. target key deliberately NOT unique (several cards may
--- target the same item — the shipped frontend data does).
+-- sort_index 0..3 plus per-scope uniqueness = at most 4 cards per scope. The
+-- target key is deliberately not unique.
 CREATE TABLE action_card_config (
     id                    bigserial PRIMARY KEY,
     room_id               bigint  NULL REFERENCES room (id) ON DELETE CASCADE,
@@ -148,9 +138,8 @@ CREATE TABLE stay (
 );
 
 -- ================================================================ seeds
--- Neutral property (REQ-334): placeholder copy the manager edits; pinned
--- defaults — main language de, timezone Europe/Berlin, light default.
--- Brand colors are a neutral slate placeholder, not any property's branding.
+-- Neutral property: main language de, timezone Europe/Berlin, light default,
+-- neutral slate brand colours.
 INSERT INTO property (id, name, main_language, timezone,
                       brand_primary, brand_primary_deep, brand_secondary,
                       default_appearance)
@@ -178,9 +167,8 @@ VALUES (1, 'light', 'phosphorSun',  0),
 -- One default room so a fresh instance is usable with zero manual DB work.
 INSERT INTO room (code, display_name) VALUES ('1', 'Zimmer 1');
 
--- Release catalogue: exactly the five real kiosk sections, keys/routes/icons/
--- labels verbatim from example-property.data.ts. No menu_item_config rows
--- (absence = catalogue defaults, enabled) and no cards (0 is a valid set).
+-- Release catalogue. No menu_item_config rows (absence = enabled) and no
+-- cards.
 INSERT INTO menu_item_definition (key, default_icon, route, default_sort_index, introduced_release)
 VALUES ('home',       'phosphorHouse',             '',            0, '1.0.0'),
        ('info',       'phosphorInfo',              '/info',       1, '1.0.0'),
