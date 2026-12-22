@@ -198,13 +198,13 @@
 - **REQ-1010, REQ-1020**
 
 ### T-12 · Fresh-database verification on the dev box
-- [ ] `docker compose -f backend/compose.yaml down -v` (destroys `gxp-pgdata`
+- [x] `docker compose -f backend/compose.yaml down -v` (destroys `gxp-pgdata`
       — intentional, Assumption A1), then `up -d --build`
-- [ ] Assert: `select version, success from flyway_schema_history order by
+- [x] Assert: `select version, success from flyway_schema_history order by
       installed_rank` → ten rows, `1`…`10`, all `success = true`, head `10`;
       `GET /api/system/ready` → 200; no `update_channel` table
       (`\dt update_channel` → nothing)
-- [ ] Paste the actual output into `handoff.md`
+- [x] Paste the actual output into `handoff.md`
 - Files: none (operational)
 - Validate: as above, from the real Postgres, not Dev Services
 - **REQ-1017, REQ-1004**

@@ -1,11 +1,58 @@
 # Handoff: `remove-update-channel`
 
 **Branch:** `refactor/remove-update-channel` (checked out by `lead`)
-**Last session:** 2026-12-22 — `planner` (round 2: owner decisions applied)
-**Phase reached:** `04_analyze` → **PASS**
-**Next:** `05_implement` (`dev`), **starting at T-01**
+**Last session:** 2026-12-22 — `dev` (T-01…T-12 implemented, in progress)
+**Phase reached:** `05_implement` — T-01…T-12 done, continuing at T-13
+**Next:** `05_implement` (`dev`), continuing at **T-13**
 **Governance:** `docs/constitution.md` **v1.11.0** (this feature produced it) —
 `06_review` runs against v1.11.0, not v1.10.0
+
+## `dev` session progress (2026-12-22)
+
+**T-01…T-11 committed** at `41faf12` — "Decommission the update channel to
+attic/update-channel/ (T-01..T-11)". Backend `./mvnw verify`: **370 tests, 0
+failures, 0 errors**; `src/main/java` count **88** (102 − 14, matching the
+expected delta exactly). Frontend: `npm test` **333/333 in 37 files**; `npm
+run build` clean (473.85 kB / 108.40 kB initial). `packages/api-client`
+regenerated; the six orphaned `manager-updates`-only files removed;
+`deviceUpdateRequest.ts`/`guestPreferencesUpdate.ts` untouched.
+
+**T-12 — fresh-database verification, run against real Postgres (not Dev
+Services):** no stale `gxp-pgdata`/`gxp-updates` volume existed on this box
+(first-ever `docker compose` run here), so `down -v` had nothing to remove;
+ran `up -d --build` (image built clean from the renumbered migrations) and
+verified directly against the container:
+
+```
+gxp=# select installed_rank, version, description, success from flyway_schema_history order by installed_rank;
+ installed_rank | version |     description     | success
+----------------+---------+---------------------+---------
+              1 | 1       | foundation baseline | t
+              2 | 2       | domain config       | t
+              3 | 3       | admin credential    | t
+              4 | 4       | device pairing      | t
+              5 | 5       | manager user        | t
+              6 | 6       | second factor       | t
+              7 | 7       | audit entry         | t
+              8 | 8       | catalogue expansion | t
+              9 | 9       | home is mandatory   | t
+             10 | 10      | info module content | t
+(10 rows)
+
+gxp=# \dt update_channel
+Did not find any relation named "update_channel".
+```
+
+`curl -fsk https://localhost:443/api/system/ready` → `{"status":"READY"}`,
+HTTP 200. `docker volume ls | grep gxp` → exactly `gxp_gxp-pgdata` and
+`gxp_gxp-tls`, no `gxp-updates`. Torn down again afterward (`down -v`) to
+leave the dev box clean. **Ten rows, head 10, no gaps, no update_channel
+table, ready 200 — the renumbering is proven against a real database.**
+
+**Next for `dev`:** T-13 (Stay chain re-verification — confirmation only,
+per Design §D10 and this file's earlier findings), T-14 (`PermanentStayTest`),
+T-15 (`backend/README.md` convention section), then Phase 5 documentation
+(T-16…T-18) and the closing T-19 (already done)/T-20/T-21.
 
 ## What exists
 
