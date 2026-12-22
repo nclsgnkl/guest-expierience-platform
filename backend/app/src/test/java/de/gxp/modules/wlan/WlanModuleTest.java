@@ -99,6 +99,13 @@ class WlanModuleTest {
         return body;
     }
 
+    /** What GET answers for an open network, so it must be accepted back. */
+    private static Map<String, Object> openWithNullPassword() {
+        Map<String, Object> body = with("password", null);
+        body.put("security", "OPEN");
+        return body;
+    }
+
     private ValidatableResponse put(Map<String, Object> body) {
         return admin().body(body).when().put(PATH).then();
     }
@@ -132,7 +139,8 @@ class WlanModuleTest {
                 Arguments.of("longest note", with("note", Map.of("de", "x".repeat(240), "en", "y".repeat(240)))),
                 Arguments.of("empty note", with("note", Map.of())),
                 Arguments.of("null note", with("note", null)),
-                Arguments.of("open network", Map.of("ssid", "Gast", "security", "OPEN", "hidden", true)));
+                Arguments.of("open network", Map.of("ssid", "Gast", "security", "OPEN", "hidden", true)),
+                Arguments.of("open network, password null", openWithNullPassword()));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -199,6 +207,27 @@ class WlanModuleTest {
                 // no English note authored: the main language stands in
                 .body(GUEST + ".note.de", equalTo("Netz von Meine Unterkunft"))
                 .body(GUEST + ".note.en", equalTo("Netz von Meine Unterkunft"));
+    }
+
+    @Test
+    void aMainLanguageChangedAfterSavingFallsBackToTheAuthoredText() {
+        put(with("note", Map.of("de", "Router im Flur"))).statusCode(200);
+        setMainLanguage("en");
+        try {
+            guest()
+                    .body(GUEST + ".password", equalTo(SECRET))
+                    .body(GUEST + ".note.de", equalTo("Router im Flur"))
+                    .body(GUEST + ".note.en", equalTo("Router im Flur"));
+        } finally {
+            setMainLanguage("de");
+        }
+    }
+
+    private void setMainLanguage(String language) {
+        QuarkusTransaction.requiringNew().run(() -> entityManager
+                .createNativeQuery("update property set main_language = :language")
+                .setParameter("language", language)
+                .executeUpdate());
     }
 
     @Test

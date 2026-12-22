@@ -24,12 +24,11 @@ export interface WlanScreen extends WlanNetwork {
   readonly texts: WlanTexts;
 }
 
-/* The bounds `api/modules/wlan.yaml` declares, checked here because nothing
-   enforces them on a served payload. */
+/* The credential bounds `api/modules/wlan.yaml` declares, checked here because
+   nothing enforces them on a served payload. */
 const MAX_SSID = 32;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 63;
-const MAX_NOTE = 240;
 
 function lengthWithin(value: unknown, min: number, max: number): value is string {
   return typeof value === 'string' && value.length >= min && value.length <= max;
@@ -58,7 +57,7 @@ function parse(view: unknown, defaultLanguage: string): WlanContent | null {
   // the server sends an empty map for "no note"
   let text: Localized<string> | null = null;
   if (typeof note !== 'object' || note === null || Object.keys(note).length > 0) {
-    text = localizedOrNull(note, defaultLanguage, MAX_NOTE);
+    text = localizedOrNull(note, defaultLanguage);
     if (text === null) {
       return null;
     }

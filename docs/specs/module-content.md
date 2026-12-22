@@ -21,8 +21,10 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 ### Inhalte pflegen
 - Der Betreiber pflegt Modul-Inhalte über die Manager-API, nur mit Administrator-Anmeldung.
   Jede Änderung wird protokolliert und erreicht den Kiosk ohne Neuladen.
-- Jeder übersetzte Text braucht eine Fassung in der Hauptsprache; andere Sprachen fallen darauf
-  zurück. `info` fasst höchstens 10 Zeilen mit je höchstens 240 Zeichen je Text.
+- Jeder übersetzte Text braucht beim Speichern eine Fassung in der Hauptsprache; andere Sprachen
+  fallen darauf zurück. Wird die Hauptsprache später geändert, erscheint die vorhandene Fassung.
+  `info` fasst höchstens 10 Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen
+  gelten für die Eingabe; mit ausgefüllten Platzhaltern darf ein Text länger werden.
 - Die API-Dokumentation (Swagger UI) ist standardmäßig erreichbar, auch produktiv, und lässt
   sich vom Betreiber abschalten. Die Aufrufe selbst bleiben geschützt.
 

@@ -9,10 +9,9 @@ export interface InfoContent<TText = string> {
   readonly rows: readonly { readonly label: TText; readonly value: TText }[];
 }
 
-/* The bounds `api/modules/info.yaml` declares for stored content, checked here
-   because nothing enforces them on a served payload. */
+/* The row bound `api/modules/info.yaml` declares, checked here because nothing
+   enforces it on a served payload. */
 const MAX_ROWS = 10;
-const MAX_TEXT = 240;
 
 /** Rejects, never truncates: a cut-off password must not reach the screen. */
 function parse(view: unknown, defaultLanguage: string): InfoContent<Localized<string>> | null {
@@ -22,8 +21,8 @@ function parse(view: unknown, defaultLanguage: string): InfoContent<Localized<st
   }
   const parsed: { label: Localized<string>; value: Localized<string> }[] = [];
   for (const row of rows as readonly ({ label?: unknown; value?: unknown } | null)[]) {
-    const label = localizedOrNull(row?.label, defaultLanguage, MAX_TEXT);
-    const value = localizedOrNull(row?.value, defaultLanguage, MAX_TEXT);
+    const label = localizedOrNull(row?.label, defaultLanguage);
+    const value = localizedOrNull(row?.value, defaultLanguage);
     if (label === null || value === null) {
       return null;
     }

@@ -10,7 +10,7 @@
 
 
 /**
- * The property\'s guest WiFi. The manager reads and writes the raw note template; the guest content carries the same shape with the note resolved per offered language. Without a note the map is empty; an open network\'s password is null.
+ * The property\'s guest WiFi. The manager reads and writes the raw note template; the guest content carries the same shape with the note resolved per offered language. Without a note the map is empty; an open network\'s password is null. The note\'s maxLength bounds the raw template only: the resolved guest note can be longer.
  */
 export interface WlanModuleContentDto { 
     /**
@@ -19,15 +19,15 @@ export interface WlanModuleContentDto {
     ssid: string;
     security: WlanModuleContentDto.SecurityEnum;
     /**
-     * Required for WPA, absent for OPEN. At least 8 characters, at most 63 bytes in UTF-8.
+     * Required for WPA; absent or null for OPEN. At least 8 characters, at most 63 bytes in UTF-8.
      */
-    password?: string;
+    password?: string | null;
     /**
      * The network does not broadcast its name.
      */
     hidden: boolean;
     /**
-     * Language-keyed map (keys are LanguageCode values).
+     * Language-keyed map (keys are LanguageCode values). maxLength applies to the authored template, not to the resolved guest text.
      */
     note?: { [key: string]: string; };
 }

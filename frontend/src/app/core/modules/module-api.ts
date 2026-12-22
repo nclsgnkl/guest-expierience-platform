@@ -31,19 +31,16 @@ export const GUEST_MODULES = new InjectionToken<readonly ModuleDefinition[]>('GU
 
 /**
  * A language map from the wire, or `null` unless it is a plain object of
- * strings no longer than `maxLength` with a non-blank entry for the property's
- * default language (the one every other language falls back to).
+ * strings with a non-blank entry for the property's default language (the one
+ * every other language falls back to). No length bound: the authoring limits
+ * apply to templates, and resolved text can outgrow them.
  */
-export function localizedOrNull(
-  value: unknown,
-  defaultLanguage: string,
-  maxLength: number,
-): Localized<string> | null {
+export function localizedOrNull(value: unknown, defaultLanguage: string): Localized<string> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
   }
   const map = value as Record<string, unknown>;
-  if (Object.values(map).some((entry) => typeof entry !== 'string' || entry.length > maxLength)) {
+  if (Object.values(map).some((entry) => typeof entry !== 'string')) {
     return null;
   }
   const fallback = map[defaultLanguage] as string | undefined;

@@ -170,6 +170,8 @@ const CSS = `
   overflow-wrap: anywhere;
 }
 .wlan__note {
+  max-height: 8lh;
+  overflow-y: auto;
   padding-top: var(--space-6);
   border-top: 1px solid var(--color-divider);
 }
@@ -205,8 +207,8 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const logo = await readFile(join(REPO, 'frontend/src/assets/branding/logo-placeholder.svg'));
 
 /* The fixture's menu with the WiFi entry in Info's place. It keeps the key
-   `info` only until the app ships a `wlan` module: that is what makes the real
-   section host render its title and frame around the swapped-in screen. */
+   `info` so that the real section host renders its title and frame around the
+   swapped-in screen, not the app's own `wlan` module. */
 function payload(theme, lang, authored) {
   const c = content();
   const dummy = { rows: [{ label: { de: '-', en: '-' }, value: { de: '-', en: '-' } }] };

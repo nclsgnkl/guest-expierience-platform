@@ -40,9 +40,18 @@ describe('WLAN_MODULE', () => {
     ['no hidden flag', { ...WPA, hidden: undefined }],
     ['a note that is no language map', { ...WPA, note: 'Flur' }],
     ['a note without the default language', { ...WPA, note: { en: 'Hallway' } }],
-    ['a 241-character note', { ...WPA, note: { de: 'x'.repeat(241) } }],
   ])('cannot show %s', (_, broken) => {
     expect(WLAN_MODULE.parse(broken, 'de')).toBeNull();
+  });
+
+  it('keeps the credentials when filled placeholders push the note past 240 characters', () => {
+    const note = 'x'.repeat(2000);
+
+    expect(WLAN_MODULE.parse({ ...WPA, note: { de: note } }, 'de')).toMatchObject({
+      ssid: WPA.ssid,
+      password: WPA.password,
+      note: { de: note },
+    });
   });
 
   it('logs nothing, whether it accepts or rejects', () => {

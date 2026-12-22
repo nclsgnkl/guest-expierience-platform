@@ -71,7 +71,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Filled placeholders can outgrow the authoring limit: the note scrolls, the
+   page does not. */
 .wlan__note {
+  max-height: 8lh;
+  overflow-y: auto;
   padding-top: var(--space-6);
   border-top: 1px solid var(--color-divider);
 }

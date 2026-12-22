@@ -14,16 +14,15 @@ function view(rowCount: number, valueLength: number): unknown {
 describe('INFO_MODULE', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('parses 10 rows with a 240-character value — both bounds exactly met', () => {
-    const content = INFO_MODULE.parse(view(10, 240), 'de');
+  it('parses 10 rows, with values that filled placeholders pushed past 240 characters', () => {
+    const content = INFO_MODULE.parse(view(10, 300), 'de');
 
     expect(content?.rows).toHaveLength(10);
-    expect(content?.rows[0]?.value['de']).toHaveLength(240);
+    expect(content?.rows[0]?.value['de']).toHaveLength(300);
   });
 
   it.each([
     ['11 rows', view(11, 10)],
-    ['a 241-character value', view(1, 241)],
     ['no entry for the default language', { rows: [{ label: { en: 'A' }, value: { en: 'B' } }] }],
     ['a blank default entry', { rows: [{ label: { de: ' ' }, value: { de: 'B' } }] }],
     ['a value that is no language map', { rows: [{ label: { de: 'A' }, value: 'B' }] }],
@@ -40,7 +39,7 @@ describe('INFO_MODULE', () => {
       vi.spyOn(console, level).mockImplementation(() => undefined),
     );
 
-    INFO_MODULE.parse(view(1, 241), 'de');
+    INFO_MODULE.parse(view(11, 10), 'de');
 
     for (const spy of spies) {
       expect(spy).not.toHaveBeenCalled();

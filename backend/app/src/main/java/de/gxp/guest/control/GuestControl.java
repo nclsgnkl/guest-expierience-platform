@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -346,7 +347,8 @@ public class GuestControl {
      * Resolves one raw template map into a localized map over EXACTLY the
      * offered languages (REQ-420/426): checkout time/date in the property
      * timezone, each language's configured locale. A language the manager
-     * has not filled in falls back to the main language's template — the
+     * has not filled in falls back to the main language's template, and to
+     * any authored one if the main language changed after saving — the
      * kiosk must always find every offered key (REQ-426), and honest
      * untranslated text beats a hole.
      * <p>
@@ -366,6 +368,9 @@ public class GuestControl {
             String template = templates.get(language);
             if (template == null) {
                 template = templates.get(property.getMainLanguage().toString());
+            }
+            if (template == null) {
+                template = templates.values().stream().filter(Objects::nonNull).findFirst().orElse(null);
             }
             if (template == null) {
                 continue;

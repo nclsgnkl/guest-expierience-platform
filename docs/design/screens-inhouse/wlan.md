@@ -25,7 +25,9 @@ Left column, top to bottom:
 2. Open network only: the "open" sentence, `--text-body-lg` primary. There is no password row, so
    the sentence cannot be mistaken for a password to type.
 3. Hidden network only: the "hidden" sentence, `--text-body` secondary.
-4. Note, if any: `--text-body-lg` primary, `--space-6` below a 1px `--color-divider` line.
+4. Note, if any: `--text-body-lg` primary, `--space-6` below a 1px `--color-divider` line, box at
+   most `8lh` (about 7 lines of text) and scrolling beyond that (filled placeholders can outgrow the
+   authoring limit).
 
 Network name, password and note use `overflow-wrap: anywhere`. Name and password also use
 `white-space: pre-wrap` (runs of spaces are part of the value) and no transform or letter-spacing.

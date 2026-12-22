@@ -23,8 +23,8 @@ public record ModuleContext(Room room, Stay stay, List<String> languages,
 
     /**
      * Fills the placeholders of language-keyed templates: one entry per offered
-     * language, falling back to the main language. A stay placeholder stays
-     * as-is in a vacant room.
+     * language, falling back to the main language, else to any authored one. A
+     * stay placeholder stays as-is in a vacant room.
      */
     public Map<String, String> resolve(Map<String, String> templates) {
         return resolver.apply(templates);
