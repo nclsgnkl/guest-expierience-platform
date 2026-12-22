@@ -66,7 +66,7 @@ class ContractSecuredOperationsDeniedTest {
         JsonNode paths = contract.get("paths");
         for (Iterator<Map.Entry<String, JsonNode>> it = paths.fields(); it.hasNext();) {
             Map.Entry<String, JsonNode> pathEntry = it.next();
-            for (Iterator<Map.Entry<String, JsonNode>> ops = pathEntry.getValue().fields(); ops.hasNext();) {
+            for (Iterator<Map.Entry<String, JsonNode>> ops = resolved(pathEntry.getValue()).fields(); ops.hasNext();) {
                 Map.Entry<String, JsonNode> operation = ops.next();
                 if (!HTTP_METHODS.contains(operation.getKey())) {
                     continue;
@@ -82,6 +82,19 @@ class ContractSecuredOperationsDeniedTest {
             }
         }
         return operations;
+    }
+
+    /** A path item kept in a fragment file ({@code "./modules/x.yaml#/endpoint"}). */
+    private static JsonNode resolved(JsonNode pathItem) throws Exception {
+        if (!pathItem.has("$ref")) {
+            return pathItem;
+        }
+        String[] reference = pathItem.get("$ref").asText().split("#", 2);
+        JsonNode target = new ObjectMapper(new YAMLFactory())
+                .readTree(Files.readString(contractPath().getParent().resolve(reference[0])))
+                .at(reference[1]);
+        assertTrue(target.isObject(), "unresolvable path reference " + pathItem.get("$ref").asText());
+        return target;
     }
 
     private static final List<String> HTTP_METHODS = List.of("get", "put", "post", "delete", "patch");
@@ -165,23 +178,25 @@ class ContractSecuredOperationsDeniedTest {
      * {@code applyUpdateNow}, {@code checkForUpdateNow}) left the contract
      * with the rest of the update channel, dormant in
      * {@code attic/update-channel/} — so 53 / 47. A floor is lowered only
-     * with the removal that caused it named here.
+     * with the removal that caused it named here. The {@code info} module's
+     * read and replace raised both by two, so 55 / 49.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 53,
-                "the contract declares fewer operations than it did on 2026-12-22 (" + totalOperations
-                        + " of 53) — a path or method disappeared, or the parse regressed. If the removal "
+        assertTrue(totalOperations >= 55,
+                "the contract declares fewer operations than it used to (" + totalOperations
+                        + " of 55) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 47,
-                "the contract secures fewer operations than it did on 2026-12-22 (" + operationIds.size()
+        assertTrue(operationIds.size() >= 49,
+                "the contract secures fewer operations than it used to (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
                 "changeManagerPassword", "getSystemInfo", "createUser", "deactivateUser", "resetUserPassword",
                 "resetUserSecondFactor", "enrollOwnSecondFactor", "confirmOwnSecondFactor",
-                "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries")) {
+                "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries",
+                "getInfoModuleContent", "updateInfoModuleContent")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }

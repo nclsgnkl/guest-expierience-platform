@@ -48,7 +48,7 @@ final class FeaturePackages {
      * fails loudly — which is the correct answer, because hand-written code
      * does not belong in the generator's package.
      */
-    static final List<String> NON_FEATURE_PACKAGES = List.of("infrastructure");
+    static final List<String> NON_FEATURE_PACKAGES = List.of("infrastructure", "modulespi");
 
     /**
      * Feature packages that legitimately have NO {@code .entity} package.
@@ -69,6 +69,9 @@ final class FeaturePackages {
      * that had not been split yet would pass silently, which is the one thing
      * these guards exist to prevent.
      */
+    /** Holds one feature per module; a module stores nothing of its own, so it has no entity. */
+    private static final String MODULES = "modules";
+
     private static final List<String> FEATURES_WITHOUT_ENTITIES = List.of("text", "guest", "auth");
 
     /**
@@ -77,7 +80,7 @@ final class FeaturePackages {
      * exposes no HTTP surface at all, so it has no {@code *Resource} to hold.
      * Every other feature answers the contract.
      */
-    private static final List<String> FEATURES_WITHOUT_BOUNDARIES = List.of("text");
+    private static final List<String> FEATURES_WITHOUT_BOUNDARIES = List.of("text", "modulehost");
 
     /** The three sub-packages a feature may hold — nothing else (spec §4). */
     static final List<String> LAYOUT = List.of("boundary", "control", "entity");
@@ -88,14 +91,12 @@ final class FeaturePackages {
     /** Every feature package name, read off {@code src/main/java/de/gxp}. */
     static List<String> names() throws IOException {
         Path featureRoot = moduleRoot().resolve("src/main/java/de/gxp");
-        List<String> features = new ArrayList<>();
-        try (Stream<Path> entries = Files.list(featureRoot)) {
-            entries.filter(Files::isDirectory)
-                    .map(path -> path.getFileName().toString())
-                    .filter(name -> !NON_FEATURE_PACKAGES.contains(name))
-                    .sorted()
-                    .forEach(features::add);
+        List<String> features = new ArrayList<>(directoriesIn(featureRoot));
+        features.removeAll(NON_FEATURE_PACKAGES);
+        if (features.remove(MODULES)) {
+            modules().forEach(module -> features.add(MODULES + "." + module));
         }
+        features.sort(null);
         assertTrue(features.size() >= 10,
                 "only " + features.size() + " feature packages were found under " + featureRoot
                         + " — the scan is looking in the wrong place; on 2026-08-25 there were 10"
@@ -112,11 +113,32 @@ final class FeaturePackages {
      * fail. Reported 2026-08-25 (review of Block C, 🟡 3). So the exemption
      * has to prove itself every run instead of being trusted.
      */
-    static List<String> featuresWithoutEntities() throws IOException {
-        return checkedAgainstDisk(FEATURES_WITHOUT_ENTITIES, "entity");
+    /** The module keys: the packages under {@code de.gxp.modules}. */
+    static List<String> modules() throws IOException {
+        Path modulesRoot = directory(MODULES);
+        try (Stream<Path> entries = Files.list(modulesRoot)) {
+            assertFalse(entries.anyMatch(Files::isRegularFile), "no source sits directly in de.gxp.modules");
+        }
+        return directoriesIn(modulesRoot);
     }
 
-    /** {@link #FEATURES_WITHOUT_BOUNDARIES}, re-checked against disk the same way. */
+    /** The source directory of a package below {@code de.gxp}, dotted as {@link #names()} spells it. */
+    static Path directory(String feature) {
+        return moduleRoot().resolve("src/main/java/de/gxp").resolve(feature.replace('.', '/'));
+    }
+
+    private static List<String> directoriesIn(Path directory) throws IOException {
+        try (Stream<Path> entries = Files.list(directory)) {
+            return entries.filter(Files::isDirectory).map(path -> path.getFileName().toString()).sorted().toList();
+        }
+    }
+
+    static List<String> featuresWithoutEntities() throws IOException {
+        List<String> exempted = new ArrayList<>(FEATURES_WITHOUT_ENTITIES);
+        modules().forEach(module -> exempted.add(MODULES + "." + module));
+        return checkedAgainstDisk(exempted, "entity");
+    }
+
     static List<String> featuresWithoutBoundaries() throws IOException {
         return checkedAgainstDisk(FEATURES_WITHOUT_BOUNDARIES, "boundary");
     }
@@ -124,14 +146,13 @@ final class FeaturePackages {
     /** Fails if an exempted feature vanished, or grew the sub-package it is exempted from. */
     private static List<String> checkedAgainstDisk(List<String> exempted, String subPackage)
             throws IOException {
-        Path featureRoot = moduleRoot().resolve("src/main/java/de/gxp");
         List<String> features = names();
         for (String feature : exempted) {
             assertTrue(features.contains(feature),
                     "FeaturePackages names " + feature + " as a feature without a ." + subPackage
                             + " package, but there is no feature package de.gxp." + feature + " any more"
                             + " — the exemption is stale and exempts nothing; delete it");
-            assertFalse(Files.isDirectory(featureRoot.resolve(feature).resolve(subPackage)),
+            assertFalse(Files.isDirectory(directory(feature).resolve(subPackage)),
                     "de.gxp." + feature + "." + subPackage + " now EXISTS, but " + feature + " is still"
                             + " listed in FeaturePackages as a feature without a ." + subPackage
                             + " package. While it is listed, the guards do not treat that package as a "

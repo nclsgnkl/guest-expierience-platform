@@ -112,32 +112,20 @@ public class DevDataSeeder {
                     "Wichtige Infos", "Hausregeln, WLAN, Parken & mehr",
                     "Key info", "House rules, Wi-Fi, parking & more"));
 
-    /** sortIndex, then label/value per language — the raw templates as stored. */
-    private record InfoRow(int sortIndex, String labelDe, String valueDe, String labelEn, String valueEn) {
-    }
-
     /**
-     * The one authored module of the dev instance (REQ-976): the {@code info}
-     * section's two rows, copied VERBATIM from
+     * The {@code info} section's content, copied from
      * {@code docs/design/screens-inhouse/info.md}'s copy table. Row 1 is a raw
-     * template resolved per offered language against the active stay — the
-     * English column carries no "Uhr" on purpose; row 2 is identical in both
-     * languages, which is also deliberate.
-     *
-     * <p>Bound to the catalogue key {@code info}, one of V2's five original
-     * rows, so no catalogue or config work is needed. Nothing outside
-     * {@code %dev} ever writes here: {@code V10} ships no seed rows, and this
-     * Part introduces no manager write path (D16).
+     * template; the English column carries no "Uhr" on purpose.
      */
-    private static final List<InfoRow> INFO_ROWS = List.of(
-            new InfoRow(0,
-                    "Check-out", "{stay.checkOut|date}, {stay.checkOut|time} Uhr",
-                    "Check-out", "{stay.checkOut|date}, {stay.checkOut|time}"),
-            new InfoRow(1,
-                    "WLAN-Passwort", "Meeresrauschen-77",
-                    "Wi-Fi password", "Meeresrauschen-77"));
-
-    private static final String INFO_MODULE_KEY = "info";
+    private static final String INFO_CONTENT = """
+            {"rows": [
+              {"label": {"de": "Check-out", "en": "Check-out"},
+               "value": {"de": "{stay.checkOut|date}, {stay.checkOut|time} Uhr",
+                         "en": "{stay.checkOut|date}, {stay.checkOut|time}"}},
+              {"label": {"de": "WLAN-Passwort", "en": "Wi-Fi password"},
+               "value": {"de": "Meeresrauschen-77", "en": "Meeresrauschen-77"}}
+            ]}
+            """;
 
     private final EntityManager entityManager;
 
@@ -265,32 +253,11 @@ public class DevDataSeeder {
         }
     }
 
-    /** The `info` module's rows, only when none exist (an empty table is a valid config). */
+    /** Keeps content that is already there. */
     private void seedInfoModule() {
-        Number existing = (Number) entityManager
-                .createNativeQuery("select count(*) from info_module_row")
-                .getSingleResult();
-        if (existing.longValue() > 0) {
-            return;
-        }
-        for (InfoRow row : INFO_ROWS) {
-            Number rowId = (Number) entityManager.createNativeQuery("insert into info_module_row"
-                    + " (menu_item_key, sort_index) values (:key, :sortIndex) returning id")
-                    .setParameter("key", INFO_MODULE_KEY)
-                    .setParameter("sortIndex", row.sortIndex())
-                    .getSingleResult();
-            insertInfoRowTranslation(rowId.longValue(), "de", row.labelDe(), row.valueDe());
-            insertInfoRowTranslation(rowId.longValue(), "en", row.labelEn(), row.valueEn());
-        }
-    }
-
-    private void insertInfoRowTranslation(long rowId, String language, String label, String value) {
-        entityManager.createNativeQuery("insert into info_module_row_translation"
-                + " (row_id, language, label, value) values (:rowId, :language, :label, :value)")
-                .setParameter("rowId", rowId)
-                .setParameter("language", language)
-                .setParameter("label", label)
-                .setParameter("value", value)
+        entityManager.createNativeQuery("insert into module_content (menu_item_key, schema_version, content)"
+                + " values ('info', 1, cast(:content as jsonb)) on conflict (menu_item_key) do nothing")
+                .setParameter("content", INFO_CONTENT)
                 .executeUpdate();
     }
 

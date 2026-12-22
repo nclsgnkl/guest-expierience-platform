@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
@@ -16,11 +17,8 @@ import de.gxp.api.model.GuestActionCard;
 import de.gxp.api.model.GuestBrand;
 import de.gxp.api.model.GuestContent;
 import de.gxp.api.model.GuestHome;
-import de.gxp.api.model.GuestInfoModule;
-import de.gxp.api.model.GuestInfoRow;
 import de.gxp.api.model.GuestMenu;
 import de.gxp.api.model.GuestMenuItem;
-import de.gxp.api.model.GuestModule;
 import de.gxp.api.model.GuestPreference;
 import de.gxp.api.model.GuestPreferencesUpdate;
 import de.gxp.api.model.GuestProperty;
@@ -35,6 +33,8 @@ import de.gxp.api.model.StayDto;
 import de.gxp.asset.control.AssetControl;
 import de.gxp.auth.control.AuthControl;
 import de.gxp.menu.control.MenuControl;
+import de.gxp.modulehost.control.ModuleHostControl;
+import de.gxp.modulespi.ModuleContext;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.stay.control.StayControl;
@@ -93,10 +93,12 @@ public class GuestControl {
     private final AssetControl assetControl;
     private final TemplateControl templateControl;
     private final GuestContentVersion contentVersion;
+    private final ModuleHostControl moduleHostControl;
 
     GuestControl(SecurityIdentity identity, PropertyControl propertyControl, RoomControl roomControl,
             MenuControl menuControl, StayControl stayControl, AssetControl assetControl,
-            TemplateControl templateControl, GuestContentVersion contentVersion) {
+            TemplateControl templateControl, GuestContentVersion contentVersion,
+            ModuleHostControl moduleHostControl) {
         this.identity = identity;
         this.propertyControl = propertyControl;
         this.roomControl = roomControl;
@@ -105,6 +107,7 @@ public class GuestControl {
         this.assetControl = assetControl;
         this.templateControl = templateControl;
         this.contentVersion = contentVersion;
+        this.moduleHostControl = moduleHostControl;
     }
 
     /**
@@ -147,7 +150,7 @@ public class GuestControl {
         RoomDto room = roomControl.guestView(roomId);
         List<String> languages = offeredLanguages(property);
         List<GuestMenuItem> menu = menuControl.guestResolvedMenu(roomId, languages);
-        attachModules(menu, menuControl.guestModuleContent(), property, stay, languages);
+        attachModules(menu, moduleContext(roomId, room, property, stay, languages));
         GuestContent content = new GuestContent()
                 .property(new GuestProperty()
                         .name(property.getName())
@@ -192,55 +195,26 @@ public class GuestControl {
     }
 
     /**
-     * Attaches each delivered item's module content, RESOLVED per offered
-     * language (REQ-964). Resolution reuses {@link #resolveLocalized}
-     * unchanged — same timezone, same per-language locale, same main-language
-     * fallback — so this is the mechanism that already satisfies REQ-964 for
-     * {@code home}, not a second one. An item whose key carries no module is
-     * left untouched: absence means "nothing authored yet" and the kiosk
-     * renders its placeholder (REQ-975). Row order is the one
-     * {@code MenuControl} delivered and is not re-derived (REQ-962).
-     *
-     * <p><b>Modules are attached in BOTH occupancy states.</b> They are
-     * property-scoped content (A2) and {@code menu.items} is delivered vacant
-     * already; omitting them when vacant would be a stay-shaped special case
-     * on property-scoped content. The consequence is stated rather than
-     * buried: with {@code stay == null}, {@code {stay.checkOut|time}} resolves
-     * to itself, so a VACANT payload can carry raw placeholder text. Nobody
-     * sees it — a vacant kiosk is on {@code /standby} — and it is not a reason
-     * for placeholder-shaped logic anywhere (D18).
-     *
-     * <p>Therefore {@link #home}'s sentence <i>"no braces ever leave the
-     * server"</i> is scoped to {@code home}, which is occupied-only. It MUST
-     * NOT be generalised to the payload.
+     * Sets each delivered item's module view, {@code null} where there is none.
+     * Modules are attached in BOTH occupancy states: their content is
+     * property-scoped, so a vacant payload can carry a raw stay placeholder.
      */
-    private void attachModules(List<GuestMenuItem> menu, Map<String, GuestModule> modules, PropertyDto property,
-            StayDto stay, List<String> languages) {
+    private void attachModules(List<GuestMenuItem> menu, ModuleContext context) {
+        Map<String, Map<String, Object>> views = moduleHostControl.guestViews(
+                menu.stream().map(GuestMenuItem::getKey).collect(Collectors.toSet()), context);
         for (GuestMenuItem item : menu) {
-            GuestModule raw = modules.get(item.getKey());
-            if (raw != null) {
-                item.module(resolveModule(raw, property, stay, languages));
-            }
+            item.module(views.get(item.getKey()));
         }
     }
 
-    /**
-     * One arm per module type. The {@code default} arm is the stranded-card
-     * precedent above: a defensive skip, never a 500. It is unreachable while
-     * one member exists — {@code GuestModule} is a generated interface and not
-     * sealed, so the compiler requires it and gives no exhaustiveness for
-     * free. The guard against a member added to the contract and forgotten
-     * here is {@code de.gxp.guest.GuestModuleContractTest}, not this switch.
-     */
-    private GuestModule resolveModule(GuestModule raw, PropertyDto property, StayDto stay, List<String> languages) {
-        return switch (raw) {
-            case GuestInfoModule info -> new GuestInfoModule().type("info").rows(info.getRows().stream()
-                    .map(row -> new GuestInfoRow()
-                            .label(resolveLocalized(row.getLabel(), property, stay, languages))
-                            .value(resolveLocalized(row.getValue(), property, stay, languages)))
-                    .toList());
-            default -> null;
-        };
+    private ModuleContext moduleContext(long roomId, RoomDto room, PropertyDto property, StayDto stay,
+            List<String> languages) {
+        return new ModuleContext(
+                new ModuleContext.Room(roomId, room.getCode(), room.getDisplayName()),
+                stay == null ? null : new ModuleContext.Stay(stay.getId(), stay.getDisplayName(),
+                        stay.getCheckIn().toInstant(), stay.getCheckOut().toInstant()),
+                languages,
+                templates -> resolveLocalized(templates, property, stay, languages));
     }
 
     /**
@@ -376,15 +350,10 @@ public class GuestControl {
      * kiosk must always find every offered key (REQ-426), and honest
      * untranslated text beats a hole.
      * <p>
-     * {@code stay == null} reaches this method by TWO routes, and they differ:
-     * standby texts, whose allowed placeholder set has no stay fields, and
-     * {@link #attachModules} on a VACANT room (module-content 02-design.md
-     * §2.5 — modules are property-scoped content and are delivered in both
-     * occupancy states). On the second route a stay placeholder resolves to
-     * ITSELF, so raw braces are the documented outcome, asserted by
-     * {@code GuestModuleContentTest}. That is why the "no braces ever leave
-     * the server" sentence elsewhere in this class is scoped to {@code home}
-     * and must not be generalised to the payload.
+     * {@code stay == null} for standby texts, whose allowed placeholder set has
+     * no stay fields, and for module content in a vacant room, where a stay
+     * placeholder resolves to ITSELF. So the "no braces ever leave the server"
+     * rule holds for {@code home} only.
      */
     private Map<String, String> resolveLocalized(Map<String, String> templates, PropertyDto property,
             StayDto stay, List<String> languages) {

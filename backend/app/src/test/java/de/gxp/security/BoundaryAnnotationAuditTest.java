@@ -44,7 +44,7 @@ import jakarta.annotation.security.RolesAllowed;
  * classes by the FILE NAME {@code *Resource.class} and inspects
  * {@code getDeclaredMethods()}, so an endpoint class named otherwise, or one
  * inheriting public endpoints from a superclass, is outside it. Neither exists
- * today (all ten Boundaries are pinned by name below); both remain covered by
+ * today (every Boundary is pinned by name below); both remain covered by
  * {@code deny-unannotated-endpoints} at runtime and by
  * {@link ContractSecuredOperationsDeniedTest} for anything in the contract.
  */
@@ -63,6 +63,7 @@ class BoundaryAnnotationAuditTest {
             "de.gxp.device.boundary.PairingResource",
             "de.gxp.guest.boundary.GuestResource",
             "de.gxp.menu.boundary.MenuResource",
+            "de.gxp.modules.info.boundary.InfoModuleResource",
             "de.gxp.property.boundary.PropertyResource",
             "de.gxp.room.boundary.RoomResource",
             "de.gxp.stay.boundary.StayResource",

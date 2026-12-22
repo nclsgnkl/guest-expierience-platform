@@ -117,8 +117,6 @@ class DevDataSeederTest {
                 .then().statusCode(200)
                 .extract().body().jsonPath();
 
-        assertEquals("info", body.getString(INFO_MODULE + ".type"),
-                "the wire discriminant is the mapping key, never the schema name");
         assertEquals(2, body.getList(INFO_MODULE + ".rows").size(),
                 "the seed authors exactly info.md's two rows");
         assertEquals("Check-out", body.getString(INFO_MODULE + ".rows[0].label.de"));
@@ -145,7 +143,7 @@ class DevDataSeederTest {
         long devices = scalar("select count(*) from device");
         long stays = scalar("select count(*) from stay");
         long cards = scalar("select count(*) from action_card_config");
-        long infoRows = scalar("select count(*) from info_module_row");
+        long moduleContents = scalar("select count(*) from module_content");
         long enabledConfigs = scalar(PROPERTY_SCOPE_ENABLED);
 
         // Arrange a developer turning one section off after the first seed.
@@ -165,7 +163,7 @@ class DevDataSeederTest {
             assertEquals(devices, scalar("select count(*) from device"), "device seed must be idempotent");
             assertEquals(stays, scalar("select count(*) from stay"), "stay seed must be idempotent");
             assertEquals(cards, scalar("select count(*) from action_card_config"), "card seed must be idempotent");
-            assertEquals(infoRows, scalar("select count(*) from info_module_row"),
+            assertEquals(moduleContents, scalar("select count(*) from module_content"),
                     "info module seed must be idempotent");
             assertEquals(enabledConfigs - 1, scalar(PROPERTY_SCOPE_ENABLED),
                     "re-seeding must not re-enable what a developer turned off — the"

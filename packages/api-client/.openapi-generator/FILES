@@ -9,6 +9,7 @@ api/managerAudit.service.ts
 api/managerAuth.service.ts
 api/managerDevices.service.ts
 api/managerMenu.service.ts
+api/managerModuleInfo.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
 api/managerStays.service.ts
@@ -35,11 +36,8 @@ model/guestActionCard.ts
 model/guestBrand.ts
 model/guestContent.ts
 model/guestHome.ts
-model/guestInfoModule.ts
-model/guestInfoRow.ts
 model/guestMenu.ts
 model/guestMenuItem.ts
-model/guestModule.ts
 model/guestPreference.ts
 model/guestPreferencesUpdate.ts
 model/guestProperty.ts
@@ -47,6 +45,8 @@ model/guestRoom.ts
 model/guestSettings.ts
 model/guestSettingsEntry.ts
 model/guestStandby.ts
+model/infoModuleContentDto.ts
+model/infoModuleRowDto.ts
 model/languageCode.ts
 model/languageOptionDto.ts
 model/loginRequest.ts

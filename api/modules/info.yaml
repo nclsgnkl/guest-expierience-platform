@@ -1,0 +1,88 @@
+# Contract fragment of the `info` module, referenced from ../openapi.yaml.
+# No $ref back into the root file: the generator would copy the schema under a
+# new name. Error bodies are the shared ApiError.
+endpoint:
+  get:
+    tags: [manager-module-info]
+    operationId: getInfoModuleContent
+    summary: Read the info section's content with raw templates
+    description: Nothing stored yet answers an empty row list.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InfoModuleContentDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable); replace it.
+  put:
+    tags: [manager-module-info]
+    operationId: updateInfoModuleContent
+    summary: Replace the info section's content
+    description: >-
+      Every label and value needs a non-blank text in the property's main
+      language; other languages fall back to it. Texts may use the
+      placeholders {property.name}, {stay.displayName}, {stay.checkOut|time}
+      and {stay.checkOut|date}. An empty row list shows the placeholder screen.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/InfoModuleContentDto"
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InfoModuleContentDto"
+      "400":
+        description: >-
+          ApiError: validation-failed, invalid-language-key,
+          missing-main-language, invalid-text or unknown-placeholder.
+      "401":
+        description: Missing, unknown or expired token.
+
+components:
+  schemas:
+    InfoModuleContentDto:
+      title: InfoModuleContentDto
+      type: object
+      description: >-
+        Label/value rows in display order. The manager reads and writes raw
+        templates; the guest content carries the same shape, resolved per
+        offered language.
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/InfoModuleRowDto"
+    InfoModuleRowDto:
+      title: InfoModuleRowDto
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: object
+          description: Language-keyed map (keys are LanguageCode values).
+          additionalProperties:
+            type: string
+            maxLength: 240
+        value:
+          type: object
+          description: Language-keyed map (keys are LanguageCode values).
+          additionalProperties:
+            type: string
+            maxLength: 240

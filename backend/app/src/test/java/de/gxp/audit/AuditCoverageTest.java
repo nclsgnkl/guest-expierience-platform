@@ -75,7 +75,7 @@ class AuditCoverageTest {
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
             "list", "get", "getConfig", "getCards", "getCatalogue", "guestView", "guestResolvedMenu",
-            "guestResolvedCards", "guestModuleContent", "requireKind", "requireOffered", "requireExists", "allRoomIds",
+            "guestResolvedCards", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
             "asset", "ready", "info", "listDevices", "verifyToken",
             // kiosk / guest side writes (not manager mutations, REQ-621)
@@ -148,7 +148,8 @@ class AuditCoverageTest {
         // 28 -> 25 (remove-update-channel, 2026-12-22): de.gxp.update left the
         // active build with its three audited mutations (UpdateControl's
         // updateSettings, applyUpdate and the checkNow explicit entry above).
-        assertEquals(25, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 25 -> 26: ModuleContentControl#write, the one write path of every module
+        assertEquals(26, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
                 + " call (REQ-621, design D17 — no interceptor, every call site greppable); either add the call"

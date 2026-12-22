@@ -184,13 +184,12 @@ class FeatureInternalsImportTest {
      */
     @Test
     void everyFeatureActuallyCarriesTheSubPackageLayout() throws IOException {
-        Path featureRoot = FeaturePackages.moduleRoot().resolve("src/main/java/de/gxp");
         List<String> featuresWithoutEntities = FeaturePackages.featuresWithoutEntities();
         List<String> featuresWithoutBoundaries = FeaturePackages.featuresWithoutBoundaries();
         List<String> violations = new ArrayList<>();
 
         for (String feature : FeaturePackages.names()) {
-            Path directory = featureRoot.resolve(feature);
+            Path directory = FeaturePackages.directory(feature);
             try (Stream<Path> entries = Files.list(directory)) {
                 for (Path entry : entries.toList()) {
                     String name = entry.getFileName().toString();

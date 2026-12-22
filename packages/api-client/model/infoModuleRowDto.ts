@@ -9,13 +9,13 @@
  */
 
 
-export interface GuestInfoRow { 
+export interface InfoModuleRowDto { 
     /**
-     * RESOLVED per offered language — never a raw template.
+     * Language-keyed map (keys are LanguageCode values).
      */
     label: { [key: string]: string; };
     /**
-     * RESOLVED per offered language — never a raw template.
+     * Language-keyed map (keys are LanguageCode values).
      */
     value: { [key: string]: string; };
 }

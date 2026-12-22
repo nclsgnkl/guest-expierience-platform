@@ -234,7 +234,6 @@ class PersistenceAccessTest {
      */
     @Test
     void everyFeatureWithAnEntityPackageHasARepository() throws IOException {
-        Path featureRoot = FeaturePackages.moduleRoot().resolve("src/main/java/de/gxp");
         List<String> withoutEntities = FeaturePackages.featuresWithoutEntities();
         List<String> violations = new ArrayList<>();
 
@@ -242,7 +241,7 @@ class PersistenceAccessTest {
             if (withoutEntities.contains(feature)) {
                 continue;
             }
-            Path control = featureRoot.resolve(feature).resolve("control");
+            Path control = FeaturePackages.directory(feature).resolve("control");
             boolean hasRepository;
             try (Stream<Path> entries = Files.list(control)) {
                 hasRepository = entries.anyMatch(path -> path.getFileName().toString().endsWith("Repository.java"));
