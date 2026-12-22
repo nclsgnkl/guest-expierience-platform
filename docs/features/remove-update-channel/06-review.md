@@ -1,8 +1,8 @@
 # Review: Remove the Update Channel (decommission to `attic/`)
 **Feature:** [index.md](../index.md) | **PRD:** [01-prd.md](01-prd.md) | **Design:** [02-design.md](02-design.md) | **TODO:** [03-todo.md](03-todo.md) | **Analyze:** [04-analyze.md](04-analyze.md) | **Handoff:** [handoff.md](handoff.md)
-**Result:** NEEDS CHANGES ❌ (two 🟡 Minor findings; everything else PASS)
+**Result:** PASS ✅ (re-check round; both 🟡 Minor findings fixed in `a9ec053`)
 **Governed by:** `docs/constitution.md` v1.11.0
-**Commits reviewed:** `41faf12`, `30eca10`, `2509600`, `53fd6c1` (diff against `main`)
+**Commits reviewed:** `41faf12`, `30eca10`, `2509600`, `53fd6c1` (diff against `main`), re-checked against `a9ec053`, `aded3f4`
 
 ## Summary
 
@@ -125,3 +125,40 @@ accuracy, not design or security issues.
 3. No other change needed. Once 1-2 land, re-run `./mvnw verify` (trivial,
    javadoc/comment-only) and this is a straight PASS — no new `dev` task,
    no re-plan, no gate re-run.
+
+## Re-check (commit `a9ec053`)
+
+Targeted re-check only — nothing else in the branch changed since the round
+above, so this does not repeat the full checklist.
+
+- **Finding 1 — `GuestContentVersion.java:24-27`.** Now reads: `bootId`
+  "...covers everything that changes content without writing a row:
+  migrations, seeders, the server-side settings-chrome constants, and any
+  release that used to be delivered by the signed update channel (dormant
+  in `attic/update-channel/`)." Accurate (past tense, names the dormant
+  location) and consistent with `backend/CLAUDE.md`'s own phrasing for the
+  attic ("is dormant in `attic/update-channel/`"). No new issue introduced —
+  the sentence still parses cleanly as one bullet in the five-term javadoc
+  list.
+- **Finding 2 — `CatalogueExpansionTest.java:148-149`.** Now reads: "The
+  opt-out is durable against an automatic release — its purpose — but not
+  against a careless API consumer." Consistent with the class-level javadoc
+  two edits earlier in the same file (which already dropped the update-channel
+  framing in favour of "a release must not put new sections on a running
+  property's guest screens behind the manager's back") — both now describe
+  the hazard as "a release," not a named mechanism. No new issue: the
+  sentence still reads correctly as the rationale for
+  `partialConfigReplaceReEnablesTheFixtures()`, and the surrounding PINNED-NOT-
+  ENDORSED comment block is otherwise untouched.
+- **No collateral drift.** `git show a9ec053 --stat` touches only these two
+  files, 4 insertions / 3 deletions total — comment-only, confirmed by reading
+  the full diff context (not just the changed lines) in both files.
+- **Build, re-run independently (not trusting the handoff's numbers):**
+  `cd backend/app && ./mvnw verify` → exit code 0; `target/surefire-reports`
+  summed to `Tests: 371, Failures: 0, Errors: 0` — identical to the original
+  review and to `dev`'s own re-run, confirming no behavior changed.
+
+**Verdict: PASS ✅.** Both 🟡 Minor findings are resolved, worded accurately,
+and consistent with the rest of the file/convention set; no new issues from
+the wording; build is green with the same test count as before the fix.
+Ready to merge from a review standpoint.

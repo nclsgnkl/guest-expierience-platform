@@ -1,13 +1,10 @@
 # Handoff: `remove-update-channel`
 
 **Branch:** `refactor/remove-update-channel` (checked out by `lead`)
-**Last session:** 2026-12-22 — `dev` fixed both 🟡 findings from `06_review`
-**Phase reached:** findings fixed, commit `a9ec053` — **awaiting `06_review`
-re-run to confirm PASS** (full original findings table in
-[06-review.md](06-review.md)). Both 🟡 findings are stale-prose misses (one in
-shipped main source, one in test javadoc) that REQ-1003's exact grep pattern
-did not catch and REQ-1009 does not require — neither blocks
-`./mvnw verify`/`ng build`, both were quick textual fixes.
+**Last session:** 2026-12-22 — `reviewer` re-checked commit `a9ec053` and
+confirmed **PASS ✅** (full re-check section in [06-review.md](06-review.md))
+**Phase reached:** review complete, PASS ✅ — ready to merge from a review
+standpoint. No open findings remain.
 
 **Fix applied (commit `a9ec053235db5ab0ea3191e00a3db86bb9f7dcb2`):**
 - `backend/app/src/main/java/de/gxp/guest/control/GuestContentVersion.java:24-27`
@@ -22,7 +19,18 @@ did not catch and REQ-1009 does not require — neither blocks
   **BUILD SUCCESS, Tests run: 371, Failures: 0, Errors: 0** — matches
   pre-fix numbers exactly.
 
-**Next:** `06_review` re-runs to confirm PASS; no re-plan needed
+**Re-check (2026-12-22, `reviewer`):** independently confirmed both lines
+read accurately and are internally consistent with each file's own
+precedent (the `GuestContentVersion.java` wording matches
+`backend/CLAUDE.md`'s attic phrasing; the `CatalogueExpansionTest.java`
+wording matches the earlier reworded class-level javadoc in the same file).
+Re-ran `./mvnw verify` independently (exit 0; summed `target/surefire-reports`
+to `Tests: 371, Failures: 0, Errors: 0`) — identical to `dev`'s numbers, no
+behavior drift. No new issues introduced by the wording. Updated
+[06-review.md](06-review.md) with a "Re-check" section recording this.
+
+**Next:** none — review complete, PASS ✅. Branch is ready to merge from a
+review standpoint; merge itself is `lead`'s/the owner's call.
 **Governance:** `docs/constitution.md` **v1.11.0** (this feature produced it) —
 `06_review` ran against v1.11.0
 
