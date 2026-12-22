@@ -43,9 +43,9 @@
       Vitest specs for import boundary and unique keys; german-literals scans `modules/` except `*.texts.ts`
 - [ ] Module structure in `backend/CLAUDE.md` and `frontend/CLAUDE.md` (replace outdated lines)
 
-## C. GATE: WiFi screen mockup (no screen code before the owner approves)
-- [ ] Mockup at 1024x768, light + dark, WPA / open / long values / with note; refine with owner
-- [ ] Record the approved design in `docs/design/screens-inhouse/wlan.md`
+## C. WiFi screen design (owner waived the mockup approval)
+- [x] Mockup at 1024x768, light + dark, WPA / open / long values / with note
+- [x] Record the design in `docs/design/screens-inhouse/wlan.md`
 
 ## D. WiFi backend
 - [ ] `api/modules/wlan.yaml`, `GET`/`PUT /api/manager/modules/wlan`
@@ -54,7 +54,7 @@
 
 ## E. WiFi frontend
 - [ ] Check `qrcode-generator` licence, then add it; set UTF-8 byte encoding (default mangles umlauts)
-- [ ] `modules/wlan/`: definition, component, own de/en texts, per the approved design
+- [ ] `modules/wlan/`: definition, component, own de/en texts, per `wlan.md`
 - [ ] Payload `WIFI:T:WPA;S:..;P:..;H:true;;` (`T:nopass` when open), escape `\ ; , : "`; tests
 - [ ] SVG, dark on light in both themes, quiet zone, no page scroll (check in a real browser)
 - [ ] Manual: scan with an iPhone and an Android phone, incl. umlaut/special-character values
