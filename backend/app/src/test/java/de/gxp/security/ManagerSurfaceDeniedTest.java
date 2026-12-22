@@ -35,6 +35,7 @@ class ManagerSurfaceDeniedTest {
                 "/api/manager/assets",          // AssetResource
                 "/api/manager/devices",         // DeviceAdminResource
                 "/api/manager/modules/info",    // InfoModuleResource
+                "/api/manager/modules/wlan",    // WlanModuleResource
                 "/api/system/info",             // SystemResource (REQ-432)
                 "/api/guest/content");          // GuestResource (device role)
     }

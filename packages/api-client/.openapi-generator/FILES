@@ -10,6 +10,7 @@ api/managerAuth.service.ts
 api/managerDevices.service.ts
 api/managerMenu.service.ts
 api/managerModuleInfo.service.ts
+api/managerModuleWlan.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
 api/managerStays.service.ts
@@ -74,6 +75,7 @@ model/systemInfo.ts
 model/systemReadiness.ts
 model/userCreateRequest.ts
 model/userDto.ts
+model/wlanModuleContentDto.ts
 param.ts
 provide-api.ts
 query.params.ts

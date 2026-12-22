@@ -28,13 +28,15 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 
 ### Gäste-WLAN
 - Gilt für die ganze Unterkunft.
-- Gepflegt werden: Netzwerkname, Sicherheit (WPA oder offen), Passwort (8–63 Zeichen, nur bei
-  WPA), verstecktes Netz ja/nein, optional ein Hinweis in Deutsch und Englisch.
+- Gepflegt werden: Netzwerkname (1–32 Byte in UTF-8), Sicherheit (WPA oder offen), Passwort
+  (8–63 Zeichen, nur bei WPA), verstecktes Netz ja/nein, optional ein einzeiliger Hinweis in
+  Deutsch und Englisch (je höchstens 240 Zeichen).
 - Der Bildschirm zeigt Netzwerkname, Passwort, Hinweis und einen QR-Code zum Verbinden mit
   dem Handy. Umlaute und Sonderzeichen funktionieren. Bei offenem Netz steht dort statt eines
   Passworts, dass keines nötig ist; bei verstecktem Netz, wie man es von Hand hinzufügt.
 - Der QR-Code entsteht auf dem Kiosk, ohne Internet, und ist hell wie dunkel scanbar.
-- Netzwerkname und Passwort werden nicht übersetzt.
+- Netzwerkname und Passwort werden nicht übersetzt und genau so übernommen wie eingegeben,
+  Leerzeichen eingeschlossen.
 
 ## Nicht enthalten
 - Keine Manager-Oberfläche.

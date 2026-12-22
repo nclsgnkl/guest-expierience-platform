@@ -48,9 +48,9 @@
 - [x] Record the design in `docs/design/screens-inhouse/wlan.md`
 
 ## D. WiFi backend
-- [ ] `api/modules/wlan.yaml`, `GET`/`PUT /api/manager/modules/wlan`
-- [ ] Validate: SSID 1-32 bytes UTF-8; WPA password 8-63; open = no password; note optional
-- [ ] Dev seed; tests: validation, admin-only, guest payload, audit and logs free of the password
+- [x] `api/modules/wlan.yaml`, `GET`/`PUT /api/manager/modules/wlan`
+- [x] Validate: SSID 1-32 bytes UTF-8; WPA password 8-63; open = no password; note optional
+- [x] Dev seed; tests: validation, admin-only, guest payload, audit and logs free of the password
 
 ## E. WiFi frontend
 - [ ] Check `qrcode-generator` licence, then add it; set UTF-8 byte encoding (default mangles umlauts)

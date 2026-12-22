@@ -51,3 +51,4 @@ export * from './systemInfo';
 export * from './systemReadiness';
 export * from './userCreateRequest';
 export * from './userDto';
+export * from './wlanModuleContentDto';

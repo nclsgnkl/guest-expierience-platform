@@ -105,8 +105,8 @@ class DevDataSeederTest {
 
     /**
      * Two facts together, because they are the same fact seen twice.
-     * The {@code %dev} seed authors info.md's two-row copy table against the
-     * {@code info} key, and row 1's value is RESOLVED server-side per offered
+     * The {@code %dev} seed authors the check-out row against the
+     * {@code info} key, and its value is RESOLVED server-side per offered
      * language — so the check-out time it renders must be the very
      * time Home's first action card renders, both read from the one stay.
      */
@@ -117,13 +117,8 @@ class DevDataSeederTest {
                 .then().statusCode(200)
                 .extract().body().jsonPath();
 
-        assertEquals(2, body.getList(INFO_MODULE + ".rows").size(),
-                "the seed authors exactly info.md's two rows");
+        assertEquals(1, body.getList(INFO_MODULE + ".rows").size(), "the seed authors the check-out row");
         assertEquals("Check-out", body.getString(INFO_MODULE + ".rows[0].label.de"));
-        assertEquals("WLAN-Passwort", body.getString(INFO_MODULE + ".rows[1].label.de"));
-        assertEquals("Wi-Fi password", body.getString(INFO_MODULE + ".rows[1].label.en"));
-        assertEquals("Meeresrauschen-77", body.getString(INFO_MODULE + ".rows[1].value.de"));
-        assertEquals("Meeresrauschen-77", body.getString(INFO_MODULE + ".rows[1].value.en"));
 
         String checkOutDe = body.getString(INFO_MODULE + ".rows[0].value.de");
         String checkOutEn = body.getString(INFO_MODULE + ".rows[0].value.en");
@@ -136,6 +131,18 @@ class DevDataSeederTest {
         assertEquals("Bis " + time.group() + " Uhr am Abreisetag",
                 body.getString("home.actionCards[0].description.de"),
                 "the check-out time is stored ONCE, in the stay, and rendered twice");
+    }
+
+    /** The seed writes SQL, so its content must still be what the module can read. */
+    @Test
+    void seedsWifiContentTheModuleServes() {
+        given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("menu.items.find { it.key == 'wlan' }.module.ssid", equalTo("Gästehaus Meeresblick"))
+                .body("menu.items.find { it.key == 'wlan' }.module.security", equalTo("WPA"))
+                .body("menu.items.find { it.key == 'wlan' }.module.note.en",
+                        equalTo("The router is in the hallway."));
     }
 
     @Test
@@ -164,7 +171,7 @@ class DevDataSeederTest {
             assertEquals(stays, scalar("select count(*) from stay"), "stay seed must be idempotent");
             assertEquals(cards, scalar("select count(*) from action_card_config"), "card seed must be idempotent");
             assertEquals(moduleContents, scalar("select count(*) from module_content"),
-                    "info module seed must be idempotent");
+                    "module content seed must be idempotent");
             assertEquals(enabledConfigs - 1, scalar(PROPERTY_SCOPE_ENABLED),
                     "re-seeding must not re-enable what a developer turned off — the"
                             + " wlan enablement sits inside the devDeviceExists()"

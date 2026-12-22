@@ -164,24 +164,26 @@ class ContractSecuredOperationsDeniedTest {
      * with the rest of the update channel, dormant in
      * {@code attic/update-channel/} — so 53 / 47. A floor is lowered only
      * with the removal that caused it named here. The {@code info} module's
-     * read and replace raised both by two, so 55 / 49.
+     * read and replace raised both by two, so 55 / 49; the {@code wlan}
+     * module's, so 57 / 51.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 55,
+        assertTrue(totalOperations >= 57,
                 "the contract declares fewer operations than it used to (" + totalOperations
-                        + " of 55) — a path or method disappeared, or the parse regressed. If the removal "
+                        + " of 57) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 49,
+        assertTrue(operationIds.size() >= 51,
                 "the contract secures fewer operations than it used to (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
                 "changeManagerPassword", "getSystemInfo", "createUser", "deactivateUser", "resetUserPassword",
                 "resetUserSecondFactor", "enrollOwnSecondFactor", "confirmOwnSecondFactor",
                 "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries",
-                "getInfoModuleContent", "updateInfoModuleContent")) {
+                "getInfoModuleContent", "updateInfoModuleContent", "getWlanModuleContent",
+                "updateWlanModuleContent")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }

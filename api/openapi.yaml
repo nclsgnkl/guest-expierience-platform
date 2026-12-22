@@ -95,6 +95,8 @@ tags:
     description: >-
       Content of the info module (admin only). Each module has its own tag,
       paths and schemas in api/modules/.
+  - name: manager-module-wlan
+    description: Content of the wlan module, the guest WiFi (admin only).
 paths:
   /api/system/health:
     get:
@@ -1591,6 +1593,8 @@ paths:
                 $ref: "#/components/schemas/ApiError"
   /api/manager/modules/info:
     $ref: "./modules/info.yaml#/endpoint"
+  /api/manager/modules/wlan:
+    $ref: "./modules/wlan.yaml#/endpoint"
   /api/guest/content:
     get:
       tags: [guest]

@@ -109,18 +109,23 @@ public class DevDataSeeder {
                     "Key info", "House rules, Wi-Fi, parking & more"));
 
     /**
-     * The {@code info} section's content, copied from
-     * {@code docs/design/screens-inhouse/info.md}'s copy table. Row 1 is a raw
+     * The {@code info} section's content: the check-out row of
+     * {@code docs/design/screens-inhouse/info.md}'s copy table. It is a raw
      * template; the English column carries no "Uhr" on purpose.
      */
     private static final String INFO_CONTENT = """
             {"rows": [
               {"label": {"de": "Check-out", "en": "Check-out"},
                "value": {"de": "{stay.checkOut|date}, {stay.checkOut|time} Uhr",
-                         "en": "{stay.checkOut|date}, {stay.checkOut|time}"}},
-              {"label": {"de": "WLAN-Passwort", "en": "Wi-Fi password"},
-               "value": {"de": "Meeresrauschen-77", "en": "Meeresrauschen-77"}}
+                         "en": "{stay.checkOut|date}, {stay.checkOut|time}"}}
             ]}
+            """;
+
+    /** An umlaut and a space in the network name, so the QR code gets them in dev. */
+    private static final String WLAN_CONTENT = """
+            {"ssid": "Gästehaus Meeresblick", "security": "WPA", "password": "Meeresrauschen-77",
+             "hidden": false,
+             "note": {"de": "Der Router steht im Flur.", "en": "The router is in the hallway."}}
             """;
 
     private final EntityManager entityManager;
@@ -210,7 +215,8 @@ public class DevDataSeeder {
         seedTestMenuEntries();
         enableWifiEntry();
         seedActionCards();
-        seedInfoModule();
+        seedModuleContent("info", INFO_CONTENT);
+        seedModuleContent("wlan", WLAN_CONTENT);
     }
 
     /** No config row: absence means enabled. */
@@ -267,10 +273,11 @@ public class DevDataSeeder {
     }
 
     /** Keeps content that is already there. */
-    private void seedInfoModule() {
+    private void seedModuleContent(String key, String content) {
         entityManager.createNativeQuery("insert into module_content (menu_item_key, schema_version, content)"
-                + " values ('info', 1, cast(:content as jsonb)) on conflict (menu_item_key) do nothing")
-                .setParameter("content", INFO_CONTENT)
+                + " values (:key, 1, cast(:content as jsonb)) on conflict (menu_item_key) do nothing")
+                .setParameter("key", key)
+                .setParameter("content", content)
                 .executeUpdate();
     }
 
