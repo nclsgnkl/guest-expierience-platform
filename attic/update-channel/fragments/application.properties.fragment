@@ -1,0 +1,36 @@
+Target file: backend/app/src/main/resources/application.properties
+Original location: lines 140-163, directly after the
+`quarkus.scheduler.tracing.enabled=false` pin (which STAYS — see
+RESTORE.md's "Properties" section; it belongs to quarkus-scheduler, not to
+this fragment).
+
+Byte-faithful removed text:
+
+# --- Update channel (update-channel REQ-701..706, D16, D17) -----------------
+# Outbound only: the box GETs <base-url>/manifest/<channel>.json and its
+# detached Ed25519 .sig, verifies against the TRUST SET of public keys
+# shipped inside the image (public-key-resource: one PEM, 1..4 PUBLIC KEY
+# blocks - key 1 active, key 2 dormant, review A-1; a missing/unparseable
+# resource refuses startup - de.gxp.update.control.SigningKeyLoader; a
+# verified manifest may rotate the set, persisted in update_channel), then parses. An empty base URL
+# means the channel is off and no request is ever made. https:// only;
+# allow-plain-http exists solely so the test suite can point the client at a
+# loopback JDK HttpServer - it is never set outside %test. The exchange
+# directory is the gxp-updates volume shared with the host-side updater
+# (two files, no secrets). The scheduler sleeps a random 0..jitter seconds
+# before each hourly check so a fleet does not hit the server in one second.
+gxp.update.base-url=${GXP_UPDATE_BASE_URL:}
+gxp.update.channel=${GXP_UPDATE_CHANNEL:stable}
+gxp.update.exchange-dir=/updates
+gxp.update.public-key-resource=update/signing-public-keys.pem
+gxp.update.check-jitter-seconds=600
+gxp.update.allow-plain-http=false
+%test.gxp.update.exchange-dir=target/update-exchange
+%test.gxp.update.public-key-resource=update/test-signing-public-keys.pem
+%test.gxp.update.check-jitter-seconds=0
+%test.gxp.update.allow-plain-http=true
+%test.gxp.update.base-url=
+
+To restore: paste this block back immediately after the
+`quarkus.scheduler.tracing.enabled=false` line (it sat right before this
+block). No value needs to change.

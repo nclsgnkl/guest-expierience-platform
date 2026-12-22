@@ -34,7 +34,7 @@ What this buys us, and what it costs:
 |---|---|
 | ✅ **Tenant isolation is physical — *between buildings*** | One instance holds one building's data; cross-*building* leakage is impossible. **Narrowed 2026-08-19:** inside a building the backend serves many rooms, so **room-level scoping is mandatory** — the room is derived from the authenticated device token, never from a client-supplied parameter, and every query touching room-scoped data is security-relevant (constitution v1.4.0, principle 4) |
 | ✅ **No internet dependency** | The app keeps working when the property's connection is down — which is exactly when a guest needs the WiFi password |
-| ⚠️ **No central patching** | A vulnerability persists until someone updates that box. This is the dominant long-term risk and the reason to keep the dependency count low. *Note 2026-08-25 (constitution v1.8.0):* remote operations is now a separately sold capability with an opt-in, box-initiated relay (`docs/backend/remote-operations.md`); it does not change this row for a box that never enrols, and the dependency-minimisation posture stays regardless. *Note 2026-08-26 (`update-channel`):* every box now pulls its own updates — hourly outbound check of a signed manifest, host-side updater applies at night with dump + rollback (`backend/README.md` → "Updates"). Patching is no longer manual, but it is still per-box and still depends on the operator publishing a signed release; the updater itself is not channel-updated |
+| ⚠️ **No central patching** | A vulnerability persists until someone updates that box. This is the dominant long-term risk and the reason to keep the dependency count low. *Note 2026-08-25 (constitution v1.8.0):* remote operations is now a separately sold capability with an opt-in, box-initiated relay (`docs/backend/remote-operations.md`); it does not change this row for a box that never enrols, and the dependency-minimisation posture stays regardless. *Note 2026-08-26 (`update-channel`), amended 2026-12-22 (`remove-update-channel`):* the signed-manifest channel built on 2026-08-26 is now **dormant** — the project scaled back to a small core for one apartment, and the capability is parked in `attic/update-channel/` (`RESTORE.md`), restorable the moment there is more than one box. Until then this row returns to being the dominant risk it names: **this box is patched by hand on site**, which is the pre-2026-08-26 situation, with the difference that there is now a documented way back rather than a limitation |
 | ⚠️ **Shared network** | The server sits on the same LAN as guest devices |
 | ⚠️ **Physical access** | The touchscreen stands in a guest-accessible space |
 
@@ -71,18 +71,21 @@ Still open, both operational rather than application code:
   browser chrome, no navigating away, no developer tools. This is device
   provisioning rather than application code, but it is part of the security
   story and nobody else will do it.`]`
-- ~~How do instances get updated, and who is responsible?~~ — **Resolved
-  2026-08-26 by `update-channel`.** *How:* the app checks a signed manifest
-  hourly (outbound only), the host-side updater applies it in the night
-  window (default 04:00 local, manager-changeable, disable/apply-now via
-  `/api/manager/updates`) with a `pg_dump` first, one restart, ready + Flyway
-  health check and an automatic rollback ladder. *Who:* the release signer
-  (the owner, private key off-repo — D17); the manager only chooses when.
-  ~~Still open, handed to T-20: key rotation and the updater's own update.~~
-  *T-20 (architect, 2026-08-26):* key rotation is built — every box trusts a
-  **two-key set** (key 1 active, key 2 dormant) and a signed newer manifest
-  can rotate it in-band; the updater's own update stays `install.sh` on site
-  (tracked follow-up: refresh it from the verified image).
+- **How do instances get updated, and who is responsible?** — **Resolved
+  2026-08-26 by `update-channel`, re-opened 2026-12-22 by
+  `remove-update-channel`.** *What was resolved:* the app checks a signed
+  manifest hourly (outbound only), the host-side updater applies it in the
+  night window (default 04:00 local, manager-changeable) with a `pg_dump`
+  first, one restart, ready + Flyway health check and an automatic rollback
+  ladder; key rotation shipped too (a two-key trust set, in-band rotation
+  via a verified newer manifest — architect review T-20, 2026-08-26). *Why
+  it is open again:* the project scaled back to a small core for one
+  apartment, and that whole mechanism is now **dormant** in
+  `attic/update-channel/` — it does not ship in the active build. *The
+  current answer, for a single apartment:* **by hand, on site, by the
+  owner** — the pre-2026-08-26 situation, except this time the mechanical
+  way back is written down (`attic/update-channel/RESTORE.md`) rather than
+  needing to be rebuilt from scratch when there is more than one box.
 
 ## Stack
 
@@ -199,7 +202,7 @@ model, every spec §5 invariant server-side, and the secured manager CRUD API
 | `de.gxp.text` | `.../de/gxp/text/` | `TemplateControl` — stateless raw-template validation (unknown/out-of-context placeholder → named 400) and server-side resolution (`\|time`/`\|date` in the property timezone + language locale). Consumed by property/menu now, by the guest API next feature |
 | `de.gxp.property` | `.../de/gxp/property/` | The single property row (`CHECK (id = 1)`, no create/delete API) incl. offered languages/appearances, brand primitives, asset refs (kind-checked) and raw greeting/standby templates |
 | `de.gxp.room` | `.../de/gxp/room/` | Rooms CRUD; unique non-empty code, overrides validated against the property's offered sets; delete = 409 naming stays, cascades the room's own config rows; hosts the per-room row lock stays serialize on |
-| `de.gxp.menu` | `.../de/gxp/menu/` | ONE consistency unit on purpose: catalogue reads (5 seeded kiosk sections; `einstellungen` deliberately not in it), per-field menu-config inheritance (room → property → catalogue default) — **except `enabled`, which resolves under the CEILING rule** (user decision 2026-08-19: `enabled(room, k) = enabled(property, k) AND room-override(default true)`; a property disable wins over any room enable — the guest API MUST resolve the same way), whole-set action cards (0–4), and invariants 1–3 incl. the affected-scope 409 listing every stranded card plus the ceiling guards (`item-disabled-at-property`, `menu-item-enabled-by-rooms`). Since `module-content` (Part C) it also owns **module content**: `V12`'s `info_module_row` / `info_module_row_translation` (property-scoped, no room scope, **no seed rows** — a release must not put content on a running property's screens) and `MenuControl.guestModuleContent()`, which returns **raw templates**; `GuestControl` resolves them. A new `de.gxp.module` package was rejected: with no HTTP surface it would have forced an edit to an architecture guard's exemption list |
+| `de.gxp.menu` | `.../de/gxp/menu/` | ONE consistency unit on purpose: catalogue reads (5 seeded kiosk sections; `einstellungen` deliberately not in it), per-field menu-config inheritance (room → property → catalogue default) — **except `enabled`, which resolves under the CEILING rule** (user decision 2026-08-19: `enabled(room, k) = enabled(property, k) AND room-override(default true)`; a property disable wins over any room enable — the guest API MUST resolve the same way), whole-set action cards (0–4), and invariants 1–3 incl. the affected-scope 409 listing every stranded card plus the ceiling guards (`item-disabled-at-property`, `menu-item-enabled-by-rooms`). Since `module-content` (Part C) it also owns **module content**: `V10`'s `info_module_row` / `info_module_row_translation` (property-scoped, no room scope, **no seed rows** — a release must not put content on a running property's screens) and `MenuControl.guestModuleContent()`, which returns **raw templates**; `GuestControl` resolves them. A new `de.gxp.module` package was rejected: with no HTTP surface it would have forced an edit to an architecture guard's exemption list |
 | `de.gxp.stay` | `.../de/gxp/stay/` | Stays CRUD; `BOOKED`/`CANCELLED` stored, "active" derived from the clock; invariant 5 (no overlap per room) under the room-row lock — concurrent writes serialize |
 | `de.gxp.asset` | `.../de/gxp/asset/` | PNG/JPEG only (content-verified by decoding), 10 MiB cap → 413, > 2560 px downscaled, sha-256 = strong ETag (304), payload-free metadata projection, delete guard naming referrers |
 | `de.gxp.infrastructure.http` (formerly listed as `de.gxp.api`) | `.../de/gxp/infrastructure/http/` | Infrastructure: `ApiErrorMappers` (bean-validation + malformed JSON → the shared `ApiError` shape) and `ApiErrors` (the thrown non-2xx builders every Control uses) |
@@ -213,7 +216,7 @@ identity, the kiosk-facing guest read model, and HTTPS with the instance CA
 |-----------|----------|-----------------|
 | Pairing/guest contract | `api/openapi.yaml` (tags `pairing`, `manager-devices`, `guest`) | 11 new operations: pairing create/poll/CA (unauthenticated by design), confirm/list/rename/revoke (admin), session/screens-home/asset/preferences (device). **No guest operation carries any room/stay/device/property parameter** — checkable on the contract itself (REQ-411). `pairing` + `manager-devices` are the one approved two-Boundaries-over-one-Control package (`backend/CLAUDE.md` amendment) |
 | `de.gxp.device` | `.../de/gxp/device/` | One consistency unit: `Device`/`PairingRequest` entities, the single public `DeviceControl` (pairing lifecycle incl. the claim-once transaction, device CRUD/revoke, `verifyToken` for auth), TWO Boundaries (`PairingResource` kiosk-facing, `DeviceAdminResource` admin-facing). Two-credential pairing (display code = human channel, 256-bit poll secret = machine channel); every miss is ONE indistinguishable 404; tokens/secrets stored SHA-256-hex only; create unthrottled since 2026-08-24 (live rows bounded by the 10-minute TTL and the opportunistic cleanup on create, not by a budget) |
-| `de.gxp.guest` | `.../de/gxp/guest/` | `GuestControl` — THE spec-§4 coordinating read model (room exclusively from the identity; the `@RolesAllowed("device")` sits on `GuestResource` since v1.6.0, and the guest-reads it composes no longer need the `@PermitAll`-on-internal wart that used to be required) composing the guest-reads of the owning Controls: menu via `MenuControl`'s **ceiling** implementation (never re-implemented), occupancy via `StayControl`, templates via `TemplateControl` (resolved per offered language, property timezone — no braces leave the server), `einstellungen` served as fixed chrome outside `menuItems`. Since `guest-payload-consolidation` (Part B) there is **one guest content resource** — `GET /api/guest/content` (`GuestContent` with a nested, occupied-only `home`); `GET /api/guest/session` and `GET /api/guest/screens/home` are gone, and with them the `409 room-vacant` race and the `404 screen-not-found` branch. Vacancy is data-sparing by construction: the one authoritative 200 simply carries no stay-derived half (the preference write still answers the named `409 room-vacant`). `home` is a **mandatory menu item** (`MenuControl.MANDATORY_KEYS`) — always enabled, `sortIndex` forced to 0, a config write refusing it with `400 menu-item-mandatory`, legacy rows neutralised by `V11`. Asset reachability = {logo, property artwork, own-room artwork}, anything else the same 404. **`GuestEtagFilter` is deleted:** `GuestControl.content(ifNoneMatch)` throws the `304`/`200` itself (the `getGuestAsset` pattern), and the ETag is a **version stamp** — `GuestContentVersion` = `sha256(bootId | max(audit_entry.id) | roomId | stay fingerprint | 300 s bucket)` — so a `304` costs no resolve-and-serialise. Since `module-content` (Part C) `GuestControl` also **attaches modules** to `menu.items[]`, resolving `MenuControl`'s raw templates through the same `resolveLocalized` the home screen uses (REQ-964) — one `oneOf` union `GuestModule` on the wire, one member `GuestInfoModule`, discriminant `"info"`. **A vacant room gets its modules too** (property-scoped, A2), which is why `resolveLocalized`'s *"no braces ever leave the server"* javadoc is scoped to `home` and must not be generalised: a vacant payload carries the raw `{stay.checkOut|time}`, and nobody sees it because a vacant kiosk is on `/standby`. The wire ships **`"module": null`**, not an absent key — Jackson's default inclusion — which is what the kiosk boundary guards against |
+| `de.gxp.guest` | `.../de/gxp/guest/` | `GuestControl` — THE spec-§4 coordinating read model (room exclusively from the identity; the `@RolesAllowed("device")` sits on `GuestResource` since v1.6.0, and the guest-reads it composes no longer need the `@PermitAll`-on-internal wart that used to be required) composing the guest-reads of the owning Controls: menu via `MenuControl`'s **ceiling** implementation (never re-implemented), occupancy via `StayControl`, templates via `TemplateControl` (resolved per offered language, property timezone — no braces leave the server), `einstellungen` served as fixed chrome outside `menuItems`. Since `guest-payload-consolidation` (Part B) there is **one guest content resource** — `GET /api/guest/content` (`GuestContent` with a nested, occupied-only `home`); `GET /api/guest/session` and `GET /api/guest/screens/home` are gone, and with them the `409 room-vacant` race and the `404 screen-not-found` branch. Vacancy is data-sparing by construction: the one authoritative 200 simply carries no stay-derived half (the preference write still answers the named `409 room-vacant`). `home` is a **mandatory menu item** (`MenuControl.MANDATORY_KEYS`) — always enabled, `sortIndex` forced to 0, a config write refusing it with `400 menu-item-mandatory`, legacy rows neutralised by `V9`. Asset reachability = {logo, property artwork, own-room artwork}, anything else the same 404. **`GuestEtagFilter` is deleted:** `GuestControl.content(ifNoneMatch)` throws the `304`/`200` itself (the `getGuestAsset` pattern), and the ETag is a **version stamp** — `GuestContentVersion` = `sha256(bootId | max(audit_entry.id) | roomId | stay fingerprint | 300 s bucket)` — so a `304` costs no resolve-and-serialise. Since `module-content` (Part C) `GuestControl` also **attaches modules** to `menu.items[]`, resolving `MenuControl`'s raw templates through the same `resolveLocalized` the home screen uses (REQ-964) — one `oneOf` union `GuestModule` on the wire, one member `GuestInfoModule`, discriminant `"info"`. **A vacant room gets its modules too** (property-scoped, A2), which is why `resolveLocalized`'s *"no braces ever leave the server"* javadoc is scoped to `home` and must not be generalised: a vacant payload carries the raw `{stay.checkOut|time}`, and nobody sees it because a vacant kiosk is on `/standby`. The wire ships **`"module": null`**, not an absent key — Jackson's default inclusion — which is what the kiosk boundary guards against |
 | `de.gxp.auth` (extended) | `.../de/gxp/auth/` | Still ONE bearer path: `TokenIdentityProvider` resolves manager store first, then the device table by hash (role `device`, deviceId/roomId identity attributes, throttled ≥60 s `last_seen_at` touch). Revocation is effective on the very next request (row read per request — deliberate). Device identities carry no expiry attribute, so `GXP-Token-Expires` stays manager-only. `/api/system/info` now `@RolesAllowed({"admin","device"})` (decided 2026-08-19) |
 | TLS init | `backend/app/src/main/docker/entrypoint-jvm.sh` | First start: `keytool` (in the JVM image — zero new dependencies) generates the instance CA (EC P-256, 20 y) + CA-signed server cert (EC P-256, SAN = `GXP_TLS_HOST`, 10 y) onto the `gxp-tls` volume; restarts reuse; host change re-issues the server cert under the UNCHANGED CA. `%prod` = HTTPS only (`quarkus.http.insecure-requests=disabled`, TLS-registry keystore config); `%dev`/`%test` stay plain HTTP. `GET /api/pairing/ca` serves the CA PEM for kiosk provisioning (a documented human install step) |
 | Flyway V4 | `.../db/migration/V4__device_pairing.sql` | `device` (token hash UNIQUE, `revoked_at`, room FK RESTRICT) + `pairing_request` (code UNIQUE, secret hash, `confirmed_at`/`claimed_at`). No seeds — a fresh instance has zero devices |
@@ -231,7 +234,7 @@ implementation, exactly as their designs promised.
 | `provideGuestApi()` | `frontend/src/app/core/api/` | Wires `provideHttpClient()` + the generated client's `Configuration` (`basePath: ''` — same-origin in prod, the `ng serve` proxy in dev; **CORS never exists on the backend**). First consumption of `packages/api-client/` — by path, via the `@gxp/api-client` tsconfig alias + the `packages/node_modules` symlink; the `ngVersion` ceiling question is closed (compiles green under Angular 22 strict) |
 | `GuestDataService` | `frontend/src/app/core/guest/` | Owns ALL content wire I/O: bootstrap fetch (4 s bound), 30 s ETag revalidation loop (`If-None-Match` is a **declared contract parameter** — `getGuestContent(ifNoneMatch)`; the `defaultHeaders` hack is gone; 304 = no-op), the ONLINE/STALE/DISCONNECTED state machine, occupancy signal, the last-known-good `localStorage` cache, DISCONNECTED retry with 5→30 s backoff. Since `guest-payload-consolidation` there is **one of everything**: one request, one ETag, one held copy and one cache key (`gxp.cache.content` — written after successful mapping only, cleared on 401; the two legacy keys are evicted once at construction). Zoneless-safe: signals + `DestroyRef`-torn timers |
 | `guest-content.mapper.ts` | `frontend/src/app/core/guest/` | The one wire boundary: generated models → the internal `PropertyConfig` shape, with validation (brand hex rejected → token defaults stay; unknown icon → neutral fallback glyph; localized maps must carry the default language; 0–50 items / 0–4 cards). A rejected payload counts as a failed fetch — never a crash, never rendered, never cached. Since `module-content`: **it no longer re-sorts `menu.items`** — the contract says the server ordered them, so the delivered order is the order (REQ-962) — and its per-type footprint is **one line**, `module: mapWireModule(MODULE_REGISTRY, item.module, defaultLanguage)`. That call is the only place a module can be dropped, and a drop is **per module**: the item, every other item and the envelope survive |
-| `module-registry.ts` | `frontend/src/app/core/guest/` | The module registry (REQ-970/971/980) — the single source of the module type set, and the only file besides the mapper that sees `@gxp/api-client`'s module models. Holds `ModuleWireMap` (one line per type), `MODULE_REGISTRY` typed `{ [K in ModuleKind]: ModuleEntry<K> }`, `mapWireModule(registry, wire, defaultLanguage)` — the registry is a **parameter**, which is what lets a fabricated type live only in a spec — `resolveModule`'s per-kind switch, and `info`'s hand-written validator. **`Object.hasOwn(registry, …)` is the validation set: no second list.** `AssertNever<Exclude<GuestModule, RegisteredWire>>` fails the build if the contract gains a member nothing maps. **The two contract bounds (`rows` ≤ 10, module text ≤ 240 chars) are enforced here because here is the only place they are enforced at all** — the response DTO carries no `@Valid` so `@Size(max=10)` never runs, and `V12`'s columns are unbounded `text`. Nothing on any path logs |
+| `module-registry.ts` | `frontend/src/app/core/guest/` | The module registry (REQ-970/971/980) — the single source of the module type set, and the only file besides the mapper that sees `@gxp/api-client`'s module models. Holds `ModuleWireMap` (one line per type), `MODULE_REGISTRY` typed `{ [K in ModuleKind]: ModuleEntry<K> }`, `mapWireModule(registry, wire, defaultLanguage)` — the registry is a **parameter**, which is what lets a fabricated type live only in a spec — `resolveModule`'s per-kind switch, and `info`'s hand-written validator. **`Object.hasOwn(registry, …)` is the validation set: no second list.** `AssertNever<Exclude<GuestModule, RegisteredWire>>` fails the build if the contract gains a member nothing maps. **The two contract bounds (`rows` ≤ 10, module text ≤ 240 chars) are enforced here because here is the only place they are enforced at all** — the response DTO carries no `@Valid` so `@Size(max=10)` never runs, and `V10`'s columns are unbounded `text`. Nothing on any path logs |
 | `GuestAssetService` | `frontend/src/app/core/guest/` | Authorized blob fetch per asset id (`Authorization` header — never a bare `<img src>`) → memoized object-URL signals, revoke-on-replace/destroy, 404 → `null` (components render their existing fallbacks) |
 | `GuestBootstrapService` | `frontend/src/app/core/guest/` | The app initializer's body (and the pairing claim's re-entry): token check → content bootstrap → defaults ⊕ stored-preference hydration before first paint — the REQ-126 no-flash structure, wire edition. Re-syncs defaults/preference on every poll-adopted session under the existing never-overwrite-a-fresh-choice rule |
 | State guards + `GuestStateRoutingService` | `frontend/src/app/core/guest/` | `/pairing`, `/standby`, `/connection` live OUTSIDE the shell; guards arbitrate initial/deep-link URLs, the routing effect moves the kiosk at runtime (poll-driven occupancy flips, 401 wipe, healing) — both read the same signals, precedence: unpaired → pairing, nothing-to-render → connection, vacant → standby. Returning to the app restores the previous route |
@@ -251,18 +254,14 @@ remains undesigned (no content built), but its layout space is reserved
 (`flex: 1`, empty) rather than collapsed — see "Open Structural Questions"
 below.
 
-Added by `docs/features/update-channel/` (2026-08-26) — the box updates
-itself from a signed manifest (constitution v1.8.0; `backend/README.md` →
-"Updates"):
+Added by `docs/features/update-channel/` (2026-08-26), **dormant since
+2026-12-22** — `remove-update-channel` scaled the project back to a small
+core for one apartment and parked the whole capability in
+`attic/update-channel/`:
 
 | Component | Location | Responsibility |
 |---|---|---|
-| Update contract | `api/openapi.yaml` (tag `manager-updates`) | `GET /api/manager/updates` (settings, last check outcome, available version, the updater's last state), `PUT …/settings` (`autoUpdateEnabled`, `applyAt HH:mm`), `POST …/apply` (202, or 409 with nothing available), `POST …/check` — all `admin`, all audited (`update`/`update-settings`, `update-apply`, `update-check`). Guest and pairing paths untouched |
-| `de.gxp.update` | `.../de/gxp/update/` | `UpdateControl` (the hourly check sequence: `https://` only, 64 KiB cap, verify **before** parse, `SemanticVersion` D6 compare, ≤ running version = no update; the reconcile algorithm that writes/moves/removes `desired-update.json`; manual apply/check), package-private `ManifestClient` (JDK `HttpClient`, `User-Agent: gxp-update/1`, no identity, class-name-only logging), `ManifestVerifier` (JDK `Signature("Ed25519")` against the **trust set** `update/signing-public-keys.pem` in the image — two keys, any verifies; a verified newer manifest's `trustedKeys` line rotates the set, persisted in V9 `trusted_keys`/`trusted_keys_version`), `ManifestParser`, `ExchangeFiles` (hand-built fixed-layout writer/reader, temp + rename, 64 KiB read cap), `UpdateStateStore` (`@Transactional`, instants truncated to seconds), entity `UpdateChannel` (V8, single row: settings, last check, the raw verified manifest bytes, the manual request) |
-| `backend/updater/` | host, not a container | `gxp-updater.sh` (root, `flock`, snapshots the hostile request file once, OpenSSL re-verifies — **the trust root** —, `pg_dump`, pull by registry digest, `.env` `GXP_IMAGE=` swap, one restart, ready + Flyway health, rollback ladder image → image + restore → `rollback-failed`), `gxp-updater.service`/`.timer` (every 5 min; `ProtectSystem=full`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernelTunables/Modules`, `ProtectControlGroups`, `NoNewPrivileges`, `RestrictSUIDSGID`, `LockPersonality`, `RestrictRealtime`, `SystemCallArchitectures=native`, `TimeoutStartSec=3h`, above the sum of the script's own per-step `timeout` bounds — all executed once on the dev box), `install.sh` (installs the **key set** `/etc/gxp/update-signing-public-keys.pem`, refuses a changed set without `--replace-key` and a single-key resource; `--current-version` seeds the shadow so the downgrade guard is armed from day one; `--uninstall`), `updater.conf.example`. Its **own memory** is `/var/lib/gxp-updater/state.json` (root 0600 — replay guard + downgrade refusal + the rotated trust set); `state.json` in the volume is a mirror for the app, written by `rename(2)` from the volume's root-owned parent — root never opens a path inside the app-owned directory for writing. Rung 2 of the rollback wipes `public` before the restore. Tests: `test/parse.sh` (shared fixtures with `ExchangeFilesTest`), `test/smoke-apply.sh` (incl. seed, downgrade refusal, rotation), `test/rehearse-rollback.sh A|B`, `test/rehearse-registry.sh` (scenario C: the production digest-pull branch against a local `registry:2`) against a throwaway compose project |
-| `tools/update/` | repo root | `gen-signing-key.sh [dir] [suffix]` (Ed25519 pairs outside any git tree, `$HOME/.gxp/keys`; key 1 and key 2), `sign-manifest.sh` (fixed-layout manifest + detached raw signature, self-verified; `--sha256` = the registry manifest digest from `docker buildx imagetools inspect … '{{println .Manifest.Digest}}'`; `--trusted-keys <pem>` writes a rotation) |
-| Volume `gxp-updates` | `backend/compose.yaml` → `/updates` in `app` (`185:root`, 0700) | The app ↔ updater exchange: `desired-update.json` (app → updater, hostile to the updater) and `state.json` (updater → app, mirror). No secrets, not part of the backup |
-| `UpdateScheduler` | `.../de/gxp/infrastructure/scheduler/` | The two `@Scheduled` triggers (hourly check at minute 17, reconcile every 15 min) — see "Scheduled housekeeping" |
+| Update channel (dormant) | `attic/update-channel/` | `de.gxp.update` (manifest check/verify/apply Control, four manager operations, the `update_channel` table), `UpdateScheduler`, the host-side `backend/updater/` systemd timer, the release-signing `tools/update/` scripts and the two Flyway migrations all moved here intact (`git mv`, history preserved) — not deleted. Restorable mechanically via `attic/update-channel/RESTORE.md`, which lists every touch point (files, properties, the contract, the generated client, compose/Dockerfile lines, audit constants, pinned test literals, `.gitignore`). The original five-row breakdown of this capability (contract, `de.gxp.update`, `backend/updater/`, `tools/update/`, the `gxp-updates` volume) is preserved verbatim in `attic/update-channel/fragments/system-context-rows.md` for when it is restored |
 
 **Decided 2026-08-26, not yet built — `docs/features/instance-identity-and-certs/`**
 (remote-operations Part B; gate PASS, implementation pending). Listed here so
@@ -294,10 +293,10 @@ follows is only what has no row of its own.
 Binding facts: `GuestMenu.items` carries a declared `maxItems: 50` (payload
 sanity, enforced at the kiosk boundary by `guest-content.mapper.ts` — **not** a
 design limit; the popover has no capacity ceiling and the sidebar splits at 5
-regardless); a Flyway `V10` adds eight **disposable placeholder** catalogue rows
+regardless); a Flyway `V8` adds eight **disposable placeholder** catalogue rows
 whose only job is to exercise overflow, promotion and umlaut collation, and
-which arrive **property-disabled** so a migration delivered by the v1.8.1 update
-channel changes nothing a guest sees on a running property (`%dev` overrides
+which arrive **property-disabled** so a release that adds catalogue rows
+changes nothing a guest sees on a running property (`%dev` overrides
 them to enabled, so overflow is the default developer and review experience);
 and `menu_item_definition` stays release data, not writable through any API
 (`docs/backend/specification.md` §3 decision 5, confirmed by the owner
@@ -331,22 +330,21 @@ and the behaviour disagree.
   **Scheduling is centrally managed in `de.gxp.infrastructure.scheduler`**
   (owner decision 2026-08-25), one class per domain holding only the
   annotation and a single delegating call into the feature's public
-  `*Control`; the logic stays in the feature. **Five jobs today**, all
-  `concurrentExecution = SKIP`. Three **daily at 02:00** (`cron = "0 0 2 * * ?"`):
-  `DeviceScheduler` sweeps expired `pairing_request` rows, `AuthScheduler`
-  purges expired admin bearer-token hashes from the in-memory store, and
-  `AuditScheduler` (auth-hardening, 2026-08-26) deletes `audit_entry` rows
-  older than 365 days (`AuditControl.pruneOlderThan`). Two from
-  `update-channel` (2026-08-26) in `UpdateScheduler`: `checkForUpdate`
-  **hourly at minute 17** (`"0 17 * * * ?"`, plus 0–600 s jitter inside the
-  Control — an off-the-hour minute and jitter so a fleet never hits the
-  manifest server in step) and `reconcileDesiredUpdate` **every 15 min**
-  (`"0 */15 * * * ?"`, keeps the request file in the exchange volume
-  consistent with the settings and the next apply window). Cron, not
-  `every = …`, because a relative interval restarts with the process and an
-  on-premise box reboots with the building; the accepted residual is that a
-  machine never powered on at 02:00 never sweeps, which is harmless since the
-  rows are already functionally inert. The pairing table keeps its
+  `*Control`; the logic stays in the feature. **Three jobs**, all
+  `concurrentExecution = SKIP`, all **daily at 02:00**
+  (`cron = "0 0 2 * * ?"`): `DeviceScheduler` sweeps expired
+  `pairing_request` rows, `AuthScheduler` purges expired admin bearer-token
+  hashes from the in-memory store, and `AuditScheduler` (auth-hardening,
+  2026-08-26) deletes `audit_entry` rows older than 365 days
+  (`AuditControl.pruneOlderThan`). *Down from 5 to 3
+  (`remove-update-channel`, 2026-12-22):* `UpdateScheduler`'s hourly
+  manifest check (minute 17) and 15-minute desired-file reconcile left with
+  the rest of the update channel, dormant in `attic/update-channel/` — see
+  "Update channel", below. Cron, not `every = …`, because a relative
+  interval restarts with the process and an on-premise box reboots with the
+  building; the accepted residual is that a machine never powered on at
+  02:00 never sweeps, which is harmless since the rows are already
+  functionally inert. The pairing table keeps its
   *opportunistic* delete on create as well — that is what bounds it during a
   flood of anonymous `POST /api/pairing/requests`; the sweep only clears the
   residue a flood leaves behind. **The authoritative answer to "what runs on a
@@ -359,22 +357,25 @@ and the behaviour disagree.
   failure with a full stack trace and a `PSQLException` quotes statement text,
   so every job catches `RuntimeException` and logs the exception's class name
   only, and success logs counts only, and only when the count > 0.
-- **Update channel** (`update-channel`, 2026-08-26): the one outbound call
-  this box makes on its own — `GET <GXP_UPDATE_BASE_URL>/manifest/<channel>.json`
-  + `.sig`, hourly, `https://` only, carrying no identity and no telemetry
-  (`User-Agent: gxp-update/1`, `Accept`); unset base URL = channel off. The
-  manifest is verified twice (JDK in the app to decide "available", OpenSSL
-  in the root updater to decide "apply") against the same two-key trust set; the
-  updater treats everything the app wrote as hostile (snapshot, size cap,
-  regex per field, verified-manifest-only, no `eval`) and keeps its own
-  root-owned memory. Updates apply at night (04:00 local by default, 2 h
-  window, manager-changeable), one restart, dump first, automatic rollback;
-  a failed version is held until a manager acts. Key custody: two Ed25519
-  keys on the owner's machine (key 1 active, key 2 dormant), public halves
-  in the image; a signed newer manifest rotates the set on every box
-  (architect review T-20, 2026-08-26). Custody practice (passphrase, offline
-  backup, second medium) is an open operator task deferred by the owner to
-  the first customer; the updater's own update is a tracked follow-up.
+- **Update channel** (`update-channel`, built 2026-08-26, **dormant since
+  2026-12-22** — `remove-update-channel`): the one outbound call this box
+  used to make on its own — an hourly `GET` of a signed manifest, verified
+  twice (JDK in the app, OpenSSL in a root-run host updater) against a
+  two-key Ed25519 trust set, applying at night with a database dump first
+  and an automatic rollback ladder. **The project is now scaled back to a
+  small core for one apartment**, and the whole capability — `de.gxp.update`,
+  `UpdateScheduler`, the host-side updater, the release-signing tooling and
+  its two Flyway migrations — is parked under `attic/update-channel/`, out
+  of the build, the test suite, the contract and the deployment unit.
+  **Nothing here was withdrawn or refuted**: it is built, was
+  architect-reviewed and is restorable by following
+  `attic/update-channel/RESTORE.md` — not by reading a diff — the moment
+  there is more than one box. Until then, **this box is patched by hand on
+  site** (see "Open security questions", below, and
+  `backend/README.md` → "Updating this box"). Key custody (two Ed25519
+  keys, one active one dormant) remains an **open operator task, parked with
+  the feature, not discharged** — it must not read as resolved just because
+  the mechanism it protects is dormant; see `docs/features/index.md`.
 - **Design tokens:** CSS custom properties in two layers (primitive → semantic).
   Components reference semantic roles only. Full rationale and shape in
   `docs/design/tokens.md` → "Implementation". No Tailwind. As of

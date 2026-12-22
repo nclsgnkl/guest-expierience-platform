@@ -23,8 +23,9 @@ import jakarta.enterprise.context.ApplicationScoped;
  * <ul>
  * <li><b>bootId</b> — a {@link UUID} fixed at construction. Covers everything
  * that changes content without writing a row: migrations, seeders, the
- * server-side settings-chrome constants, and any release delivered by the
- * signed update channel.</li>
+ * server-side settings-chrome constants, and any release that used to be
+ * delivered by the signed update channel (dormant in
+ * {@code attic/update-channel/}).</li>
  * <li><b>audit sequence</b> — {@link AuditControl#latestSequence()}. Every
  * manager mutation writes an audit row (constitution v1.8.1) and
  * {@code AuditCoverageTest} enforces it, so this is a write counter for

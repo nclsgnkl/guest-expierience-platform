@@ -27,11 +27,10 @@
 --
 -- WHY THE enabled = false ROWS IN GROUP 3 EXIST (owner decision D5, REQ-908):
 -- MenuControl resolves the ABSENCE of a menu_item_config row as *enabled*.
--- Since constitution v1.8.1 instances are patched automatically through the
--- signed update channel, so a release that adds catalogue rows would otherwise
--- put new sections on a running property's guest screens behind the manager's
--- back. The opt-out is therefore written explicitly, at property scope, and
--- the manager turns a section on when they want it. The %dev seeder overrides
+-- A release that adds catalogue rows would otherwise put new sections on a
+-- running property's guest screens behind the manager's back. The opt-out is
+-- therefore written explicitly, at property scope, and the manager turns a
+-- section on when they want it. The %dev seeder overrides
 -- these eight rows to true (DevDataSeeder) so overflow is the default
 -- developer and review experience.
 --

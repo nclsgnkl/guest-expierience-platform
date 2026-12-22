@@ -48,36 +48,34 @@ class MigrationTest {
     }
 
     @Test
-    void flywayHeadIsV12InfoModuleContent() {
+    void flywayHeadIsV10InfoModuleContent() {
         // The head is pinned as a LITERAL on purpose: a migration cannot be
         // added silently, and updating this line is the conscious step.
-        // sidebar-catalogue-overflow (REQ-903, REQ-910) moved it from V9 to
-        // V10, guest-payload-consolidation (REQ-948) to V11 — both data only,
-        // no DDL — and module-content (REQ-968) to V12, which is DDL only and
-        // ships NO seed rows (REQ-975: an upgraded instance renders exactly
-        // what it rendered before). What V10 actually inserts is asserted in
-        // de.gxp.menu.CatalogueExpansionTest, and V11's effect in
+        // sidebar-catalogue-overflow (REQ-903, REQ-910) added V8 (data only,
+        // no DDL) and module-content (REQ-968) added V10 (DDL only, ships NO
+        // seed rows — REQ-975: an upgraded instance renders exactly what it
+        // rendered before). remove-update-channel (2026-12-22) moved the
+        // two update-channel migrations to attic/update-channel/ and shifted
+        // the three migrations after them down two version numbers each, so
+        // the head is now this one rather than two higher — see
+        // attic/update-channel/RESTORE.md for the one-way renumbering rule
+        // and the exact old-to-new mapping.
+        // What V8 actually inserts is asserted in
+        // de.gxp.menu.CatalogueExpansionTest, and V9's effect in
         // de.gxp.menu.MandatoryMenuItemTest, not here: this class shares the
         // suite's database and has no @AfterEach, so an enablement assertion
         // would be order-dependent (02-design.md §3.3).
-        // Still pinned below: update-channel's V8+V9, auth-hardening's V5-V7,
-        // and V4 shipping no seeds.
+        // Still pinned below: auth-hardening's V5-V7 and V4 shipping no seeds.
         String head = (String) entityManager
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
                         + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
                 .getSingleResult();
-        assertEquals("12", head, "Flyway head must be V12 (info module content)");
+        assertEquals("10", head, "Flyway head must be V10 (info module content)");
         Number moduleTables = (Number) entityManager
                 .createNativeQuery("SELECT count(*) FROM information_schema.tables"
                         + " WHERE table_name IN ('info_module_row', 'info_module_row_translation')")
                 .getSingleResult();
-        assertEquals(2L, moduleTables.longValue(), "V12 adds the two info module content tables");
-        Number trustedKeyColumns = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM information_schema.columns"
-                        + " WHERE table_name = 'update_channel'"
-                        + " AND column_name IN ('trusted_keys', 'trusted_keys_version')")
-                .getSingleResult();
-        assertEquals(2L, trustedKeyColumns.longValue(), "V9 adds the rotated trust set pair");
+        assertEquals(2L, moduleTables.longValue(), "V10 adds the two info module content tables");
         Number totpColumns = (Number) entityManager
                 .createNativeQuery("SELECT count(*) FROM information_schema.columns"
                         + " WHERE table_name = 'manager_user'"
@@ -112,20 +110,5 @@ class MigrationTest {
         assertEquals("admin", rows.get(0)[0], "gxp.admin.username is unset in %test — the default applies");
         assertTrue(String.valueOf(rows.get(0)[1]).startsWith("pbkdf2-sha256$"), "hash, never the plain value");
         assertEquals(Boolean.TRUE, rows.get(0)[2]);
-    }
-
-    @Test
-    void updateChannelHoldsTheOneSeededRowWithItsDefaults() {
-        // update-channel (REQ-709, D8): auto on, 04:00, never checked, nothing available
-        Object[] row = (Object[]) entityManager
-                .createNativeQuery("SELECT id, auto_update_enabled, apply_at::text, last_check_outcome,"
-                        + " available_version, available_manifest FROM update_channel")
-                .getSingleResult();
-        assertEquals(1, ((Number) row[0]).intValue());
-        assertEquals(Boolean.TRUE, row[1]);
-        assertEquals("04:00:00", row[2]);
-        assertEquals("never-checked", row[3]);
-        assertEquals(null, row[4]);
-        assertEquals(null, row[5]);
     }
 }

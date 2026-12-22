@@ -1,0 +1,57 @@
+Target file: backend/compose.yaml
+Original locations, before remove-update-channel (2026-12-22):
+
+1. Header comment paragraph (originally lines 13-18, right after the backup
+   story paragraph, before "Required environment variables"):
+
+# Updates (update-channel, REQ-717/720): the app polls a signed manifest
+# (outbound only, GXP_UPDATE_BASE_URL) and writes desired-update.json into
+# the gxp-updates volume; the host-side updater (backend/updater/, a systemd
+# timer) verifies it again, dumps the database, pulls the image, writes the
+# GXP_IMAGE= line of THIS directory's `.env` and restarts `app` once. The
+# `.env` line is the updater's, not a person's — see README "Updates".
+
+2. The backup-story paragraph's last sentence (originally line 11, kept
+   otherwise — only this sentence was cut):
+
+# The gxp-updates volume is NOT part of the backup (exchange files only).
+
+3. The comment above `image:` (originally lines 38-40 — REPLACED, not just
+   cut; see the live file for the replacement that no longer claims an
+   updater writes `.env`):
+
+    # The updater (backend/updater/gxp-updater.sh) rewrites GXP_IMAGE= in
+    # `.env` to the verified artifact after each applied update and back to
+    # the previous image on a rollback; unset, the locally built tag runs.
+
+4. The two env vars + their comment, inside `app.environment` (originally
+   lines 77-83, directly after `GXP_TLS_HOST`):
+
+      # Optional (update-channel REQ-701): the https:// base of the update
+      # server (the app GETs <base>/manifest/<channel>.json + .sig, hourly,
+      # outbound only). Empty = the channel is off; the status API says
+      # `configured: false`. Plain http:// is refused outside tests.
+      GXP_UPDATE_BASE_URL: ${GXP_UPDATE_BASE_URL:-}
+      # Optional: the manifest channel name (^[a-z0-9-]{1,32}$), default "stable".
+      GXP_UPDATE_CHANNEL: ${GXP_UPDATE_CHANNEL:-stable}
+
+5. The volume mount, inside `app.volumes` (originally line 86, directly
+   after `gxp-tls:/tls`):
+
+      - gxp-updates:/updates   # app ↔ host updater exchange (two files, no secrets)
+
+6. The volume declaration + comment, inside the top-level `volumes:` block
+   (originally lines 116-119, directly after `gxp-tls:`):
+
+  # Exchange files only (desired-update.json written by the app, state.json
+  # by the host updater), no secrets, not part of the backup. The updater
+  # resolves its host path with `docker volume inspect gxp_gxp-updates`.
+  gxp-updates:
+
+To restore: paste piece 1 back into the header comment, restore the backup
+sentence of piece 2, revert the `image:` comment to piece 3's original
+wording, paste piece 4 back into `app.environment` after `GXP_TLS_HOST`,
+piece 5 back into `app.volumes` after `gxp-tls:/tls`, and piece 6 back into
+the top-level `volumes:` block after `gxp-tls:`. `restart: unless-stopped`
+on both services and the `image: ${GXP_IMAGE:-gxp-backend:1.0.0-SNAPSHOT}`
+line itself were NOT touched by this removal and need no change.

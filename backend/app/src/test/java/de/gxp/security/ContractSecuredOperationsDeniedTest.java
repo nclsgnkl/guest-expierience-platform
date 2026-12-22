@@ -159,25 +159,29 @@ class ContractSecuredOperationsDeniedTest {
      * guest-payload-consolidation T-01 (2026-08-27) LOWERED both by one —
      * the first deliberate drop: {@code getGuestSession} and
      * {@code getGuestHomeScreen} became the single {@code getGuestContent}
-     * (REQ-941), so 57 / 51. A floor is lowered only with the removal that
-     * caused it named here.
+     * (REQ-941), so 57 / 51. remove-update-channel T-09 (2026-12-22) LOWERED
+     * both by four — the {@code manager-updates} tag's four operations
+     * ({@code getUpdateStatus}, {@code updateUpdateSettings},
+     * {@code applyUpdateNow}, {@code checkForUpdateNow}) left the contract
+     * with the rest of the update channel, dormant in
+     * {@code attic/update-channel/} — so 53 / 47. A floor is lowered only
+     * with the removal that caused it named here.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 57,
-                "the contract declares fewer operations than it did on 2026-08-27 (" + totalOperations
-                        + " of 57) — a path or method disappeared, or the parse regressed. If the removal "
+        assertTrue(totalOperations >= 53,
+                "the contract declares fewer operations than it did on 2026-12-22 (" + totalOperations
+                        + " of 53) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 51,
-                "the contract secures fewer operations than it did on 2026-08-27 (" + operationIds.size()
+        assertTrue(operationIds.size() >= 47,
+                "the contract secures fewer operations than it did on 2026-12-22 (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
                 "changeManagerPassword", "getSystemInfo", "createUser", "deactivateUser", "resetUserPassword",
                 "resetUserSecondFactor", "enrollOwnSecondFactor", "confirmOwnSecondFactor",
-                "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries",
-                "getUpdateStatus", "updateUpdateSettings", "applyUpdateNow", "checkForUpdateNow")) {
+                "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }
