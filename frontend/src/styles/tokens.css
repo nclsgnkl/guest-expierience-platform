@@ -147,6 +147,11 @@
      the glyph names WHAT is wrong, the colour says THAT it matters. */
   --color-status-warning: var(--status-warning-raw);
 
+  /* QR code: dark on light in BOTH themes — scanners expect it, so
+     [data-theme='dark'] deliberately leaves these alone. */
+  --color-qr-foreground: var(--ink-900);
+  --color-qr-background: var(--ink-on-dark);
+
   /* Mesh background roles (REQ-103). The 16 gradient layers and the base
      colour behind them are semantic roles, not primitives, so the theme axis
      can map them to --night-* -- it may only override roles. Reading the

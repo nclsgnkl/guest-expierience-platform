@@ -5,8 +5,6 @@ const menuItem = (key, de, en, icon, route, sortIndex, module = null) =>
 
 const infoModule = {
   rows: [
-    { label: L('WLAN', 'Wi-Fi'), value: L('Ferienwohnung-Gast', 'Ferienwohnung-Gast') },
-    { label: L('Passwort', 'Password'), value: L('sonne-meer-2026', 'sonne-meer-2026') },
     { label: L('Check-out', 'Check-out'), value: L('Bis 11:00 Uhr', 'By 11:00') },
     { label: L('Müllabfuhr', 'Waste collection'), value: L('Dienstags, gelbe Tonne', 'Tuesdays, yellow bin') },
     { label: L('Notruf', 'Emergency'), value: L('112', '112') },

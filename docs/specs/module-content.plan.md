@@ -53,8 +53,8 @@
 - [x] Dev seed; tests: validation, admin-only, guest payload, audit and logs free of the password
 
 ## E. WiFi frontend
-- [ ] Check `qrcode-generator` licence, then add it; set UTF-8 byte encoding (default mangles umlauts)
-- [ ] `modules/wlan/`: definition, component, own de/en texts, per `wlan.md`
-- [ ] Payload `WIFI:T:WPA;S:..;P:..;H:true;;` (`T:nopass` when open), escape `\ ; , : "`; tests
-- [ ] SVG, dark on light in both themes, quiet zone, no page scroll (check in a real browser)
+- [x] Check `qrcode-generator` licence, then add it; set UTF-8 byte encoding (default mangles umlauts)
+- [x] `modules/wlan/`: definition, component, own de/en texts, per `wlan.md`
+- [x] Payload `WIFI:T:WPA;S:..;P:..;H:true;;` (`T:nopass` when open), escape `\ ; , : "`; tests
+- [x] SVG, dark on light in both themes, quiet zone, no page scroll (check in a real browser)
 - [ ] Manual: scan with an iPhone and an Android phone, incl. umlaut/special-character values

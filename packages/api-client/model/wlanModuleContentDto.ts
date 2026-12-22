@@ -19,7 +19,7 @@ export interface WlanModuleContentDto {
     ssid: string;
     security: WlanModuleContentDto.SecurityEnum;
     /**
-     * Required for WPA, absent for OPEN.
+     * Required for WPA, absent for OPEN. At least 8 characters, at most 63 bytes in UTF-8.
      */
     password?: string;
     /**

@@ -37,7 +37,9 @@ Network name, password and note use `overflow-wrap: anywhere`. Name and password
 - `--color-qr-foreground` on `--color-qr-background` in **both** themes.
 - `role="img"` with an accessible name.
 - Payload `WIFI:T:WPA;S:<ssid>;P:<password>;H:true;;`; open: `T:nopass` without `P`; `H:true` only
-  when hidden. `\ ; , : "` are backslash-escaped, text is encoded as UTF-8 bytes.
+  when hidden. `\ ; , : "` are backslash-escaped, text is encoded as UTF-8 bytes. A hex-looking password is
+  not quoted: WPA reads hex as a raw key only at 64 characters, and some cameras would take the
+  quotes as part of the password.
 
 ## States
 

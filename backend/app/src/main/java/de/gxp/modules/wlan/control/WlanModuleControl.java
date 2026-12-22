@@ -21,6 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 public class WlanModuleControl implements SectionModule<WlanModuleContentDto> {
 
     private static final int MAX_SSID_BYTES = 32;
+    private static final int MAX_PASSWORD_BYTES = 63;
     private static final int MAX_NOTE_LENGTH = 240;
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
 
@@ -90,6 +91,10 @@ public class WlanModuleControl implements SectionModule<WlanModuleContentDto> {
             throw ApiErrors.badRequest("validation-failed", "password is required for a WPA network");
         }
         if (password != null) {
+            if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+                throw ApiErrors.badRequest("validation-failed",
+                        "password must take at most " + MAX_PASSWORD_BYTES + " bytes in UTF-8");
+            }
             requireNoNul("password", password);
         }
 
