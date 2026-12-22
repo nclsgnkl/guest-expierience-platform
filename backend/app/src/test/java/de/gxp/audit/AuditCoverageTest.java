@@ -87,12 +87,10 @@ class AuditCoverageTest {
 
     /**
      * Audited methods WITHOUT {@code @Transactional} — the login path commits
-     * inside {@code verifyLogin}; the update check must not hold a transaction
-     * across ~15 s of HTTP (update-channel D9), so it audits in its own.
+     * inside {@code verifyLogin}.
      */
     private static final Map<String, List<String>> EXPLICIT_ENTRIES = Map.of(
-            "de/gxp/auth/control/AuthControl.java", List.of("login"),
-            "de/gxp/update/control/UpdateControl.java", List.of("checkNow"));
+            "de/gxp/auth/control/AuthControl.java", List.of("login"));
 
     private static final String AUDIT_CALL = "auditControl.record";
 
@@ -115,7 +113,7 @@ class AuditCoverageTest {
                 .createNativeQuery("delete from audit_entry where id > :mark").setParameter("mark", mark)
                 .executeUpdate());
         // This class replaces the property-scope menu config (a whole-set
-        // replace), which deletes V10's eight `enabled = false` opt-out rows.
+        // replace), which deletes V8's eight `enabled = false` opt-out rows.
         // Restore them, or the placeholder catalogue fixtures arrive ENABLED
         // at whatever class runs next in the shared database (02-design.md §3.3).
         // Database hygiene only — this class's assertions and its
@@ -147,7 +145,10 @@ class AuditCoverageTest {
                 }
             }
         }
-        assertEquals(28, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 28 -> 25 (remove-update-channel, 2026-12-22): de.gxp.update left the
+        // active build with its three audited mutations (UpdateControl's
+        // updateSettings, applyUpdate and the checkNow explicit entry above).
+        assertEquals(25, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
                 + " call (REQ-621, design D17 — no interceptor, every call site greppable); either add the call"

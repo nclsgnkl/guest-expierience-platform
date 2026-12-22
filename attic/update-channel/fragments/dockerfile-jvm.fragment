@@ -1,0 +1,15 @@
+Target file: backend/app/src/main/docker/Dockerfile.jvm
+Original location: lines 101-105, directly after the `/tls` directory
+creation (`RUN mkdir -p /tls && chown 185:root /tls && chmod 700 /tls`) and
+before the entrypoint `COPY` line.
+
+Byte-faithful removed text:
+
+# Update exchange directory (update-channel REQ-717): the named gxp-updates
+# volume mounts here; the app (uid 185) writes desired-update.json, the
+# host-side updater (root) writes state.json. Seeded with this ownership so
+# a fresh named volume is writable by the runtime user.
+RUN mkdir -p /updates && chown 185:root /updates && chmod 700 /updates
+
+To restore: paste this block back between the `/tls` directory creation and
+the `COPY --chown=185 ... entrypoint-jvm.sh` line.

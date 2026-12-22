@@ -12,7 +12,6 @@ api/managerMenu.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
 api/managerStays.service.ts
-api/managerUpdates.service.ts
 api/managerUsers.service.ts
 api/pairing.service.ts
 api/system.service.ts
@@ -29,7 +28,6 @@ model/assetKind.ts
 model/assetMetadataDto.ts
 model/auditEntryDto.ts
 model/auditPageDto.ts
-model/availableUpdateDto.ts
 model/confirmPairingRequest.ts
 model/deviceDto.ts
 model/deviceUpdateRequest.ts
@@ -74,10 +72,6 @@ model/stayStatus.ts
 model/systemHealth.ts
 model/systemInfo.ts
 model/systemReadiness.ts
-model/updateCheckOutcome.ts
-model/updateSettingsRequest.ts
-model/updateStatusDto.ts
-model/updaterStateDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
 param.ts

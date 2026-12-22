@@ -1,7 +1,23 @@
 # Constitution: Guest Experience Platform
 **Status:** Ratified
-**Version:** 1.10.0 | **Last amended:** 2026-08-28
+**Version:** 1.11.0 | **Last amended:** 2026-12-22
 
+> **1.11.0** — owner decision 2026-12-22, wording approved verbatim before it
+> was written. The update channel is **dormant**, not withdrawn. The
+> project is scaled back to a small core for one apartment, and
+> `update-channel`'s code, updater, release tooling and two migrations are
+> parked in `attic/update-channel/` (`docs/features/remove-update-channel/`)
+> — out of the build, the test suite, the contract and the deployment unit,
+> restorable from `attic/update-channel/RESTORE.md`. Principle 4's fourth
+> consequence keeps its decision and its reasoning: when there is more than
+> one box, a signed outbound channel is still the answer, and the design
+> that was reviewed and shipped is still the design. What changes is only
+> the tense, and it is recorded rather than quietly left false, because the
+> `04_analyze` gate reads this sentence on every future feature. Until the
+> channel is restored, **this box is patched by hand on site** — which is
+> the pre-v1.8.1 situation, with the difference that it is now a choice
+> with a documented way back rather than a limitation.
+>
 > **1.10.0** — owner decision 2026-08-28, wording approved verbatim before it
 > was written. Adds a constraint on thresholds that gate hard-to-reach states.
 > The occasion was `guest-payload-consolidation`'s staleness escalation: seeing
@@ -266,6 +282,11 @@
      dependencies, and prefer platform features over libraries. A dependency
      is not just code you add, it is code you must keep updating in the
      field — the channel makes that possible, not free.
+     *(**Dormant since 2026-12-22, v1.11.0.** The channel is built and
+     reviewed but parked in `attic/update-channel/`; no active build ships it,
+     and the single-apartment box is patched by hand on site. The decision
+     above stands for the moment there is more than one box — restore per
+     `attic/update-channel/RESTORE.md`.)*
    - **The product keeps working when everything we operate is gone** (added
      in v1.8.1). Guest screens and the manager UI on the LAN never depend on
      the relay, the update server, the internet or our company's continued

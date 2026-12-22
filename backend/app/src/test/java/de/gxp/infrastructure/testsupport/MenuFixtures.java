@@ -13,7 +13,7 @@ import jakarta.persistence.EntityManager;
  * {@code MenuControl.putConfig} deletes every config row of the scope and
  * re-inserts what the body carries. Five test classes replace or clear the
  * property-scope config, so each of them deletes the eight
- * {@code enabled = false} opt-out rows that {@code V10__catalogue_expansion}
+ * {@code enabled = false} opt-out rows that {@code V8__catalogue_expansion}
  * writes for the placeholder catalogue fixtures. Absence of a config row
  * resolves to *enabled*, so those classes would otherwise leave the fixtures
  * ON for whatever runs next in the shared database — and
@@ -28,7 +28,7 @@ import jakarta.persistence.EntityManager;
 public final class MenuFixtures {
 
     /**
-     * The keys {@code V10__catalogue_expansion.sql} introduces. Disposable
+     * The keys {@code V8__catalogue_expansion.sql} introduces. Disposable
      * fixtures — see that migration's header. Listing them here is sanctioned
      * by REQ-903 ("one migration plus a registered-icons.ts edit"): this file,
      * the migration and the dev seeder are the only places a key may appear.

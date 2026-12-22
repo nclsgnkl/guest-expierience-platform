@@ -24,13 +24,14 @@ import jakarta.persistence.EntityManager;
 
 /**
  * sidebar-catalogue-overflow T-04 (REQ-903, REQ-908, REQ-909, REQ-910):
- * what {@code V10__catalogue_expansion} actually does to a running property.
+ * what {@code V8__catalogue_expansion} actually does to a running property.
  *
  * <p>The five real kiosk sections keep positions 0..4 of the catalogue, the
  * eight placeholder fixtures follow, and a guest sees NONE of them until the
  * manager says so — D5's explicit property-scope {@code enabled = false} rows,
- * because absence of a config row resolves to *enabled* and instances are
- * patched automatically (constitution v1.8.1).
+ * because absence of a config row resolves to *enabled* and a release must
+ * not put new sections on a running property's guest screens behind the
+ * manager's back.
  *
  * <p><b>No fixture key is named anywhere in this class.</b> REQ-903 makes the
  * placeholder rows disposable — removing them must be one migration plus a
@@ -77,11 +78,11 @@ class CatalogueExpansionTest {
     void theCatalogueGrewAndTheFiveRealSectionsKeptTheirPositions() {
         List<String> keys = catalogueKeys(ManagerFixtures.login());
 
-        // >= 12 is the only count REQ-903 fixes; 13 is what V10 leaves.
+        // >= 12 is the only count REQ-903 fixes; 13 is what V8 leaves.
         org.junit.jupiter.api.Assertions.assertEquals(13, keys.size(),
-                "V2's five sections plus V10's eight placeholder fixtures");
+                "V2's five sections plus V8's eight placeholder fixtures");
         org.junit.jupiter.api.Assertions.assertEquals(ORIGINAL_KEYS, keys.subList(0, 5),
-                "MenuRepository.catalogue() orders by defaultSortIndex, and V10 continues at 5");
+                "MenuRepository.catalogue() orders by defaultSortIndex, and V8 continues at 5");
     }
 
     // ------------------------------------------------------------ REQ-908
@@ -89,7 +90,7 @@ class CatalogueExpansionTest {
     @Test
     void aRoomWithNoConfigRowsStillSeesExactlyTheOriginalFive() {
         // The acceptance criterion of REQ-908, stated directly: this is what an
-        // ALREADY-RUNNING property sees the moment V10 has been applied.
+        // ALREADY-RUNNING property sees the moment V8 has been applied.
         session()
                 .body("menu.items", hasSize(5))
                 .body("menu.items.key", equalTo(ORIGINAL_KEYS));
@@ -179,7 +180,7 @@ class CatalogueExpansionTest {
     }
 
     /**
-     * The first catalogue entry past the five originals — i.e. one of V10's
+     * The first catalogue entry past the five originals — i.e. one of V8's
      * placeholder fixtures, without this class ever naming one (REQ-903).
      */
     private static String firstFixtureKey(String token) {

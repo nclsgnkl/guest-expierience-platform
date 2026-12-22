@@ -1,0 +1,18 @@
+Target file: .gitignore
+Original location: lines 454-459 (before the `/design-sync build output` section)
+
+Original text (before `remove-update-channel` retargeted the negation paths
+at the attic, 2026-12-22):
+
+# update-channel (REQ-725): a release-signing PRIVATE key never enters the repo.
+# The TEST key pair under backend/app/src/test/resources/update/ is public by
+# definition (it signs fixtures only) and is explicitly re-included.
+*signing-private-key*
+!/backend/app/src/test/resources/update/test-signing-private-key.pem
+!/backend/app/src/test/resources/update/test-signing-private-key-2.pem
+
+To restore: after moving backend/app/src/test/resources/update/ back out of
+the attic (RESTORE.md "Files moved"), replace the retargeted block that
+remove-update-channel left in .gitignore with this original text (or simply
+restore both `!` negation lines to the non-attic path — the `*signing-private-key*`
+rule itself never changed).

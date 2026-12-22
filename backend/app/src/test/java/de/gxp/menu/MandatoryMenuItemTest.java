@@ -133,7 +133,7 @@ class MandatoryMenuItemTest {
 
     @Test
     void anIconOrLabelOverrideOnHomeIsStillAllowed() {
-        // V11 takes away enablement and ordering ONLY — the two fields the
+        // V9 takes away enablement and ordering ONLY — the two fields the
         // guard covers. Everything else a manager can say about `home` stands.
         given().header("Authorization", "Bearer " + adminToken)
                 .contentType("application/json")
@@ -150,7 +150,7 @@ class MandatoryMenuItemTest {
 
     @Test
     void aLegacyDisabledAndReorderedRowIsInert() {
-        // The state V11 repairs and the guard now prevents: written before
+        // The state V9 repairs and the guard now prevents: written before
         // either existed, so it can only be arranged past the API. Resolution
         // must ignore it entirely rather than honour it — that is what makes
         // the old 404 unreachable instead of merely handled.

@@ -8,14 +8,6 @@
 # volume. Losing gxp-tls is survivable but expensive: the next start
 # regenerates a NEW CA, and a person must re-install it in every kiosk's
 # trust store (no re-pairing needed — device tokens live in PostgreSQL).
-# The gxp-updates volume is NOT part of the backup (exchange files only).
-#
-# Updates (update-channel, REQ-717/720): the app polls a signed manifest
-# (outbound only, GXP_UPDATE_BASE_URL) and writes desired-update.json into
-# the gxp-updates volume; the host-side updater (backend/updater/, a systemd
-# timer) verifies it again, dumps the database, pulls the image, writes the
-# GXP_IMAGE= line of THIS directory's `.env` and restarts `app` once. The
-# `.env` line is the updater's, not a person's — see README "Updates".
 #
 # Required environment variables (compose refuses to start when unset):
 #   GXP_DB_PASSWORD     — PostgreSQL password
@@ -35,9 +27,9 @@ name: gxp
 
 services:
   app:
-    # The updater (backend/updater/gxp-updater.sh) rewrites GXP_IMAGE= in
-    # `.env` to the verified artifact after each applied update and back to
-    # the previous image on a rollback; unset, the locally built tag runs.
+    # Unset, the locally built tag runs. Set GXP_IMAGE to pin a specific
+    # built image by hand — there is no updater that rewrites this value
+    # (the update channel is dormant in attic/update-channel/).
     image: ${GXP_IMAGE:-gxp-backend:1.0.0-SNAPSHOT}
     build:
       context: ./app
@@ -74,16 +66,8 @@ services:
       GXP_TRUSTED_PROXY_ENABLED: ${GXP_TRUSTED_PROXY_ENABLED:-false}
       GXP_TRUSTED_PROXY: ${GXP_TRUSTED_PROXY:-127.0.0.1/32}
       GXP_TLS_HOST: ${GXP_TLS_HOST:?set the host/IP kiosks use (GXP_TLS_HOST) - the TLS certificate is issued for it}
-      # Optional (update-channel REQ-701): the https:// base of the update
-      # server (the app GETs <base>/manifest/<channel>.json + .sig, hourly,
-      # outbound only). Empty = the channel is off; the status API says
-      # `configured: false`. Plain http:// is refused outside tests.
-      GXP_UPDATE_BASE_URL: ${GXP_UPDATE_BASE_URL:-}
-      # Optional: the manifest channel name (^[a-z0-9-]{1,32}$), default "stable".
-      GXP_UPDATE_CHANNEL: ${GXP_UPDATE_CHANNEL:-stable}
     volumes:
       - gxp-tls:/tls
-      - gxp-updates:/updates   # app ↔ host updater exchange (two files, no secrets)
     ports:
       - "443:8443"    # HTTPS only — plain HTTP is not served at all
     healthcheck:
@@ -113,7 +97,3 @@ services:
 volumes:
   gxp-pgdata:
   gxp-tls:
-  # Exchange files only (desired-update.json written by the app, state.json
-  # by the host updater), no secrets, not part of the backup. The updater
-  # resolves its host path with `docker volume inspect gxp_gxp-updates`.
-  gxp-updates:

@@ -157,13 +157,14 @@ is the working summary, not a replacement.
   of its built `dist` into `META-INF/resources` — Quinoa stays rejected.
 - Shared packages (`packages/`) never live under `backend/`.
 - **Non-Java pieces of the backend live beside `app/`, never inside it:**
-  host-side scripts and their systemd units in `backend/updater/` (root-run,
-  bash, tested by `backend/updater/test/*.sh` against the shared fixtures in
-  `backend/updater/test/fixtures/`, which the JVM tests read too); release
-  tooling that never ships in the image in the top-level `tools/<area>/`
-  (today `tools/update/`). Both are `set -euo pipefail`, `LC_ALL=C`, no
-  `eval`, and every value that reaches a command line is regex-validated
-  first.
+  host-side scripts and their systemd units in `backend/<area>/` (root-run,
+  bash, tested by shell scripts against shared fixtures the JVM tests read
+  too); release tooling that never ships in the image in the top-level
+  `tools/<area>/`. Both are `set -euo pipefail`, `LC_ALL=C`, no `eval`, and
+  every value that reaches a command line is regex-validated first. *(The
+  worked example of both halves — `backend/updater/` and `tools/update/` —
+  is dormant in `attic/update-channel/`; read it there before writing a new
+  one.)*
 
 ## Tests
 

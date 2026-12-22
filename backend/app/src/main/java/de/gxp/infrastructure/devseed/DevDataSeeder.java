@@ -68,7 +68,7 @@ public class DevDataSeeder {
                     "standby_message", "Welcome"));
 
     /**
-     * The placeholder catalogue keys {@code V10__catalogue_expansion.sql}
+     * The placeholder catalogue keys {@code V8__catalogue_expansion.sql}
      * introduces. The migration writes them as property-scope
      * {@code enabled = false} rows (owner decision D5, REQ-908) so a release
      * never puts new sections on a running property's guest screens behind the
@@ -126,7 +126,7 @@ public class DevDataSeeder {
      *
      * <p>Bound to the catalogue key {@code info}, one of V2's five original
      * rows, so no catalogue or config work is needed. Nothing outside
-     * {@code %dev} ever writes here: {@code V12} ships no seed rows, and this
+     * {@code %dev} ever writes here: {@code V10} ships no seed rows, and this
      * Part introduces no manager write path (D16).
      */
     private static final List<InfoRow> INFO_ROWS = List.of(
@@ -229,7 +229,7 @@ public class DevDataSeeder {
     }
 
     /**
-     * REQ-906: flip V10's property-scope opt-out rows to {@code enabled = true}.
+     * REQ-906: flip V8's property-scope opt-out rows to {@code enabled = true}.
      * Runs only inside {@link #seedIfMissing()}'s {@code devDeviceExists()}
      * early return, so the seeder keeps its stated contract — never overwrite
      * what a developer changed since. Recorded consequence: a developer whose

@@ -452,11 +452,13 @@ FodyWeavers.xsd
 /packages/api-client/.openapi-generator/openapi.yaml-null.sha256
 
 # update-channel (REQ-725): a release-signing PRIVATE key never enters the repo.
-# The TEST key pair under backend/app/src/test/resources/update/ is public by
-# definition (it signs fixtures only) and is explicitly re-included.
+# The channel is dormant in attic/update-channel/ (remove-update-channel,
+# 2026-12-22; see attic/update-channel/RESTORE.md) but the rule and its two
+# test-key exceptions stay live, retargeted at their parked location, so a
+# future `git add -A` cannot silently re-ignore the tracked test fixtures.
 *signing-private-key*
-!/backend/app/src/test/resources/update/test-signing-private-key.pem
-!/backend/app/src/test/resources/update/test-signing-private-key-2.pem
+!/attic/update-channel/backend/app/src/test/resources/update/test-signing-private-key.pem
+!/attic/update-channel/backend/app/src/test/resources/update/test-signing-private-key-2.pem
 
 # /design-sync build output — regenerate with .design-sync/build.sh
 ds-bundle/
