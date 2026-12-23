@@ -27,6 +27,9 @@ Der Gast sieht seine Infos auch, wenn das Backend nicht erreichbar ist.
   antwortet aus ihrem Bestand, nichts wird gesperrt, kein Hinweis erscheint.
 - Antwortet die Box wieder, ersetzen frische Daten die gespeicherten ohne Ladebildschirm, und die
   Sperren entfallen von selbst. Auswahl, angetippter Eintrag und Scrollstand bleiben.
+- Verlängern, Umbenennen und Umziehen sind derselbe Aufenthalt und setzen nichts zurück, auch
+  Sprache, Darstellung und offene Bereiche nicht. Ein direkter Gästewechsel wird auch bei gleichem
+  Namen erkannt. Gespeichertes, dessen Aufenthalt unklar ist, zeigt der Kiosk nicht.
 - Gelöscht wird bei Check-out, neuem Aufenthalt und Entkopplung, außerdem, wenn der Bereich
   oder das Widget entfällt, der Inhalt sich ändert oder eine neue Version die Daten nicht lesen kann.
 

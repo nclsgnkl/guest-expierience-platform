@@ -52,7 +52,12 @@ const BRAND = { primary: '#f45aa8', primaryDeep: '#cc49af', secondary: '#8a5cf6'
 /** The content for the guest `name`, or for the vacant room. */
 function contentOf(
   name: string | null,
-  { stayEndsAt = CHECK_OUT as string | null, stop = 'a' as string | null, widget = true } = {},
+  {
+    stayEndsAt = CHECK_OUT as string | null,
+    stayKey = `stay-of-${name}` as string | undefined,
+    stop = 'a' as string | null,
+    widget = true,
+  } = {},
 ): GuestContent {
   return {
     property: { name: 'Haus', brand: BRAND },
@@ -88,10 +93,17 @@ function contentOf(
     standby: { headline: { de: 'Haus' }, message: { de: 'Hallo' } },
     // the wire says null for a vacant room, although the model says absent
     ...(name === null
-      ? ({ guestDisplayName: null, stayEndsAt: null, preference: null, home: null } as object)
+      ? ({
+          guestDisplayName: null,
+          stayEndsAt: null,
+          stayKey: null,
+          preference: null,
+          home: null,
+        } as object)
       : {
           guestDisplayName: name,
           stayEndsAt: stayEndsAt ?? undefined,
+          stayKey,
           preference: { language: 'en' },
           home: {
             headline: { de: `Hallo ${name}` },
@@ -354,6 +366,30 @@ describe('data kept without the box', () => {
       expectNothingLeft();
     });
 
+    it.each(['the box is gone', 'another guest of that name is there'])(
+      'shows nothing of a cache that cannot tell whose it is when %s',
+      async (box) => {
+        await boot(contentOf('Anna'));
+        await visit({ note: 'for Anna' });
+        const old = JSON.parse(localStorage.getItem(CONTENT_CACHE_KEY)!);
+        delete old.payload.stayKey;
+        localStorage.setItem(CONTENT_CACHE_KEY, JSON.stringify(old));
+        // as it was written before there was a key
+        const entry = JSON.parse(localStorage.getItem(ENTRY)!);
+        localStorage.setItem(ENTRY, JSON.stringify({ ...entry, stay: `["${CHECK_OUT}","Anna"]` }));
+
+        start();
+        if (box === 'the box is gone') {
+          await boot();
+          expectNothingLeft();
+        } else {
+          await boot(contentOf('Anna', { stayKey: 'another-stay' }));
+          expect(kept()).toBeNull();
+        }
+        expect(localStorage.getItem(ENTRY)).toBeNull();
+      },
+    );
+
     it('goes on when the clock is only an hour behind after a power cut', async () => {
       await boot(contentOf('Anna'));
       start();
@@ -396,8 +432,8 @@ describe('data kept without the box', () => {
     it.each([
       ['with the next guest, without a vacant room between', contentOf('Ben')],
       [
-        'with another stay of the same name',
-        contentOf('Anna', { stayEndsAt: '2026-12-30T10:00:00Z' }),
+        'with another stay of the same name and check-out',
+        contentOf('Anna', { stayKey: 'another-stay' }),
       ],
       ['when the room is vacant', contentOf(null)],
       ['when the section is gone', contentOf('Anna', { stop: null })],
@@ -466,6 +502,34 @@ describe('data kept without the box', () => {
       expect(kept()).toBeNull();
       expect(localStorage.getItem(ENTRY)).toBeNull();
     });
+  });
+
+  it.each([
+    ['extended', contentOf('Anna', { stayEndsAt: '2026-12-30T10:00:00Z' })],
+    ['renamed', contentOf('Anna und Tom', { stayKey: 'stay-of-Anna' })],
+  ])('resets nothing when the stay is %s', async (_, content) => {
+    await boot(contentOf('Anna'));
+    await visit({ note: 'for Anna' });
+    const preferences = TestBed.inject(PreferencesService);
+    preferences.setLanguage('de');
+    const { epoch } = TestBed.inject(ModuleDataStore);
+    const before = epoch();
+
+    await poll(content);
+
+    expect(epoch()).toBe(before);
+    expect(kept()).toEqual({ note: 'for Anna' });
+    expect(preferences.language()).toBe('de');
+  });
+
+  it('forgets the language with another guest of the same name', async () => {
+    await boot(contentOf('Anna'));
+    const preferences = TestBed.inject(PreferencesService);
+    preferences.setLanguage('de');
+
+    await poll(contentOf('Anna', { stayKey: 'another-stay' }));
+
+    expect(preferences.language()).toBe('en'); // the one stored for that stay
   });
 
   describe('a late answer', () => {

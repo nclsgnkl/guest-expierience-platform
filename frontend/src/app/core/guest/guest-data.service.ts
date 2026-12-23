@@ -66,11 +66,12 @@ export const RETRY_BACKOFF_MS = [5_000, 10_000, 20_000, 30_000] as const;
  */
 export const CLOCK_BEHIND_MS = 2 * 60 * 60_000;
 
-/** Tells stays apart; `null` without a guest. */
+/**
+ * Tells stays apart; `null` without a guest. It stays the same when the stay is
+ * extended, renamed or moved to another room.
+ */
 export function stayOf(content: GuestContent | null): string | null {
-  return content?.occupancy === OccupancyState.Occupied
-    ? JSON.stringify([content.stayEndsAt ?? null, content.guestDisplayName ?? null])
-    : null;
+  return content?.occupancy === OccupancyState.Occupied ? (content.stayKey ?? null) : null;
 }
 
 interface CacheRecord<T> {
@@ -407,8 +408,9 @@ function isStatus(error: unknown, status: number): boolean {
 
 /**
  * Whether the check-out has passed, as far as this device can tell. An unknown
- * end or a clock that cannot be right counts as over: better the standby screen
- * than the guest before.
+ * end, a stay that cannot be told from the next one (a cache from before there
+ * was `stayKey`) or a clock that cannot be right counts as over: better the
+ * standby screen than the guest before.
  */
 function stayIsOver(content: GuestContent, lastContact: number): boolean {
   if (content.occupancy !== OccupancyState.Occupied) {
@@ -416,7 +418,7 @@ function stayIsOver(content: GuestContent, lastContact: number): boolean {
   }
   const end = Date.parse(content.stayEndsAt ?? '');
   const now = Date.now();
-  return Number.isNaN(end) || now < lastContact - CLOCK_BEHIND_MS || Math.max(now, lastContact) >= end;
+  return stayOf(content) === null || Number.isNaN(end) || now < lastContact - CLOCK_BEHIND_MS || Math.max(now, lastContact) >= end;
 }
 
 /** What the backend would serve for the vacant room; a list, so that nothing new slips through. */
