@@ -8,6 +8,7 @@ export const en: TranslationCatalog = {
   'nav.aria': 'Main navigation',
   'nav.more': 'More',
   'nav.more.aria': 'More sections',
+  'section.back': 'Back',
   'section.comingSoon': 'Coming soon.',
   'section.unavailable': 'This section is not available',
   'module.loading': 'Loading …',

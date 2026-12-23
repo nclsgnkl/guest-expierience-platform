@@ -20,6 +20,7 @@ import { LIVE_INTERVAL_MS } from '../../../core/guest/guest-live.service';
 import { ModuleDataStore, widgetContentKey } from '../../../core/guest/module-data.store';
 import { HomeReturnService } from '../../../core/home-return/home-return.service';
 import { REGISTERED_ICONS } from '../../../core/icons/registered-icons';
+import { jumpWith } from '../../../core/modules/jump';
 import {
   GUEST_MODULES,
   type LiveSource,
@@ -254,6 +255,9 @@ describe('WidgetColumnComponent', () => {
     expect(column.text(1)).toBe('live: one');
   });
 
+  const jumpOf = (params: object | null) =>
+    jumpWith({ params, back: false, epoch: TestBed.inject(ModuleDataStore).epoch() });
+
   it('opens the section with the arrow only, never with a tap on the content', async () => {
     const column = await open('list');
 
@@ -261,7 +265,7 @@ describe('WidgetColumnComponent', () => {
     expect(navigateByUrl).not.toHaveBeenCalled();
 
     column.element.querySelector<HTMLElement>('button[aria-label="T-list öffnen"]')!.click();
-    expect(navigateByUrl).toHaveBeenCalledWith('/list', {});
+    expect(navigateByUrl).toHaveBeenCalledWith('/list', jumpOf(null));
   });
 
   it('hands over what it shows to the section, nothing while it shows nothing', async () => {
@@ -269,13 +273,11 @@ describe('WidgetColumnComponent', () => {
     const jump = () =>
       column.element.querySelector<HTMLElement>('button[aria-label="T-live öffnen"]')!.click();
     jump();
-    expect(navigateByUrl).toHaveBeenLastCalledWith('/live', {});
+    expect(navigateByUrl).toHaveBeenLastCalledWith('/live', jumpOf(null));
 
     await column.answer('one');
     jump();
-    expect(navigateByUrl).toHaveBeenLastCalledWith('/live', {
-      state: { params: { value: 'one' } },
-    });
+    expect(navigateByUrl).toHaveBeenLastCalledWith('/live', jumpOf({ value: 'one' }));
   });
 
   it('asks for nothing without content, says so, and shows the data once there is some', async () => {

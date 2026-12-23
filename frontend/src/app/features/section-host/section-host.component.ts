@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { NgIcon } from '@ng-icons/core';
 import { map } from 'rxjs';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
@@ -16,7 +18,8 @@ import type { ResolvedMenuItem } from '../../core/content/property.model';
 import { GuestLiveService, type LiveSession } from '../../core/guest/guest-live.service';
 import { contentKey } from '../../core/guest/module-data.store';
 import { HomeReturnService } from '../../core/home-return/home-return.service';
-import { paramsOf } from '../../core/modules/jump';
+import { TranslationService } from '../../core/i18n/translation.service';
+import { jumpOf } from '../../core/modules/jump';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -40,12 +43,13 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * lives here because every module shares it. A module with live data also gets `live`, fetched as long
  * as its screen is shown and afresh when its content changes, and `narrow`,
  * whose query lasts until the section is left. What a jump brought along goes to
- * the module as `params`, for this visit only. One that `staysOpen` holds back
+ * the module as `params`, for this visit only; after one from another section
+ * there is a way back, on the placeholder too. One that `staysOpen` holds back
  * the return to Home while it is shown.
  */
 @Component({
   selector: 'app-section-host',
-  imports: [ModuleViewComponent, SectionPlaceholderComponent],
+  imports: [ModuleViewComponent, NgIcon, SectionPlaceholderComponent],
   templateUrl: './section-host.component.html',
   styleUrl: './section-host.component.css',
 })
@@ -56,20 +60,21 @@ export class SectionHostComponent {
   private readonly liveService = inject(GuestLiveService);
 
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  protected readonly t = inject(TranslationService).t;
 
   /**
    * How it was opened: `url` as `'/info'`, and `'/'` for Home's empty path — the
-   * shape `route` carries; `params` of a jump, for the guest who made it.
+   * shape `route` carries; `jump` when a widget or another section led here.
    */
   private readonly visit = toSignal(
     this.route.url.pipe(
       map((path) => ({
         url: '/' + path.map((segment) => segment.path).join('/'),
-        params: paramsOf(this.router.currentNavigation()),
-        epoch: this.liveService.epoch(),
+        jump: jumpOf(this.router.currentNavigation()),
       })),
     ),
-    { initialValue: { url: '/', params: undefined, epoch: -1 } },
+    { initialValue: { url: '/', jump: null } },
   );
 
   private readonly section = computed<ResolvedMenuItem | null>(() => {
@@ -89,9 +94,19 @@ export class SectionHostComponent {
     return this.modules.find((module) => module.key === section.id) ?? null;
   });
 
+  /** Only for the guest who made it. */
+  private readonly jump = computed(() => {
+    const { jump } = this.visit();
+    return jump?.epoch === this.liveService.epoch() ? jump : null;
+  });
+
+  /** After a jump from another section, not from a widget. */
+  protected readonly canGoBack = computed(() => this.jump()?.back === true);
+  private leaving: object | null = null;
+
   private readonly params = computed(() => {
-    const { params, epoch } = this.visit();
-    if (params === undefined || epoch !== this.liveService.epoch()) {
+    const params = this.jump()?.params ?? null;
+    if (params === null) {
       return null;
     }
     try {
@@ -155,5 +170,14 @@ export class SectionHostComponent {
         onCleanup(homeReturn.hold());
       }
     });
+  }
+
+  /** Once per visit: a second tap must not go back twice. */
+  protected goBack(): void {
+    const visit = this.visit();
+    if (this.leaving !== visit) {
+      this.leaving = visit;
+      this.location.back();
+    }
   }
 }

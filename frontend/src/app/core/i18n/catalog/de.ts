@@ -21,6 +21,7 @@ export const de = {
      aria-label — one would override its own name. */
   'nav.more': 'Mehr',
   'nav.more.aria': 'Weitere Bereiche',
+  'section.back': 'Zurück',
   'section.comingSoon': 'Bald verfügbar.',
   'section.unavailable': 'Dieser Bereich ist nicht verfügbar',
   /* In place of a module's screen. */

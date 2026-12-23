@@ -55,8 +55,11 @@ export class ModuleDataStore {
   private stay: string | null = null;
   private contents: ReadonlyMap<string, string> = new Map();
 
-  private readonly _epoch = signal(0);
-  /** Counts the stays: whatever was asked for or shown under an earlier one is void. */
+  private readonly _epoch = signal(Math.floor(Math.random() * 1e9));
+  /**
+   * Counts the stays: whatever was asked for or shown under an earlier one is void.
+   * Starts anywhere, because the browser's history outlives a reload (`Jump`).
+   */
   readonly epoch = this._epoch.asReadonly();
 
   /** `stay` is `null` without a guest; `contents` maps every entry to its current content. */

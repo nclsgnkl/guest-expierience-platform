@@ -15,6 +15,7 @@ import { PropertyContentService } from '../../core/content/property-content.serv
 import type { ResolvedMenuItem, ResolvedPropertyConfig } from '../../core/content/property.model';
 import { GuestLiveService } from '../../core/guest/guest-live.service';
 import { HomeReturnService } from '../../core/home-return/home-return.service';
+import { jumpWith } from '../../core/modules/jump';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -185,8 +186,8 @@ function renderAtUrl(path: string, held: LiveState = LIVE_WAITING, params?: unkn
 
   if (params !== undefined) {
     vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
-      extras: { state: { params } },
-    } as unknown as Navigation);
+      extras: jumpWith({ params, back: false, epoch: 0 }),
+    } as Navigation);
   }
   (TestBed.inject(GuestLiveService) as unknown as MockLiveService).held = held;
   const fixture = TestBed.createComponent(SectionHostComponent);

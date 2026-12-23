@@ -614,10 +614,12 @@ describe('data kept without the box', () => {
 
   it('asks for the content only once at a time, whoever asks', async () => {
     await boot(contentOf('Anna'));
+    const { epoch } = TestBed.inject(ModuleDataStore);
+    const before = epoch();
     void guest.refresh();
     void guest.refresh();
     await settle();
     await box(contentOf('Anna')); // one request, or this fails
-    expect(TestBed.inject(ModuleDataStore).epoch()).toBe(1);
+    expect(epoch()).toBe(before);
   });
 });

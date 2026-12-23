@@ -1,3 +1,8 @@
+@if (canGoBack()) {
+  <button type="button" class="section-back" (click)="goBack()">
+    <ng-icon name="phosphorArrowLeft" size="1.25rem" aria-hidden="true" />{{ t('section.back') }}
+  </button>
+}
 @for (view of views(); track view.id) {
   <div class="section-host">
     <h1 class="section-host__title">{{ label() }}</h1>

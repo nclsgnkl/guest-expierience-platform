@@ -1,4 +1,5 @@
 import {
+  phosphorArrowLeft,
   phosphorArrowRight,
   phosphorBus,
   phosphorCar,
@@ -89,6 +90,7 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  * struck-out Wi-Fi symbol reads as "no connection".
  */
 export const REGISTERED_ICONS = {
+  phosphorArrowLeft,
   phosphorArrowRight,
   phosphorBus,
   phosphorCar,

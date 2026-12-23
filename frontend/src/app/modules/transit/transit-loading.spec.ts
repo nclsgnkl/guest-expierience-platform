@@ -127,7 +127,11 @@ describe('the departures section while data is missing', () => {
     admit();
     http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
-      extras: jumpWith(jump),
+      extras: jumpWith({
+        params: jump,
+        back: false,
+        epoch: TestBed.inject(ModuleDataStore).epoch(),
+      }),
     } as Navigation);
     const fixture = TestBed.createComponent(SectionHostComponent);
     const element = fixture.nativeElement as HTMLElement;
