@@ -196,11 +196,9 @@ row with `room_id IS NULL` is the house default, row with `room_id` set is the
 room override. Fields: enabled, sort index, label override, icon override.
 Resolution order: room row → property row → catalogue default.
 
-**`ActionCardConfig`** — same two-scope shape. Sort index `0..3`, icon override,
-title template, description template, and `target_menu_item_key` referencing the
-catalogue. **Several cards may target the same menu item** — the existing mock
-data already does this (`check-out` and `wichtige-infos` both point at `info`),
-so do not add a unique constraint.
+**`ActionCardConfig`** — same two-scope shape. Sort index `0..3`, `module_key`
+(a catalogue key, the section the card leads to) and `card_key`, each card once
+per scope. Icon and texts are the module's.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
 language and theme override, status. At most one *active* stay per room at any
@@ -216,7 +214,7 @@ pairing and never again), created/last-seen/revoked timestamps.
 room the manager assigned when confirming.
 
 **Translations** — one child table per translatable entity
-(`property_translation`, `action_card_translation`, `menu_item_config_translation`,
+(`property_translation`, `menu_item_config_translation`,
 …), keyed by owner + language. **Not** a generic key/value table: typed columns
 keep validation and the manager UI honest. In v1 each parent simply has one
 child row.
@@ -224,8 +222,8 @@ child row.
 ### Invariants the backend enforces
 
 1. At most **4** action cards per scope; `sort_index` unique within a scope.
-2. An action card's `target_menu_item_key` must exist in the catalogue **and**
-   be enabled in the resolved menu for that scope.
+2. An action card must be offered by its module, and its section must be enabled
+   in the resolved menu for that scope.
 3. Disabling a menu item that a card still targets is **rejected** (`409`) with a
    message naming the offending cards. Silently dropping the card would lose the
    manager's work; silently keeping it would put a dead tile on a kiosk.

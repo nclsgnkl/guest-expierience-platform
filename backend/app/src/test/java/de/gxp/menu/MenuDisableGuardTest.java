@@ -33,17 +33,15 @@ class MenuDisableGuardTest {
     /** Replacing the property-scope config deletes V8's opt-out row. */
     @AfterEach
     void restoreCatalogueOptOut() {
-        MenuFixtures.restoreCatalogueOptOut(entityManager);
+        MenuFixtures.resetPropertyConfig(entityManager);
     }
 
     private static String token() {
         return ManagerFixtures.login();
     }
 
-    private static Map<String, Object> card(int sortIndex, String target, String titleDe) {
-        return Map.of("sortIndex", sortIndex, "icon", "phosphorKey", "targetMenuItemKey", target,
-                "title", Map.of("de", titleDe), "description", Map.of("de", "Text"));
-    }
+    private static final Map<String, String> CHECK_OUT = Map.of("module", "info", "card", "check-out");
+    private static final Map<String, String> GUEST_WIFI = Map.of("module", "wlan", "card", "guest-wifi");
 
     private static void putPropertyCards(String token, List<?> cards) {
         given().header("Authorization", "Bearer " + token)
@@ -77,7 +75,7 @@ class MenuDisableGuardTest {
     void propertyDisableAgainstPropertyCardsIs409ListingTheCards() {
         String token = token();
         try {
-            putPropertyCards(token, List.of(card(0, "info", "Check-Out")));
+            putPropertyCards(token, List.of(CHECK_OUT));
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
                     .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
@@ -86,7 +84,7 @@ class MenuDisableGuardTest {
                     .body("code", equalTo("menu-item-targeted-by-cards"))
                     .body("details", hasSize(1))
                     .body("details[0].scope", equalTo("property"))
-                    .body("details[0].message", org.hamcrest.Matchers.containsString("Check-Out"));
+                    .body("details[0].message", org.hamcrest.Matchers.containsString("info/check-out"));
             // Rejected atomically — the scope carries no row for the key the
             // PUT tried to write. (Asserted per key, not as an empty scope:
             // the property scope legitimately holds V8's opt-out
@@ -113,7 +111,7 @@ class MenuDisableGuardTest {
                     .then().statusCode(200);
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
-                    .body(List.of(card(0, "info", "Zimmerinfo")))
+                    .body(List.of(CHECK_OUT))
                     .when().put("/api/manager/rooms/" + roomId + "/action-cards")
                     .then().statusCode(200);
 
@@ -172,7 +170,7 @@ class MenuDisableGuardTest {
         String token = token();
         int roomId = createRoom(token, "T21-inh");
         try {
-            putPropertyCards(token, List.of(card(0, "info", "Geerbt")));
+            putPropertyCards(token, List.of(CHECK_OUT));
             // the room has NO own cards — it resolves to the property set,
             // so disabling info in the room strands the inherited card
             given().header("Authorization", "Bearer " + token)
@@ -192,17 +190,16 @@ class MenuDisableGuardTest {
     void everyOffendingCardIsListedNotJustTheFirst() {
         String token = token();
         try {
-            putPropertyCards(token, List.of(
-                    card(0, "info", "Check-Out"),
-                    card(1, "info", "Wichtige Infos"),
-                    card(2, "umgebung", "Umgebung")));
+            MenuFixtures.enableWlan(entityManager);
+            putPropertyCards(token, List.of(CHECK_OUT, GUEST_WIFI));
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
+                    .body(List.of(Map.of("menuItemKey", "info", "enabled", false),
+                            Map.of("menuItemKey", "wlan", "enabled", false)))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(409)
                     .body("code", equalTo("menu-item-targeted-by-cards"))
-                    .body("details", hasSize(2)); // both info cards, not the umgebung one
+                    .body("details.reference", equalTo(List.of("info/check-out", "wlan/guest-wifi")));
         } finally {
             putPropertyCards(token, List.of());
         }
@@ -213,16 +210,16 @@ class MenuDisableGuardTest {
         String token = token();
         int roomId = createRoom(token, "T21-all");
         try {
-            // room-own cards target umgebung; the room does NOT override its enabled state
+            // the room's own card leads to info; the room does NOT override its enabled state
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
-                    .body(List.of(card(0, "umgebung", "Zimmerumgebung")))
+                    .body(List.of(CHECK_OUT))
                     .when().put("/api/manager/rooms/" + roomId + "/action-cards")
                     .then().statusCode(200);
-            // property-level disable of umgebung must be caught in the ROOM scope
+            // property-level disable of info must be caught in the ROOM scope
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))
+                    .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(409)
                     .body("code", equalTo("menu-item-targeted-by-cards"))

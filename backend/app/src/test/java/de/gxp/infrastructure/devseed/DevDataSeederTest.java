@@ -97,12 +97,10 @@ class DevDataSeederTest {
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
-                .body("home.actionCards", hasSize(4))
+                .body("home.actionCards.title.de", contains("Gäste-WLAN", "Check-out"))
                 .body("home.headline.de", equalTo("Willkommen im Airbnb von Anna & Tom!"))
                 .body("home.headline.en", equalTo("Welcome to Anna & Tom's Airbnb!"))
-                .body("home.subtitle.de", equalTo("Schön, dass ihr da seid"))
-                .body("home.actionCards[0].icon", equalTo("phosphorKey"))
-                .body("home.actionCards[0].title.de", equalTo("Check-Out"));
+                .body("home.subtitle.de", equalTo("Schön, dass ihr da seid"));
     }
 
     @Test
@@ -128,7 +126,7 @@ class DevDataSeederTest {
      * The {@code %dev} seed authors the check-out row against the
      * {@code info} key, and its value is RESOLVED server-side per offered
      * language — so the check-out time it renders must be the very
-     * time Home's first action card renders, both read from the one stay.
+     * time Home's check-out card renders, both read from the one stay.
      */
     @Test
     void seedsTheInfoModuleAndRendersOneStoredCheckOutTimeTwice() {
@@ -149,7 +147,7 @@ class DevDataSeederTest {
         Matcher time = Pattern.compile("\\d{1,2}:\\d{2}").matcher(checkOutDe);
         assertTrue(time.find(), "row 1 must render a resolved check-out time, not a placeholder");
         assertEquals("Bis " + time.group() + " Uhr am Abreisetag",
-                body.getString("home.actionCards[0].description.de"),
+                body.getString("home.actionCards[1].description.de"),
                 "the check-out time is stored ONCE, in the stay, and rendered twice");
     }
 

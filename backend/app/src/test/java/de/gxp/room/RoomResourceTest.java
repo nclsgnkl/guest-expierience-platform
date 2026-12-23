@@ -182,13 +182,12 @@ class RoomResourceTest {
         int roomId = createRoom(token, "T18-casc", "Kaskade");
         given().header("Authorization", "Bearer " + token)
                 .contentType("application/json")
-                .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
+                .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))
                 .when().put("/api/manager/rooms/" + roomId + "/menu-config")
                 .then().statusCode(200);
         given().header("Authorization", "Bearer " + token)
                 .contentType("application/json")
-                .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorKey", "targetMenuItemKey", "home",
-                        "title", Map.of("de", "Titel"), "description", Map.of("de", "Text"))))
+                .body(List.of(Map.of("module", "info", "card", "check-out")))
                 .when().put("/api/manager/rooms/" + roomId + "/action-cards")
                 .then().statusCode(200);
 

@@ -47,6 +47,8 @@ model/guestRoom.ts
 model/guestSettings.ts
 model/guestSettingsEntry.ts
 model/guestStandby.ts
+model/homeCardDto.ts
+model/homeCatalogueDto.ts
 model/infoModuleContentDto.ts
 model/infoModuleRowDto.ts
 model/languageCode.ts

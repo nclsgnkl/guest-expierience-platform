@@ -9,21 +9,14 @@
  */
 
 
+/**
+ * A chosen card, one of the home catalogue. It leads to its module\'s section, which must be enabled in the scope. The list\'s order is the order on the home screen.
+ */
 export interface ActionCardDto { 
-    readonly id?: number;
-    sortIndex: number;
-    icon: string;
     /**
-     * Must exist in the catalogue and be enabled in this card\'s scope. Deliberately not unique — several cards may target the same item.
+     * The module\'s menu item key.
      */
-    targetMenuItemKey: string;
-    /**
-     * Raw title template per language.
-     */
-    title: { [key: string]: string; };
-    /**
-     * Raw description template per language.
-     */
-    description: { [key: string]: string; };
+    module: string;
+    card: string;
 }
 

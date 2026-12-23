@@ -23,6 +23,8 @@ export * from './guestRoom';
 export * from './guestSettings';
 export * from './guestSettingsEntry';
 export * from './guestStandby';
+export * from './homeCardDto';
+export * from './homeCatalogueDto';
 export * from './infoModuleContentDto';
 export * from './infoModuleRowDto';
 export * from './languageCode';

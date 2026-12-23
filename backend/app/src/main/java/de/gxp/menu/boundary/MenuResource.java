@@ -4,6 +4,7 @@ import java.util.List;
 
 import de.gxp.api.ManagerMenuApi;
 import de.gxp.api.model.ActionCardDto;
+import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
 import de.gxp.menu.control.MenuControl;
@@ -26,6 +27,11 @@ public class MenuResource implements ManagerMenuApi {
     @Override
     public List<ActionCardDto> getActionCards() {
         return menuControl.getCards(null);
+    }
+
+    @Override
+    public HomeCatalogueDto getHomeCatalogue() {
+        return menuControl.getHomeCatalogue();
     }
 
     @Override

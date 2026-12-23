@@ -83,30 +83,12 @@ public class DevDataSeeder {
             new TestMenuEntry("gastronomie", "phosphorForkKnife", 11, "Essen & Trinken", "Food & drink"),
             new TestMenuEntry("aktivitaeten", "phosphorPersonSimpleHike", 12, "Aktivitäten", "Things to do"));
 
-    /** sortIndex, icon, targetKey, de title, de description, en title, en description. */
-    private record Card(int sortIndex, String icon, String targetKey,
-            String titleDe, String descriptionDe, String titleEn, String descriptionEn) {
+    private record Card(String module, String card) {
     }
 
     private static final List<Card> CARDS = List.of(
-            new Card(0, "phosphorKey", "info",
-                    // The check-out time is stored ONCE, in the stay, and
-                    // rendered twice — here and in the info module's row 1. The
-                    // literal "11:00" it replaced went stale the moment a developer
-                    // moved the seeded stay. {stay.checkOut|time} is in
-                    // TemplateControl.ALL_PLACEHOLDERS, so it passes the write-time
-                    // validation that already ships.
-                    "Check-Out", "Bis {stay.checkOut|time} Uhr am Abreisetag",
-                    "Check-out", "By {stay.checkOut|time} on departure day"),
-            new Card(1, "phosphorLightbulbFilament", "smart-home",
-                    "Smart Home", "Alles im Haus auf einen Blick",
-                    "Smart Home", "Everything at a glance"),
-            new Card(2, "phosphorMapPin", "umgebung",
-                    "Umgebung", "Tipps, Restaurants & Aktivitäten",
-                    "Nearby", "Tips, restaurants & activities"),
-            new Card(3, "phosphorFileText", "info",
-                    "Wichtige Infos", "Hausregeln, WLAN, Parken & mehr",
-                    "Key info", "House rules, Wi-Fi, parking & more"));
+            new Card("wlan", "guest-wifi"),
+            new Card("info", "check-out"));
 
     /**
      * The {@code info} section's content: the check-out row of
@@ -275,16 +257,13 @@ public class DevDataSeeder {
         if (existing.longValue() > 0) {
             return;
         }
-        for (Card card : CARDS) {
-            Number cardId = (Number) entityManager.createNativeQuery("insert into action_card_config"
-                    + " (room_id, sort_index, icon, target_menu_item_key)"
-                    + " values (null, :sortIndex, :icon, :targetKey) returning id")
-                    .setParameter("sortIndex", card.sortIndex())
-                    .setParameter("icon", card.icon())
-                    .setParameter("targetKey", card.targetKey())
-                    .getSingleResult();
-            insertCardTranslation(cardId.longValue(), "de", card.titleDe(), card.descriptionDe());
-            insertCardTranslation(cardId.longValue(), "en", card.titleEn(), card.descriptionEn());
+        for (int i = 0; i < CARDS.size(); i++) {
+            entityManager.createNativeQuery("insert into action_card_config"
+                    + " (room_id, sort_index, module_key, card_key) values (null, :sortIndex, :module, :card)")
+                    .setParameter("sortIndex", i)
+                    .setParameter("module", CARDS.get(i).module())
+                    .setParameter("card", CARDS.get(i).card())
+                    .executeUpdate();
         }
     }
 
@@ -294,17 +273,6 @@ public class DevDataSeeder {
                 + " values (:key, 1, cast(:content as jsonb)) on conflict (menu_item_key) do nothing")
                 .setParameter("key", key)
                 .setParameter("content", content)
-                .executeUpdate();
-    }
-
-    private void insertCardTranslation(long cardId, String language, String title, String description) {
-        entityManager.createNativeQuery("insert into action_card_config_translation"
-                + " (card_id, language, title_template, description_template)"
-                + " values (:cardId, :language, :title, :description)")
-                .setParameter("cardId", cardId)
-                .setParameter("language", language)
-                .setParameter("title", title)
-                .setParameter("description", description)
                 .executeUpdate();
     }
 

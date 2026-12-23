@@ -1,10 +1,13 @@
 package de.gxp.modulehost.control;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.jboss.logging.Logger;
 
@@ -13,10 +16,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulehost.entity.ModuleContent;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeModule;
 import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.NightlyModule;
 import de.gxp.modulespi.SectionModule;
+import de.gxp.text.control.TemplateControl;
 import io.quarkus.arc.All;
 import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,10 +43,11 @@ public class ModuleHostControl {
     private final ModuleContentRepository repository;
     private final ModuleContentControl contents;
     private final ModuleContentCodec codec;
+    private final ModuleTextControl texts;
     private final ObjectMapper mapper;
 
     ModuleHostControl(@All List<SectionModule<?>> discovered, ModuleContentRepository repository,
-            ModuleContentControl contents, ModuleContentCodec codec, ObjectMapper mapper) {
+            ModuleContentControl contents, ModuleContentCodec codec, ModuleTextControl texts, ObjectMapper mapper) {
         for (SectionModule<?> module : discovered) {
             if (modules.put(module.key(), module) != null) {
                 throw new IllegalStateException("two modules claim the key '" + module.key() + "'");
@@ -49,6 +56,7 @@ public class ModuleHostControl {
         this.repository = repository;
         this.contents = contents;
         this.codec = codec;
+        this.texts = texts;
         this.mapper = mapper;
     }
 
@@ -75,6 +83,43 @@ public class ModuleHostControl {
             }
         }
         return views;
+    }
+
+    /**
+     * The cards the modules offer, by module key; no entry for a module without
+     * any. A module that fails loses only its own, an unusable card is left out
+     * alone.
+     */
+    public Map<String, List<HomeCard>> homeCards() {
+        Map<String, List<HomeCard>> offered = new TreeMap<>();
+        modules.forEach((key, module) -> {
+            if (module instanceof HomeModule home) {
+                try {
+                    List<HomeCard> cards = usable(key, home.cards());
+                    if (!cards.isEmpty()) {
+                        offered.put(key, cards);
+                    }
+                } catch (Exception e) {
+                    LOG.warnf("Module '%s' offers no cards: %s", key, e.getClass().getName());
+                }
+            }
+        });
+        return offered;
+    }
+
+    private List<HomeCard> usable(String module, List<HomeCard> cards) {
+        Set<String> keys = new HashSet<>();
+        List<HomeCard> usable = new ArrayList<>();
+        for (HomeCard card : cards) {
+            if (card != null && !TemplateControl.missing(card.key()) && !TemplateControl.missing(card.icon())
+                    && texts.usable(card.title()) && texts.usable(card.description()) && keys.add(card.key())) {
+                usable.add(card);
+            } else {
+                LOG.warnf("Card '%s' of module '%s' left out: incomplete, duplicate or an unknown placeholder",
+                        card == null ? null : card.key(), module);
+            }
+        }
+        return usable;
     }
 
     /** Lets every module with nightly work do it. A failing one does not stop the others. */

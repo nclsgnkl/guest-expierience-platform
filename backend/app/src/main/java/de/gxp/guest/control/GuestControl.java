@@ -36,6 +36,7 @@ import de.gxp.asset.control.AssetControl;
 import de.gxp.auth.control.AuthControl;
 import de.gxp.menu.control.MenuControl;
 import de.gxp.modulehost.control.ModuleHostControl;
+import de.gxp.modulespi.HomeCard;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
@@ -228,18 +229,22 @@ public class GuestControl {
     private GuestHome home(PropertyDto property, RoomDto room, StayDto stay, List<GuestMenuItem> menu,
             long roomId, List<String> languages) {
         List<GuestActionCard> cards = new ArrayList<>();
-        for (ActionCardDto card : menuControl.guestResolvedCards(roomId)) {
+        Map<String, List<HomeCard>> offered = moduleHostControl.homeCards();
+        for (ActionCardDto chosen : menuControl.guestResolvedCards(roomId)) {
             GuestMenuItem target = menu.stream()
-                    .filter(item -> item.getKey().equals(card.getTargetMenuItemKey()))
+                    .filter(item -> item.getKey().equals(chosen.getModule()))
                     .findFirst().orElse(null);
-            if (target == null) {
-                continue; // an impossible stranded card (invariants 2/3) — defensive skip, never a 500
+            HomeCard card = offered.getOrDefault(chosen.getModule(), List.of()).stream()
+                    .filter(offer -> offer.key().equals(chosen.getCard()))
+                    .findFirst().orElse(null);
+            if (target == null || card == null) {
+                continue; // the section is not active here, or the module does not offer the card
             }
             cards.add(new GuestActionCard()
-                    .icon(card.getIcon())
-                    .title(resolveLocalized(card.getTitle(), property, stay, languages))
-                    .description(resolveLocalized(card.getDescription(), property, stay, languages))
-                    .targetKey(card.getTargetMenuItemKey())
+                    .icon(card.icon())
+                    .title(resolveLocalized(card.title(), property, stay, languages))
+                    .description(resolveLocalized(card.description(), property, stay, languages))
+                    .targetKey(target.getKey())
                     .targetRoute(target.getRoute()));
         }
         return new GuestHome()

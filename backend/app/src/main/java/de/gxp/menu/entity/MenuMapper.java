@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 import de.gxp.api.model.ActionCardDto;
+import de.gxp.api.model.HomeCardDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.modulespi.HomeCard;
 
 /**
  * Hand-written mappers (spec §4) — static, no mapping framework. Public only
@@ -74,45 +76,25 @@ public final class MenuMapper {
         return rows;
     }
 
-    public static ActionCardDto toDto(ActionCardConfig card, List<ActionCardConfigTranslation> translations) {
-        Map<String, String> title = new LinkedHashMap<>();
-        Map<String, String> description = new LinkedHashMap<>();
-        for (ActionCardConfigTranslation translation : translations) {
-            if (translation.cardId.equals(card.id)) {
-                title.put(translation.language, translation.titleTemplate);
-                description.put(translation.language, translation.descriptionTemplate);
-            }
-        }
-        return new ActionCardDto()
-                .id(card.id)
-                .sortIndex(card.sortIndex)
-                .icon(card.icon)
-                .targetMenuItemKey(card.targetMenuItemKey)
-                .title(title)
-                .description(description);
+    public static ActionCardDto toDto(ActionCardConfig card) {
+        return new ActionCardDto().module(card.moduleKey).card(card.cardKey);
     }
 
-    public static ActionCardConfig toEntity(ActionCardDto dto, Long roomId) {
+    public static ActionCardConfig toEntity(ActionCardDto dto, Long roomId, int sortIndex) {
         ActionCardConfig card = new ActionCardConfig();
         card.roomId = roomId;
-        card.sortIndex = dto.getSortIndex();
-        card.icon = dto.getIcon();
-        card.targetMenuItemKey = dto.getTargetMenuItemKey();
+        card.sortIndex = sortIndex;
+        card.moduleKey = dto.getModule();
+        card.cardKey = dto.getCard();
         return card;
     }
 
-    public static List<ActionCardConfigTranslation> toTranslations(ActionCardDto dto) {
-        List<ActionCardConfigTranslation> rows = new ArrayList<>();
-        var languages = new java.util.TreeSet<String>();
-        languages.addAll(dto.getTitle().keySet());
-        languages.addAll(dto.getDescription().keySet());
-        for (String language : languages) {
-            ActionCardConfigTranslation row = new ActionCardConfigTranslation();
-            row.language = language;
-            row.titleTemplate = dto.getTitle().getOrDefault(language, "");
-            row.descriptionTemplate = dto.getDescription().getOrDefault(language, "");
-            rows.add(row);
-        }
-        return rows;
+    public static HomeCardDto toDto(String module, HomeCard card) {
+        return new HomeCardDto()
+                .module(module)
+                .card(card.key())
+                .icon(card.icon())
+                .title(card.title())
+                .description(card.description());
     }
 }

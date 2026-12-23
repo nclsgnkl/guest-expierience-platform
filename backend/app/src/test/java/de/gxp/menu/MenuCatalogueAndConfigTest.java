@@ -222,29 +222,27 @@ class MenuCatalogueAndConfigTest {
                 .then().statusCode(201).extract().path("id");
         try {
             // forge the pre-amendment state the API no longer allows (rules
-            // 2/3 reject it): property disables services while a room row
+            // 2/3 reject it): property disables info while a room row
             // explicitly enables it
             QuarkusTransaction.requiringNew().run(() -> {
                 entityManager.createNativeQuery("insert into menu_item_config (menu_item_key, room_id, enabled)"
-                        + " values ('services', null, false)").executeUpdate();
+                        + " values ('info', null, false)").executeUpdate();
                 entityManager.createNativeQuery("insert into menu_item_config (menu_item_key, room_id, enabled)"
-                        + " values ('services', " + roomId + ", true)").executeUpdate();
+                        + " values ('info', " + roomId + ", true)").executeUpdate();
             });
             // ceiling resolution: the room-enable row cannot resurrect the
-            // item — a room card targeting it is rejected as disabled
+            // item — a room card leading to it is rejected as disabled
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
-                    .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorShoppingBag",
-                            "targetMenuItemKey", "services",
-                            "title", Map.of("de", "Services"), "description", Map.of("de", "Text"))))
+                    .body(List.of(Map.of("module", "info", "card", "check-out")))
                     .when().put("/api/manager/rooms/" + roomId + "/action-cards")
                     .then().statusCode(409)
                     .body("code", equalTo("target-disabled"))
                     .body("details[0].scope", equalTo("room:" + roomId))
-                    .body("details[0].reference", equalTo("services"));
+                    .body("details[0].reference", equalTo("info"));
         } finally {
             QuarkusTransaction.requiringNew().run(() -> entityManager
-                    .createNativeQuery("delete from menu_item_config where menu_item_key = 'services'")
+                    .createNativeQuery("delete from menu_item_config where menu_item_key = 'info'")
                     .executeUpdate());
             given().header("Authorization", "Bearer " + token)
                     .when().delete("/api/manager/rooms/" + roomId)

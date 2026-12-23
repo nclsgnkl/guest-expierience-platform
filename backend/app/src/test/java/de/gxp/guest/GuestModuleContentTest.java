@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.MenuFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.ValidatableResponse;
@@ -73,7 +74,9 @@ class GuestModuleContentTest {
                     .setParameter("id", roomId).executeUpdate();
             entityManager.createNativeQuery("delete from menu_item_config where menu_item_key = 'info'")
                     .executeUpdate();
+            entityManager.createNativeQuery("delete from action_card_config").executeUpdate();
         });
+        MenuFixtures.resetPropertyConfig(entityManager);
     }
 
     private void authorInfo() {
@@ -206,6 +209,49 @@ class GuestModuleContentTest {
     @Test
     void aModuleFailingToBuildItsViewIsLeftOut() {
         assertLeftOutAndLoggedWithoutContent(1, "{\"rows\": [null]}");
+    }
+
+    /** The section then shows its placeholder. */
+    @Test
+    void aCardIsThereAlsoWithoutReadableContent() {
+        createActiveStay();
+        chooseCards("('info', 'check-out')");
+
+        for (String content : new String[] { null, "{\"rows\": \"unreadable\"}" }) {
+            if (content != null) {
+                store("info", 1, content);
+            }
+            content()
+                    .body("home.actionCards.targetKey", equalTo(List.of("info")))
+                    .body(INFO, nullValue());
+        }
+    }
+
+    @Test
+    void aCardOfAnInactiveSectionOrOneNoLongerOfferedIsLeftOutAlone() {
+        createActiveStay();
+        MenuFixtures.enableWlan(entityManager);
+        chooseCards("('info', 'check-out')", "('info', 'retired')", "('wlan', 'guest-wifi')");
+        content().body("home.actionCards.title.de", equalTo(List.of("Check-out", "Gäste-WLAN")));
+
+        QuarkusTransaction.requiringNew().run(() -> entityManager
+                .createNativeQuery("insert into menu_item_config (menu_item_key, room_id, enabled)"
+                        + " values ('info', :roomId, false)")
+                .setParameter("roomId", roomId)
+                .executeUpdate());
+
+        content().body("home.actionCards.targetKey", equalTo(List.of("wlan")));
+    }
+
+    /** Past the manager API, which refuses some of these states. */
+    private void chooseCards(String... moduleAndCard) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            for (int i = 0; i < moduleAndCard.length; i++) {
+                entityManager.createNativeQuery("insert into action_card_config (sort_index, module_key, card_key)"
+                        + " select " + i + ", * from (values " + moduleAndCard[i] + ") card")
+                        .executeUpdate();
+            }
+        });
     }
 
     private void assertLeftOutAndLoggedWithoutContent(int schemaVersion, String json) {

@@ -7,6 +7,8 @@ import java.util.Map;
 import de.gxp.api.model.InfoModuleContentDto;
 import de.gxp.api.model.InfoModuleRowDto;
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.ModuleTexts;
@@ -15,7 +17,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /** Control: the {@code info} module, a list of label/value rows. */
 @ApplicationScoped
-public class InfoModuleControl implements SectionModule<InfoModuleContentDto> {
+public class InfoModuleControl implements SectionModule<InfoModuleContentDto>, HomeModule {
 
     private static final int MAX_TEXT_LENGTH = 240;
 
@@ -52,6 +54,14 @@ public class InfoModuleControl implements SectionModule<InfoModuleContentDto> {
                         .label(context.resolve(row.getLabel()))
                         .value(context.resolve(row.getValue())))
                 .toList());
+    }
+
+    @Override
+    public List<HomeCard> cards() {
+        return List.of(new HomeCard("check-out", "phosphorKey",
+                Map.of("de", "Check-out", "en", "Check-out"),
+                Map.of("de", "Bis {stay.checkOut|time} Uhr am Abreisetag",
+                        "en", "By {stay.checkOut|time} on departure day")));
     }
 
     public InfoModuleContentDto get() {

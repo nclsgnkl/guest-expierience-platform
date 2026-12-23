@@ -3,7 +3,6 @@ package de.gxp.menu.control;
 import java.util.List;
 
 import de.gxp.menu.entity.ActionCardConfig;
-import de.gxp.menu.entity.ActionCardConfigTranslation;
 import de.gxp.menu.entity.MenuItemConfig;
 import de.gxp.menu.entity.MenuItemConfigTranslation;
 import de.gxp.menu.entity.MenuItemDefinition;
@@ -92,16 +91,6 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
         return query.getResultList();
     }
 
-    List<ActionCardConfigTranslation> cardTranslationsOf(List<Long> cardIds) {
-        if (cardIds.isEmpty()) {
-            return List.of();
-        }
-        return getEntityManager()
-                .createQuery("select t from ActionCardConfigTranslation t where t.cardId in :ids order by t.language",
-                        ActionCardConfigTranslation.class)
-                .setParameter("ids", cardIds).getResultList();
-    }
-
     void deleteCardsOf(Long roomId) {
         var em = getEntityManager();
         if (roomId == null) {
@@ -112,13 +101,7 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
         }
     }
 
-    void persistCard(ActionCardConfig card, List<ActionCardConfigTranslation> translations) {
-        var em = getEntityManager();
-        em.persist(card);
-        em.flush(); // the generated id keys the translations
-        for (ActionCardConfigTranslation translation : translations) {
-            translation.cardId = card.id;
-            em.persist(translation);
-        }
+    void persistCard(ActionCardConfig card) {
+        getEntityManager().persist(card);
     }
 }

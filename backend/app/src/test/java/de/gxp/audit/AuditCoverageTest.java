@@ -291,8 +291,7 @@ class AuditCoverageTest {
                 .body(List.of(Map.of("menuItemKey", "info", "enabled", true)))
                 .when().put("/api/manager/rooms/" + roomId + "/menu-config").then().statusCode(200);
         given().header("Authorization", "Bearer " + token).contentType("application/json")
-                .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorKey", "targetMenuItemKey", "info",
-                        "title", Map.of("de", "Karte"), "description", Map.of("de", "Text"))))
+                .body(List.of(Map.of("module", "info", "card", "check-out")))
                 .when().put("/api/manager/rooms/" + roomId + "/action-cards").then().statusCode(200);
         given().header("Authorization", "Bearer " + token).contentType("application/json").body(List.of())
                 .when().put("/api/manager/menu-config").then().statusCode(200);

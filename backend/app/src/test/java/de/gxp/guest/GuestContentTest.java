@@ -210,15 +210,7 @@ class GuestContentTest {
     void homeTemplatesResolvePerLanguageInThePropertyTimezoneAndNoBracesLeaveTheServer() {
         String token = adminToken();
         OffsetDateTime checkOut = createActiveStay(token);
-        // the PRD's acceptance card — checkout |time per language locale
-        given().header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorKey", "targetMenuItemKey", "info",
-                        "title", Map.of("de", "Bis {stay.checkOut|time} Uhr am Abreisetag",
-                                "en", "Until {stay.checkOut|time} on departure day"),
-                        "description", Map.of("de", "Für {stay.displayName}", "en", "For {stay.displayName}"))))
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(200);
+        put(token, "/api/manager/action-cards", List.of(Map.of("module", "info", "card", "check-out")));
         try {
             String expectedDe = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
                     .withLocale(Locale.forLanguageTag("de-DE")).withZone(PROPERTY_TZ)
@@ -229,9 +221,10 @@ class GuestContentTest {
             String body = content()
                     .body("home.headline.de", equalTo("Willkommen, Anna Schmidt!")) // seed greeting resolved
                     .body("home.actionCards", hasSize(1))
-                    .body("home.actionCards[0].title.de", equalTo("Bis " + expectedDe + " Uhr am Abreisetag"))
-                    .body("home.actionCards[0].title.en", equalTo("Until " + expectedEn + " on departure day"))
-                    .body("home.actionCards[0].description.de", equalTo("Für Anna Schmidt"))
+                    .body("home.actionCards[0].icon", equalTo("phosphorKey"))
+                    .body("home.actionCards[0].title", equalTo(Map.of("de", "Check-out", "en", "Check-out")))
+                    .body("home.actionCards[0].description.de", equalTo("Bis " + expectedDe + " Uhr am Abreisetag"))
+                    .body("home.actionCards[0].description.en", equalTo("By " + expectedEn + " on departure day"))
                     .body("home.actionCards[0].targetKey", equalTo("info"))
                     .body("home.actionCards[0].targetRoute", equalTo("/info"))
                     .extract().asString();
@@ -262,9 +255,6 @@ class GuestContentTest {
             ((Map<String, Object>) property.get("headline")).put("en", "Welcome!");
             ((Map<String, Object>) property.get("standbyMessage")).put("en", "  ");
             put(token, "/api/manager/property", property);
-            put(token, "/api/manager/action-cards", List.of(Map.of("sortIndex", 0, "icon", "phosphorKey",
-                    "targetMenuItemKey", "info", "title", Map.of("de", "Abreise", "en", "Departure"),
-                    "description", Map.of("de", "Nur auf Deutsch"))));
             put(token, "/api/manager/menu-config", List.of(
                     Map.of("menuItemKey", "info", "label", Map.of("de", "Hausinfo", "en", ""))));
 
@@ -273,12 +263,9 @@ class GuestContentTest {
                     .body("home.headline.en", equalTo("Welcome!"))
                     .body("home.subtitle.en", equalTo("Herzlich willkommen"))
                     .body("standby.message.en", equalTo("Herzlich willkommen"))
-                    .body("home.actionCards[0].title.en", equalTo("Departure"))
-                    .body("home.actionCards[0].description.en", equalTo("Nur auf Deutsch"))
                     // the catalogue has an English label
                     .body("menu.items[1].label", equalTo(Map.of("de", "Hausinfo", "en", "Info")));
         } finally {
-            put(token, "/api/manager/action-cards", List.of());
             put(token, "/api/manager/menu-config", List.of());
             put(token, "/api/manager/property", original);
             putRoom(token, Map.of("code", "1", "displayName", "Zimmer 1"));

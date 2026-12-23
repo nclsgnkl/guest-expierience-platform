@@ -836,6 +836,24 @@ paths:
                   $ref: "#/components/schemas/MenuItemDefinitionDto"
         "401":
           description: Missing, unknown or expired token.
+  /api/manager/home-catalogue:
+    get:
+      tags: [manager-menu]
+      operationId: getHomeCatalogue
+      summary: Read what the modules offer for the home screen (read-only)
+      description: >-
+        Independent of stored content and of which sections are enabled.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The offers, by module.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeCatalogueDto"
+        "401":
+          description: Missing, unknown or expired token.
   /api/manager/menu-config:
     get:
       tags: [manager-menu]
@@ -1015,8 +1033,8 @@ paths:
                   $ref: "#/components/schemas/ActionCardDto"
         "400":
           description: >-
-            Invariant 1 (more than 4 cards / duplicate sortIndex), unknown
-            target key, or invalid template.
+            More than 4 cards (too-many-cards), a card no module offers
+            (unknown-card) or the same card twice (duplicate-card).
           content:
             application/json:
               schema:
@@ -1085,7 +1103,9 @@ paths:
                 items:
                   $ref: "#/components/schemas/ActionCardDto"
         "400":
-          description: Invariant 1, unknown target key, or invalid template.
+          description: >-
+            More than 4 cards (too-many-cards), a card no module offers
+            (unknown-card) or the same card twice (duplicate-card).
           content:
             application/json:
               schema:
@@ -2175,24 +2195,37 @@ components:
           $ref: "#/components/schemas/LocalizedText"
     ActionCardDto:
       type: object
-      required: [sortIndex, icon, targetMenuItemKey, title, description]
+      description: >-
+        A chosen card, one of the home catalogue. It leads to its module's
+        section, which must be enabled in the scope. The list's order is the
+        order on the home screen.
+      required: [module, card]
       properties:
-        id:
-          type: integer
-          format: int64
-          readOnly: true
-        sortIndex:
-          type: integer
-          minimum: 0
-          maximum: 3
+        module:
+          type: string
+          description: The module's menu item key.
+        card:
+          type: string
+    HomeCatalogueDto:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeCardDto"
+    HomeCardDto:
+      type: object
+      description: A card a module offers; icon and texts are the module's.
+      required: [module, card, icon, title, description]
+      properties:
+        module:
+          type: string
+          description: The menu item key of the module and of the section it leads to.
+        card:
+          type: string
         icon:
           type: string
-          minLength: 1
-        targetMenuItemKey:
-          type: string
-          description: >-
-            Must exist in the catalogue and be enabled in this card's scope.
-            Deliberately not unique — several cards may target the same item.
         title:
           description: Raw title template per language.
           $ref: "#/components/schemas/LocalizedText"
@@ -2599,4 +2632,4 @@ components:
           description: Affected scope — "property" or "room:{id}".
         reference:
           type: string
-          description: Machine-usable reference (card id, key, stay id, …).
+          description: Machine-usable reference (module/card, key, stay id, …).

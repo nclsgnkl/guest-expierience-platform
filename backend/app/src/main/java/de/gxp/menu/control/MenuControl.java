@@ -11,16 +11,18 @@ import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.GuestMenuItem;
+import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.menu.entity.ActionCardConfig;
-import de.gxp.menu.entity.ActionCardConfigTranslation;
 import de.gxp.menu.entity.MenuItemConfig;
 import de.gxp.menu.entity.MenuItemConfigTranslation;
 import de.gxp.menu.entity.MenuItemDefinition;
 import de.gxp.menu.entity.MenuItemDefinitionTranslation;
 import de.gxp.menu.entity.MenuMapper;
+import de.gxp.modulehost.control.ModuleHostControl;
+import de.gxp.modulespi.HomeCard;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.text.control.TemplateControl;
@@ -66,14 +68,16 @@ public class MenuControl {
     private final RoomControl roomControl;
     private final PropertyControl propertyControl;
     private final TemplateControl templateControl;
+    private final ModuleHostControl moduleHostControl;
     private final AuditControl auditControl;
 
     MenuControl(MenuRepository repository, RoomControl roomControl, PropertyControl propertyControl,
-            TemplateControl templateControl, AuditControl auditControl) {
+            TemplateControl templateControl, ModuleHostControl moduleHostControl, AuditControl auditControl) {
         this.repository = repository;
         this.roomControl = roomControl;
         this.propertyControl = propertyControl;
         this.templateControl = templateControl;
+        this.moduleHostControl = moduleHostControl;
         this.auditControl = auditControl;
     }
 
@@ -90,6 +94,14 @@ public class MenuControl {
         return repository.catalogue().stream()
                 .map(definition -> MenuMapper.toDto(definition, translations))
                 .toList();
+    }
+
+    /** What the modules offer for the home screen, whether or not their sections are enabled. */
+    public HomeCatalogueDto getHomeCatalogue() {
+        HomeCatalogueDto catalogue = new HomeCatalogueDto();
+        moduleHostControl.homeCards().forEach((module, cards) -> cards
+                .forEach(card -> catalogue.addCardsItem(MenuMapper.toDto(module, card))));
+        return catalogue;
     }
 
     // ---------------------------------------------------------- menu config
@@ -182,8 +194,8 @@ public class MenuControl {
         }
         validateCards(roomId, cards);
         repository.deleteCardsOf(roomId);
-        for (ActionCardDto card : cards) {
-            repository.persistCard(MenuMapper.toEntity(card, roomId), MenuMapper.toTranslations(card));
+        for (int i = 0; i < cards.size(); i++) {
+            repository.persistCard(MenuMapper.toEntity(cards.get(i), roomId, i));
         }
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_ACTION_CARDS, scopeId(roomId), null);
         // ceiling amendment rule 4 (invariant 2 extended): a property-scope
@@ -265,10 +277,9 @@ public class MenuControl {
     }
 
     /**
-     * Guest-read (REQ-420): the card set the room RESOLVES to — its own rows
-     * WHOLESALE, else the property's (REQ-308, the settled rule). RAW
-     * templates: {@code GuestControl} resolves them per offered language
-     * against the active stay. Not HTTP-mapped.
+     * Guest-read: the card set the room RESOLVES to — its own rows WHOLESALE,
+     * else the property's. {@code GuestControl} adds what the modules say about
+     * them. Not HTTP-mapped.
      */
     @Transactional
     public List<ActionCardDto> guestResolvedCards(long roomId) {
@@ -276,9 +287,7 @@ public class MenuControl {
         if (cards.isEmpty()) {
             cards = repository.cardsOf(null);
         }
-        List<ActionCardConfigTranslation> translations = repository
-                .cardTranslationsOf(cards.stream().map(c -> c.id).toList());
-        return cards.stream().map(card -> MenuMapper.toDto(card, translations)).toList();
+        return cards.stream().map(MenuMapper::toDto).toList();
     }
 
     private static MenuItemConfig configOf(List<MenuItemConfig> configs, String menuItemKey) {
@@ -315,10 +324,7 @@ public class MenuControl {
     }
 
     private List<ActionCardDto> cardDtos(Long roomId) {
-        List<ActionCardConfig> cards = repository.cardsOf(roomId);
-        List<ActionCardConfigTranslation> translations = repository
-                .cardTranslationsOf(cards.stream().map(c -> c.id).toList());
-        return cards.stream().map(card -> MenuMapper.toDto(card, translations)).toList();
+        return repository.cardsOf(roomId).stream().map(MenuMapper::toDto).toList();
     }
 
     private void validateConfigEntries(Long roomId, List<MenuItemConfigEntryDto> entries) {
@@ -367,57 +373,30 @@ public class MenuControl {
     private void validateCards(Long roomId, List<ActionCardDto> cards) {
         if (cards.size() > MAX_CARDS_PER_SCOPE) {
             throw ApiErrors.badRequest("too-many-cards",
-                    "A scope holds at most " + MAX_CARDS_PER_SCOPE + " action cards (invariant 1)");
+                    "A scope holds at most " + MAX_CARDS_PER_SCOPE + " action cards");
         }
-        Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
-        String mainLanguage = mainLanguage();
-        Set<Integer> sortIndexes = new HashSet<>();
-        List<ApiErrorDetail> templateOffenders = new ArrayList<>();
+        Map<String, List<HomeCard>> offered = moduleHostControl.homeCards();
+        Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> disabledTargets = new ArrayList<>();
         for (ActionCardDto card : cards) {
-            if (card.getSortIndex() == null || card.getSortIndex() < 0 || card.getSortIndex() > 3) {
-                throw ApiErrors.badRequest("invalid-sort-index", "sortIndex must be between 0 and 3 (invariant 1)");
+            String name = card.getModule() + "/" + card.getCard();
+            if (offered.getOrDefault(card.getModule(), List.of()).stream()
+                    .noneMatch(offer -> offer.key().equals(card.getCard()))) {
+                throw ApiErrors.badRequest("unknown-card", "No module offers the card '" + name + "'");
             }
-            if (!sortIndexes.add(card.getSortIndex())) {
-                throw ApiErrors.badRequest("duplicate-sort-index",
-                        "sortIndex " + card.getSortIndex() + " is used twice in this scope (invariant 1)");
+            if (!seen.add(name)) {
+                throw ApiErrors.badRequest("duplicate-card", "The card '" + name + "' is chosen twice");
             }
-            if (!catalogueKeys.contains(card.getTargetMenuItemKey())) {
-                throw ApiErrors.badRequest("unknown-menu-item",
-                        "Card target '" + card.getTargetMenuItemKey() + "' is not in the menu catalogue");
-            }
-            requireSupportedLanguageKeys(card.getTitle().keySet(), "title");
-            requireSupportedLanguageKeys(card.getDescription().keySet(), "description");
-            templateControl.requireMainLanguage("title", card.getTitle(), mainLanguage);
-            templateControl.requireMainLanguage("description", card.getDescription(), mainLanguage);
-            collectInvalidTemplates(card.getTitle(), "title", templateOffenders);
-            collectInvalidTemplates(card.getDescription(), "description", templateOffenders);
-            if (!enabled(roomId, card.getTargetMenuItemKey())) {
+            if (!enabled(roomId, card.getModule())) {
                 disabledTargets.add(new ApiErrorDetail(
-                        "Card '" + titleOf(card) + "' targets '" + card.getTargetMenuItemKey()
-                                + "', which is disabled in scope " + scopeName(roomId))
+                        "Card '" + name + "' leads to a section that is disabled in scope " + scopeName(roomId))
                         .scope(scopeName(roomId))
-                        .reference(card.getTargetMenuItemKey()));
+                        .reference(card.getModule()));
             }
-        }
-        if (!templateOffenders.isEmpty()) {
-            throw ApiErrors.badRequest("unknown-placeholder",
-                    "A card template uses a placeholder that is unknown in its context", templateOffenders);
         }
         if (!disabledTargets.isEmpty()) {
             throw ApiErrors.conflict("target-disabled",
                     "A card targets a menu item that is disabled in this scope (invariant 2)", disabledTargets);
-        }
-    }
-
-    private void collectInvalidTemplates(Map<String, String> localized, String field,
-            List<ApiErrorDetail> offenders) {
-        for (Map.Entry<String, String> entry : localized.entrySet()) {
-            for (String placeholder : templateControl.findInvalidPlaceholders(entry.getValue(),
-                    TemplateControl.ALL_PLACEHOLDERS)) {
-                offenders.add(new ApiErrorDetail(field + "." + entry.getKey() + " uses " + placeholder)
-                        .reference(placeholder));
-            }
         }
     }
 
@@ -451,26 +430,14 @@ public class MenuControl {
         if (scopeRoomId != null && cards.isEmpty()) {
             cards = repository.cardsOf(null); // wholesale inheritance (REQ-308)
         }
-        if (cards.isEmpty()) {
-            return;
-        }
-        List<ActionCardConfigTranslation> translations = repository
-                .cardTranslationsOf(cards.stream().map(c -> c.id).toList());
         for (ActionCardConfig card : cards) {
-            if (!enabled(scopeRoomId, card.targetMenuItemKey) && reportedCardIds.add(card.id)) {
-                String title = translations.stream()
-                        .filter(t -> t.cardId.equals(card.id))
-                        .filter(t -> "de".equals(t.language))
-                        .map(t -> t.titleTemplate)
-                        .findFirst()
-                        .or(() -> translations.stream().filter(t -> t.cardId.equals(card.id))
-                                .map(t -> t.titleTemplate).findFirst())
-                        .orElse("(untitled)");
+            if (!enabled(scopeRoomId, card.moduleKey) && reportedCardIds.add(card.id)) {
+                String name = card.moduleKey + "/" + card.cardKey;
                 offenders.add(new ApiErrorDetail(
-                        "Card '" + title + "' (id " + card.id + ") targets '" + card.targetMenuItemKey
-                                + "', which would be disabled in scope " + scopeName(scopeRoomId))
+                        "Card '" + name + "' leads to a section that would be disabled in scope "
+                                + scopeName(scopeRoomId))
                         .scope(scopeName(scopeRoomId))
-                        .reference(String.valueOf(card.id)));
+                        .reference(name));
             }
         }
     }
@@ -509,11 +476,6 @@ public class MenuControl {
                 .filter(java.util.Objects::nonNull)
                 .findFirst()
                 .orElse(true);
-    }
-
-    private static String titleOf(ActionCardDto card) {
-        return card.getTitle().getOrDefault("de",
-                card.getTitle().values().stream().findFirst().orElse("(untitled)"));
     }
 
     private static String scopeName(Long roomId) {
