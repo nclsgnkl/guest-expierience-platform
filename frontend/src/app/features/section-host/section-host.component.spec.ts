@@ -7,9 +7,9 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, UrlSegment } from '@angular/router';
+import { ActivatedRoute, Router, UrlSegment, type Navigation } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem, ResolvedPropertyConfig } from '../../core/content/property.model';
@@ -62,6 +62,23 @@ const LIVE_MODULE: ModuleDefinition = {
   resolve: (content) => content,
   component: LiveModuleComponent,
   live: { parse: (data) => data },
+};
+
+@Component({ template: 'opened with {{ params()?.place ?? "nothing" }}' })
+class JumpModuleComponent {
+  readonly content = input.required<object>();
+  readonly params = input<{ place: string } | null>(null);
+}
+
+const JUMP_MODULE: ModuleDefinition = {
+  key: 'karte',
+  parse: () => null,
+  resolve: (content) => content,
+  component: JumpModuleComponent,
+  parseParams(params) {
+    const { place } = params as { place: string };
+    return place.length > 1 ? { place } : null; // throws without one
+  },
 };
 
 function item(id: string, route: string, module: object | null): ResolvedMenuItem {
@@ -136,7 +153,7 @@ const hold = () => {
   return () => (holds -= 1);
 };
 
-function renderAtUrl(path: string, held: LiveState = LIVE_WAITING) {
+function renderAtUrl(path: string, held: LiveState = LIVE_WAITING, params?: unknown) {
   const url = new BehaviorSubject<UrlSegment[]>(segmentsOf(path));
 
   TestBed.configureTestingModule({
@@ -145,7 +162,12 @@ function renderAtUrl(path: string, held: LiveState = LIVE_WAITING) {
       { provide: PropertyContentService, useClass: MockPropertyContentService },
       {
         provide: GUEST_MODULES,
-        useValue: [NOTE_MODULE, LIVE_MODULE, { ...LIVE_MODULE, key: 'wetter', staysOpen: true }],
+        useValue: [
+          NOTE_MODULE,
+          LIVE_MODULE,
+          { ...LIVE_MODULE, key: 'wetter', staysOpen: true },
+          JUMP_MODULE,
+        ],
       },
       { provide: GuestLiveService, useClass: MockLiveService },
       { provide: HomeReturnService, useValue: { hold } },
@@ -161,6 +183,11 @@ function renderAtUrl(path: string, held: LiveState = LIVE_WAITING) {
     ],
   });
 
+  if (params !== undefined) {
+    vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
+      extras: { state: { params } },
+    } as unknown as Navigation);
+  }
   (TestBed.inject(GuestLiveService) as unknown as MockLiveService).held = held;
   const fixture = TestBed.createComponent(SectionHostComponent);
   fixture.detectChanges();
@@ -183,6 +210,28 @@ describe('SectionHostComponent', () => {
       item('info', '/info', { note: 'Meeresrauschen-77' }),
       item('umgebung', '/umgebung', { note }),
     ],
+  });
+
+  describe('opened by a jump', () => {
+    beforeEach(() =>
+      property.set({ ...TEST_PROPERTY, menuItems: [item('karte', '/karte', { any: 1 })] }),
+    );
+
+    it.each([
+      ['what it brought', { place: 'See' }, 'opened with See'],
+      ['nothing the module can use', { place: '' }, 'opened with nothing'],
+      ['something else altogether', 42, 'opened with nothing'],
+      ['nothing', undefined, 'opened with nothing'],
+    ])('gives the module %s', (_, params, text) => {
+      expect(renderAtUrl('/karte', LIVE_WAITING, params).text()).toContain(text);
+    });
+
+    it('starts as usual for the next guest', async () => {
+      const { fixture, live, text } = renderAtUrl('/karte', LIVE_WAITING, { place: 'See' });
+      live.epoch.set(1);
+      await fixture.whenStable();
+      expect(text()).toContain('opened with nothing');
+    });
   });
 
   it('passes a module’s query on until the section is left', async () => {

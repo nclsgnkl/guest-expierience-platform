@@ -5,6 +5,7 @@ import { fields, instant, knownZone } from './wire';
 export interface WidgetBoard {
   readonly serverTime: number;
   readonly stop: string;
+  readonly stopKey: string;
   readonly timeZone: string | null;
   /** `null`: the stop has no data; empty: none in the coming days. */
   readonly departures: readonly WidgetDeparture[] | null;
@@ -33,11 +34,13 @@ export const TRANSIT_WIDGET_LIVE: LiveSource<WidgetBoard> = {
     const answer = fields(data);
     const serverTime = instant(answer?.['serverTime']);
     const stop = answer?.['stop'];
+    const stopKey = answer?.['stopKey'];
     const list = answer?.['departures'] ?? null;
     if (
       answer === null ||
       serverTime === null ||
       typeof stop !== 'string' ||
+      typeof stopKey !== 'string' ||
       (list !== null && !Array.isArray(list))
     ) {
       return null;
@@ -49,6 +52,7 @@ export const TRANSIT_WIDGET_LIVE: LiveSource<WidgetBoard> = {
     return {
       serverTime,
       stop,
+      stopKey,
       timeZone: knownZone(answer['timeZone']),
       departures: departures as WidgetDeparture[] | null,
       loading: answer['loading'] === true,

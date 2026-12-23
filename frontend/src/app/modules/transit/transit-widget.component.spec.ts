@@ -22,6 +22,7 @@ const ANSWER = {
   serverTime: at(0),
   loading: false,
   stop: 'Ortsmitte',
+  stopKey: 'a',
   timeZone: 'Europe/Berlin',
   departures: [departure(5), departure(10, '7'), departure(16, '16')],
 };
@@ -48,6 +49,7 @@ describe('TRANSIT_WIDGET_LIVE', () => {
     ['nothing', null],
     ['no time', { ...ANSWER, serverTime: 'soon' }],
     ['no stop', { ...ANSWER, stop: undefined }],
+    ['no key of the stop', { ...ANSWER, stopKey: undefined }],
     ['something else for departures', { ...ANSWER, departures: 'none' }],
     ['a broken departure', { ...ANSWER, departures: [departure(5), { line: '7' }] }],
   ])('takes no answer with %s', (_, answer) => {
@@ -78,7 +80,12 @@ describe('TransitWidgetComponent', () => {
   function render(state: LiveState) {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const fixture = TestBed.createComponent(TransitWidgetComponent);
-    const content = { stops: [{ key: 'a', name: 'Gespeichert' }] };
+    const content = {
+      stops: [
+        { key: 'a', name: 'Ortsmitte' },
+        { key: 'b', name: 'Kirche' },
+      ],
+    };
     fixture.componentRef.setInput(
       'content',
       TRANSIT_MODULE.resolve(content, (text) => text['de']!),
@@ -148,10 +155,15 @@ describe('TransitWidgetComponent', () => {
 
     widget.update(LIVE_WAITING);
     expect(widget.waits()).toBe(true);
-    expect(widget.text()).toContain('Gespeichert');
+    expect(widget.text()).toContain('Ortsmitte');
+
+    widget.update({ ...LIVE_WAITING, chosen: { stop: ['b'], lines: [] } });
+    expect(widget.text()).toContain('Kirche');
+    widget.update(LIVE_WAITING);
+    expect(widget.text()).toContain('Kirche');
     widget.pass(LOADING_DELAY_MS + 1);
 
-    widget.update(live({ stop: 'Kirche' }));
+    widget.update(live({ stop: 'Kirche', stopKey: 'b' }));
     expect(widget.waits()).toBe(true);
     widget.pass(LOADING_MIN_MS);
     expect(widget.waits()).toBe(false);

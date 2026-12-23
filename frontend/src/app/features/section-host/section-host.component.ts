@@ -8,13 +8,15 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem } from '../../core/content/property.model';
 import { GuestLiveService, type LiveSession } from '../../core/guest/guest-live.service';
 import { contentKey } from '../../core/guest/module-data.store';
 import { HomeReturnService } from '../../core/home-return/home-return.service';
+import { paramsOf } from '../../core/modules/jump';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -37,7 +39,8 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * show, or a route the menu does not claim) is the placeholder. The `<h1>`
  * lives here because every module shares it. A module with live data also gets `live`, fetched as long
  * as its screen is shown and afresh when its content changes, and `narrow`,
- * whose query lasts until the section is left. One that `staysOpen` holds back
+ * whose query lasts until the section is left. What a jump brought along goes to
+ * the module as `params`, for this visit only. One that `staysOpen` holds back
  * the return to Home while it is shown.
  */
 @Component({
@@ -52,15 +55,25 @@ export class SectionHostComponent {
   private readonly content = inject(PropertyContentService);
   private readonly liveService = inject(GuestLiveService);
 
-  /** `'/info'`, and `'/'` for Home's empty path — the shape `route` carries. */
-  private readonly path = toSignal(this.route.url, { initialValue: [] });
+  private readonly router = inject(Router);
+
+  /**
+   * How it was opened: `url` as `'/info'`, and `'/'` for Home's empty path — the
+   * shape `route` carries; `params` of a jump, for the guest who made it.
+   */
+  private readonly visit = toSignal(
+    this.route.url.pipe(
+      map((path) => ({
+        url: '/' + path.map((segment) => segment.path).join('/'),
+        params: paramsOf(this.router.currentNavigation()),
+        epoch: this.liveService.epoch(),
+      })),
+    ),
+    { initialValue: { url: '/', params: undefined, epoch: -1 } },
+  );
 
   private readonly section = computed<ResolvedMenuItem | null>(() => {
-    const url =
-      '/' +
-      this.path()
-        .map((segment) => segment.path)
-        .join('/');
+    const { url } = this.visit();
     const property = this.content.property();
     return itemForRoute([...property.menuItems, property.settings], url);
   });
@@ -74,6 +87,18 @@ export class SectionHostComponent {
       return null;
     }
     return this.modules.find((module) => module.key === section.id) ?? null;
+  });
+
+  private readonly params = computed(() => {
+    const { params, epoch } = this.visit();
+    if (params === undefined || epoch !== this.liveService.epoch()) {
+      return null;
+    }
+    try {
+      return this.definition()?.parseParams?.(params) ?? null;
+    } catch {
+      return null; // opens as usual
+    }
   });
 
   /** A string, so that a content poll that changed nothing leaves the session alone. */
@@ -104,7 +129,7 @@ export class SectionHostComponent {
         ? open.session.state()
         : LIVE_WAITING;
     const id = `${definition.key}:${this.liveService.epoch()}`;
-    return [{ id, definition, content: this.section()!.module!, live }];
+    return [{ id, definition, content: this.section()!.module!, live, params: this.params() }];
   });
 
   constructor() {

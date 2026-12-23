@@ -30,6 +30,11 @@ export interface ModuleDefinition<
    * `narrow` input (`LiveNarrow`) to ask for part of it.
    */
   readonly live?: LiveSource;
+  /**
+   * What the section was opened with by a jump (`JumpParams`), untrusted → what
+   * the component receives as its `params` input, or `null` to open as usual.
+   */
+  parseParams?(params: unknown): object | null;
   /** The section stays open without a touch, instead of giving way to Home. */
   readonly staysOpen?: boolean;
   /** What the module offers for Home's widget column, by the key the server names it with. */
@@ -46,6 +51,8 @@ export interface WidgetDefinition {
   /** Of the whole widget, in rem; the column cuts it to its own. */
   readonly height: number;
   readonly live?: LiveSource;
+  /** What the jump into the section hands over (`JumpParams`), from the data shown. */
+  jumpParams?(data: unknown): object | null;
 }
 
 export interface LiveSource<TData = unknown> {
@@ -74,6 +81,11 @@ export interface LiveState<TData = unknown> {
   readonly pending?: boolean;
   /** What `data` was asked with, when narrowed. */
   readonly query?: LiveQuery;
+  /**
+   * Only in a widget and without `data`: what the guest has just set in it, by
+   * the field's name, while the data for it is on its way.
+   */
+  readonly chosen?: Readonly<Record<string, readonly string[]>>;
   /** The box cannot be reached: `data` is the last answer, and choices may be `locked`. */
   readonly offline?: boolean;
 }

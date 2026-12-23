@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, UrlSegment } from '@angular/router';
+import { ActivatedRoute, Router, UrlSegment, type Navigation } from '@angular/router';
 import { provideIcons } from '@ng-icons/core';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ import {
 import { ModuleDataStore, contentKey } from '../../core/guest/module-data.store';
 import { HomeReturnService } from '../../core/home-return/home-return.service';
 import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
+import { jumpWith } from '../../core/modules/jump';
 import { GUEST_MODULES } from '../../core/modules/module-api';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
 import { SectionHostComponent } from '../../features/section-host/section-host.component';
@@ -76,11 +77,13 @@ describe('the departures section while data is missing', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     TestBed.inject(DeviceTokenStore).clear();
   });
 
-  async function open(stored = [A, B]) {
+  /** `jump` is what a widget handed over. */
+  async function open(stored = [A, B], jump: object | null = null) {
     TestBed.resetTestingModule();
     const stops = signal(stored);
     let boxUp = connection() === 'ONLINE';
@@ -123,6 +126,9 @@ describe('the departures section while data is missing', () => {
       );
     admit();
     http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
+      extras: jumpWith(jump),
+    } as Navigation);
     const fixture = TestBed.createComponent(SectionHostComponent);
     const element = fixture.nativeElement as HTMLElement;
     const pass = async (ms: number) => {
@@ -277,6 +283,61 @@ describe('the departures section while data is missing', () => {
 
     await screen.answer(answerOf('b', ['b']));
     expect(screen.lines()).toEqual(['b0', 'b1']);
+  });
+
+  describe('opened from the widget', () => {
+    const ONLY_B = '?filter=stops%3Ab';
+    const both = (chosen: string) => answerOf(chosen, ['a', 'b']);
+    const fromWidget = (jump: object) => open([A, B], jump);
+
+    it('begins with the stop of the widget, never showing the departures of the first', async () => {
+      const first = await open();
+      await first.answer(both('a'));
+      first.leave();
+
+      // those of the first stop are kept, and asked for again
+      const screen = await fromWidget({ stop: 'b' });
+      expect(screen.lines()).toEqual([]);
+      for (const request of http.match(URL)) {
+        request.flush(both('a'));
+      }
+      await screen.pass(0);
+      expect(screen.lines()).toEqual([]);
+
+      await screen.answer(both('b'), ONLY_B);
+      await screen.pass(1_000);
+      expect(screen.lines()).toEqual(['b0', 'b1']);
+      expect(screen.element.querySelector('.transit')!.textContent).toContain('Arkaden');
+    });
+
+    it.each([
+      ['a stop that is gone', { stop: 'old' }],
+      ['the first stop', { stop: 'a' }],
+      ['nothing it can use', { stop: 7 }],
+    ])('begins with the first after %s', async (_, jump) => {
+      const screen = await fromWidget(jump);
+      await screen.answer(both('a'));
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+    });
+
+    it('shows the basic view without the box', async () => {
+      const first = await open();
+      await first.answer(both('a'));
+      first.leave();
+      connection.set('STALE');
+
+      const screen = await fromWidget({ stop: 'b' });
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+    });
+
+    it('begins with the first when it is opened again by itself', async () => {
+      const screen = await fromWidget({ stop: 'b' });
+      screen.leave();
+      http.match(() => true);
+      const again = await open();
+      await again.answer(both('a'));
+      expect(again.lines()).toEqual(['a0', 'a1']);
+    });
   });
 
   describe('without the box', () => {

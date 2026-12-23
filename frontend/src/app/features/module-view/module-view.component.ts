@@ -33,12 +33,15 @@ import { IsolatedOutletDirective } from './isolated-outlet.directive';
 })
 export class ModuleViewComponent {
   /** One module for the lifetime of this component. */
-  readonly definition = input.required<Pick<ModuleDefinition, 'component' | 'live'>>();
+  readonly definition =
+    input.required<Pick<ModuleDefinition, 'component' | 'live' | 'parseParams'>>();
   /** `null`: nothing is set up, only for a widget; a section then has its placeholder. */
   readonly content = input.required<object | null>();
   /** `live` and `narrow` only matter for a module with live data. */
   readonly live = input<LiveState>(LIVE_WAITING);
   readonly narrow = input<LiveNarrow>(() => undefined);
+  /** Only for a module that takes them. */
+  readonly params = input<object | null>(null);
   /** A low widget has no room for a symbol above its text. */
   readonly look = input<'section' | 'widget' | 'low-widget'>('section');
 
@@ -78,5 +81,6 @@ export class ModuleViewComponent {
     content: this.content(),
     ...(this.definition().live && { live: this.live() }),
     ...(this.definition().live && this.look() === 'section' && { narrow: this.narrow() }),
+    ...(this.definition().parseParams && { params: this.params() }),
   }));
 }

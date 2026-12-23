@@ -43,7 +43,17 @@ export class TransitWidgetComponent {
     return board && receivedAt !== null ? Date.now() + board.serverTime - receivedAt : Date.now();
   });
 
-  protected readonly stop = computed(() => this.board()?.stop ?? this.content().stops[0]!.name);
+  /** While loading: the one just chosen, else the one before. */
+  private readonly stopKey = linkedSignal<string | null, string | null>({
+    source: () => this.board()?.stopKey ?? this.live().chosen?.['stop']?.[0] ?? null,
+    computation: (key, previous) => key ?? previous?.value ?? null,
+  });
+
+  protected readonly stop = computed(() => {
+    const { stops } = this.content();
+    const stored = stops.find(({ key }) => key === this.stopKey()) ?? stops[0]!;
+    return this.board()?.stop ?? stored.name;
+  });
 
   protected readonly rows = computed(() => {
     const { locale, tomorrow } = this.content().texts;

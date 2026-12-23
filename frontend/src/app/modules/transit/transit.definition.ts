@@ -1,8 +1,9 @@
+import type { JumpParams } from '../../core/modules/jump';
 import type { LiveSource, ModuleDefinition } from '../../core/modules/module-api';
 import type { Call, Departure, Destination } from './departures';
 import { TransitModuleComponent } from './transit-module.component';
 import { TransitWidgetComponent } from './transit-widget.component';
-import { TRANSIT_WIDGET_LIVE } from './transit-widget';
+import { TRANSIT_WIDGET_LIVE, type WidgetBoard } from './transit-widget';
 import { TRANSIT_TEXTS, type TransitTexts } from './transit.texts';
 import { fields, instant, knownZone } from './wire';
 
@@ -191,7 +192,16 @@ export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {
   }),
   component: TransitModuleComponent,
   live: TRANSIT_LIVE,
+  parseParams(params): JumpParams['transit'] | null {
+    const stop = fields(params)?.['stop'];
+    return typeof stop === 'string' ? { stop } : null;
+  },
   widgets: {
-    departures: { component: TransitWidgetComponent, height: 21.75, live: TRANSIT_WIDGET_LIVE },
+    departures: {
+      component: TransitWidgetComponent,
+      height: 21.75,
+      live: TRANSIT_WIDGET_LIVE,
+      jumpParams: (data): JumpParams['transit'] => ({ stop: (data as WidgetBoard).stopKey }),
+    },
   },
 };

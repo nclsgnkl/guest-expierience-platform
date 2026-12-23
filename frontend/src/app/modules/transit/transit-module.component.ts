@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
+import type { JumpParams } from '../../core/modules/jump';
 import {
   LIVE_WAITING,
   locked,
@@ -86,6 +87,8 @@ export class TransitModuleComponent {
   readonly content = input.required<TransitScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
   readonly narrow = input<LiveNarrow>(() => undefined);
+  /** The stop to begin with, when a jump named one. */
+  readonly params = input<JumpParams['transit'] | null>(null);
 
   private readonly tick = signal(0);
 
@@ -109,7 +112,10 @@ export class TransitModuleComponent {
   /** The guest's stops; `null` is the default, the first stored one. */
   private readonly choice = linkedSignal<readonly TransitStop[], readonly string[] | null>({
     source: () => this.content().stops,
-    computation: (stops, previous) => choiceOf(stops, previous?.value ?? null),
+    computation: (stops, previous) => {
+      const params = untracked(this.params);
+      return choiceOf(stops, previous ? previous.value : params && [params.stop]);
+    },
   });
 
   protected readonly selectedStops = computed(
@@ -301,14 +307,18 @@ export class TransitModuleComponent {
 
   /** A choice the box no longer answers gives way to the one that is on the kiosk. */
   private returnToAnswered(): void {
-    let answered: { chosen: Choice; tapped: string | null } | null = null;
+    // before the first answer: the basic view, also after a jump to another stop
+    let answered: { chosen: Choice; tapped: string | null } = {
+      chosen: { stops: null, from: null, picked: null },
+      tapped: null,
+    };
     effect(() => {
       const { data, query } = this.live();
       const chosen = this.chosen();
       const tapped = this.tapped();
       if (data !== null && sameQuery(query, this.query())) {
         answered = { chosen, tapped };
-      } else if (answered !== null && locked(this.live(), this.query())) {
+      } else if (locked(this.live(), this.query())) {
         // the basic view is not given up: it is about to arrive from what is kept
         this.choice.set(answered.chosen.stops);
         this.from.set(answered.chosen.from);
