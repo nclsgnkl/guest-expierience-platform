@@ -1,0 +1,185 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DeviceTokenStore } from '../api/device-token.store';
+import { provideGuestApi } from '../api/provide-guest-api';
+import { type LiveSource } from '../modules/module-api';
+import { GuestDataService } from './guest-data.service';
+import {
+  GuestLiveService,
+  LIVE_INTERVAL_MS,
+  LIVE_RETRIES,
+  LIVE_RETRY_MS,
+  LIVE_TIMEOUT_MS,
+} from './guest-live.service';
+
+const URL = '/api/guest/modules/transit/data';
+
+/** Readable when it has a `value`; `pending` while that is empty. */
+const SOURCE: LiveSource<{ value: string }> = {
+  parse: (data) =>
+    typeof (data as { value?: unknown }).value === 'string' ? (data as { value: string }) : null,
+  pending: (data) => data.value === '',
+};
+
+describe('GuestLiveService', () => {
+  const handleUnauthorized = vi.fn();
+  let service: GuestLiveService;
+  let http: HttpTestingController;
+  let tokens: DeviceTokenStore;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    handleUnauthorized.mockReset();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideGuestApi(),
+        provideHttpClientTesting(),
+        { provide: GuestDataService, useValue: { handleUnauthorized } },
+      ],
+    });
+    tokens = TestBed.inject(DeviceTokenStore);
+    tokens.set('token-a');
+    service = TestBed.inject(GuestLiveService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    tokens.clear();
+  });
+
+  async function answer(body: object) {
+    http.expectOne(URL).flush(body);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  async function fail(status: number) {
+    http.expectOne(URL).flush({}, { status, statusText: 'x' });
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  const next = () => vi.advanceTimersByTimeAsync(LIVE_INTERVAL_MS);
+
+  it('asks on opening, then every 30 s, and stops when closed', async () => {
+    const session = service.open('transit', SOURCE);
+    expect(session.state()).toEqual({ data: null, receivedAt: null, failed: false });
+    await answer({ value: 'one' });
+    expect(session.state().data).toEqual({ value: 'one' });
+    expect(session.state().receivedAt).toBe(Date.now());
+
+    await vi.advanceTimersByTimeAsync(LIVE_INTERVAL_MS - 1);
+    http.expectNone(URL);
+    await vi.advanceTimersByTimeAsync(1);
+    await answer({ value: 'two' });
+    expect(session.state().data).toEqual({ value: 'two' });
+
+    session.close();
+    await next();
+    http.expectNone(URL);
+  });
+
+  it('keeps the last answer through a 503, a lost network, a timeout and nonsense', async () => {
+    const session = service.open('transit', SOURCE);
+    await answer({ value: 'one' });
+    const held = session.state();
+
+    await next();
+    await fail(503);
+    expect(session.state()).toEqual({ ...held, failed: true });
+
+    await next();
+    http.expectOne(URL).error(new ProgressEvent('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state().data).toEqual({ value: 'one' });
+
+    await next();
+    http.expectOne(URL);
+    await vi.advanceTimersByTimeAsync(LIVE_TIMEOUT_MS);
+    expect(session.state().failed).toBe(true);
+
+    await next();
+    await answer({ other: true });
+    expect(session.state()).toEqual({ ...held, failed: true });
+
+    await next();
+    await answer({ value: 'back' });
+    expect(session.state().failed).toBe(false);
+    session.close();
+  });
+
+  it('drops what it holds on a 404', async () => {
+    const session = service.open('transit', SOURCE);
+    await answer({ value: 'one' });
+
+    await next();
+    await fail(404);
+
+    expect(session.state().data).toBeNull();
+    expect(session.state().receivedAt).not.toBeNull();
+    session.close();
+    expect(service.open('transit', SOURCE).state().data).toBeNull();
+  });
+
+  it('on a 401 drops everything, hands over to the unpairing and asks no more', async () => {
+    const session = service.open('transit', SOURCE);
+    await answer({ value: 'one' });
+
+    await next();
+    await fail(401);
+
+    expect(session.state().data).toBeNull();
+    expect(handleUnauthorized).toHaveBeenCalledOnce();
+    await next();
+    http.expectNone(URL);
+    expect(service.open('transit', SOURCE).state().data).toBeNull();
+  });
+
+  it('shows the last answer at once on reopening, but never across pairings', async () => {
+    const first = service.open('transit', SOURCE);
+    await answer({ value: 'one' });
+    first.close();
+
+    const again = service.open('transit', SOURCE);
+    expect(again.state().data).toEqual({ value: 'one' });
+    await answer({ value: 'two' });
+    again.close();
+
+    tokens.set('token-b');
+    const other = service.open('transit', SOURCE);
+    expect(other.state().data).toBeNull();
+    other.close();
+  });
+
+  it('asks again shortly while the server has nothing yet, then accepts that', async () => {
+    const session = service.open('transit', SOURCE);
+
+    for (let i = 0; i < LIVE_RETRIES; i++) {
+      await answer({ value: '' });
+      expect(session.state().receivedAt).toBeNull();
+      await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
+    }
+    await answer({ value: '' });
+    expect(session.state().data).toEqual({ value: '' });
+
+    await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
+    http.expectNone(URL);
+    session.close();
+  });
+
+  it('ignores an answer that arrives after closing', async () => {
+    const session = service.open('transit', SOURCE);
+    const request = http.expectOne(URL);
+    session.close();
+    request.flush({ value: 'late' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(session.state().data).toBeNull();
+    await next();
+    http.expectNone(URL);
+  });
+});

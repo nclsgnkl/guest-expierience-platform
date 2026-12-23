@@ -1,0 +1,55 @@
+# Screen: Departures (`transit` module) — in-repo design
+
+**Tokens:** [../tokens.md](../tokens.md) · **Behaviour:** [../../specs/transit-departures.md](../../specs/transit-departures.md)
+**Source:** designed in-repo, no Figma counterpart. The owner waived the mockup approval.
+**Screenshots:** [../assets/transit/](../assets/transit/), 1024 × 768 (one at 1280 × 832),
+`transit-<state>-<light|dark>.png`, taken from the built screen. `real` is a live answer at night;
+the other states reshape such an answer. The CSS of the module is the reference for values.
+
+## Layout
+
+The section host renders the frame and the `<h1>` as for [info.md](info.md). The module fills the
+rest of the content area, blocks `--space-4` apart:
+
+1. **Head:** stop name (`--text-board`); beside it, only when stale, `phosphorWifiSlash` and the
+   warning in `--color-status-warning`.
+2. **Filter** (only with two or more destinations): "Wohin?", the chip "Alle" (fixed), then the
+   destinations in one row that swipes sideways, alphabetical. Chips are pills at least
+   `--size-touch-min + --space-3` high, labels at most two lines. The chosen one is solid
+   (`--color-badge-*`).
+3. **Board:** two glass panels side by side, `--space-4` apart, filling the height; each scrolls in
+   itself.
+   - **List** (`flex: 1`): one button per departure, at least `5.25rem` high, `--color-divider`
+     between them. Line badge (`5.5rem`, solid) · destination (`--text-board`, two lines) over mode,
+     platform and, under a filter, arrival at the destination (`--text-body-lg`, secondary) · time,
+     right-aligned (`--text-h1`) over day, struck-through timetable time and departure time. The
+     chosen row has a 2px `--color-text-primary` border on `--gradient-menu-active`.
+   - **Route** (`21rem`): "Weiterer Weg", line and destination, then time and stop name per call.
+     The sought destination is a solid bar.
+4. **Sources** line, `--text-label` secondary.
+
+## Time column
+
+| Case | Large | Small |
+|---|---|---|
+| under 60 min | `in 4 min`, `jetzt` | departure time |
+| later | `14:35` | `morgen` / weekday, if not today |
+| changed (either way) | as above, in warning colour | plus timetable time struck through |
+| cancelled | `Fällt aus`, warning colour | timetable time struck through; destination struck, badge faded |
+
+Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, "Steig" otherwise.
+
+## States
+
+| State | Screen |
+|---|---|
+| departures | filter, list, route |
+| no trip with a known way | list alone, full width |
+| chosen trip without a known way | route panel says so (no layout jump) |
+| no departures | one panel: "Zurzeit keine Abfahrten." |
+| older than 5 min or request failed | warning in the head, list stays |
+| before the first answer | "Abfahrten werden geladen …" |
+| no data, or older than 12 h | "Abfahrten gerade nicht verfügbar" |
+| no stop stored | the existing section placeholder |
+
+Texts (de/en) are in `frontend/src/app/modules/transit/transit.texts.ts`. No motion.

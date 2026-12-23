@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+
+import { TRANSIT_LIVE, TRANSIT_MODULE } from './transit.definition';
+
+const DEPARTURE = {
+  id: 'a',
+  line: '19',
+  mode: 'BUS',
+  destination: 'Hauptbahnhof',
+  scheduled: '2026-12-23T12:00:00Z',
+  expected: '2026-12-23T12:02:00Z',
+  cancelled: false,
+  stops: [{ name: 'Hauptbahnhof', time: '2026-12-23T12:20:00Z' }],
+};
+const ANSWER = {
+  serverTime: '2026-12-23T11:55:00Z',
+  asOf: '2026-12-23T11:54:00Z',
+  timeZone: 'Europe/Berlin',
+  departures: [DEPARTURE],
+};
+
+describe('TRANSIT_MODULE', () => {
+  it('takes the stop name and nothing else', () => {
+    expect(TRANSIT_MODULE.parse({ stopName: 'Ortsmitte' }, 'de')).toEqual({
+      stopName: 'Ortsmitte',
+    });
+    for (const broken of [null, {}, { stopName: ' ' }, { stopName: 4 }]) {
+      expect(TRANSIT_MODULE.parse(broken, 'de')).toBeNull();
+    }
+  });
+});
+
+describe('TRANSIT_LIVE', () => {
+  it('reads an answer, its times as epoch milliseconds', () => {
+    const board = TRANSIT_LIVE.parse(ANSWER)!;
+
+    expect(board.asOf).toBe(Date.parse(ANSWER.asOf));
+    expect(board.departures[0]).toMatchObject({
+      expected: Date.parse(DEPARTURE.expected),
+      platform: null,
+      stops: [{ name: 'Hauptbahnhof', time: Date.parse('2026-12-23T12:20:00Z') }],
+    });
+    expect(TRANSIT_LIVE.pending!(board)).toBe(false);
+  });
+
+  it.each([undefined, null])('has nothing to show yet with asOf %s', (asOf) => {
+    const board = TRANSIT_LIVE.parse({ serverTime: ANSWER.serverTime, asOf, departures: [] })!;
+
+    expect(board.asOf).toBeNull();
+    expect(TRANSIT_LIVE.pending!(board)).toBe(true);
+  });
+
+  it('leaves an unknown time zone to the device', () => {
+    expect(TRANSIT_LIVE.parse({ ...ANSWER, timeZone: 'Mars/Olympus' })!.timeZone).toBeNull();
+  });
+
+  it.each([
+    ['nothing', null],
+    ['no server time', { ...ANSWER, serverTime: undefined }],
+    ['no list', { ...ANSWER, departures: null }],
+    ['an unreadable asOf', { ...ANSWER, asOf: 'soon' }],
+    ['a departure without a time', { ...ANSWER, departures: [{ ...DEPARTURE, expected: '' }] }],
+    ['a departure without stops', { ...ANSWER, departures: [{ ...DEPARTURE, stops: null }] }],
+    ['a broken stop', { ...ANSWER, departures: [{ ...DEPARTURE, stops: [null] }] }],
+  ])('rejects %s', (_, broken) => {
+    expect(TRANSIT_LIVE.parse(broken)).toBeNull();
+  });
+});

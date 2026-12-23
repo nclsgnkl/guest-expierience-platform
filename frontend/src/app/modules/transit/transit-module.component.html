@@ -1,0 +1,108 @@
+<div class="transit">
+  <div class="transit__head">
+    <p class="transit__stop">{{ content().stopName }}</p>
+    @if (stale(); as warning) {
+      <p class="transit__stale" role="status">
+        <ng-icon name="phosphorWifiSlash" aria-hidden="true" />{{ warning }}
+      </p>
+    }
+  </div>
+
+  @if (state() !== 'ready') {
+    <p class="transit__panel transit__message" role="status">
+      {{ state() === 'loading' ? content().texts.loading : content().texts.unavailable }}
+    </p>
+  } @else {
+    @if (targets().length > 1) {
+      <div class="transit__filter" role="group" [attr.aria-label]="content().texts.where">
+        <span class="transit__where">{{ content().texts.where }}</span>
+        <!-- outside the swiped row: the way back must stay in sight -->
+        <button
+          type="button"
+          class="transit__chip"
+          [attr.aria-pressed]="picked() === null"
+          (click)="pick(null)"
+        >
+          {{ content().texts.all }}
+        </button>
+        <div class="transit__chips">
+          @for (target of targets(); track target) {
+            <button
+              type="button"
+              class="transit__chip"
+              [attr.aria-pressed]="picked() === target"
+              (click)="pick(target)"
+            >
+              <span class="transit__chip-label">{{ target }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (rows().length === 0) {
+      <p class="transit__panel transit__message">{{ content().texts.none }}</p>
+    } @else {
+      <div class="transit__board">
+        <ul #list class="transit__panel transit__list">
+          @for (row of rows(); track row.id) {
+            <li class="transit__item">
+              <button
+                type="button"
+                class="transit__row"
+                [class.transit__row--cancelled]="row.cancelled"
+                [class.transit__row--changed]="row.changed"
+                [attr.aria-pressed]="row.id === selectedId()"
+                (click)="select(row.id)"
+              >
+                <span class="transit__line">{{ row.line }}</span>
+                <span class="transit__trip">
+                  <span class="transit__destination">{{ row.destination }}</span>
+                  <span class="transit__meta">{{ row.meta }}</span>
+                </span>
+                <span class="transit__when">
+                  <span class="transit__time">{{ row.time }}</span>
+                  <span class="transit__detail">
+                    @if (row.day) {
+                      <span>{{ row.day }}</span>
+                    }
+                    @if (row.planned) {
+                      <s class="transit__planned">{{ row.planned }}</s>
+                    }
+                    @if (row.clock) {
+                      <span class="transit__clock">{{ row.clock }}</span>
+                    }
+                  </span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (route(); as way) {
+          <section class="transit__panel transit__route">
+            <h2 class="transit__route-title">{{ content().texts.route }}</h2>
+            <p class="transit__route-trip">
+              <span class="transit__line">{{ way.line }}</span>
+              <span class="transit__route-destination">{{ way.destination }}</span>
+            </p>
+            @if (way.calls.length === 0) {
+              <p class="transit__no-route">{{ content().texts.noRoute }}</p>
+            } @else {
+              <ol #calls class="transit__calls">
+                @for (stop of way.calls; track $index) {
+                  <li class="transit__call" [class.transit__call--sought]="stop.sought">
+                    <span class="transit__call-time">{{ stop.time }}</span>
+                    <span class="transit__call-name">{{ stop.name }}</span>
+                  </li>
+                }
+              </ol>
+            }
+          </section>
+        }
+      </div>
+    }
+  }
+
+  <p class="transit__sources">{{ content().texts.sources }}</p>
+</div>

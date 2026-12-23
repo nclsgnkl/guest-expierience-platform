@@ -20,9 +20,10 @@ fährt und wohin.
 - Verspätungen erscheinen mit geplanter und neuer Zeit, Ausfälle als „Fällt aus“.
 - Vergangene Abfahrten verschwinden von selbst. Nachts steht dort die erste Fahrt am Morgen.
 - Ein Filter „Wohin?“ bietet „Alle“ und die Endziele der angezeigten Fahrten. Ein Ziel zeigt
-  auch Fahrten, die dort nur unterwegs halten. Beim Verlassen steht er wieder auf „Alle“.
+  auch Fahrten, die dort nur unterwegs halten, und nennt bei jeder die Ankunft dort. Beim
+  Verlassen steht er wieder auf „Alle“.
 - Antippen einer Fahrt zeigt ihren weiteren Weg mit Haltestellen und Zeiten; anfangs ist die
-  nächste gewählt. Fehlt der Verlauf, bleibt es bei der Liste.
+  nächste gewählt. Fehlt der Verlauf bei allen Fahrten, bleibt es bei der Liste.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 
 ### Aktualität und Ausfälle

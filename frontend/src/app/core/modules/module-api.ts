@@ -24,7 +24,34 @@ export interface ModuleDefinition<
   resolve(content: TAuthored, text: (value: Localized<string>) => string): TResolved;
   /** Renders the resolved content, which it receives as its `content` input. */
   readonly component: Type<unknown>;
+  /**
+   * Only for data that changes by itself: the app fetches it while the section
+   * is shown and hands the component a `live` input (`LiveState`).
+   */
+  readonly live?: LiveSource;
 }
+
+export interface LiveSource<TData = unknown> {
+  /** The untrusted answer → what the screen reads, or `null`. Never throws and never logs. */
+  parse(data: unknown): TData | null;
+  /** True while the server has nothing to give yet: it is asked again shortly. */
+  pending?(data: TData): boolean;
+}
+
+export interface LiveState<TData = unknown> {
+  /** The last readable answer. */
+  readonly data: TData | null;
+  /**
+   * When `data` arrived, by this device's clock (epoch ms). Without `data`: set
+   * once the server said there is nothing to show.
+   */
+  readonly receivedAt: number | null;
+  /** The last request did not bring a readable answer. */
+  readonly failed: boolean;
+}
+
+/** No answer yet. */
+export const LIVE_WAITING: LiveState<never> = { data: null, receivedAt: null, failed: false };
 
 /** The modules this build ships, provided by the application config. */
 export const GUEST_MODULES = new InjectionToken<readonly ModuleDefinition[]>('GUEST_MODULES');

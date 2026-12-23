@@ -1,5 +1,6 @@
 import {
   phosphorArrowRight,
+  phosphorBus,
   phosphorCar,
   phosphorCaretDown,
   phosphorCheck,
@@ -77,6 +78,7 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  */
 export const REGISTERED_ICONS = {
   phosphorArrowRight,
+  phosphorBus,
   phosphorCar,
   phosphorCaretDown,
   phosphorCheck,

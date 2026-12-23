@@ -46,20 +46,20 @@ Result older than 12 h is dropped. Drop past departures (`expected` < now - 30 s
 - [x] Tests: 404 for disabled/unconfigured/unknown with zero outbound calls; admin token refused;
       a throwing module does not leak content into logs
 ### 3 Frontend host support
-- [ ] `module-api`: optional `live.parse`; component input `live = {data, receivedAt, failed}`
-- [ ] `core/guest` service: fetch on open, then every 30 s while shown, last result in memory;
+- [x] `module-api`: optional `live.parse`; component input `live = {data, receivedAt, failed}`
+- [x] `core/guest` service: fetch on open, then every 30 s while shown, last result in memory;
       404 clears it; 401 clears it and calls `handleUnauthorized()`
-- [ ] `section-host` passes `live` only to live modules, stops polling on leave; tests
+- [x] `section-host` passes `live` only to live modules, stops polling on leave; tests
 ### 4 Screen
-- [ ] `modules/transit` (definition, parser, texts, component), add to `MODULES`, register
+- [x] `modules/transit` (definition, parser, texts, component), add to `MODULES`, register
       `phosphorBus`. Under the h1: stop name, stale line; a one-row chip filter (swipes sideways);
       two glass panels: departures (about 6 rows visible, line badge, destination + mode, time)
       and route of the selected row (hidden without stops). Attribution line below.
-- [ ] Targets >= `--size-touch-min`; own 10 s tick; time = `now + (serverTime - receivedAt)`;
+- [x] Targets >= `--size-touch-min`; own 10 s tick; time = `now + (serverTime - receivedAt)`;
       stale if `failed` or `asOf` > 5 min; selection/filter fall back when their target is gone
-- [ ] Tests: countdown/day labels, pass-through filter, past removal, cancel, states
+- [x] Tests: countdown/day labels, pass-through filter, past removal, cancel, states
 ### 5 Verify and finish
-- [ ] Real browser 1024x768, light/dark, de/en, long names, no page scroll (`tools/measure.mjs`)
+- [x] Real browser 1024x768, light/dark, de/en, long names, no page scroll (`tools/measure.mjs`)
 - [ ] With a contact set: end to end for the test case in daytime (realtime delays visible?)
 - [ ] `backend/README.md` + `compose.yaml`: the two env vars; in `module-content.md` update the
       list of existing modules; delete this plan

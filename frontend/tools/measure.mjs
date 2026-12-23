@@ -74,6 +74,7 @@ const ROUTES = [
   '/services',
   '/einstellungen',
   '/wlan',
+  '/transit',
   '/anreise',
   '/hausordnung',
   '/muell',
