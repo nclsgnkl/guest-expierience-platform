@@ -340,6 +340,113 @@ describe('the departures section while data is missing', () => {
     });
   });
 
+  describe('with the filter by line', () => {
+    const NAMES = { a: ['19', 'RE 1:a, b+c'], b: ['7', '19'] };
+    /** An answer for `chosen` where both stops have two lines; only of `line`. */
+    const withLines = (chosen: 'a' | 'b', line?: string) => {
+      const answer = answerOf(chosen, ['a', 'b']);
+      const all = answer.departures.map((trip, i) => ({ ...trip, line: NAMES[chosen][i]! }));
+      return {
+        ...answer,
+        stops: [
+          { key: 'a', lines: NAMES.a },
+          { key: 'b', lines: NAMES.b },
+        ],
+        departures: all.filter((trip) => line === undefined || trip.line === line),
+      };
+    };
+    async function pick(screen: Awaited<ReturnType<typeof open>>, line: string) {
+      await screen.tap('.filter__open--line');
+      await screen.tap('.filter__option', line);
+    }
+    const asked = () => http.expectOne((request) => request.url === URL);
+
+    it('sends the name as it came, and starts without it the next time', async () => {
+      const screen = await open();
+      await screen.answer(withLines('a'));
+      await pick(screen, 'RE 1');
+      const request = asked();
+      expect(
+        new URLSearchParams(request.request.urlWithParams.split('?')[1]).getAll('filter'),
+      ).toEqual(['line:RE 1:a, b+c']);
+      request.flush(withLines('a', 'RE 1:a, b+c'));
+      await screen.pass(0);
+      expect(screen.lines()).toEqual(['RE 1:a, b+c']);
+      screen.leave();
+
+      const again = await open();
+      expect(again.element.querySelector('.filter__clear')).toBeNull();
+      await again.answer(withLines('a'));
+      expect(again.lines()).toHaveLength(2);
+    });
+
+    it('is locked without the box, and removable to the basic view', async () => {
+      const screen = await open();
+      await screen.answer(withLines('a'));
+      await pick(screen, '19');
+      asked().flush(withLines('a', '19'));
+      await screen.pass(0);
+      await screen.lose();
+      expect(screen.lines()).toEqual(['19']);
+      expect(screen.disabled('.filter__open--line, .filter__clear--line')).toEqual([true, false]);
+
+      await screen.tap('.filter__clear--line');
+      expect(screen.lines()).toEqual(NAMES.a);
+      expect(screen.element.querySelector('.filter__clear')).toBeNull();
+    });
+
+    it('stays without the box when another choice would be left', async () => {
+      const screen = await open();
+      await screen.answer(withLines('a'));
+      await pick(screen, '19');
+      asked().flush(withLines('a', '19'));
+      await screen.pass(0);
+      await screen.tap('.filter__open--direction');
+      await screen.tap('.filter__option', 'Nordheim');
+      asked().flush(withLines('a', '19'));
+      await screen.pass(0);
+
+      await screen.lose();
+      expect(screen.disabled('.filter__clear')).toEqual([true, true]);
+    });
+
+    it('goes back to the line before when a new one stays without an answer', async () => {
+      const screen = await open();
+      await screen.answer(withLines('a'));
+      await pick(screen, '19');
+      asked().flush(withLines('a', '19'));
+      await screen.pass(0);
+      await pick(screen, 'RE 1');
+
+      await screen.lose();
+      expect(screen.lines()).toEqual(['19']);
+      expect(screen.element.querySelector('.filter__chosen')!.textContent).toBe('19');
+    });
+
+    it.each([
+      ['a line it does not have', '7', false],
+      ['a line it has', '19', true],
+    ])('reaches the first stop without the box from %s', async (_, line, locked) => {
+      const screen = await open();
+      await screen.answer(withLines('a'));
+      await screen.tap('.stops__switch');
+      await screen.tap('.stops__only', 'Arkaden');
+      asked().flush(withLines('b'));
+      await screen.pass(0);
+      await pick(screen, line);
+      asked().flush(withLines('b', line));
+      await screen.pass(0);
+
+      await screen.lose();
+      expect(screen.disabled('.stops__switch')).toEqual([locked]);
+      if (!locked) {
+        await screen.tap('.stops__switch');
+        await screen.tap('.stops__only', 'Ortsmitte');
+        expect(screen.lines()).toEqual(NAMES.a);
+      }
+    });
+  });
+
   describe('without the box', () => {
     const TO_NORTH = '?filter=to%3ANordheim';
     const toNorth = () => {

@@ -14,14 +14,18 @@
     @if (view() !== 'unavailable' || filtered()) {
       <app-transit-filter
         [texts]="content().texts"
+        [lines]="lineNames()"
+        [line]="line()"
         [targets]="targets()"
         [picked]="picked()"
         [from]="from()"
         [now]="now()"
         [timeZone]="zone"
         [locked]="offline()"
+        [lineStays]="locks().allLines"
         [directionStays]="locks().allDirections"
         [fromStays]="locks().now"
+        (lineChange)="pickLine($event)"
         (pickedChange)="pick($event)"
         (fromChange)="startAt($event)"
       />

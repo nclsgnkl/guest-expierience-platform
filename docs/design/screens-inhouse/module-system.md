@@ -116,7 +116,7 @@ data and add no notice of their own. What needs the box is locked, everywhere in
 - It differs from the widgets beside an open settings side: those are dimmed as a whole (45 %), here
   only the control changes and the content keeps its full strength.
 - **Widgets:** only the settings icon is locked, the jump beside it is not.
-- **Departures section:** the circle around the stop name's caret and both filters are locked, the name
+- **Departures section:** the circle around the stop name's caret and the filters are locked, the name
   itself is not dimmed. Free is what leads to the basic view: the "×" of the only filter (then a solid
   circle, `--color-badge-*`, in the locked pill), and the first stop in the list of stops, which
   therefore still opens when another stop is chosen. Departures can be tapped.

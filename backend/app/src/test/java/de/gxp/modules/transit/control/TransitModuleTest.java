@@ -824,7 +824,8 @@ class TransitModuleTest {
                 .body("asOf", notNullValue());
 
         for (String[] refused : new String[][] {
-                {"from:tomorrow"}, {"from:2000-01-01T00:00"}, {"line:1"}, {"to"}, {"to:"},
+                {"from:tomorrow"}, {"from:2000-01-01T00:00"}, {"lines:1"}, {"to"}, {"to:"},
+                {"line:"}, {"line:1", "line:2"},
                 {"to:mid", "to:end"}, {"to:" + "x".repeat(300)},
                 {"a:1", "b:1", "c:1", "d:1", "e:1"}}) {
             narrowed(refused).statusCode(400).body("code", equalTo("validation-failed"));
@@ -882,6 +883,31 @@ class TransitModuleTest {
         assertEquals(1, server.requests.size());
     }
 
+    @Test
+    void aGuestPicksOneLineAndOneThatDoesNotRunThereLeavesNoDepartures() throws IOException {
+        server.serve(GtfsFixture.feed()
+                .rows("routes.txt", "odd,\"RE 1:a, b+c/ü\",,2")
+                .rows("trips.txt", "odd,daily,odd")
+                .rows("stop_times.txt", "odd,10:00:00,10:00:00,other,1,0", "odd,10:10:00,10:10:00,end,2,0"),
+                directory, "\"v1\"");
+        loaded(stop(STOP, LAT), apart());
+        String markt = keys().get(0);
+        String apart = keys().get(1);
+        String line = "RE 1:a, b+c/ü";
+        data().body("stops.lines", equalTo(List.of(List.of("1"), List.of("1", line))));
+
+        narrowed("stops:" + markt + "," + apart, "line:" + line, "to:name:Musterdorf Bahnhof",
+                "from:" + LocalDate.now(ZoneId.of("Europe/Berlin")).plusDays(1) + "T00:00").statusCode(200)
+                .body("departures.line.unique()", equalTo(List.of(line)))
+                .body("departures.stop.unique()", equalTo(List.of(apart)));
+        // runs elsewhere only, or nowhere
+        for (String absent : new String[] { line, "gone" }) {
+            narrowed("stops:" + markt, "line:" + absent).statusCode(200)
+                    .body("departures", hasSize(0))
+                    .body("asOf", notNullValue());
+        }
+    }
+
     private ValidatableResponse narrowed(String... filter) {
         return given().header("Authorization", "Bearer " + deviceToken)
                 .queryParam("filter", (Object[]) filter)
@@ -895,7 +921,8 @@ class TransitModuleTest {
         TransitModuleContentDto content = control.get();
 
         TransitLiveDto first = (TransitLiveDto) control.liveData(content, Map.of());
-        TransitLiveDto second = (TransitLiveDto) control.liveData(content, Map.of("to", "nowhere"));
+        TransitLiveDto second = (TransitLiveDto) control.liveData(content,
+                Map.of("to", "nowhere", "line", "9"));
 
         // computed once, whatever each viewer filters by
         assertSame(first.getStops().getFirst().getLines(), second.getStops().getFirst().getLines());

@@ -4,6 +4,9 @@ import type { Localized } from '../../core/modules/module-api';
 export const TRANSIT_TEXTS = {
   /** `Intl` locale for weekday names. */
   locale: { de: 'de-DE', en: 'en-GB' },
+  /** The filter by line. */
+  line: { de: 'Linie', en: 'Line' },
+  removeLine: { de: 'Linie entfernen', en: 'Remove line' },
   /** The filter by where the trips get. */
   direction: { de: 'Richtung', en: 'Direction' },
   removeDirection: { de: 'Richtung entfernen', en: 'Remove direction' },

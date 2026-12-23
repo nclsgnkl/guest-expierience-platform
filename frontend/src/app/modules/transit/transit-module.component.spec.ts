@@ -110,6 +110,7 @@ describe('TransitModuleComponent', () => {
       lines: () => all('.transit__row .transit__line'),
       /** The query the screen asked for last. */
       asked: () => narrow.mock.lastCall![0],
+      queries: () => narrow.mock.calls.map(([query]) => query),
       tap(selector: string) {
         // the popovers live in the overlay container, outside the screen
         document.querySelector<HTMLElement>(selector)!.click();
@@ -120,7 +121,10 @@ describe('TransitModuleComponent', () => {
           node.textContent!.trim(),
         ),
       towards(label: string) {
-        this.tap('.filter__open--direction');
+        this.choose('direction', label);
+      },
+      choose(filter: 'line' | 'direction', label: string) {
+        this.tap(`.filter__open--${filter}`);
         [...document.querySelectorAll<HTMLElement>('.filter__option')]
           .find((node) => node.textContent!.trim() === label)!
           .click();
@@ -667,6 +671,171 @@ describe('TransitModuleComponent', () => {
 
       screen.update(answer([], { query: screen.asked() }));
       expect(screen.asked()).toEqual({ stops: 'klinikum', from });
+    });
+
+    describe('and the filter by line', () => {
+      const by = (...lines: [string[], string[], string[]]) =>
+        STOPS.map(({ key }, i) => ({ key, lines: lines[i]! }));
+      const RUNNING = by(['10', 'RE 1', '2', ''], ['2', 'S7'], []);
+      const line = (screen: ReturnType<typeof render>) =>
+        screen.element.querySelector('.filter__open--line .filter__chosen')?.textContent ?? null;
+
+      it('offers the lines of the chosen stops, 2 before 10, each once', () => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        const offered = () => {
+          screen.tap('.filter__open--line');
+          const options = screen.options();
+          screen.tap('.filter__open--line');
+          return options;
+        };
+        expect(offered()).toEqual(['2', '10', 'RE 1']);
+        expect(
+          [...screen.element.querySelectorAll('.filter__open')].map((node) => node.className),
+        ).toEqual([
+          expect.stringContaining('--line'),
+          expect.stringContaining('--direction'),
+          expect.stringContaining('--from'),
+        ]);
+
+        screen.openStops();
+        screen.stopTap('check', 'Arkaden');
+        screen.update(answer(BOTH, { stops: RUNNING, query: screen.asked() }));
+        expect(offered()).toEqual(['2', '10', 'RE 1', 'S7']);
+      });
+
+      it('is not there for a single line', () => {
+        const screen = render(answer(TRIPS), STOPS);
+        expect(screen.element.querySelector('.filter__open--line')).toBeNull();
+      });
+
+      it('shows one line at a time, together with the direction, and goes by the cross', () => {
+        const stops = RUNNING;
+        const screen = render(answer(TRIPS, { stops }), STOPS);
+        screen.choose('line', '10');
+        screen.choose('line', 'RE 1');
+        expect(screen.asked()).toEqual({ line: 'RE 1' });
+        expect(line(screen)).toBe('RE 1');
+        expect(screen.rows()).toHaveLength(0);
+
+        screen.towards('Südwest');
+        expect(screen.asked()).toEqual({ line: 'RE 1', to: 'Südwest' });
+        screen.update(answer([], { stops, query: screen.asked(), destinations: ends(TRIPS) }));
+        expect(screen.text()).toContain('Keine Abfahrten für diese Auswahl.');
+
+        screen.tap('.filter__clear--line');
+        expect(screen.asked()).toEqual({ to: 'Südwest' });
+        expect(line(screen)).toBeNull();
+      });
+
+      it('stays at a stop with the line, and never asks for it at one without', () => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        screen.choose('line', '2');
+        screen.openStops();
+        screen.stopTap('only', 'Arkaden');
+        expect(screen.asked()).toEqual({ stops: 'arkaden', line: '2' });
+
+        screen.choose('line', 'S7');
+        screen.update(
+          answer([at2(TRIPS[0]!, 'arkaden')], { stops: RUNNING, query: screen.asked() }),
+        );
+        expect(screen.lines()).toEqual(['A']);
+        const before = screen.queries().length;
+        screen.openStops();
+        screen.stopTap('only', 'Ortsmitte');
+        expect(screen.queries().slice(before)).toEqual([{}]);
+        expect(line(screen)).toBeNull();
+        expect(screen.text()).toContain('werden geladen');
+
+        // gone for good, also back where it runs
+        screen.openStops();
+        screen.stopTap('only', 'Arkaden');
+        expect(screen.asked()).toEqual({ stops: 'arkaden' });
+      });
+
+      it.each<[string, string[], LiveQuery]>([
+        ['has the line', ['2', '7'], { stops: 'klinikum', line: '2' }],
+        ['does not have it', ['7', '8'], { stops: 'klinikum' }],
+      ])('waits for the lines of a stop still loading, which then %s', (_, lines, asked) => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        screen.choose('line', '2');
+        screen.openStops();
+        screen.stopTap('only', 'Klinikum');
+        const query = { stops: 'klinikum', line: '2' };
+        expect(screen.asked()).toEqual(query);
+        const loading = answer([], { stops: RUNNING, asOf: null, query });
+        screen.update({ ...loading, pending: true });
+        expect(screen.asked()).toEqual(query);
+
+        const trips = asked['line'] ? [at2(TRIPS[0]!, 'klinikum')] : [];
+        screen.update(answer(trips, { stops: by(['10', '2'], ['2', 'S7'], lines), query }));
+        screen.pass(0.02);
+        expect(screen.asked()).toEqual(asked);
+        expect(line(screen)).toBe(asked['line'] ?? null);
+        expect(screen.text()).not.toContain('Keine Abfahrten');
+        expect(screen.lines()).toEqual(asked['line'] ? ['A'] : []);
+      });
+
+      it('can be removed while the lines of the stop stay unknown', () => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        screen.choose('line', '2');
+        screen.openStops();
+        screen.stopTap('only', 'Klinikum');
+        screen.update(answer([], { stops: RUNNING, asOf: null, query: screen.asked() }));
+        expect(screen.text()).toContain('gerade nicht verfügbar');
+        expect(line(screen)).toBe('2');
+
+        screen.tap('.filter__clear--line');
+        expect(screen.asked()).toEqual({ stops: 'klinikum' });
+      });
+
+      it('does not say "no departures" while one of the stops may still get the line', () => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        screen.openStops();
+        screen.stopTap('only', 'Arkaden');
+        screen.choose('line', 'S7');
+        screen.openStops();
+        screen.stopTap('check', 'Klinikum');
+        screen.stopTap('check', 'Ortsmitte');
+        screen.stopTap('check', 'Arkaden');
+        const query = { stops: 'ortsmitte,klinikum', line: 'S7' };
+        expect(screen.asked()).toEqual(query);
+
+        const empty = answer([], { stops: RUNNING, query });
+        screen.update({ ...empty, pending: true });
+        expect(screen.text()).toContain('werden geladen');
+
+        screen.update(empty);
+        screen.pass(0.02);
+        expect(screen.text()).toContain('Keine Abfahrten für diese Auswahl.');
+        expect(screen.element.querySelector('.filter__clear--line')).not.toBeNull();
+      });
+
+      it('drops a line that the timetable of the night no longer has', () => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        screen.choose('line', 'RE 1');
+        const query = screen.asked();
+        screen.update(answer([TRIPS[0]!], { stops: RUNNING, query }));
+        expect(screen.lines()).toEqual(['A']);
+
+        // an answer without any timetable does not say so
+        screen.update(answer([], { stops: by([], [], []), asOf: null, query }));
+        expect(screen.asked()).toEqual({ line: 'RE 1' });
+
+        screen.update(answer([], { stops: by(['10', '2'], [], []), query }));
+        expect(screen.asked()).toEqual({});
+        expect(line(screen)).toBeNull();
+        expect(screen.text()).not.toContain('Keine Abfahrten');
+      });
+
+      it('does not reopen its list once there are several lines again', () => {
+        const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
+        screen.tap('.filter__open--line');
+        screen.update(answer(TRIPS));
+        screen.update(answer(TRIPS, { stops: RUNNING }));
+
+        expect(screen.element.querySelector('.filter__open--line')).not.toBeNull();
+        expect(document.querySelector('.filter__popover')).toBeNull();
+      });
     });
 
     it('names the stop in the rows only when several are chosen, in the route always', () => {

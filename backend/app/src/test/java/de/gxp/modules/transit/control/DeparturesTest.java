@@ -240,6 +240,62 @@ class DeparturesTest {
         assertTrue(filtered(timetable, NOW, Map.of("to", "gone")).getDepartures().isEmpty());
     }
 
+    /**
+     * Forty trips of bus 1 in the morning, then the rare ones: tram 1, and
+     * "RE 1:a, b+c" to Bahnhof at 20:00 and to the far Markt at 21:00.
+     */
+    private static GtfsFixture rareLines() {
+        List<String> rows = new ArrayList<>();
+        for (int minute = 10; minute <= 49; minute++) {
+            rows.add("t" + minute + ",08:" + minute + ":00,08:" + minute + ":00,p1,1,0");
+            rows.add("t" + minute + ",09:00:00,09:00:00,end,2,0");
+        }
+        GtfsFixture feed = trips(rows.toArray(String[]::new));
+        return feed
+                .rows("routes.txt", "tram,1,,0", "rare,\"RE 1:a, b+c\",,2")
+                .rows("trips.txt", "tram,daily,tram", "rare,daily,near", "rare,daily,away")
+                .rows("stop_times.txt",
+                        "tram,19:00:00,19:00:00,p1,1,0", "tram,19:10:00,19:10:00,end,2,0",
+                        "near,20:00:00,20:00:00,p1,1,0", "near,20:10:00,20:10:00,end,2,0",
+                        "away,21:00:00,21:00:00,p1,1,0", "away,21:10:00,21:10:00,far,2,0");
+    }
+
+    @Test
+    void findsARareLineBehindTheNextThirtyAlsoWithDirectionAndStartTime() throws IOException {
+        StopTimetable timetable = timetable(rareLines(), NOW);
+        String rare = "RE 1:a, b+c";
+
+        TransitLiveDto all = filtered(timetable, NOW, Map.of());
+        assertTrue(all.getDepartures().stream().noneMatch(departure -> departure.getLine().equals(rare)));
+        // what the kiosk offers is what it sends back
+        assertEquals(List.of("1", rare), all.getStops().get(0).getLines());
+
+        TransitLiveDto line = filtered(timetable, NOW, Map.of("line", rare));
+        assertEquals(List.of("2026-12-23T20:00+01:00", "2026-12-23T21:00+01:00", "2026-12-24T20:00+01:00"),
+                scheduled(line).subList(0, 3));
+        assertTrue(line.getDepartures().stream().allMatch(departure -> departure.getLine().equals(rare)));
+        assertEquals(all.getDestinations(), line.getDestinations());
+        assertEquals(all.getStops(), line.getStops());
+
+        assertEquals("2026-12-23T21:00+01:00", scheduled(filtered(timetable, NOW,
+                Map.of("line", rare, "from", "2026-12-23T20:30"))).get(0));
+        assertEquals(List.of("2026-12-24T21:00+01:00", "2026-12-25T21:00+01:00"), scheduled(filtered(timetable, NOW,
+                Map.of("line", rare, "to", "name:Musterdorf, Markt", "from", "2026-12-24T08:00"))).subList(0, 2));
+        // the line runs and the station is served, but not by it
+        assertTrue(filtered(timetable, NOW, Map.of("line", "1", "to", "name:Musterdorf, Markt"))
+                .getDepartures().isEmpty());
+    }
+
+    @Test
+    void linesOfDifferentModesWithTheSameNameAreOne() throws IOException {
+        TransitLiveDto live = filtered(timetable(rareLines(), NOW), NOW,
+                Map.of("line", "1", "from", "2026-12-23T08:30"));
+
+        // twenty buses, the tram, and the next morning
+        assertEquals(List.of("BUS", "TRAM", "BUS"), live.getDepartures().subList(19, 22).stream()
+                .map(TransitDepartureDto::getMode).toList());
+    }
+
     @Test
     void startsAtTheChosenTimeUpToTheSeventhDayAndItsNight() throws IOException {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
@@ -278,7 +334,7 @@ class DeparturesTest {
     void refusesWhatIsNoFilterOfTheScreen() throws IOException {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         for (Map<String, String> filter : List.of(
-                Map.of("line", "1"),
+                Map.of("lines", "1"),
                 Map.of("from", "2026-12-23T08:15"),
                 Map.of("from", "2026-12-23T08:00:00"),
                 Map.of("from", "2026-12-23T08:00Z"),

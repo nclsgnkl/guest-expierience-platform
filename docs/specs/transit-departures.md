@@ -28,13 +28,17 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   verspätet, blau „früher“, rot bei Ausfall. Ankunft und Halte tragen nur Gelb und Blau.
 - Abfahrten verschwinden nach der späteren von Plan- und gemeldeter Zeit. Ein zu früh
   abgefahrener Bus bleibt bis zur Planzeit ausgegraut und ist nicht vorausgewählt.
+- Filter „Linie“ (ab zwei Linien), ganz links: genau eine der Linien an den gewählten Haltestellen;
+  gleichnamige verschiedener Verkehrsmittel gelten als eine. Die Ziele unter „Richtung“ hängen nicht
+  davon ab. Hat eine gewählte Haltestelle noch keine Daten, bleibt die Linie, bis feststeht, ob sie
+  dort fährt.
 - Filter „Richtung“ (ab zwei Zielen): Endstationen der nächsten sieben Tage an den gewählten
   Haltestellen, gleichnamige oder zu einer Station gehörende Halte als ein Ziel. Er zeigt auch
   Fahrten, die dort nur halten, mit Ankunft.
 - Filter „Ab jetzt“: Startzeit bis sieben Tage voraus zur halben Stunde; erreicht, gilt „jetzt“.
-- Beide Filter bleiben beim Wechsel der Haltestellen (Richtung nur, solange es das Ziel dort
-  gibt), sind einzeln entfernbar und beginnen nach dem Verlassen neu. Passt keine Fahrt, sagt
-  der Bildschirm das.
+- Die Filter gelten zusammen. Sie bleiben beim Wechsel der Haltestellen (Linie und Richtung nur,
+  solange es sie dort gibt), sind einzeln entfernbar und beginnen nach dem Verlassen neu. Passt
+  keine Fahrt, sagt der Bildschirm das.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 - Das Widget zeigt Namen und nächste 3 Abfahrten genau einer Haltestelle mit Linie, Ziel und
   Uhrzeit, als „Planzeit“ gekennzeichnet: ohne Echtzeit, also auch ohne Ausfälle. Einstellbar sind
@@ -57,7 +61,7 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   verschwinden. Nach 5 Minuten gilt auch hier still die Planzeit, ohne Verspätung und Grün; ein
   gemeldeter Ausfall bleibt stehen. Ist keine Fahrt übrig, heißt es „gerade nicht verfügbar“,
   nie „keine Abfahrten“.
-- Ist die Box nicht erreichbar, sind Haltestellen, „Richtung“ und „Ab jetzt“ gesperrt. Entfernen
+- Ist die Box nicht erreichbar, sind Haltestellen, „Linie“, „Richtung“ und „Ab jetzt“ gesperrt. Entfernen
   lässt sich ein Filter nur, wenn das zur Grundansicht führt;
   auch der Sprung aus dem Widget öffnet dann die Grundansicht.
 - Quelle: offene Daten von gtfs.de (Fahrplan aus DELFI, CC BY 4.0; Echtzeit CC BY-SA 4.0),
@@ -72,8 +76,8 @@ Zugangsdaten für Datenquellen, Manager-Oberfläche.
 ## Entscheidungen
 - Offene Daten selbst auswerten: Die Bedingungen der Auskunftsdienste passen nicht zu einem
   verkauften Produkt, und die Box bleibt schlank.
-- Der Bereich filtert nach Ziel und Zeit, nicht nach Linien: Gäste fragen „wohin“ und „wann“.
-  Das Widget filtert nach Linien, um die gewohnte im Blick zu behalten.
+- Der Bereich filtert nach Linie, Ziel und Zeit: Gäste fragen „wohin“ und „wann“ oder kennen
+  ihre Linie. Mehrere Linien zugleich gibt es nur im Widget, um die gewohnten im Blick zu behalten.
 - Gleiche Fahrten werden nicht zusammengefasst: Der Gast wählt, wo er einsteigt.
 - „Pünktlich“ nur mit Echtzeit. Verfrühungen gelten wie gemeldet; nur Verspätungen über
   12 Stunden werden verworfen.

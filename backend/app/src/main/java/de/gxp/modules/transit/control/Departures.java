@@ -128,6 +128,7 @@ final class Departures {
         List<Boarding> wanted = board.departing().stream()
                 .filter(boarding -> stops.contains(boarding.stop()))
                 .filter(boarding -> notBefore(boarding.scheduled(), boarding.expected(), earliest))
+                .filter(boarding -> filter.line() == null || filter.line().equals(boarding.trip().line()))
                 .filter(boarding -> filter.station() == null
                         || reaches(board.timetable(), boarding, filter.station()))
                 .toList();
