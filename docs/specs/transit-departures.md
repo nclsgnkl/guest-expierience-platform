@@ -19,7 +19,8 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 - Mehrere gewählte ergeben eine Liste nach Zeit, eine Fahrt an zwei davon steht zweimal darin.
   Jede Zeile nennt dann statt des Verkehrsmittels „ab <Haltestelle>“.
 - Antippen einer Fahrt zeigt Linie, Ziel, Verkehrsmittel, den weiteren Weg und immer, auch bei
-  nur einer Haltestelle, „ab <Haltestelle> · Steig n“. Anfangs ist die nächste gewählt.
+  nur einer Haltestelle, „ab <Haltestelle> · Steig n“ mit der Abfahrtszeit oder „fällt aus“.
+  Anfangs ist die nächste gewählt.
 - Verspätete und verfrühte Fahrten zeigen Plan- und neue Zeit, Ausfälle „Fällt aus“, auch bei
   Ankunft und weiterem Weg. Entfallene Halte fehlen dort; entfällt das Ende, gilt der letzte
   bediente als Ziel („endet früher“). Entfällt der Abfahrtsort oder alles danach, fällt sie aus.

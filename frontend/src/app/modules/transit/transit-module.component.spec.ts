@@ -48,6 +48,15 @@ function ends(departures: { destination: string; destinationStation: string }[])
   }));
 }
 
+const STOPS = [
+  { key: 'ortsmitte', name: 'Ortsmitte' },
+  { key: 'arkaden', name: 'Arkaden' },
+  { key: 'klinikum', name: 'Klinikum' },
+];
+
+/** The lines of each stop, as every answer brings them. */
+const LINES = STOPS.map(({ key }, i) => ({ key, lines: [String(i + 1)] }));
+
 /** An answer as the service holds it, received now on a device that is 7 min slow. */
 function live(
   departures: (typeof TRIPS)[number][] | ReturnType<typeof trip>[],
@@ -57,13 +66,14 @@ function live(
     asOf = at(asOfMinutes) as string | null,
     query = undefined as LiveQuery | undefined,
     destinations = ends(departures),
+    stops = [{ key: 'ortsmitte', lines: [] as string[] }],
   } = {},
 ): LiveState {
   const data = TRANSIT_LIVE.parse({
     serverTime: at(0),
     asOf,
     timeZone: 'Europe/Berlin',
-    stops: [{ key: 'ortsmitte', lines: [] }],
+    stops,
     departures,
     destinations,
   });
@@ -79,12 +89,12 @@ describe('TransitModuleComponent', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  function render(state: LiveState) {
+  function render(state: LiveState, stored = STOPS.slice(0, 1)) {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const fixture = TestBed.createComponent(TransitModuleComponent);
-    const content = { stops: [{ key: 'ortsmitte', name: 'Ortsmitte' }] };
-    const screen = TRANSIT_MODULE.resolve(content, (value) => value['de']!);
-    fixture.componentRef.setInput('content', screen);
+    const content = (stops: typeof STOPS) =>
+      TRANSIT_MODULE.resolve({ stops }, (value) => value['de']!);
+    fixture.componentRef.setInput('content', content(stored));
     fixture.componentRef.setInput('live', state);
     const narrow = vi.fn<(query: LiveQuery) => void>();
     fixture.componentRef.setInput('narrow', narrow);
@@ -116,6 +126,25 @@ describe('TransitModuleComponent', () => {
           .click();
         fixture.detectChanges();
       },
+      /** The stored stops changed. */
+      store(stops: typeof STOPS) {
+        fixture.componentRef.setInput('content', content(stops));
+        fixture.detectChanges();
+      },
+      heading: () => element.querySelector('.stops__name')!.textContent!.trim(),
+      openStops() {
+        this.tap('.stops__switch');
+      },
+      /** Taps the checkbox or the name of a stop in the open list. */
+      stopTap(part: 'check' | 'only', name: string) {
+        const option = [...document.querySelectorAll('.stops__option')].find(
+          (node) => node.querySelector('.stops__title')!.textContent!.trim() === name,
+        )!;
+        option.querySelector<HTMLButtonElement>(`.stops__${part}`)!.click();
+        fixture.detectChanges();
+      },
+      meta: () => all('.transit__meta').map((meta) => meta.replace(/\s+/g, ' ')),
+      from: () => element.querySelector('.route__from')!.textContent!.replace(/\s+/g, ' ').trim(),
       rows: () => [...element.querySelectorAll<HTMLButtonElement>('.transit__row')],
       update(next: LiveState) {
         fixture.componentRef.setInput('live', next);
@@ -140,7 +169,7 @@ describe('TransitModuleComponent', () => {
 
   it('follows the next running trip until the guest picks one', () => {
     const screen = render(live([{ ...TRIPS[0]!, cancelled: true }, TRIPS[1]!, TRIPS[2]!]));
-    const route = () => screen.all('.transit__call-name');
+    const route = () => screen.all('.route__call-name');
     expect(screen.all('.transit__time')[0]).toBe('Fällt aus');
     expect(route()).toEqual(['Klinikum', 'Südwest']);
 
@@ -178,8 +207,8 @@ describe('TransitModuleComponent', () => {
     const row = () => screen.element.querySelector('.transit__row--early');
 
     expect(row()!.querySelector('.transit__when')!.textContent).toMatch(/früher\s*13:08\s*13:04/);
-    expect(screen.all('.transit__call-early')).toEqual(['früher', 'früher']);
-    expect(screen.all('.transit__call-planned')).toEqual(['13:12', '13:18']);
+    expect(screen.all('.route__call-early')).toEqual(['früher', 'früher']);
+    expect(screen.all('.route__call-planned')).toEqual(['13:12', '13:18']);
 
     screen.towards('Südwest');
     screen.update(live([early], { query: screen.asked() }));
@@ -210,7 +239,7 @@ describe('TransitModuleComponent', () => {
     screen.rows()[0]!.click();
     screen.fixture.detectChanges();
     expect(pressed()).toEqual(['true', 'false']);
-    expect(screen.all('.transit__call-name')).toEqual(['Klinikum', 'Südwest']);
+    expect(screen.all('.route__call-name')).toEqual(['Klinikum', 'Südwest']);
 
     // alone under its filter: listed, with nothing chosen for the guest
     screen.towards('Südwest');
@@ -240,7 +269,7 @@ describe('TransitModuleComponent', () => {
 
     screen.update(live([TRIPS[1]!], { query: { to: 'Südwest' }, destinations: ends(TRIPS) }));
     expect(screen.lines()).toEqual(['B']);
-    expect(screen.all('.transit__call--sought .transit__call-name')).toEqual(['Südwest']);
+    expect(screen.all('.route__call--sought .route__call-name')).toEqual(['Südwest']);
     expect(screen.all('.transit__meta').map((meta) => meta.replace(/\s+/g, ' '))).toEqual([
       'Bus · Ankunft 13:18',
     ]);
@@ -496,5 +525,145 @@ describe('TransitModuleComponent', () => {
     const screen = render(live([], options));
     expect(screen.text()).toContain('gerade nicht verfügbar');
     expect(screen.text()).not.toContain('keine Abfahrten');
+  });
+
+  describe('with several stops', () => {
+    const at2 = (departure: (typeof TRIPS)[number], stop: string) => ({
+      ...departure,
+      id: `${departure.id}-${stop}`,
+      stop,
+      platform: '4',
+    });
+    const BOTH = [TRIPS[0]!, at2(TRIPS[1]!, 'arkaden')];
+    const answer = (trips: ReturnType<typeof trip>[], options: Parameters<typeof live>[1] = {}) =>
+      live(trips, { stops: LINES, ...options });
+
+    it('asks for the chosen stops in list order, and for nothing for the default', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      expect(screen.heading()).toBe('Ortsmitte');
+      expect(screen.asked()).toEqual({});
+
+      screen.openStops();
+      screen.stopTap('check', 'Klinikum');
+      screen.stopTap('check', 'Arkaden');
+      expect(screen.asked()).toEqual({ stops: 'ortsmitte,arkaden,klinikum' });
+      expect(screen.heading()).toBe('Alle Haltestellen');
+
+      screen.stopTap('check', 'Arkaden');
+      expect(screen.heading()).toBe('Ortsmitte, Klinikum');
+      // the lines stay while the next answer is on its way or has none
+      screen.update(live([], { asOf: null, query: screen.asked() }));
+      expect(screen.heading()).toBe('Ortsmitte, Klinikum');
+      expect(
+        [...document.querySelectorAll('.stops__line')].map((node) => node.textContent),
+      ).toEqual(['1', '2', '3']);
+
+      // the name shows only that one, and closes
+      screen.stopTap('only', 'Arkaden');
+      expect(screen.asked()).toEqual({ stops: 'arkaden' });
+      expect(document.querySelector('.stops__popover')).toBeNull();
+
+      screen.openStops();
+      screen.stopTap('only', 'Ortsmitte');
+      expect(screen.asked()).toEqual({});
+    });
+
+    it('keeps the last stop chosen', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      screen.openStops();
+
+      screen.stopTap('check', 'Ortsmitte');
+
+      expect(screen.asked()).toEqual({});
+      expect(screen.heading()).toBe('Ortsmitte');
+      expect(document.querySelector('.stops__hint--nudge')).not.toBeNull();
+    });
+
+    it('takes all with "Alle Haltestellen", and then goes back to the first', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      screen.openStops();
+
+      screen.tap('.stops__all');
+      expect(screen.asked()).toEqual({ stops: 'ortsmitte,arkaden,klinikum' });
+
+      screen.tap('.stops__all');
+      expect(screen.asked()).toEqual({});
+      expect(document.querySelector('.stops__popover')).not.toBeNull();
+    });
+
+    it('drops a removed stop, and follows the first when none is left', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      screen.openStops();
+      screen.stopTap('only', 'Klinikum');
+      screen.openStops();
+      screen.stopTap('check', 'Arkaden');
+      expect(screen.asked()).toEqual({ stops: 'arkaden,klinikum' });
+
+      screen.store([STOPS[0]!, STOPS[1]!]);
+      expect(screen.asked()).toEqual({ stops: 'arkaden' });
+
+      screen.store([STOPS[0]!, STOPS[2]!]);
+      expect(screen.asked()).toEqual({});
+      expect(screen.heading()).toBe('Ortsmitte');
+    });
+
+    it('keeps direction and start time, and drops a direction the stops do not have', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      screen.tap('.filter__open--from');
+      [...document.querySelectorAll<HTMLButtonElement>('.picker__slot')]
+        .find((button) => button.textContent!.trim() === '13:30')!
+        .click();
+      screen.fixture.detectChanges();
+      screen.update(answer(TRIPS, { query: screen.asked() }));
+      screen.towards('Südwest');
+      const from = '2026-12-23T13:30';
+      screen.update(answer([TRIPS[1]!], { query: screen.asked(), destinations: ends(TRIPS) }));
+
+      screen.openStops();
+      screen.stopTap('check', 'Arkaden');
+      const stops = 'ortsmitte,arkaden';
+      expect(screen.asked()).toEqual({ stops, from, to: 'Südwest' });
+
+      screen.update(answer([TRIPS[1]!], { query: screen.asked(), destinations: ends(TRIPS) }));
+      expect(screen.asked()).toEqual({ stops, from, to: 'Südwest' });
+
+      // stops without data say nothing about where one can get
+      screen.stopTap('only', 'Klinikum');
+      screen.update(answer([], { asOf: null, query: screen.asked() }));
+      expect(screen.asked()).toEqual({ stops: 'klinikum', from, to: 'Südwest' });
+
+      screen.update(answer([], { query: screen.asked() }));
+      expect(screen.asked()).toEqual({ stops: 'klinikum', from });
+    });
+
+    it('names the stop in the rows only when several are chosen, in the route always', () => {
+      const screen = render(answer([{ ...TRIPS[0]!, platform: '1' } as never]), STOPS);
+      expect(screen.meta()).toEqual(['Bus · Steig 1']);
+      expect(screen.from()).toBe('ab Ortsmitte · Steig 1, 13:02');
+      expect(screen.all('.route__mode')).toEqual(['Bus']);
+
+      screen.openStops();
+      screen.stopTap('check', 'Arkaden');
+      screen.update(answer(BOTH, { query: screen.asked() }));
+      expect(screen.meta()).toEqual(['ab Ortsmitte', 'ab Arkaden · Steig 4']);
+
+      screen.rows()[1]!.click();
+      screen.fixture.detectChanges();
+      expect(screen.from()).toBe('ab Arkaden · Steig 4, 13:08');
+
+      // another choice starts over with the next to catch
+      screen.stopTap('check', 'Klinikum');
+      screen.update(answer(BOTH, { query: screen.asked() }));
+      expect(screen.rows()[0]!.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('says in the route when the trip is late or cancelled', () => {
+      const late = { ...TRIPS[0]!, realtime: true, expected: at(6) };
+      const screen = render(answer([late]));
+      expect(screen.from()).toBe('ab Ortsmitte, 13:02 13:06');
+
+      screen.update(answer([{ ...TRIPS[0]!, cancelled: true }]));
+      expect(screen.from()).toBe('ab Ortsmitte, fällt aus');
+    });
   });
 });

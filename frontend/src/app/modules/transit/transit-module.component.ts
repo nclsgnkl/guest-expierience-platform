@@ -8,8 +8,6 @@ import {
   linkedSignal,
   signal,
   untracked,
-  viewChild,
-  type ElementRef,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
@@ -31,23 +29,42 @@ import {
   targets,
   toRow,
   upcoming,
+  vehicle,
   type Target,
 } from './departures';
 import { reached } from './from-time';
 import { TransitFilterComponent } from './transit-filter.component';
-import type { Board, TransitScreen } from './transit.definition';
+import { TransitRouteComponent } from './transit-route.component';
+import { TransitStopsComponent } from './transit-stops.component';
+import type { Board, StopLines, TransitScreen, TransitStop } from './transit.definition';
 
 /** How often countdowns move on between two answers. */
 const TICK_MS = 10_000;
 
+/** The wanted keys that are still stored, in list order; `null` for the default. */
+function choiceOf(
+  stops: readonly TransitStop[],
+  wanted: readonly string[] | null,
+): readonly string[] | null {
+  const kept = stops.map((stop) => stop.key).filter((key) => wanted?.includes(key));
+  return kept.length === 0 || (kept.length === 1 && kept[0] === stops[0]!.key) ? null : kept;
+}
+
 /**
  * The `transit` module's screen (`docs/design/screens-inhouse/transit.md`): the
- * next departures, filters by direction and start time, and the way of the
- * chosen trip. The server narrows: it only sends the next departures.
+ * next departures of the chosen stops, filters by direction and start time, and
+ * the way of the chosen trip. The server narrows: it only sends the next
+ * departures.
  */
 @Component({
   selector: 'app-transit-module',
-  imports: [LoadingSpinnerComponent, NgIcon, TransitFilterComponent],
+  imports: [
+    LoadingSpinnerComponent,
+    NgIcon,
+    TransitFilterComponent,
+    TransitRouteComponent,
+    TransitStopsComponent,
+  ],
   templateUrl: './transit-module.component.html',
   styleUrl: './transit-module.component.css',
 })
@@ -56,7 +73,6 @@ export class TransitModuleComponent {
   readonly live = input<LiveState>(LIVE_WAITING);
   readonly narrow = input<LiveNarrow>(() => undefined);
 
-  private readonly calls = viewChild<ElementRef<HTMLElement>>('calls');
   private readonly tick = signal(0);
 
   /** `TRANSIT_LIVE` parsed it. */
@@ -76,14 +92,38 @@ export class TransitModuleComponent {
     computation: (zone, previous) => zone ?? previous?.value ?? null,
   });
 
+  /** The guest's stops; `null` is the default, the first stored one. */
+  private readonly choice = linkedSignal<readonly TransitStop[], readonly string[] | null>({
+    source: () => this.content().stops,
+    computation: (stops, previous) => choiceOf(stops, previous?.value ?? null),
+  });
+
+  protected readonly selectedStops = computed(
+    () => this.choice() ?? [this.content().stops[0]!.key],
+  );
+
+  /** The lines of the stops, kept while an answer has none. */
+  protected readonly lines = linkedSignal<readonly StopLines[], readonly StopLines[]>({
+    source: () => this.board()?.stops ?? [],
+    computation: (stops, previous) =>
+      stops.some((stop) => stop.lines.length > 0) ? stops : (previous?.value ?? []),
+  });
+
   protected readonly targets = computed(() => targets(this.board()?.destinations ?? []));
 
   /** The chosen direction; `null` is all, where it drops when the station is gone. */
-  protected readonly picked = linkedSignal<readonly Target[], Target | null>({
-    source: this.targets,
-    computation: (offered, previous) => {
+  protected readonly picked = linkedSignal<
+    { offered: readonly Target[]; answered: boolean },
+    Target | null
+  >({
+    // an answer without `asOf` says nothing about the stations
+    source: () => ({
+      offered: this.targets(),
+      answered: (this.board()?.asOf ?? null) !== null,
+    }),
+    computation: ({ offered, answered }, previous) => {
       const chosen = previous?.value ?? null;
-      if (chosen === null || offered.length === 0) {
+      if (chosen === null || !answered) {
         return chosen;
       }
       const station = findAgain(offered, chosen);
@@ -103,14 +143,20 @@ export class TransitModuleComponent {
 
   private readonly query = computed<LiveQuery>(
     () => {
+      const stops = this.choice();
       const from = this.from();
       const to = this.picked()?.station;
-      return { ...(from !== null && { from }), ...(to !== undefined && { to }) };
+      return {
+        ...(stops !== null && { stops: stops.join(',') }),
+        ...(from !== null && { from }),
+        ...(to !== undefined && { to }),
+      };
     },
     { equal: sameQuery },
   );
 
-  protected readonly narrowed = computed(() => !sameQuery(this.query()));
+  /** Whether a filter is set; the choice of stops is none. */
+  protected readonly filtered = computed(() => this.from() !== null || this.picked() !== null);
 
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
     const { receivedAt, failed, query } = this.live();
@@ -155,8 +201,18 @@ export class TransitModuleComponent {
     const texts = this.content().texts;
     const stale = this.stale() !== null;
     const sought = this.picked()?.station ?? null;
+    // with several stops chosen, each row says where it leaves
+    const several = this.selectedStops().length > 1;
     return this.departures().map((departure) =>
-      toRow(departure, this.now(), this.format(), texts, sought, stale),
+      toRow(
+        departure,
+        this.now(),
+        this.format(),
+        texts,
+        sought,
+        stale,
+        several ? this.stopName(departure.stop) : null,
+      ),
     );
   });
 
@@ -184,8 +240,12 @@ export class TransitModuleComponent {
     const sought = this.picked()?.station;
     const format = this.format();
     return {
+      id: trip.id,
       line: trip.line,
       destination: trip.destination,
+      ...vehicle(trip, this.content().texts),
+      stop: this.stopName(trip.stop),
+      departs: trip.cancelled ? null : clockTime(trip.scheduled, trip.expected, format),
       calls: trip.stops.map((stop) => ({
         name: stop.name,
         ...clockTime(stop.scheduled, stop.time, format),
@@ -217,6 +277,15 @@ export class TransitModuleComponent {
     return this.live().failed || this.now() - asOf > STALE_AFTER_MS;
   }
 
+  private stopName(key: string): string | null {
+    return this.content().stops.find((stop) => stop.key === key)?.name ?? null;
+  }
+
+  protected chooseStops(keys: readonly string[]): void {
+    this.choice.set(choiceOf(this.content().stops, keys));
+    this.tapped.set(null);
+  }
+
   protected pick(target: Target | null): void {
     this.picked.set(target);
     this.tapped.set(null);
@@ -229,12 +298,5 @@ export class TransitModuleComponent {
 
   protected select(id: string): void {
     this.tapped.set(id);
-    this.toTop(this.calls());
-  }
-
-  private toTop(element: ElementRef<HTMLElement> | undefined): void {
-    if (element) {
-      element.nativeElement.scrollTop = 0;
-    }
   }
 }

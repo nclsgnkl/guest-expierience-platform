@@ -28,6 +28,17 @@ export const TRANSIT_TEXTS = {
   endsEarly: { de: 'endet früher', en: 'ends early' },
   /** When the trip reaches the destination chosen in the filter. */
   arrival: { de: 'Ankunft {time}', en: 'arrives {time}' },
+  /** The stop switch in the heading, with two or more stored stops. */
+  stops: { de: 'Haltestellen', en: 'Stops' },
+  allStops: { de: 'Alle Haltestellen', en: 'All stops' },
+  keepOne: {
+    de: 'Mindestens eine Haltestelle bleibt gewählt.',
+    en: 'At least one stop stays selected.',
+  },
+  done: { de: 'Fertig', en: 'Done' },
+  /** Before the name of the stop a trip leaves from. */
+  leavesFrom: { de: 'ab', en: 'from' },
+  cancelledInline: { de: 'fällt aus', en: 'cancelled' },
   track: { de: 'Gleis', en: 'Platform' },
   bay: { de: 'Steig', en: 'Stop' },
   route: { de: 'Weiterer Weg', en: 'Next stops' },

@@ -1,6 +1,12 @@
 <div class="transit">
-  <div class="transit__head">
-    <p class="transit__stop">{{ content().stops[0]!.name }}</p>
+  <div class="transit__head" [class.transit__head--switch]="content().stops.length > 1">
+    <app-transit-stops
+      [texts]="content().texts"
+      [stops]="content().stops"
+      [lines]="lines()"
+      [selected]="selectedStops()"
+      (selectedChange)="chooseStops($event)"
+    />
     @if (stale(); as warning) {
       <p class="transit__stale" role="status">
         <ng-icon name="phosphorWifiSlash" aria-hidden="true" />{{ warning }}
@@ -10,7 +16,7 @@
 
   @if (timeZone(); as zone) {
     <!-- while loading it stays put; unavailable, a set filter has to be removable -->
-    @if (view() !== 'unavailable' || narrowed()) {
+    @if (view() !== 'unavailable' || filtered()) {
       <app-transit-filter
         [texts]="content().texts"
         [targets]="targets()"
@@ -46,7 +52,7 @@
             @if (view() === 'unavailable') {
               {{ content().texts.unavailable }}
             } @else {
-              {{ narrowed() ? content().texts.noneSelected : content().texts.none }}
+              {{ filtered() ? content().texts.noneSelected : content().texts.none }}
             }
           </p>
         </div>
@@ -125,38 +131,7 @@
         } @else if (route(); as way) {
           <div class="transit__layer">
             <div class="transit__way" animate.enter="transit__in" animate.leave="transit__out">
-              <h2 class="transit__route-title">{{ content().texts.route }}</h2>
-              <p class="transit__route-trip">
-                <span class="transit__line">{{ way.line }}</span>
-                <span class="transit__route-destination">{{ way.destination }}</span>
-              </p>
-              @if (way.calls.length === 0) {
-                <p class="transit__no-route">{{ content().texts.noRoute }}</p>
-              } @else {
-                <ol #calls class="transit__calls">
-                  @for (stop of way.calls; track $index) {
-                    <li
-                      class="transit__call"
-                      [class.transit__call--sought]="stop.sought"
-                      [class.transit__call--early]="stop.change === 'early'"
-                      [class.transit__call--late]="stop.change === 'late'"
-                    >
-                      <span class="transit__call-times">
-                        <span class="transit__call-time">{{ stop.time }}</span>
-                        @if (stop.planned) {
-                          <s class="transit__call-planned">{{ stop.planned }}</s>
-                        }
-                      </span>
-                      <span class="transit__call-stop">
-                        <span class="transit__call-name">{{ stop.name }}</span>
-                        @if (stop.change === 'early') {
-                          <span class="transit__call-early">{{ content().texts.early }}</span>
-                        }
-                      </span>
-                    </li>
-                  }
-                </ol>
-              }
+              <app-transit-route [texts]="content().texts" [way]="way" />
             </div>
           </div>
         }

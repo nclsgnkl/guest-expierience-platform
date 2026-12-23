@@ -38,22 +38,22 @@ Behaviour: `transit-departures.md`. Look: variant A of `/tmp/gxp-mockups/transit
 - [x] Tests: filter rejects, merge order, same trip twice, adjacent configured stops, one missing.
 
 ## Block 3: kiosk, choosing
-- [ ] Heading switch (two or more stops) with overlay as in the filters; also while loading or
+- [x] Heading switch (two or more stops) with overlay as in the filters; also while loading or
       unavailable. Rows: checkbox (touch size, stays open) and name with lines (only it, closes);
       "Alle Haltestellen" and "Fertig"; unchecking the last one nudges. List scrolls in itself.
-- [ ] Label: name; several selected "A, B, C", cut off with "…" when too long; all selected
+- [x] Label: name; several selected "A, B, C", cut off with "…" when too long; all selected
       "Alle Haltestellen". The stale warning keeps its width beside it, so the heading shortens
       first; one stop: as today.
-- [ ] Selection lives in the component (leaving resets it); a content change drops removed keys,
+- [x] Selection lives in the component (leaving resets it); a content change drops removed keys,
       none left = first. A change clears the tapped trip and keeps the start time.
-- [ ] Keep the direction across the change; clear it once an answer with `asOf` lacks it. Keep
+- [x] Keep the direction across the change; clear it once an answer with `asOf` lacks it. Keep
       the last lines while an answer has none. Spinner and animations unchanged.
-- [ ] Tests: the queries sent, last checkbox, "Alle" back to first, direction kept or cleared.
+- [x] Tests: the queries sent, last checkbox, "Alle" back to first, direction kept or cleared.
 
 ## Block 4: kiosk, rows and route panel
-- [ ] More than one selected: row meta "ab <stop> · Steig n" (Gleis on rails) instead of the
+- [x] More than one selected: row meta "ab <stop> · Steig n" (Gleis on rails) instead of the
       mode; "endet früher" and arrival stay.
-- [ ] Route panel: mode beside line and destination and "ab <stop> · Steig n, time" (or
+- [x] Route panel: mode beside line and destination and "ab <stop> · Steig n, time" (or
       "fällt aus"), both always, also with one stop. Texts de/en.
-- [ ] Update `docs/design/screens-inhouse/transit.md` and screenshots; check in a real browser at
+- [x] Update `docs/design/screens-inhouse/transit.md` and screenshots; check in a real browser at
       1024 × 768, light and dark: 1 and 8 stops, long names, with the stale warning.
