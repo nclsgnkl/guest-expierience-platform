@@ -39,7 +39,8 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 - Das Widget zeigt Namen und nächste 3 Abfahrten genau einer Haltestelle mit Linie, Ziel und
   Uhrzeit, als „Planzeit“ gekennzeichnet: ohne Echtzeit, also auch ohne Ausfälle. Einstellbar sind
   die Haltestelle (ab zwei gespeicherten; Startwert ohne Vorgabe ist die erste) und deren Linien
-  (mehrere, keine gewählt heißt alle).
+  (mehrere, keine gewählt heißt alle). Der Sprung in den Bereich öffnet dort dieselbe Haltestelle,
+  ohne Linienauswahl; gibt es sie nicht mehr, gilt die erste.
 - Die Box lädt den Fahrplan und behält die Fahrten der gewählten Haltestellen: neu nach Änderung
   der Auswahl (nicht der Reihenfolge) und bei neuem Stand in der Nacht. Versäumtes holt sie
   nach, sobald jemand Bereich oder Widget ansieht.
