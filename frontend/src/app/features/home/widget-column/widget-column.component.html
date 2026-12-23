@@ -1,0 +1,34 @@
+<div
+  #view
+  class="widget-column__view"
+  [class.widget-column__view--returning]="returning()"
+  (scroll)="scrolled.set(view.scrollTop)"
+>
+  <div #list class="widget-column__list" [style.padding-bottom.px]="arrangement().rest">
+    @for (entry of entries(); track entry.id; let i = $index) {
+      <app-widget-frame
+        class="widget-column__widget"
+        [style.height.px]="arrangement().heights[i]"
+        [widget]="entry.widget"
+        [section]="entry.section"
+        [definition]="entry.definition"
+        [cut]="visible().widgets[i].cut"
+        [partial]="visible().widgets[i].partial"
+      />
+    }
+  </div>
+</div>
+@if (arrangement().strip) {
+  <p
+    class="widget-column__more"
+    [class.widget-column__more--end]="visible().following === 0"
+    [style.height.rem]="stripHeight"
+  >
+    <ng-icon name="phosphorCaretDown" size="var(--size-icon-xs)" aria-hidden="true" />
+    {{
+      visible().following === 1
+        ? t('widgets.more.one')
+        : t('widgets.more', { n: visible().following })
+    }}
+  </p>
+}

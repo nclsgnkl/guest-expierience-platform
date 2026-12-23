@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ClockService } from '../../core/clock/clock.service';
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { PropertySettingsConfig } from '../../core/content/property.model';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import {
   PREFERENCE_GATEWAY,
   type PreferenceGateway,
@@ -111,6 +112,7 @@ describe('StatusBarComponent', () => {
       imports: [StatusBarComponent],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: HomeReturnService, useValue: { timeouts: signal(0) } },
         provideIcons({
           phosphorCaretDown,
           phosphorCheck,

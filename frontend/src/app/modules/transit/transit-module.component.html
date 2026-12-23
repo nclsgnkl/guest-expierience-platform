@@ -1,18 +1,13 @@
 <div class="transit">
-  <div class="transit__head" [class.transit__head--switch]="content().stops.length > 1">
-    <app-transit-stops
-      [texts]="content().texts"
-      [stops]="content().stops"
-      [lines]="lines()"
-      [selected]="selectedStops()"
-      (selectedChange)="chooseStops($event)"
-    />
-    @if (stale(); as warning) {
-      <p class="transit__stale" role="status">
-        <ng-icon name="phosphorWifiSlash" aria-hidden="true" />{{ warning }}
-      </p>
-    }
-  </div>
+  <app-transit-stops
+    [texts]="content().texts"
+    [stops]="content().stops"
+    [lines]="lines()"
+    [selected]="selectedStops()"
+    [locked]="offline()"
+    [firstLocked]="locks().firstStop"
+    (selectedChange)="chooseStops($event)"
+  />
 
   @if (timeZone(); as zone) {
     <!-- while loading it stays put; unavailable, a set filter has to be removable -->
@@ -24,6 +19,9 @@
         [from]="from()"
         [now]="now()"
         [timeZone]="zone"
+        [locked]="offline()"
+        [directionStays]="locks().allDirections"
+        [fromStays]="locks().now"
         (pickedChange)="pick($event)"
         (fromChange)="startAt($event)"
       />

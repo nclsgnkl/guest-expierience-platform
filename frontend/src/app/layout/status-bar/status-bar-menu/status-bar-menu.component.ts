@@ -3,6 +3,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { NgIcon } from '@ng-icons/core';
 
+import { CloseMenuOnReturnDirective } from '../../../core/home-return/close-menu-on-return.directive';
 import { TranslationService } from '../../../core/i18n/translation.service';
 
 /** One row of a status-bar dropdown. `label` arrives translated or as an endonym. */
@@ -34,7 +35,7 @@ export interface StatusBarMenuOption {
  */
 @Component({
   selector: 'app-status-bar-menu',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, NgIcon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CloseMenuOnReturnDirective, NgIcon],
   templateUrl: './status-bar-menu.component.html',
   styleUrl: './status-bar-menu.component.css',
 })

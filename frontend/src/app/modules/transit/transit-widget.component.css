@@ -1,0 +1,131 @@
+:host {
+  display: contents;
+}
+
+.departures {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.departures p,
+.departures ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.departures .departures__stop {
+  flex: none;
+  padding-bottom: var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.departures .departures__heads {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-1);
+  font-size: var(--text-label);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line-height);
+  color: var(--color-text-secondary);
+}
+
+/* Always thirds, also with fewer departures. */
+.departures__list {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+.departures__row {
+  min-height: 0;
+  display: grid;
+  grid-template: 'line when' auto 'destination destination' auto / 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+
+.departures__line {
+  grid-area: line;
+  justify-self: start;
+  min-width: 2.5rem;
+  padding: 0.125rem var(--space-3);
+  border-radius: var(--space-3);
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.departures__when {
+  grid-area: when;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.departures__day {
+  font-size: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+.departures__time {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.departures__destination {
+  grid-area: destination;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.departures__waiting {
+  --size-spinner: 1.375rem;
+  flex: 1;
+  border-top: 1px solid var(--color-divider);
+}
+
+.departures .departures__message {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.departures--new {
+  animation: departures-new var(--motion-duration-medium) var(--motion-ease-out) both;
+}
+
+@keyframes departures-new {
+  from {
+    opacity: 0;
+  }
+}

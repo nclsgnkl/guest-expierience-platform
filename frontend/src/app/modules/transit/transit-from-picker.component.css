@@ -84,7 +84,7 @@
   color: var(--color-badge-text);
 }
 
-.picker__button:disabled {
+.picker__slot--past {
   border-color: transparent;
   opacity: 0.3;
   cursor: default;

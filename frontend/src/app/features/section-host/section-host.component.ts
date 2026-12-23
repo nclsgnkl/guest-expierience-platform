@@ -8,12 +8,13 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NgComponentOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem } from '../../core/content/property.model';
 import { GuestLiveService, type LiveSession } from '../../core/guest/guest-live.service';
+import { contentKey } from '../../core/guest/module-data.store';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -23,6 +24,7 @@ import {
   type ModuleDefinition,
 } from '../../core/modules/module-api';
 import { itemForRoute } from '../../layout/sidebar/menu-split';
+import { ModuleViewComponent } from '../module-view/module-view.component';
 import { SectionPlaceholderComponent } from '../section-placeholder/section-placeholder.component';
 
 /**
@@ -30,16 +32,17 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * from the URL with `itemForRoute()`, like the sidebar does — reactively, since
  * the router reuses this instance when only `:sectionKey` changes.
  *
- * Two arms: a section with module content shows its title and the screen of the
- * module named like it; everything else (nothing to show, or a route the menu
- * does not claim) is the placeholder. The `<h1>` lives here because every
- * module shares it. A module with live data also gets `live`, fetched as long
+ * Two arms: a section with module content shows its title and the view of the
+ * module named like it (`ModuleViewComponent`); everything else (nothing to
+ * show, or a route the menu does not claim) is the placeholder. The `<h1>`
+ * lives here because every module shares it. A module with live data also gets `live`, fetched as long
  * as its screen is shown and afresh when its content changes, and `narrow`,
- * whose query lasts until the section is left.
+ * whose query lasts until the section is left. One that `staysOpen` holds back
+ * the return to Home while it is shown.
  */
 @Component({
   selector: 'app-section-host',
-  imports: [NgComponentOutlet, SectionPlaceholderComponent],
+  imports: [ModuleViewComponent, SectionPlaceholderComponent],
   templateUrl: './section-host.component.html',
   styleUrl: './section-host.component.css',
 })
@@ -47,6 +50,7 @@ export class SectionHostComponent {
   private readonly modules = inject(GUEST_MODULES);
   private readonly route = inject(ActivatedRoute);
   private readonly content = inject(PropertyContentService);
+  private readonly liveService = inject(GuestLiveService);
 
   /** `'/info'`, and `'/'` for Home's empty path — the shape `route` carries. */
   private readonly path = toSignal(this.route.url, { initialValue: [] });
@@ -75,26 +79,23 @@ export class SectionHostComponent {
   /** A string, so that a content poll that changed nothing leaves the session alone. */
   private readonly contentVersion = computed(() => {
     const definition = this.definition();
-    return definition?.live ? JSON.stringify(this.content.moduleContent(definition.key)) : '';
+    return definition?.live ? contentKey(this.content.moduleContent(definition.key)) : '';
   });
 
   private readonly session = signal<{ version: string; session: LiveSession } | null>(null);
 
-  private readonly query = linkedSignal<string | undefined, LiveQuery>({
-    source: () => this.definition()?.key,
+  private readonly query = linkedSignal<string, LiveQuery>({
+    source: () => `${this.definition()?.key}:${this.liveService.epoch()}`,
     computation: () => ({}),
     equal: sameQuery,
   });
-  private readonly narrow: LiveNarrow = (query) => this.query.set(query);
+  protected readonly narrow: LiveNarrow = (query) => this.query.set(query);
 
-  protected readonly module = computed(() => {
+  /** None or one: a list, so that every section, and every guest, gets a view of its own. */
+  protected readonly views = computed(() => {
     const definition = this.definition();
     if (!definition) {
-      return null;
-    }
-    const content = this.section()!.module;
-    if (!definition.live) {
-      return { component: definition.component, inputs: { content } };
+      return [];
     }
     const open = this.session();
     // the content names the module too: another one's data never matches
@@ -102,11 +103,11 @@ export class SectionHostComponent {
       open?.version === `${definition.key}:${this.contentVersion()}`
         ? open.session.state()
         : LIVE_WAITING;
-    return { component: definition.component, inputs: { content, live, narrow: this.narrow } };
+    const id = `${definition.key}:${this.liveService.epoch()}`;
+    return [{ id, definition, content: this.section()!.module!, live }];
   });
 
   constructor() {
-    const liveService = inject(GuestLiveService);
     // neither dependency changes on a content poll that changed nothing
     effect((onCleanup) => {
       const definition = this.definition();
@@ -115,13 +116,19 @@ export class SectionHostComponent {
         return;
       }
       const { key, live } = definition;
-      const session = untracked(() => liveService.open(key, live, content, this.query()));
+      const session = untracked(() => this.liveService.open(key, live, content, this.query()));
       this.session.set({ version: `${key}:${content}`, session });
       onCleanup(() => session.close());
     });
     effect(() => {
       const query = this.query();
       this.session()?.session.narrow(query);
+    });
+    const homeReturn = inject(HomeReturnService);
+    effect((onCleanup) => {
+      if (this.definition()?.staysOpen) {
+        onCleanup(homeReturn.hold());
+      }
     });
   }
 }

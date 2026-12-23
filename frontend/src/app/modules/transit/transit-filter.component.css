@@ -58,6 +58,7 @@
   padding-right: var(--space-3);
 }
 
+.filter__symbol,
 .filter__open ng-icon {
   font-size: var(--size-icon-sm);
 }
@@ -120,6 +121,25 @@
   width: 1px;
   background: currentColor;
   opacity: 0.35;
+}
+
+/* Without the box the cross has a circle, which says whether it still works. */
+.filter__cross {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+[data-locked] .filter__clear::before {
+  content: none;
+}
+
+[data-locked] .filter__clear:not(:disabled) .filter__cross {
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
 }
 
 .filter button:focus-visible,

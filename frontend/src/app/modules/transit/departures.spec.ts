@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Departure, findAgain, stopTime, targets, toRow, upcoming } from './departures';
+import {
+  type Departure,
+  asPlanned,
+  findAgain,
+  stopTime,
+  targets,
+  toRow,
+  upcoming,
+} from './departures';
 import { TRANSIT_TEXTS, type TransitTexts } from './transit.texts';
 
 const TEXTS = Object.fromEntries(
@@ -92,7 +100,17 @@ describe('toRow', () => {
     expect(
       row({ realtime: true, scheduled: NOW + 5 * MINUTE, expected: NOW + 11 * MINUTE }).onTime,
     ).toBe(false);
-    expect(toRow(departure({ realtime: true }), NOW, FORMAT, TEXTS, null, true).onTime).toBe(false);
+  });
+
+  it('knows only the timetable and a cancellation once realtime is too old', () => {
+    const call = { name: 'A', station: 'A', scheduled: NOW + 20 * MINUTE, time: NOW + 26 * MINUTE };
+    const late = departure({ realtime: true, expected: NOW + 11 * MINUTE, stops: [call] });
+    expect(asPlanned(late)).toMatchObject({
+      expected: late.scheduled,
+      realtime: false,
+      stops: [{ time: call.scheduled }],
+    });
+    expect(asPlanned({ ...late, cancelled: true }).cancelled).toBe(true);
   });
 
   it('calls seconds of delay no change', () => {

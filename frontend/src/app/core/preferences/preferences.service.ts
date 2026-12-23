@@ -176,6 +176,13 @@ export class PreferencesService {
     this.persist();
   }
 
+  /** The guest has left: back to the defaults, with nothing left to store for the next one. */
+  forget(): void {
+    this.dirty = false;
+    this.languageOverride.set(null);
+    this.appearanceOverride.set(null);
+  }
+
   /**
    * Applies a stored record **per setting, and only while that setting's
    * override is still `null`** (REQ-126 b) — no extra "dirty" flag exists,

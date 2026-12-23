@@ -5,12 +5,13 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideIcons } from '@ng-icons/core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { routes } from './app.routes';
 import { DeviceTokenStore } from './core/api/device-token.store';
 import type { PropertyConfig } from './core/content/property.model';
 import { GuestDataService } from './core/guest/guest-data.service';
+import { HOME_RETURN_MS } from './core/home-return/home-return.service';
 import { REGISTERED_ICONS } from './core/icons/registered-icons';
 import { GUEST_MODULES } from './core/modules/module-api';
 import { PREFERENCE_GATEWAY } from './core/preferences/preference-gateway';
@@ -61,6 +62,7 @@ const CONFIG: PropertyConfig = {
     paragraph: { de: 'Absatz.' },
     artworkAssetId: null,
     cards: [],
+    widgets: [],
   },
 };
 
@@ -233,5 +235,90 @@ describe('app.routes', () => {
     await harness.navigateByUrl('/connection');
 
     expect(TestBed.inject(Router).url).toBe('/standby');
+  });
+
+  describe('after 3 minutes without a touch', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => {
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+    });
+
+    const pass = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    const url = () => TestBed.inject(Router).url;
+
+    async function openSettings() {
+      setup({});
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/einstellungen');
+      return harness.fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows Home again, from the settings too', async () => {
+      const element = await openSettings();
+      await pass(HOME_RETURN_MS - 1);
+      expect(url()).toBe('/einstellungen');
+
+      await pass(1);
+
+      expect(url()).toBe('/');
+      expect(element.textContent).toContain('Willkommen!');
+    });
+
+    it.each([
+      ['„Mehr“', '.sidebar__menu-items [aria-haspopup]'],
+      ['the language', 'app-status-bar-menu:first-of-type button'],
+      ['the appearance', 'app-status-bar-menu:nth-of-type(2) button'],
+    ])('closes the open menu of %s, over a section and over Home', async (_, trigger) => {
+      const element = await openSettings();
+      const more = ['a', 'b', 'c'].map((id) => ({ ...CONFIG.menuItems[1]!, id, route: `/${id}` }));
+      config.set({ ...CONFIG, menuItems: [...CONFIG.menuItems, ...more] });
+      await pass(0);
+      const menu = () => document.querySelector('.cdk-overlay-container [role="menu"]');
+
+      for (const from of ['/einstellungen', '/']) {
+        expect(url()).toBe(from);
+        document.dispatchEvent(new Event('pointerdown'));
+        element.querySelector<HTMLElement>(trigger)!.click();
+        await pass(0);
+        expect(menu()).not.toBeNull();
+
+        await pass(HOME_RETURN_MS);
+        expect(url()).toBe('/');
+        expect(menu()).toBeNull();
+      }
+    });
+
+    it('starts at Home after a longer standby, but where the guest was after a short one', async () => {
+      await openSettings();
+      occupancy.set('VACANT');
+      await pass(60_000);
+      expect(url()).toBe('/standby');
+      occupancy.set('OCCUPIED');
+      await pass(0);
+      expect(url()).toBe('/einstellungen');
+
+      occupancy.set('VACANT');
+      await pass(HOME_RETURN_MS);
+      expect(url()).toBe('/standby');
+      occupancy.set('OCCUPIED');
+      await pass(0);
+      expect(url()).toBe('/');
+    });
+
+    it('stays on the pairing screen, and starts at Home once paired again', async () => {
+      await openSettings();
+      token.set(null);
+      await pass(HOME_RETURN_MS);
+      expect(url()).toBe('/pairing');
+
+      token.set('another-token');
+      await pass(0);
+      expect(url()).toBe('/');
+    });
   });
 });

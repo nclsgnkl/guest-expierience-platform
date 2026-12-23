@@ -103,6 +103,88 @@ body {
   fill: url('#icon-gradient-active') currentColor;
 }
 
+/* Locked controls: what needs the box while it cannot be reached, the same in
+   every section and widget (docs/design/screens-inhouse/module-system.md ->
+   Without the box). The control is `disabled` (a group of several, such as a
+   filter with its cross, carries `data-locked`); classes name its parts:
+     lock-surface         what has an outline or a solid colour
+     lock-surface--glass  ... directly on the page background: keeps its glass
+     lock-symbol          around an icon that names the function: struck through
+   An outline takes no space, so nothing moves. `!important`, because the state
+   has to win over whatever the component gives its control. */
+[data-locked].lock-surface,
+.lock-surface:disabled,
+:disabled .lock-surface {
+  border-color: transparent !important;
+  outline: var(--border-disabled) !important;
+  outline-offset: -0.09375rem;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--color-text-secondary) !important;
+  cursor: default !important;
+}
+
+[data-locked].lock-surface--glass,
+:disabled .lock-surface--glass {
+  background: var(--color-surface-glass) !important;
+}
+
+:is([aria-pressed='true'], [aria-checked='true']).lock-surface:disabled,
+:is([aria-checked='true'], [aria-checked='mixed']):disabled .lock-surface {
+  background: var(--color-disabled-fill) !important;
+}
+
+.lock-symbol {
+  flex: none;
+  position: relative;
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.lock-symbol > ng-icon {
+  display: block;
+}
+
+:disabled > .lock-symbol > ng-icon {
+  mask: linear-gradient(
+    45deg,
+    #000 calc(50% - 0.13em),
+    transparent calc(50% - 0.11em) calc(50% + 0.11em),
+    #000 calc(50% + 0.13em)
+  );
+}
+
+:disabled > .lock-symbol::after {
+  content: '';
+  position: absolute;
+  top: 0.46em;
+  left: -0.15em;
+  width: 1.3em;
+  height: 0.08em;
+  border-radius: 1em;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+/* A list that scrolls inside a widget (`appWidgetList`): only while the widget is
+   fully visible, until then a swipe on it moves the column, as it does at the
+   list's end. It fades out while more follows. */
+.widget-list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+}
+
+[data-partial] .widget-list {
+  overflow-y: hidden;
+}
+
+.widget-list--more {
+  mask-image: linear-gradient(to top, transparent, #000 var(--space-8));
+}
+
 /* Mesh-gradient background (REQ-004 -> guest-frontend-integration REQ-521):
    one shared class, because the composition now paints four surfaces — the
    shell and the three full-screen states (pairing, standby, connection),

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 
 import type { ResolvedMenuItem } from '../../core/content/property.model';
+import { CloseMenuOnReturnDirective } from '../../core/home-return/close-menu-on-return.directive';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { routeMatches, splitMenu } from './menu-split';
 
@@ -26,7 +27,7 @@ import { routeMatches, splitMenu } from './menu-split';
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, NgIcon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CloseMenuOnReturnDirective, NgIcon],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.css',
 })

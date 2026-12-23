@@ -65,7 +65,8 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
   Karten und Widgets nicht, die Startseite ist über die Seitenleiste immer erreichbar.
 - Fehlt eine Auswahl oder kann das Ziel mit ihr nichts anfangen, öffnet es normal.
 - Nach 3 Minuten ohne Berührung erscheint die Startseite, auch aus den Einstellungen, mit dem
-  ersten Widget oben. Ein Modul kann verlangen, offen zu bleiben. Standby ist davon unabhängig.
+  ersten Widget oben. Offene Menüs („Mehr“, Sprache, Darstellung) schließen dabei. Ein Modul kann
+  verlangen, offen zu bleiben. Standby ist davon unabhängig.
 - Ist die Startseite schon zu sehen, drehen sich offene Widget-Einstellungen ungespeichert zurück,
   dann scrollt die Spalte in einer schnellen, erkennbaren Bewegung nach oben. So lange nimmt sie
   keine Berührung an. Wer wenig Bewegung eingestellt hat, sieht beides ohne Animation.

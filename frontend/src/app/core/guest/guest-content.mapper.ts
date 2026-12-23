@@ -1,9 +1,11 @@
 import {
   OccupancyState,
+  type GuestActionCard,
   type GuestContent,
   type GuestHome,
   type GuestMenuItem,
   type GuestSettingsEntry,
+  type GuestWidget,
 } from '@gxp/api-client';
 
 import { TRANSLATION_CATALOGS } from '../i18n/catalog';
@@ -17,8 +19,10 @@ import type {
   PropertyBranding,
   PropertyConfig,
   PropertySettingsConfig,
+  Widget,
 } from '../content/property.model';
 import type { StoredPreferences } from '../preferences/preference-gateway';
+import { widgetKey } from './module-data.store';
 
 /**
  * Pure mapping + boundary validation for the guest wire payloads. This is the one
@@ -29,14 +33,17 @@ import type { StoredPreferences } from '../preferences/preference-gateway';
  * Validation posture: a *server* payload failing
  * validation must not throw the app away — `GuestDataService` catches
  * {@link GuestContentMappingError} and treats it as a failed fetch
- * (STALE/DISCONNECTED path). Two failure classes are deliberately softer:
+ * (STALE/DISCONNECTED path). These are deliberately softer:
  *
  *   - an invalid brand hex **rejects the branding only** (`branding: null`,
  *     token-layer defaults stay — an inline style is an injection
  *     surface);
  *   - an unregistered icon name renders the neutral fallback glyph
  *     (`CONTENT_FALLBACK_ICON`), never a crash — the seeded catalogue names
- *     are already the registered Phosphor names.
+ *     are already the registered Phosphor names;
+ *   - a missing or empty text costs only itself: `resolveProperty` picks
+ *     another language, or shows nothing in its place;
+ *   - a card or widget that cannot be shown is left out alone.
  *
  * Nothing here logs — a payload could carry property content, and no log may.
  */
@@ -49,19 +56,11 @@ export class GuestContentMappingError extends Error {
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 /**
- * The two array bounds `api/openapi.yaml` declares — `GuestMenu.items.maxItems`
- * and `GuestHome.actionCards.maxItems`. Both are boundary validation of an
- * untrusted wire, and both reject rather than truncate.
- *
- * `MAX_MENU_ITEMS` was once `5`, and that was the bug: the number was
- * invented here and its message cited a contract bound that did not exist, so a
- * legitimate sixth section was rejected. The contract now really declares
- * `maxItems: 50`, so the check is back at the real number and its message is
- * true. 50 is payload sanity, not layout — how many items the sidebar shows is
- * decided in `layout/sidebar/`, and no guest-visible behaviour changes if this
- * number moves.
+ * `GuestMenu.items.maxItems` in `api/openapi.yaml`: payload sanity, not layout.
+ * How many items the sidebar shows is decided in `layout/sidebar/`.
  */
 const MAX_MENU_ITEMS = 50;
+/** As many as fit beside the widget column. */
 const MAX_CARDS = 4;
 
 /**
@@ -84,8 +83,6 @@ export function mapGuestContent(
   const settingsConfig = mapSettingsConfig(content);
   const defaultLanguage = settingsConfig.defaultLanguage;
 
-  const name = requireText(content.property?.name, 'property.name');
-
   const items = content.menu?.items ?? [];
   if (items.length > MAX_MENU_ITEMS) {
     throw new GuestContentMappingError(`menu.items exceeds the contract's 0–${MAX_MENU_ITEMS}`);
@@ -95,20 +92,22 @@ export function mapGuestContent(
     throw new GuestContentMappingError('menu.settingsEntry is missing');
   }
 
+  const menuItems = items.map((item) => mapMenuItem(item, modules, defaultLanguage));
+
   return {
-    propertyName: name,
-    logoAssetId: content.property.logoAssetId ?? null,
+    propertyName: content.property?.name ?? '',
+    logoAssetId: content.property?.logoAssetId ?? null,
     branding: mapBranding(content),
     // NOT re-sorted. `api/openapi.yaml` → `GuestMenu.items`: "Resolved-enabled
     // items only, ordered by resolved sort index." The delivered order IS the
     // order, and `MenuItemShape` carries no `sortIndex` to re-derive
     // it from — a client re-sort was a second, silent opinion about ordering.
-    menuItems: items.map((item) => mapMenuItem(item, modules, defaultLanguage)),
-    settings: mapSettingsEntry(settingsEntry, defaultLanguage),
+    menuItems,
+    settings: mapSettingsEntry(settingsEntry),
     settingsConfig,
-    standbyHeadline: localized(content.standby?.headline, 'standby.headline', defaultLanguage),
-    standbyMessage: localized(content.standby?.message, 'standby.message', defaultLanguage),
-    home: home === null ? null : mapHome(home, defaultLanguage),
+    standbyHeadline: texts(content.standby?.headline),
+    standbyMessage: texts(content.standby?.message),
+    home: home === null ? null : mapHome(home, offeredWidgets(menuItems, modules)),
   };
 }
 
@@ -140,12 +139,15 @@ function mapSettingsConfig(content: GuestContent): PropertySettingsConfig {
   if (!Array.isArray(settings.appearances) || settings.appearances.length === 0) {
     throw new GuestContentMappingError('settings.appearances is missing or empty');
   }
-  const languages = settings.languages.map((option) => ({
-    code: requireText(option.code, 'settings.languages[].code'),
-    shortLabel: requireText(option.shortLabel, 'settings.languages[].shortLabel'),
-    label: requireText(option.label, 'settings.languages[].label'),
-    locale: requireText(option.locale, 'settings.languages[].locale'),
-  }));
+  const languages = settings.languages.map((option) => {
+    const code = requireText(option.code, 'settings.languages[].code');
+    return {
+      code,
+      shortLabel: isText(option.shortLabel) ? option.shortLabel : code.toUpperCase(),
+      label: isText(option.label) ? option.label : code,
+      locale: isText(option.locale) ? option.locale : code,
+    };
+  });
   for (const option of languages) {
     if (!TRANSLATION_CATALOGS.has(option.code)) {
       throw new GuestContentMappingError(
@@ -187,7 +189,7 @@ function mapMenuItem(
 ): MenuItem {
   return {
     id: requireText(item.key, 'menu.items[].key'),
-    label: localized(item.label, `menu.items[${item.key}].label`, defaultLanguage),
+    label: texts(item.label),
     icon: safeIcon(item.icon),
     route: requireRoute(item.route, `menu.items[${item.key}].route`),
     module: mapModule(item, modules, defaultLanguage),
@@ -216,10 +218,10 @@ function mapModule(
   }
 }
 
-function mapSettingsEntry(entry: GuestSettingsEntry, defaultLanguage: string): MenuItem {
+function mapSettingsEntry(entry: GuestSettingsEntry): MenuItem {
   return {
     id: requireText(entry.id, 'menu.settingsEntry.id'),
-    label: localized(entry.label, 'menu.settingsEntry.label', defaultLanguage),
+    label: texts(entry.label),
     icon: safeIcon(entry.icon),
     route: requireRoute(entry.route, 'menu.settingsEntry.route'),
     // App chrome, never a catalogue section: `GuestSettingsEntry` carries no
@@ -228,52 +230,84 @@ function mapSettingsEntry(entry: GuestSettingsEntry, defaultLanguage: string): M
   };
 }
 
-function mapHome(home: GuestHome, defaultLanguage: string): HomeContent {
-  const cards = home.actionCards ?? [];
-  if (cards.length > MAX_CARDS) {
-    throw new GuestContentMappingError(`actionCards exceeds the contract's 0–${MAX_CARDS}`);
-  }
+function mapHome(home: GuestHome, offered: ReadonlySet<string>): HomeContent {
+  const cards = Array.isArray(home.actionCards) ? home.actionCards : [];
   return {
-    heroSubtitle: localized(home.subtitle, 'home.subtitle', defaultLanguage),
-    headline: localized(home.headline, 'home.headline', defaultLanguage),
-    paragraph: localized(home.paragraph, 'home.paragraph', defaultLanguage),
+    heroSubtitle: texts(home.subtitle),
+    headline: texts(home.headline),
+    paragraph: texts(home.paragraph),
     artworkAssetId: home.artworkAssetId ?? null,
-    cards: cards.map(
-      (card, index): ActionCard => ({
-        // Client-derived @for track key: targetKey may repeat (two cards may
-        // target the same section), so the position disambiguates.
-        id: `${card.targetKey}-${index}`,
-        icon: safeIcon(card.icon),
-        header: localized(card.title, `actionCards[${index}].title`, defaultLanguage),
-        description: localized(card.description, `actionCards[${index}].description`, defaultLanguage),
-        route: requireRoute(card.targetRoute, `actionCards[${index}].targetRoute`),
-      }),
-    ),
+    cards: cards
+      .map(mapCard)
+      .filter((card) => card !== null)
+      .slice(0, MAX_CARDS),
+    widgets: mapWidgets(home.widgets, offered),
   };
 }
 
-/**
- * A localized map is valid when it exists and carries a non-blank entry for
- * the property's default language — the same construction-time strictness the
- * static config enjoyed (`resolveText`'s fallback needs that entry).
+/** The widgets of the sections in the menu that this build can draw. */
+function offeredWidgets(
+  menuItems: readonly MenuItem[],
+  modules: readonly ModuleDefinition[],
+): ReadonlySet<string> {
+  const keys = new Set(menuItems.map((item) => item.id));
+  return new Set(
+    modules
+      .filter((module) => keys.has(module.key))
+      .flatMap((module) =>
+        Object.keys(module.widgets ?? {}).map((widget) => widgetKey(module.key, widget)),
+      ),
+  );
+}
 
- */
-function localized(
-  value: { [key: string]: string } | undefined,
-  field: string,
-  defaultLanguage: string,
-): Localized<string> {
-  const entry = value?.[defaultLanguage];
-  if (entry === undefined || entry.trim() === '') {
-    throw new GuestContentMappingError(
-      `"${field}" has no entry for the default language "${defaultLanguage}"`,
-    );
+/** Absent in a cache from before there were widgets. */
+function mapWidgets(
+  widgets: readonly (GuestWidget | null)[] | undefined,
+  offered: ReadonlySet<string>,
+): Widget[] {
+  const left = new Set(offered);
+  return (Array.isArray(widgets) ? widgets : []).flatMap((entry: GuestWidget | null) => {
+    const title = texts(entry?.title);
+    // `delete` is true once: each widget is there at most once
+    return entry &&
+      Object.keys(title).length > 0 &&
+      left.delete(widgetKey(entry.module, entry.widget))
+      ? [{ module: entry.module, widget: entry.widget, title }]
+      : [];
+  });
+}
+
+/** `null` for a card without a title in any language or without a target. */
+function mapCard(card: GuestActionCard | null, index: number): ActionCard | null {
+  const header = texts(card?.title);
+  if (!card || typeof card.targetRoute !== 'string' || Object.keys(header).length === 0) {
+    return null;
   }
-  return { ...value };
+  return {
+    // Client-derived @for track key: targetKey may repeat (two cards may
+    // target the same section), so the position disambiguates.
+    id: `${card.targetKey}-${index}`,
+    icon: safeIcon(card.icon),
+    header,
+    description: texts(card.description),
+    route: card.targetRoute,
+  };
+}
+
+/** The languages a text is really there in; none for an empty or unreadable one. */
+function texts(value: unknown): Localized<string> {
+  const entries = typeof value === 'object' && value !== null ? Object.entries(value) : [];
+  return Object.fromEntries(
+    entries.filter((entry): entry is [string, string] => isText(entry[1])),
+  );
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
 }
 
 function requireText(value: string | undefined | null, field: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
+  if (!isText(value)) {
     throw new GuestContentMappingError(`"${field}" is missing or blank`);
   }
   return value;

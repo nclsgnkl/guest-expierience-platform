@@ -101,31 +101,17 @@ function requireConfig(config: PropertyConfig | null): PropertyConfig {
 }
 
 /**
- * Per field: the active language, else the **property's own** default
- * language — not the app's idea of a default, and not the first key in the
- * object — else throw. The mapper guarantees the default-language
- * entry exists, so the throw is unreachable for wire-fed configs; it stays
- * so that a hand-built config double fails loudly in a test instead.
+ * Per field: the active language, else the property's own default language, else
+ * any language the text is there in, else nothing. Never throws: one missing text
+ * must not take the screen with it.
  */
 function resolveText(
   value: Localized<string>,
   language: LanguageCode,
   defaultLanguage: LanguageCode,
-  field: string,
 ): string {
-  const active = value[language];
-  if (active !== undefined && active.trim() !== '') {
-    return active;
-  }
-
-  const fallback = value[defaultLanguage];
-  if (fallback !== undefined && fallback.trim() !== '') {
-    return fallback;
-  }
-
-  throw new Error(
-    `Property config: "${field}" has no entry for the property's default language "${defaultLanguage}".`,
-  );
+  const candidates = [value[language], value[defaultLanguage], ...Object.values(value)];
+  return candidates.find((text) => text !== undefined && text.trim() !== '') ?? '';
 }
 
 /**
@@ -141,37 +127,37 @@ export function resolveProperty(
   modules: readonly ModuleDefinition[],
 ): ResolvedPropertyConfig {
   const defaultLanguage = config.settingsConfig.defaultLanguage;
-  const text = (value: Localized<string>, field: string) =>
-    resolveText(value, language, defaultLanguage, field);
+  const text = (value: Localized<string>) => resolveText(value, language, defaultLanguage);
 
   const home = config.home;
   return {
     ...config,
     menuItems: config.menuItems.map((item) => ({
       ...item,
-      label: text(item.label, `menuItems[${item.id}].label`),
+      label: text(item.label),
       module: resolveModule(item, modules, text),
     })),
     settings: {
       ...config.settings,
-      label: text(config.settings.label, 'settings.label'),
+      label: text(config.settings.label),
       module: null,
     },
-    standbyHeadline: text(config.standbyHeadline, 'standbyHeadline'),
-    standbyMessage: text(config.standbyMessage, 'standbyMessage'),
+    standbyHeadline: text(config.standbyHeadline),
+    standbyMessage: text(config.standbyMessage),
     home:
       home === null
         ? null
         : {
             ...home,
-            heroSubtitle: text(home.heroSubtitle, 'home.heroSubtitle'),
-            headline: text(home.headline, 'home.headline'),
-            paragraph: text(home.paragraph, 'home.paragraph'),
+            heroSubtitle: text(home.heroSubtitle),
+            headline: text(home.headline),
+            paragraph: text(home.paragraph),
             cards: home.cards.map((card) => ({
               ...card,
-              header: text(card.header, `cards[${card.id}].header`),
-              description: text(card.description, `cards[${card.id}].description`),
+              header: text(card.header),
+              description: text(card.description),
             })),
+            widgets: home.widgets.map((widget) => ({ ...widget, title: text(widget.title) })),
           },
   };
 }
@@ -179,14 +165,14 @@ export function resolveProperty(
 function resolveModule(
   item: MenuItem,
   modules: readonly ModuleDefinition[],
-  text: (value: Localized<string>, field: string) => string,
+  text: (value: Localized<string>) => string,
 ): object | null {
   const definition = modules.find((module) => module.key === item.id);
   if (item.module === null || definition === undefined) {
     return null;
   }
   try {
-    return definition.resolve(item.module, (value) => text(value, `module.${item.id}`));
+    return definition.resolve(item.module, text);
   } catch {
     return null; // a broken module must not take the screen with it
   }

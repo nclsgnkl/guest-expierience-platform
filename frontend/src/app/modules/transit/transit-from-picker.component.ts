@@ -16,6 +16,8 @@ export class TransitFromPickerComponent {
   readonly from = input.required<string | null>();
   readonly now = input.required<number>();
   readonly timeZone = input.required<string>();
+  /** Without the box: only the chosen time is there. */
+  readonly locked = input(false);
   readonly chosen = output<string>();
 
   private readonly tappedDay = signal<string | null>(null);

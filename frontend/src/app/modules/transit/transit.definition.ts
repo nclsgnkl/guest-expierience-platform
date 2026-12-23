@@ -1,7 +1,10 @@
 import type { LiveSource, ModuleDefinition } from '../../core/modules/module-api';
 import type { Call, Departure, Destination } from './departures';
 import { TransitModuleComponent } from './transit-module.component';
+import { TransitWidgetComponent } from './transit-widget.component';
+import { TRANSIT_WIDGET_LIVE } from './transit-widget';
 import { TRANSIT_TEXTS, type TransitTexts } from './transit.texts';
+import { fields, instant, knownZone } from './wire';
 
 /** A stored stop; `key` is what its departures and lines go by. */
 export interface TransitStop {
@@ -38,12 +41,6 @@ export interface Board {
   readonly destinations: readonly Destination[];
 }
 
-type Fields = Record<string, unknown>;
-
-function fields(value: unknown): Fields | null {
-  return typeof value === 'object' && value !== null ? (value as Fields) : null;
-}
-
 function stop(value: unknown): TransitStop | null {
   const entry = fields(value);
   const key = entry?.['key'];
@@ -68,23 +65,6 @@ function stopLines(value: unknown): StopLines | null {
     lines.every((line) => typeof line === 'string')
     ? { key, lines: lines as string[] }
     : null;
-}
-
-function instant(value: unknown): number | null {
-  const time = typeof value === 'string' ? Date.parse(value) : NaN;
-  return Number.isNaN(time) ? null : time;
-}
-
-function knownZone(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: value });
-    return value;
-  } catch {
-    return null; // the device's own zone will have to do
-  }
 }
 
 function call(value: unknown): Call | null {
@@ -195,7 +175,9 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
       destinations: destinations as Destination[],
     };
   },
-  pending: (board) => board.asOf === null && board.loading,
+  pending: (board) => board.loading,
+  // the chosen stop may have nothing yet while another one can be chosen
+  ready: (board) => board.asOf !== null || board.stops.some((stop) => stop.lines.length > 0),
 };
 
 export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {
@@ -209,4 +191,7 @@ export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {
   }),
   component: TransitModuleComponent,
   live: TRANSIT_LIVE,
+  widgets: {
+    departures: { component: TransitWidgetComponent, height: 21.75, live: TRANSIT_WIDGET_LIVE },
+  },
 };

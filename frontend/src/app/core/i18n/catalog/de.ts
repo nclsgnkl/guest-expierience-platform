@@ -23,6 +23,16 @@ export const de = {
   'nav.more.aria': 'Weitere Bereiche',
   'section.comingSoon': 'Bald verfügbar.',
   'section.unavailable': 'Dieser Bereich ist nicht verfügbar',
+  /* In place of a module's screen. */
+  'module.loading': 'Wird geladen …',
+  'module.unavailable': 'Gerade nicht verfügbar',
+  'module.unavailable.hint': 'Sobald es wieder geht, erscheint der Inhalt von selbst.',
+  'widget.empty': 'Noch nichts eingerichtet',
+  'widget.settings.aria': '{title}: Einstellungen',
+  'widget.open.aria': '{title} öffnen',
+  /* Below the widget column. */
+  'widgets.more': '{n} weitere',
+  'widgets.more.one': '1 weiteres',
   'statusBar.language.aria': 'Sprache wählen',
   'statusBar.appearance.aria': 'Darstellung wählen',
   'statusBar.time.aria': 'Aktuelle Uhrzeit',

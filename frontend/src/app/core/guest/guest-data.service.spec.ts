@@ -29,6 +29,7 @@ const ALLOWED_PAYLOAD_KEYS = [
   'room',
   'occupancy',
   'guestDisplayName',
+  'stayEndsAt',
   'settings',
   'preference',
   'menu',
@@ -50,6 +51,7 @@ const _allowListIsExhaustive: Record<PayloadKey, true> = {
   room: true,
   occupancy: true,
   guestDisplayName: true,
+  stayEndsAt: true,
   settings: true,
   preference: true,
   menu: true,
@@ -92,7 +94,11 @@ function contentFixture(occupancy: 'OCCUPIED' | 'VACANT' = 'OCCUPIED'): GuestCon
     room: { code: '1', displayName: 'Zimmer 1' },
     occupancy,
     ...(occupancy === 'OCCUPIED'
-      ? { guestDisplayName: 'Anna & Tom', preference: { language: 'de' } }
+      ? {
+          guestDisplayName: 'Anna & Tom',
+          stayEndsAt: '9999-12-31T00:00:00Z',
+          preference: { language: 'de' },
+        }
       : {}),
     settings: {
       languages: [{ code: 'de', shortLabel: 'DE', label: 'Deutsch', locale: 'de-DE' }],
@@ -232,6 +238,20 @@ describe('GuestDataService', () => {
     expect(service.config()?.home).toBeNull();
     expect(service.connection()).toBe('ONLINE');
     http.expectNone('/api/guest/content'); // one poll is one request
+  });
+
+  it('stays ONLINE with texts missing and a broken card, and caches that content', async () => {
+    const content = contentFixture();
+    content.standby.message = {};
+    content.menu.items[0]!.label = { de: '' };
+    Object.assign(content.home!, { paragraph: {}, actionCards: [{}] });
+
+    await bootOccupied(content);
+
+    expect(service.connection()).toBe('ONLINE');
+    expect(service.staleSince()).toBeNull();
+    expect(service.config()?.home?.headline['de']).toContain('Anna & Tom');
+    expect(localStorage.getItem(CONTENT_CACHE_KEY)).toContain('Meine Unterkunft');
   });
 
   it('bootstrap: 401 → token AND cache wiped, nothing rendered', async () => {
