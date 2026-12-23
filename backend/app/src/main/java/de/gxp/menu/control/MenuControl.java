@@ -21,6 +21,7 @@ import de.gxp.menu.entity.MenuItemConfigTranslation;
 import de.gxp.menu.entity.MenuItemDefinition;
 import de.gxp.menu.entity.MenuItemDefinitionTranslation;
 import de.gxp.menu.entity.MenuMapper;
+import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.text.control.TemplateControl;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -63,13 +64,15 @@ public class MenuControl {
 
     private final MenuRepository repository;
     private final RoomControl roomControl;
+    private final PropertyControl propertyControl;
     private final TemplateControl templateControl;
     private final AuditControl auditControl;
 
-    MenuControl(MenuRepository repository, RoomControl roomControl, TemplateControl templateControl,
-            AuditControl auditControl) {
+    MenuControl(MenuRepository repository, RoomControl roomControl, PropertyControl propertyControl,
+            TemplateControl templateControl, AuditControl auditControl) {
         this.repository = repository;
         this.roomControl = roomControl;
+        this.propertyControl = propertyControl;
         this.templateControl = templateControl;
         this.auditControl = auditControl;
     }
@@ -289,7 +292,7 @@ public class MenuControl {
         }
         return labels.stream()
                 .filter(t -> t.configId.equals(config.id) && t.language.equals(language))
-                .map(t -> t.label).findFirst().orElse(null);
+                .map(t -> t.label).filter(label -> !TemplateControl.missing(label)).findFirst().orElse(null);
     }
 
     @SafeVarargs
@@ -320,6 +323,7 @@ public class MenuControl {
 
     private void validateConfigEntries(Long roomId, List<MenuItemConfigEntryDto> entries) {
         Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
+        String mainLanguage = mainLanguage();
         Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> aboveCeiling = new ArrayList<>();
         for (MenuItemConfigEntryDto entry : entries) {
@@ -339,8 +343,9 @@ public class MenuControl {
                 throw ApiErrors.badRequest("menu-item-mandatory",
                         "'" + entry.getMenuItemKey() + "' is mandatory — it cannot be disabled or re-ordered");
             }
-            if (entry.getLabel() != null) {
+            if (entry.getLabel() != null && !entry.getLabel().isEmpty()) {
                 requireSupportedLanguageKeys(entry.getLabel().keySet(), "label");
+                templateControl.requireMainLanguage("label", entry.getLabel(), mainLanguage);
             }
             // ceiling amendment rule 2: a room cannot enable what the
             // property has disabled — the hotel doesn't offer it
@@ -365,6 +370,7 @@ public class MenuControl {
                     "A scope holds at most " + MAX_CARDS_PER_SCOPE + " action cards (invariant 1)");
         }
         Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
+        String mainLanguage = mainLanguage();
         Set<Integer> sortIndexes = new HashSet<>();
         List<ApiErrorDetail> templateOffenders = new ArrayList<>();
         List<ApiErrorDetail> disabledTargets = new ArrayList<>();
@@ -382,6 +388,8 @@ public class MenuControl {
             }
             requireSupportedLanguageKeys(card.getTitle().keySet(), "title");
             requireSupportedLanguageKeys(card.getDescription().keySet(), "description");
+            templateControl.requireMainLanguage("title", card.getTitle(), mainLanguage);
+            templateControl.requireMainLanguage("description", card.getDescription(), mainLanguage);
             collectInvalidTemplates(card.getTitle(), "title", templateOffenders);
             collectInvalidTemplates(card.getDescription(), "description", templateOffenders);
             if (!enabled(roomId, card.getTargetMenuItemKey())) {
@@ -420,6 +428,10 @@ public class MenuControl {
                         field + " uses unsupported language key '" + key + "' (v1: de, en)");
             }
         }
+    }
+
+    private String mainLanguage() {
+        return propertyControl.guestView().getMainLanguage().toString();
     }
 
     private List<String> catalogueKeys() {

@@ -94,7 +94,7 @@ export class ManagerPropertyService extends BaseService {
 
     /**
      * Replace the single property
-     * Validates the IANA timezone, hex brand colors, defaults contained in their offered sets, language codes (de/en in v1), referenced asset kinds and every template field against its allowed placeholder set.
+     * Validates the IANA timezone, hex brand colors, defaults contained in their offered sets, language codes (de/en in v1), referenced asset kinds and every template field against its allowed placeholder set. Every text needs a version in the main language; another language left empty falls back to it.
      * @endpoint put /api/manager/property
      * @param propertyDto 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

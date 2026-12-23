@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.OffsetDateTime;
@@ -179,6 +180,16 @@ class GuestContentTest {
     }
 
     @Test
+    void theContentSaysWhenTheStayEndsOnlyWhileThereIsOne() {
+        content().body("stayEndsAt", nullValue());
+
+        OffsetDateTime checkOut = createActiveStay(adminToken());
+
+        String stayEndsAt = content().extract().path("stayEndsAt");
+        assertEquals(checkOut.toInstant(), OffsetDateTime.parse(stayEndsAt).toInstant());
+    }
+
+    @Test
     void aPropertyDisableCeilingsAnExplicitRoomEnable() {
         // The API itself refuses to create this state (the ceiling guards),
         // so seed it directly: an explicit room-level enable row AND a
@@ -234,6 +245,55 @@ class GuestContentTest {
                     .when().put("/api/manager/action-cards")
                     .then().statusCode(200);
         }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aTextLeftEmptyInTheRoomsLanguageFallsBackToTheMainLanguage() {
+        String token = adminToken();
+        String original = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/property")
+                .then().statusCode(200).extract().asString();
+        createActiveStay(token);
+        try {
+            putRoom(token, Map.of("code", "1", "displayName", "Zimmer 1", "defaultLanguage", "en"));
+            // the English headline gives the other fields an empty English text
+            Map<String, Object> property = io.restassured.path.json.JsonPath.from(original).getMap("$");
+            ((Map<String, Object>) property.get("headline")).put("en", "Welcome!");
+            ((Map<String, Object>) property.get("standbyMessage")).put("en", "  ");
+            put(token, "/api/manager/property", property);
+            put(token, "/api/manager/action-cards", List.of(Map.of("sortIndex", 0, "icon", "phosphorKey",
+                    "targetMenuItemKey", "info", "title", Map.of("de", "Abreise", "en", "Departure"),
+                    "description", Map.of("de", "Nur auf Deutsch"))));
+            put(token, "/api/manager/menu-config", List.of(
+                    Map.of("menuItemKey", "info", "label", Map.of("de", "Hausinfo", "en", ""))));
+
+            content()
+                    .body("settings.defaultLanguage", equalTo("en"))
+                    .body("home.headline.en", equalTo("Welcome!"))
+                    .body("home.subtitle.en", equalTo("Herzlich willkommen"))
+                    .body("standby.message.en", equalTo("Herzlich willkommen"))
+                    .body("home.actionCards[0].title.en", equalTo("Departure"))
+                    .body("home.actionCards[0].description.en", equalTo("Nur auf Deutsch"))
+                    // the catalogue has an English label
+                    .body("menu.items[1].label", equalTo(Map.of("de", "Hausinfo", "en", "Info")));
+        } finally {
+            put(token, "/api/manager/action-cards", List.of());
+            put(token, "/api/manager/menu-config", List.of());
+            put(token, "/api/manager/property", original);
+            putRoom(token, Map.of("code", "1", "displayName", "Zimmer 1"));
+        }
+    }
+
+    private void putRoom(String token, Object body) {
+        put(token, "/api/manager/rooms/" + roomId, body);
+    }
+
+    private static void put(String token, String path, Object body) {
+        given().header("Authorization", "Bearer " + token)
+                .contentType("application/json").body(body)
+                .when().put(path)
+                .then().statusCode(200);
     }
 
     @Test

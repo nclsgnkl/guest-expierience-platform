@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -177,6 +179,22 @@ class PropertyResourceTest {
                 .then().statusCode(400)
                 .body("code", equalTo("unknown-placeholder"))
                 .body("details[0].reference", equalTo("{stay.displayName}"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "heroSubtitle", "headline", "paragraph", "standbyHeadline", "standbyMessage" })
+    void aTextWithoutTheMainLanguageIs400(String field) {
+        String token = token();
+        for (Map<String, String> texts : List.of(Map.<String, String>of(), Map.of("de", " "), Map.of("en", "Hi"))) {
+            Map<String, Object> body = currentProperty(token);
+            body.put(field, texts);
+            given().header("Authorization", "Bearer " + token)
+                    .contentType("application/json").body(body)
+                    .when().put("/api/manager/property")
+                    .then().statusCode(400)
+                    .body("code", equalTo("missing-main-language"))
+                    .body("message", containsString(field));
+        }
     }
 
     @Test

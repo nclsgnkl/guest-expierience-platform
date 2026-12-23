@@ -150,6 +150,18 @@ class MenuCatalogueAndConfigTest {
     }
 
     @Test
+    void aLabelWithoutTheMainLanguageIs400() {
+        for (Map<String, String> label : List.of(Map.of("de", ""), Map.of("en", "Nearby"))) {
+            given().header("Authorization", "Bearer " + token())
+                    .contentType("application/json")
+                    .body(List.of(Map.of("menuItemKey", "umgebung", "label", label)))
+                    .when().put("/api/manager/menu-config")
+                    .then().statusCode(400)
+                    .body("code", equalTo("missing-main-language"));
+        }
+    }
+
+    @Test
     void duplicateEntryForOneKeyIs400() {
         given().header("Authorization", "Bearer " + token())
                 .contentType("application/json")

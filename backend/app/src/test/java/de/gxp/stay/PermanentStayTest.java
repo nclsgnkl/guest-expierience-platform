@@ -155,6 +155,7 @@ class PermanentStayTest {
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
                 .body("occupancy", equalTo("OCCUPIED"))
+                .body("stayEndsAt", equalTo(CHECK_OUT))
                 .body("home", notNullValue())
                 .body("home.headline.de", containsString("9999"))
                 .extract().response();

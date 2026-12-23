@@ -8,10 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
@@ -131,8 +131,8 @@ public class GuestControl {
      *
      * <p>Vacancy is expressed as ABSENCE, not as a second status code
      * (REQ-944/945): a vacant room answers 200 with the property-scoped half
-     * intact and no {@code guestDisplayName}, no {@code preference} and no
-     * {@code home}. Home's texts resolve against the active stay
+     * intact and no {@code guestDisplayName}, no {@code stayEndsAt}, no
+     * {@code preference} and no {@code home}. Home's texts resolve against the active stay
      * ({@code {stay.displayName}}, {@code {stay.checkOut|time}}), so there is
      * nothing honest to serve for a room with no stay. {@code home} itself is
      * mandatory ({@link MenuControl#MANDATORY_KEYS}), so an occupied room
@@ -179,6 +179,7 @@ public class GuestControl {
                         .message(resolveLocalized(property.getStandbyMessage(), property, null, languages)));
         if (stay != null) {
             content.guestDisplayName(stay.getDisplayName());
+            content.stayEndsAt(stay.getCheckOut());
             content.preference(new GuestPreference()
                     .language(stay.getLanguage() == null ? null : stay.getLanguage().toString())
                     .appearance(stay.getAppearance() == null ? null : stay.getAppearance().toString()));
@@ -360,7 +361,7 @@ public class GuestControl {
      * Resolves one raw template map into a localized map over EXACTLY the
      * offered languages (REQ-420/426): checkout time/date in the property
      * timezone, each language's configured locale. A language the manager
-     * has not filled in falls back to the main language's template, and to
+     * has not filled in, or left empty, falls back to the main language's template, and to
      * any authored one if the main language changed after saving — the
      * kiosk must always find every offered key (REQ-426), and honest
      * untranslated text beats a hole.
@@ -378,13 +379,11 @@ public class GuestControl {
         }
         ZoneId timezone = ZoneId.of(property.getTimezone());
         for (String language : languages) {
-            String template = templates.get(language);
-            if (template == null) {
-                template = templates.get(property.getMainLanguage().toString());
-            }
-            if (template == null) {
-                template = templates.values().stream().filter(Objects::nonNull).findFirst().orElse(null);
-            }
+            String template = Stream.concat(
+                    Stream.of(language, property.getMainLanguage().toString()).map(templates::get),
+                    templates.values().stream())
+                    .filter(text -> !TemplateControl.missing(text))
+                    .findFirst().orElse(null);
             if (template == null) {
                 continue;
             }
