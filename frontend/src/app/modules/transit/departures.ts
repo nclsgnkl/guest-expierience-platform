@@ -88,6 +88,13 @@ export function findAgain(targets: readonly Target[], chosen: Target): string | 
   return found?.station ?? null;
 }
 
+/** The lines of several stops as one list, 2 before 10. One without a name cannot be asked for. */
+export function lineNames(stops: readonly (readonly string[])[]): readonly string[] {
+  return [...new Set(stops.flat())]
+    .filter((line) => line !== '')
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
 /** Times as they are at the stop, whatever the device's own zone. */
 export function stopTime(locale: string, timeZone: string | null) {
   const zone = timeZone ?? undefined;

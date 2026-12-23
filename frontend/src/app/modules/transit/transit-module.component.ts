@@ -25,6 +25,7 @@ import {
   clockTime,
   findAgain,
   hasLeft,
+  lineNames,
   stopTime,
   targets,
   toRow,
@@ -44,13 +45,15 @@ const TICK_MS = 10_000;
 /** What the guest can choose; everything `null` is the basic view. */
 interface Choice {
   readonly stops: readonly string[] | null;
+  readonly line: string | null;
   readonly from: string | null;
   readonly picked: Target | null;
 }
 
-function queryOf({ stops, from, picked }: Choice): LiveQuery {
+function queryOf({ stops, line, from, picked }: Choice): LiveQuery {
   return {
     ...(stops !== null && { stops: stops.join(',') }),
+    ...(line !== null && { line }),
     ...(from !== null && { from }),
     ...(picked !== null && { to: picked.station }),
   };
@@ -65,11 +68,19 @@ function choiceOf(
   return kept.length === 0 || (kept.length === 1 && kept[0] === stops[0]!.key) ? null : kept;
 }
 
+/** Whether `line` runs at stops with these lines; `null` while one without any may still have it. */
+function runsAt(line: string, stops: readonly (readonly string[])[]): boolean | null {
+  if (stops.some((lines) => lines.includes(line))) {
+    return true;
+  }
+  return stops.every((lines) => lines.length > 0) ? false : null;
+}
+
 /**
  * The `transit` module's screen (`docs/design/screens-inhouse/transit.md`): the
- * next departures of the chosen stops, filters by direction and start time, and
- * the way of the chosen trip. The server narrows: it only sends the next
- * departures.
+ * next departures of the chosen stops, filters by line, direction and start
+ * time, and the way of the chosen trip. The server narrows: it only sends the
+ * next departures.
  */
 @Component({
   selector: 'app-transit-module',
@@ -123,6 +134,26 @@ export class TransitModuleComponent {
       stops.some((stop) => stop.lines.length > 0) ? stops : (previous?.value ?? []),
   });
 
+  private readonly linesHere = computed(() => this.linesAt(this.selectedStops()));
+
+  /** The chosen line; `null` is all, where it drops when it does not run at the chosen stops. */
+  protected readonly line = linkedSignal<(line: string) => boolean | null, string | null>({
+    source: () => {
+      const stops = this.linesHere();
+      return (line) => runsAt(line, stops);
+    },
+    computation: (runs, previous) => {
+      const line = previous?.value ?? null;
+      return line !== null && runs(line) === false ? null : line;
+    },
+  });
+
+  /** The chosen one is among them even while its stop has no data. */
+  protected readonly lineNames = computed(() => {
+    const line = this.line();
+    return lineNames([...this.linesHere(), line === null ? [] : [line]]);
+  });
+
   protected readonly targets = computed(() => targets(this.board()?.destinations ?? []));
 
   /** The chosen direction; `null` is all, where it drops when the station is gone. */
@@ -163,6 +194,7 @@ export class TransitModuleComponent {
 
   private readonly chosen = computed<Choice>(() => ({
     stops: this.choice(),
+    line: this.line(),
     from: this.from(),
     picked: this.picked(),
   }));
@@ -175,15 +207,21 @@ export class TransitModuleComponent {
   protected readonly locks = computed(() => {
     const lockedAfter = (change: Partial<Choice>) =>
       locked(this.live(), queryOf({ ...this.chosen(), ...change }));
+    const line = this.line();
+    const first = this.linesAt([this.content().stops[0]!.key]);
+    const dropsLine = line !== null && runsAt(line, first) === false;
     return {
-      firstStop: lockedAfter({ stops: null }),
+      firstStop: lockedAfter({ stops: null, ...(dropsLine && { line: null }) }),
+      allLines: lockedAfter({ line: null }),
       allDirections: lockedAfter({ picked: null }),
       now: lockedAfter({ from: null }),
     };
   });
 
   /** Whether a filter is set; the choice of stops is none. */
-  protected readonly filtered = computed(() => this.from() !== null || this.picked() !== null);
+  protected readonly filtered = computed(
+    () => this.line() !== null || this.from() !== null || this.picked() !== null,
+  );
 
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
     const { receivedAt, failed, pending, query } = this.live();
@@ -197,7 +235,13 @@ export class TransitModuleComponent {
     if (this.age() !== null) {
       // an old answer with nothing left to catch says nothing about what is still coming
       const nothing = this.departures().every((departure) => hasLeft(departure, this.now()));
-      return nothing && (failed || this.offline() || this.old()) ? 'unavailable' : 'ready';
+      if (nothing && (failed || this.offline() || this.old())) {
+        return 'unavailable';
+      }
+      // a stop whose timetable is being loaded may turn out to have the line
+      const line = this.line();
+      const open = line !== null && runsAt(line, this.linesHere()) === null;
+      return nothing && pending && open ? 'loading' : 'ready';
     }
     return pending || (receivedAt === null && !failed) ? 'loading' : 'unavailable';
   });
@@ -311,11 +355,16 @@ export class TransitModuleComponent {
       } else if (answered !== null && locked(this.live(), this.query())) {
         // the basic view is not given up: it is about to arrive from what is kept
         this.choice.set(answered.chosen.stops);
+        this.line.set(answered.chosen.line);
         this.from.set(answered.chosen.from);
         this.picked.set(answered.chosen.picked);
         this.tapped.set(answered.tapped);
       }
     });
+  }
+
+  private linesAt(keys: readonly string[]): readonly (readonly string[])[] {
+    return keys.map((key) => this.lines().find((stop) => stop.key === key)?.lines ?? []);
   }
 
   private stopName(key: string): string | null {
@@ -324,6 +373,11 @@ export class TransitModuleComponent {
 
   protected chooseStops(keys: readonly string[]): void {
     this.choice.set(choiceOf(this.content().stops, keys));
+    this.tapped.set(null);
+  }
+
+  protected pickLine(line: string | null): void {
+    this.line.set(line);
     this.tapped.set(null);
   }
 

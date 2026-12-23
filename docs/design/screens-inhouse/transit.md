@@ -22,11 +22,16 @@ rest of the content area, blocks `--space-4` apart:
      `--fill-row-selected`. The list scrolls in itself. Below it „Mindestens eine Haltestelle bleibt
      gewählt.“, which turns `--color-status-warning` and shakes when the last box is tapped, and
      „Fertig“. The name shows only that stop and closes; boxes and „Alle“ leave it open.
-2. **Filters:** two pills, `--size-touch-board` high: "Richtung" (`phosphorMapPin`, only with two
-   or more destination stations) and "Ab jetzt" (`phosphorClock`), each with a caret. A set one
-   is solid (`--color-badge-*`), says its choice ("Richtung" small above the station; "Ab heute,
-   14:30", "Ab Fr., 25.12., 08:00") and has a `phosphorX` behind a hairline that removes it.
+2. **Filters:** three pills, `--size-touch-board` high: "Linie" (`phosphorBus`, only with two or
+   more lines), "Richtung" (`phosphorMapPin`, only with two or more destination stations) and "Ab
+   jetzt" (`phosphorClock`), each with a caret. A set one is solid (`--color-badge-*`), says its
+   choice ("Linie" or "Richtung" small above the name; "Ab heute, 14:30", "Ab Fr., 25.12., 08:00")
+   and has a `phosphorX` behind a hairline that removes it. They always stay in one row: a line's
+   name is cut with "…" at `12rem`, the station's at `22rem` or earlier when the row is full; the
+   start time never is.
    Their popovers open below, on `--color-surface-popover`; a tap outside or Escape closes.
+   - **Line** (`26rem`): the lines of the chosen stops in natural order (2 before 10), otherwise as
+     the direction; long names wrap.
    - **Direction** (`26rem`): the stations alphabetically, one row each, under the longest of
      their names; the chosen one solid with `phosphorCheck`. The list scrolls in itself.
    - **Start time** (`36rem`): "Heute", "Morgen", "Anderer Tag" (unfolds the six further days; a
@@ -79,6 +84,7 @@ Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, 
 | no departures | one panel, filling the height: "Zurzeit keine Abfahrten.", under a filter "Keine Abfahrten für diese Auswahl." |
 | filter or stops just changed | filters; both panels stay at full size, each with the spinner, the list's saying "Abfahrten werden geladen …"; the list stands alone if it did before |
 | filter set, loading or not available | the filters stay above the panel |
+| line set, no departures, and a chosen stop without data yet whose timetable the box loads | as "filter or stops just changed" |
 | before the first usable answer: loading, not available | the app's own, for every module ([module-system.md](module-system.md) → *States*) |
 | the chosen stop has no data, another one has: the box loads the timetable | as "filter or stops just changed", for as long as the load runs |
 | the same without a load; or an old or unrepeated answer with nothing left | "Abfahrten gerade nicht verfügbar" |

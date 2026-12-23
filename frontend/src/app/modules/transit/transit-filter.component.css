@@ -4,7 +4,6 @@
 
 .filter {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
 }
@@ -21,6 +20,7 @@
 }
 
 .filter__control {
+  flex: none;
   display: flex;
   align-items: stretch;
   min-width: 0;
@@ -36,6 +36,11 @@
     color var(--motion-duration-medium) var(--motion-ease-out);
 }
 
+/* All three stay in one row: the longest name, a station's, makes room. */
+.filter__control--gives {
+  flex-shrink: 1;
+}
+
 .filter__control--set {
   border-color: transparent;
   background: var(--color-badge-background);
@@ -43,7 +48,7 @@
 }
 
 .filter .filter__open {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-width: 13rem;
   gap: var(--space-3);
   padding: 0 var(--space-5);
@@ -58,6 +63,10 @@
   padding-right: var(--space-3);
 }
 
+.filter__open ng-icon {
+  flex: none;
+}
+
 .filter__symbol,
 .filter__open ng-icon {
   font-size: var(--size-icon-sm);
@@ -69,6 +78,7 @@
 }
 
 .filter__value {
+  min-width: 0;
   max-width: 22rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -79,6 +89,11 @@
   flex-direction: column;
   align-items: flex-start;
   line-height: var(--text-h1-line-height);
+}
+
+/* A line without a number goes by its long name. */
+.filter__open--line .filter__value {
+  max-width: 12rem;
 }
 
 .filter__name {
@@ -153,7 +168,8 @@
 /* The popover lives in the overlay container, outside `.filter`. */
 .filter__popover {
   width: 26rem;
-  max-height: 70vh;
+  /* ends above the bottom edge, so that it does not move up over its pill */
+  max-height: 67vh;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

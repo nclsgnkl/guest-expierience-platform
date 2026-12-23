@@ -28,8 +28,10 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   verspätet, blau „früher“, rot bei Ausfall. Ankunft und Halte tragen nur Gelb und Blau.
 - Abfahrten verschwinden nach der späteren von Plan- und gemeldeter Zeit. Ein zu früh
   abgefahrener Bus bleibt bis zur Planzeit ausgegraut und ist nicht vorausgewählt.
-- Filter „Linie“, ganz links: genau eine der Linien an den gewählten Haltestellen; gleichnamige
-  verschiedener Verkehrsmittel gelten als eine. Die Ziele unter „Richtung“ hängen nicht davon ab.
+- Filter „Linie“ (ab zwei Linien), ganz links: genau eine der Linien an den gewählten Haltestellen;
+  gleichnamige verschiedener Verkehrsmittel gelten als eine. Die Ziele unter „Richtung“ hängen nicht
+  davon ab. Hat eine gewählte Haltestelle noch keine Daten, bleibt die Linie, bis feststeht, ob sie
+  dort fährt.
 - Filter „Richtung“ (ab zwei Zielen): Endstationen der nächsten sieben Tage an den gewählten
   Haltestellen, gleichnamige oder zu einer Station gehörende Halte als ein Ziel. Er zeigt auch
   Fahrten, die dort nur halten, mit Ankunft.
