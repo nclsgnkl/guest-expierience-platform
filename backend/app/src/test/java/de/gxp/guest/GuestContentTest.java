@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.OffsetDateTime;
@@ -176,6 +177,16 @@ class GuestContentTest {
                 // the property-scoped half survives the vacancy episode
                 .body("property.name", equalTo("Meine Unterkunft"))
                 .body("menu.items", hasSize(5));
+    }
+
+    @Test
+    void theContentSaysWhenTheStayEndsOnlyWhileThereIsOne() {
+        content().body("stayEndsAt", nullValue());
+
+        OffsetDateTime checkOut = createActiveStay(adminToken());
+
+        String stayEndsAt = content().extract().path("stayEndsAt");
+        assertEquals(checkOut.toInstant(), OffsetDateTime.parse(stayEndsAt).toInstant());
     }
 
     @Test

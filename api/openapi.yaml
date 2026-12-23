@@ -2522,6 +2522,12 @@ components:
         guestDisplayName:
           type: string
           description: Occupied only — a vacant room serves no stay-derived value.
+        stayEndsAt:
+          type: string
+          format: date-time
+          description: >-
+            Occupied only: the check-out. A kiosk that cannot reach the box
+            turns itself vacant at that moment. A permanent stay ends in 9999.
         settings:
           $ref: "#/components/schemas/GuestSettings"
         preference:
