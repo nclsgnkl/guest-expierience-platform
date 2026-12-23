@@ -208,7 +208,7 @@ function collectState() {
              the heading: the bar legitimately lies over the empty band
              between the two. Guarding against either reports a collision in
              every correct build. */
-          widgetColumn: b(document.querySelector('.home-content__widgets')),
+          widgetColumn: b(document.querySelector('app-widget-column')),
           screenColumn: b(document.querySelector('.home-content__screen')),
           standbyBlock: b(document.querySelector('.standby__block')),
           /* The tri-state, measured rather than assumed: the pill must be

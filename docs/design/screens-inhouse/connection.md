@@ -279,7 +279,7 @@ before and after. Re-measured to confirm rather than assumed.
 | chrome (glyph + gap + padding + border) | 51.6 px | 64.0 px |
 | `.heading-block` — the headline's own column, `--size-heading` wide ⚠️ | x140.78…**452.78** | x176…**566** |
 | `.home-content__screen` — Home's whole left flex item, sized for four cards at its bottom | x140.78…**745.58** | x176…**932** |
-| `.home-content__widgets` — the widget column, starting below the bar ([module-system.md](module-system.md)) | **x758.38**…998 (240 px) | **x948**…1248 (300 px) |
+| `app-widget-column` — the widget column, starting below the bar ([module-system.md](module-system.md)) | **x758.38**…998 (240 px) | **x948**…1248 (300 px) |
 | Home's card row | y541…698 | y548…744 |
 | body / title / timestamp lines | 1 / 1 / 1 in every cell | 1 / 1 / 1 in every cell |
 | **the bar's worst text-to-arc clearance** — body's bottom-right corner, perpendicular | **4.4 → 6.4 px** | **5.1 → 7.7 px** |
