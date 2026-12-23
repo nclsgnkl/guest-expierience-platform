@@ -147,10 +147,11 @@ final class Departures {
         for (StopTimetable.Call call : calls.subList(boarding.index() + 1, calls.size())) {
             int arrival = call.arrival() >= 0 ? call.arrival() : call.departure();
             if (arrival >= 0 && !boarding.run().skipped().contains(call.sequence())) {
-                Instant expected = expected(boarding.dayStart().plusSeconds(arrival), boarding.run(), call);
+                Instant scheduled = boarding.dayStart().plusSeconds(arrival);
                 departure.getStops().add(new TransitCallDto()
                         .name(name(timetable, call))
-                        .time(time(expected, zone)));
+                        .scheduled(time(scheduled, zone))
+                        .time(time(expected(scheduled, boarding.run(), call), zone)));
             }
         }
         return departure;

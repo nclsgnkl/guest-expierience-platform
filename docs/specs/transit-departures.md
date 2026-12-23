@@ -20,14 +20,18 @@ fährt und wohin.
   Verkehrsmittel, Zeit, Gleis.
 - Zeit: unter 60 Minuten „in X min“ (oder „jetzt“), sonst die Uhrzeit, an einem anderen Tag mit
   „morgen“ bzw. Wochentag. Es gilt die Ortszeit der Haltestelle.
-- Verspätungen erscheinen mit geplanter und neuer Zeit, Ausfälle als „Fällt aus“. Entfällt nur
+- Verspätete und verfrühte Fahrten erscheinen mit geplanter und neuer Zeit, verfrühte zusätzlich
+  mit „früher“, Ausfälle als „Fällt aus“. Das gilt für die Abfahrt, die Ankunft am gewählten Ziel
+  und die Halte im weiteren Weg. Entfällt nur
   ein Teil des Wegs, fehlen diese Halte im weiteren Weg; entfällt das Ende, ist Ziel der letzte
   bediente Halt, mit „endet früher“. Trifft es die eigene Haltestelle oder jeden Halt danach,
   heißt es ebenfalls „Fällt aus“.
 - Farbe der Abfahrtszeit: neutral ohne Echtzeit für die Fahrt; grün mit „pünktlich“, wenn die
-  Echtzeit keine Verspätung meldet (auch vor Fahrtbeginn); Warngelb bei abweichender Zeit, die
-  Planzeit durchgestrichen; rot bei Ausfall. Ein veralteter Stand zeigt nichts mehr grün.
-- Vergangene Abfahrten verschwinden von selbst. Nachts steht dort die erste Fahrt am Morgen.
+  Echtzeit keine Abweichung meldet (auch vor Fahrtbeginn); Warngelb bei Verspätung und Blau bei
+  „früher“, die Planzeit durchgestrichen; rot bei Ausfall. Ankunft und Halte tragen nur Gelb und
+  Blau. Ein veralteter Stand zeigt nichts mehr grün.
+- Vergangene Abfahrten verschwinden von selbst, nach der erwarteten Zeit, ein verfrühter Bus also
+  vor seiner Planzeit. Nachts steht dort die erste Fahrt am Morgen.
 - Ein Filter „Wohin?“ bietet „Alle“ und die Endziele der angezeigten Fahrten. Ein Ziel zeigt
   auch Fahrten, die dort nur unterwegs halten, und nennt bei jeder die Ankunft dort. Beim
   Verlassen steht er wieder auf „Alle“.
@@ -65,4 +69,5 @@ Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
   nicht zu einem verkauften Produkt, und die Box bleibt schlank.
 - Gefiltert wird nur nach Ziel: Gäste fragen „wohin“, nicht nach Liniennummern.
 - „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit. Mehr als
-  3 Minuten „zu früh“ gilt als Datenfehler.
+  5 Minuten „zu früh“ gilt als Datenfehler: Die Quelle meldet solche Werte vor allem vor
+  Fahrtbeginn, wenige Minuten zu früh fahren Busse wirklich.

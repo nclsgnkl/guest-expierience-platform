@@ -50,9 +50,12 @@ function knownZone(value: unknown): string | null {
 
 function call(value: unknown): Call | null {
   const entry = fields(value);
+  const scheduled = instant(entry?.['scheduled']);
   const time = instant(entry?.['time']);
   const name = entry?.['name'];
-  return typeof name === 'string' && time !== null ? { name, time } : null;
+  return typeof name === 'string' && scheduled !== null && time !== null
+    ? { name, scheduled, time }
+    : null;
 }
 
 function departure(value: unknown): Departure | null {

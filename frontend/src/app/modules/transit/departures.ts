@@ -3,6 +3,8 @@ import type { TransitTexts } from './transit.texts';
 export interface Call {
   readonly name: string;
   /** Epoch ms, like every time here. */
+  readonly scheduled: number;
+  /** The expected arrival. */
   readonly time: number;
 }
 
@@ -76,13 +78,34 @@ export function stopTime(locale: string, timeZone: string | null) {
   };
 }
 
+/** How a time differs from the timetable's, as far as it shows on a clock. */
+export type Change = 'early' | 'late' | null;
+
+/** A time of day ready to print, with the timetable's beside it when it no longer holds. */
+export function clockTime(
+  scheduled: number,
+  expected: number,
+  format: ReturnType<typeof stopTime>,
+) {
+  const planned = format.clock(scheduled);
+  const time = format.clock(expected);
+  const change: Change = planned === time ? null : expected < scheduled ? 'early' : 'late';
+  return { time, planned: change && planned, change };
+}
+
 /** One row of the board, ready to print. */
 export interface Row {
   readonly id: string;
   readonly line: string;
   readonly destination: string;
-  /** Mode of transport, platform and, under a filter, the arrival there. */
+  /** Mode of transport and platform. */
   readonly meta: string;
+  /** Under a filter, when the trip gets there. */
+  readonly arrival: {
+    readonly text: string;
+    readonly planned: string | null;
+    change: Change;
+  } | null;
   /** The countdown, the time of day, or "cancelled". */
   readonly time: string;
   readonly day: string | null;
@@ -90,7 +113,7 @@ export interface Row {
   readonly planned: string | null;
   /** The time it leaves, where `time` is a countdown. */
   readonly clock: string | null;
-  readonly changed: boolean;
+  readonly change: Change;
   /** Realtime says it leaves as planned; never claimed without. */
   readonly onTime: boolean;
   readonly cancelled: boolean;
@@ -132,12 +155,10 @@ export function toRow(
   const { id, line, destination, scheduled, expected, realtime, cancelled, platform, stops } =
     departure;
   const call = cancelled ? undefined : stops.find((stop) => stop.name === sought);
-  const arrival = call && texts.arrival.replace('{time}', format.clock(call.time));
+  const arrival = call && clockTime(call.scheduled, call.time, format);
   const mode = MODES[departure.mode];
   const at = platform && `${texts[mode && ON_RAILS.has(mode) ? 'track' : 'bay']} ${platform}`;
-  const planned = format.clock(scheduled);
-  const actual = format.clock(expected);
-  const changed = planned !== actual;
+  const { time: actual, change } = clockTime(scheduled, expected, format);
   // whole minutes left, rounded down: never more time than there is
   const minutes = Math.floor((expected - now) / 60_000);
   const soon = minutes < 60;
@@ -146,16 +167,23 @@ export function toRow(
     id,
     line,
     destination,
-    meta: [mode && texts[mode], at, departure.endsEarly && texts.endsEarly, arrival]
+    meta: [mode && texts[mode], at, departure.endsEarly && texts.endsEarly]
       .filter(Boolean)
       .join(' · '),
+    arrival: arrival
+      ? {
+          text: texts.arrival.replace('{time}', arrival.time),
+          planned: arrival.planned,
+          change: arrival.change,
+        }
+      : null,
     time: cancelled ? texts.cancelled : soon ? countdown : actual,
     day:
       soon && !cancelled ? null : format.day(cancelled ? scheduled : expected, now, texts.tomorrow),
-    planned: cancelled || changed ? planned : null,
+    planned: cancelled || change ? format.clock(scheduled) : null,
     clock: !cancelled && soon ? actual : null,
-    changed: !cancelled && changed,
-    onTime: !cancelled && !changed && realtime && !stale,
+    change: cancelled ? null : change,
+    onTime: !cancelled && !change && realtime && !stale,
     cancelled,
   };
 }

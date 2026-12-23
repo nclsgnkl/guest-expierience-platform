@@ -108,6 +108,9 @@
   --status-success-dark-raw: #5fdc9c;
   --status-danger-raw: #9e1b1b;
   --status-danger-dark-raw: #ffabab;
+  /* Early: the hue of the palette's Info #67B8FF, darkened and lightened alike. */
+  --status-early-raw: #0b4a91;
+  --status-early-dark-raw: #a3d3ff;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -158,6 +161,7 @@
      (docs/design/tokens.md). First use: the departure time on time, cancelled. */
   --color-status-success: var(--status-success-raw);
   --color-status-danger: var(--status-danger-raw);
+  --color-status-early: var(--status-early-raw);
 
   /* QR code: dark on light in BOTH themes — scanners expect it, so
      [data-theme='dark'] deliberately leaves these alone. */
@@ -412,6 +416,7 @@
   --color-status-warning: var(--status-warning-dark-raw);
   --color-status-success: var(--status-success-dark-raw);
   --color-status-danger: var(--status-danger-dark-raw);
+  --color-status-early: var(--status-early-dark-raw);
 
   /* Same colour, same -74.707deg axis, same 9:5 stop ratio as light, scaled
      to 20% alpha. */

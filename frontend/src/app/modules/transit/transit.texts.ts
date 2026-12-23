@@ -11,6 +11,8 @@ export const TRANSIT_TEXTS = {
   tomorrow: { de: 'morgen', en: 'tomorrow' },
   cancelled: { de: 'Fällt aus', en: 'Cancelled' },
   onTime: { de: 'pünktlich', en: 'on time' },
+  /** Leaves or arrives before the timetable's time. */
+  early: { de: 'früher', en: 'early' },
   endsEarly: { de: 'endet früher', en: 'ends early' },
   /** When the trip reaches the destination chosen in the filter. */
   arrival: { de: 'Ankunft {time}', en: 'arrives {time}' },

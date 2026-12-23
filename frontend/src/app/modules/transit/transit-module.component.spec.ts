@@ -20,7 +20,7 @@ const trip = (id: string, minutes: number, destination: string, ...stops: string
   realtime: false,
   cancelled: false,
   endsEarly: false,
-  stops: stops.map((name) => ({ name, time: at(minutes + 10) })),
+  stops: stops.map((name) => ({ name, scheduled: at(minutes + 10), time: at(minutes + 10) })),
 });
 
 const TRIPS = [
@@ -116,6 +116,34 @@ describe('TransitModuleComponent', () => {
     expect(screen.text()).not.toContain('pünktlich');
   });
 
+  it('says "früher" in list, way and arrival, and lets the bus go at its expected time', () => {
+    const early = {
+      ...TRIPS[1]!,
+      realtime: true,
+      scheduled: at(8),
+      expected: at(4),
+      stops: [
+        { name: 'Klinikum', scheduled: at(12), time: at(9) },
+        { name: 'Südwest', scheduled: at(18), time: at(14) },
+      ],
+    };
+    const screen = render(live([early, TRIPS[0]!, TRIPS[2]!]));
+    const row = () => screen.element.querySelector('.transit__row--early');
+
+    expect(row()!.querySelector('.transit__when')!.textContent).toMatch(/früher\s*13:08\s*13:04/);
+    expect(screen.all('.transit__call-early')).toEqual(['früher', 'früher']);
+    expect(screen.all('.transit__call-planned')).toEqual(['13:12', '13:18']);
+
+    screen.chips()[2]!.click();
+    screen.fixture.detectChanges();
+    expect(row()!.querySelector('.transit__meta')!.textContent).toMatch(
+      /Bus\s*·\s*Ankunft 13:14\s*13:18\s*früher/,
+    );
+
+    screen.pass(5);
+    expect(screen.lines()).toEqual(['C']);
+  });
+
   it('filters by destination and marks where the guest wants to go', () => {
     const screen = render(live(TRIPS));
     expect(screen.chips().map((chip) => chip.textContent!.trim())).toEqual([
@@ -129,7 +157,9 @@ describe('TransitModuleComponent', () => {
 
     expect(screen.lines()).toEqual(['B']);
     expect(screen.all('.transit__call--sought .transit__call-name')).toEqual(['Südwest']);
-    expect(screen.all('.transit__meta')).toEqual(['Bus · Ankunft 13:18']);
+    expect(screen.all('.transit__meta').map((meta) => meta.replace(/\s+/g, ' '))).toEqual([
+      'Bus · Ankunft 13:18',
+    ]);
   });
 
   it('returns to "all" for good when the chosen destination is gone', () => {

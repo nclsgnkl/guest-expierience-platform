@@ -238,13 +238,18 @@ components:
     TransitCallDto:
       title: TransitCallDto
       type: object
-      required: [name, time]
+      required: [name, scheduled, time]
       properties:
         name:
           type: string
+        scheduled:
+          type: string
+          format: date-time
+          description: The arrival by the timetable.
         time:
           type: string
           format: date-time
+          description: The realtime arrival, else the scheduled one.
     TransitTimetableStatusDto:
       title: TransitTimetableStatusDto
       type: object

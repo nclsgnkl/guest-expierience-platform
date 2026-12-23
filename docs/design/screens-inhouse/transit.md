@@ -22,9 +22,10 @@ rest of the content area, blocks `--space-4` apart:
    - **List** (`flex: 1`): one button per departure, at least `5.25rem` high, `--color-divider`
      between them. Line badge (`5.5rem`, solid) · destination (`--text-board`, two lines) over mode,
      platform, „endet früher“ and, under a filter, arrival at the destination (`--text-body-lg`, secondary) · time,
-     right-aligned (`--text-h1`) over day, struck-through timetable time and departure time. The
+     right-aligned (`--text-h1`) over day, „früher“, struck-through timetable time and departure time. The
      chosen row has a 2px `--color-text-primary` border on `--fill-row-selected`.
-   - **Route** (`21rem`): "Weiterer Weg", line and destination, then time and stop name per call.
+   - **Route** (`21rem`): "Weiterer Weg", line and destination, then time and stop name per call;
+     a changed time has the struck timetable time below it, an early one „früher“ below the name.
      The sought destination is a solid bar.
 4. **Sources** line, `--text-label` secondary: data basis, source, licence, "filtered".
 
@@ -35,12 +36,17 @@ rest of the content area, blocks `--space-4` apart:
 | under 60 min | `in 4 min`, `jetzt` | departure time |
 | later | `14:35` | `morgen` / weekday, if not today |
 | realtime, as planned | as above, in success colour | plus `pünktlich`, success colour |
-| changed (either way) | as above, in warning colour | plus timetable time struck through |
+| delayed | as above, in warning colour | plus timetable time struck through |
+| early | as above, in early colour | plus `früher` and timetable time struck through |
 | cancelled | `Fällt aus`, danger colour | timetable time struck through; destination struck, badge faded |
 
 Without realtime for the departure the time stays in the text colour. The colour is on the large
-time and the departure time beside it; "pünktlich", "Fällt aus" and the struck time say the same
-without it. An old answer (warning in the head) shows no `pünktlich`.
+time and the departure time beside it; "pünktlich", "früher", "Fällt aus" and the struck time say
+the same without it. An old answer (warning in the head) shows no `pünktlich`.
+
+Arrival (under a filter) and route calls follow the same rule for delayed and early, never green:
+arrival in the line under the destination (colour, struck time, „früher“). On the solid bar of the
+sought destination no status colour holds: badge text, struck time and word remain.
 
 Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, "Steig" otherwise.
 

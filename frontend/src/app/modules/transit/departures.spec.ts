@@ -64,11 +64,23 @@ describe('toRow', () => {
       time: 'in 11 min',
       planned: '13:05',
       clock: '13:11',
-      changed: true,
+      change: 'late',
     });
 
     const far = row({ scheduled: NOW + 90 * MINUTE, expected: NOW + 95 * MINUTE });
-    expect(far).toMatchObject({ time: '14:35', planned: '14:30', clock: null, changed: true });
+    expect(far).toMatchObject({ time: '14:35', planned: '14:30', clock: null, change: 'late' });
+  });
+
+  it('tells an early departure from a late one', () => {
+    const early = row({ realtime: true, scheduled: NOW + 8 * MINUTE, expected: NOW + 5 * MINUTE });
+
+    expect(early).toMatchObject({
+      time: 'in 5 min',
+      planned: '13:08',
+      clock: '13:05',
+      change: 'early',
+      onTime: false,
+    });
   });
 
   it('calls a trip on time only when realtime says so', () => {
@@ -84,7 +96,7 @@ describe('toRow', () => {
   it('calls seconds of delay no change', () => {
     expect(row({ expected: NOW + 5 * MINUTE + 20_000 })).toMatchObject({
       planned: null,
-      changed: false,
+      change: null,
     });
   });
 
@@ -97,15 +109,26 @@ describe('toRow', () => {
     });
   });
 
-  it('says when a running trip reaches the sought stop', () => {
-    const stops = [{ name: 'Arkaden', time: NOW + 25 * MINUTE }];
-    const sought = 'Arkaden';
-    const meta = (change: Partial<Departure>) =>
-      toRow(departure(change), NOW, FORMAT, TEXTS, sought).meta;
+  it('says when a running trip reaches the sought stop, and how that differs', () => {
+    const stops = (scheduled: number, expected: number) => [
+      { name: 'Arkaden', scheduled: NOW + scheduled * MINUTE, time: NOW + expected * MINUTE },
+    ];
+    const arrival = (change: Partial<Departure>) =>
+      toRow(departure(change), NOW, FORMAT, TEXTS, 'Arkaden').arrival;
 
-    expect(meta({ stops })).toBe('Bus · Ankunft 13:25');
-    expect(meta({ stops, cancelled: true })).toBe('Bus');
-    expect(meta({ stops: [] })).toBe('Bus');
+    expect(arrival({ stops: stops(25, 25) })).toEqual({
+      text: 'Ankunft 13:25',
+      planned: null,
+      change: null,
+    });
+    expect(arrival({ stops: stops(25, 23) })).toEqual({
+      text: 'Ankunft 13:23',
+      planned: '13:25',
+      change: 'early',
+    });
+    expect(arrival({ stops: stops(25, 29) })).toMatchObject({ planned: '13:25', change: 'late' });
+    expect(arrival({ stops: stops(25, 25), cancelled: true })).toBeNull();
+    expect(arrival({ stops: [] })).toBeNull();
   });
 
   it('says that a trip ends early', () => {
@@ -130,7 +153,13 @@ describe('the board', () => {
     expect(upcoming(list, NOW).map((d) => d.id)).toEqual(['just', 'late']);
   });
 
-  const calls = (...names: string[]) => names.map((name) => ({ name, time: NOW }));
+  it('drops an early departure before its planned time', () => {
+    const early = departure({ scheduled: NOW + 3 * MINUTE, expected: NOW - MINUTE });
+
+    expect(upcoming([early], NOW)).toEqual([]);
+  });
+
+  const calls = (...names: string[]) => names.map((name) => ({ name, scheduled: NOW, time: NOW }));
   const VIA = 'Goethestraße via Hbf';
   const TRIPS = [
     departure({ id: 'sign', destination: VIA, stops: calls('Hbf', 'Goethestraße') }),

@@ -249,7 +249,8 @@
 
 /*
  * The colour of the departure time: none without realtime. Never colour alone:
- * "on time" and a cancellation say so, a delay strikes the old time through.
+ * "on time", "early" and a cancellation say so, a changed time strikes the old
+ * one through.
  */
 .transit__row--on-time .transit__time,
 .transit__row--on-time .transit__clock,
@@ -257,9 +258,17 @@
   color: var(--color-status-success);
 }
 
-.transit__row--changed .transit__time,
-.transit__row--changed .transit__clock {
+.transit__row--late .transit__time,
+.transit__row--late .transit__clock,
+.transit__arrival--late {
   color: var(--color-status-warning);
+}
+
+.transit__row--early .transit__time,
+.transit__row--early .transit__clock,
+.transit__early,
+.transit__arrival--early {
+  color: var(--color-status-early);
 }
 
 .transit__row--cancelled .transit__time {
@@ -267,8 +276,12 @@
 }
 
 .transit__row--on-time .transit__clock,
-.transit__row--changed .transit__clock,
-.transit__on-time {
+.transit__row--late .transit__clock,
+.transit__row--early .transit__clock,
+.transit__on-time,
+.transit__early,
+.transit__arrival--late,
+.transit__arrival--early {
   font-weight: var(--text-title-weight);
 }
 
@@ -326,6 +339,7 @@
   min-height: 0;
 }
 
+/* Time and stop; below a changed time the timetable's, below the stop "early". */
 .transit__call {
   display: flex;
   align-items: baseline;
@@ -335,16 +349,45 @@
   line-height: var(--text-title-line-height);
 }
 
-.transit__call-time {
+.transit__call-times,
+.transit__call-stop {
+  display: flex;
+  flex-direction: column;
+}
+
+.transit__call-times {
   flex: none;
   min-width: 3.5rem;
-  font-weight: var(--text-title-weight);
   font-variant-numeric: tabular-nums;
 }
 
-.transit__call-name {
+.transit__call-stop {
   min-width: 0;
+}
+
+.transit__call-time {
+  font-weight: var(--text-title-weight);
+}
+
+.transit__call-name {
   overflow-wrap: anywhere;
+}
+
+.transit__call-planned {
+  color: var(--color-text-secondary);
+}
+
+.transit__call-early {
+  font-weight: var(--text-title-weight);
+}
+
+.transit__call--late .transit__call-time {
+  color: var(--color-status-warning);
+}
+
+.transit__call--early .transit__call-time,
+.transit__call-early {
+  color: var(--color-status-early);
 }
 
 .transit__call--sought {
@@ -352,6 +395,12 @@
   background: var(--color-badge-background);
   color: var(--color-badge-text);
   font-weight: var(--text-title-weight);
+}
+
+/* The status colours do not hold on the solid bar; struck time and word remain. */
+.transit__call.transit__call--sought span,
+.transit__call.transit__call--sought s {
+  color: inherit;
 }
 
 .transit__sources {

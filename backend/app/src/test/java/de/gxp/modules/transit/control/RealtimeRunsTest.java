@@ -133,8 +133,27 @@ class RealtimeRunsTest {
     }
 
     static Stream<Arguments> delays() {
-        return Stream.of(Arguments.of(-1119, false), Arguments.of(-181, false), Arguments.of(-180, true),
+        return Stream.of(Arguments.of(-1119, false), Arguments.of(-301, false), Arguments.of(-300, true),
                 Arguments.of(43_200, true), Arguments.of(43_201, false));
+    }
+
+    @Test
+    void anEarlyBusIsGoneByItsExpectedTimeNotThePlannedOne() {
+        // left the start four minutes early: due at the guests' stop 07:56 instead of 08:00
+        var runs = RealtimeRuns.of(timetable, Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 23)),
+                trip("t", TODAY, late(1, "start", -240)).build()));
+
+        TransitDepartureDto before = Departures.at(timetable, runs, Instant.parse("2026-12-23T06:56:30Z"))
+                .getDepartures().get(0);
+        TransitDepartureDto after = Departures.at(timetable, runs, Instant.parse("2026-12-23T06:56:31Z"))
+                .getDepartures().get(0);
+
+        assertEquals("t|2026-12-23T07:00:00Z", before.getId());
+        assertEquals(-4, minutesLate(before));
+        assertEquals(List.of("Müllerstraße 08:01", "Musterdorf Bahnhof 08:06"), way(before));
+        assertEquals(List.of("08:05", "08:10"),
+                before.getStops().stream().map(call -> call.getScheduled().toLocalTime().toString()).toList());
+        assertEquals("t|2026-12-24T07:00:00Z", after.getId());
     }
 
     @Test

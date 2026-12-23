@@ -12,7 +12,9 @@ const DEPARTURE = {
   realtime: false,
   cancelled: false,
   endsEarly: false,
-  stops: [{ name: 'Hauptbahnhof', time: '2026-12-23T12:20:00Z' }],
+  stops: [
+    { name: 'Hauptbahnhof', scheduled: '2026-12-23T12:21:00Z', time: '2026-12-23T12:20:00Z' },
+  ],
 };
 const ANSWER = {
   serverTime: '2026-12-23T11:55:00Z',
@@ -40,7 +42,13 @@ describe('TRANSIT_LIVE', () => {
     expect(board.departures[0]).toMatchObject({
       expected: Date.parse(DEPARTURE.expected),
       platform: null,
-      stops: [{ name: 'Hauptbahnhof', time: Date.parse('2026-12-23T12:20:00Z') }],
+      stops: [
+        {
+          name: 'Hauptbahnhof',
+          scheduled: Date.parse('2026-12-23T12:21:00Z'),
+          time: Date.parse('2026-12-23T12:20:00Z'),
+        },
+      ],
     });
     expect(TRANSIT_LIVE.pending!(board)).toBe(false);
   });

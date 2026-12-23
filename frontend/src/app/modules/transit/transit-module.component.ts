@@ -15,6 +15,7 @@ import { LIVE_WAITING, type LiveState } from '../../core/modules/module-api';
 import {
   MAX_AGE_MS,
   STALE_AFTER_MS,
+  clockTime,
   destinations,
   stopTime,
   toRow,
@@ -133,7 +134,7 @@ export class TransitModuleComponent {
       destination: trip.destination,
       calls: trip.stops.map((stop) => ({
         name: stop.name,
-        time: format.clock(stop.time),
+        ...clockTime(stop.scheduled, stop.time, format),
         sought: stop.name === sought,
       })),
     };

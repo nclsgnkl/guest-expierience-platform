@@ -159,15 +159,15 @@ mehr der Seitenhintergrund, sondern die Glasfüllung.
 
 ### Status 📋 — teilweise realisiert
 
-Aus v1 übernommen. Vier der fünf Werte sind inzwischen als Token realisiert;
-`Info` ist weiterhin nirgends eingesetzt. Success und Danger sind je Thema
+Aus v1 übernommen. Alle fünf Werte sind inzwischen als Token realisiert.
+Success, Danger und Info sind je Thema
 abgewandelt, die Werte stehen in [`tokens.md`](tokens.md).
 
 ```text
 Success  #46D38A   ✅ realisiert 2026-12-23 als --color-status-success
 Warning  #F8B84E   ✅ realisiert 2026-08-27 als --color-status-warning
 Danger   #F26666   ✅ realisiert 2026-12-23 als --color-status-danger (Ausfall); auch für destruktive Aktionen
-Info     #67B8FF   📋 noch nicht verwendet
+Info     #67B8FF   ✅ realisiert 2026-12-23 als --color-status-early (verfrühte Abfahrt)
 Offline  #A79DBA   ✅ realisiert 2026-08-20 als --color-status-offline
 ```
 

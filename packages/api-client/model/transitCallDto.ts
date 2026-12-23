@@ -11,6 +11,13 @@
 
 export interface TransitCallDto { 
     name: string;
+    /**
+     * The arrival by the timetable.
+     */
+    scheduled: string;
+    /**
+     * The realtime arrival, else the scheduled one.
+     */
     time: string;
 }
 
