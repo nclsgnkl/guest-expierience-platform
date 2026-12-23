@@ -142,8 +142,9 @@ public class MenuControl {
         }
         List<ApiErrorDetail> offenders = new ArrayList<>();
         Set<Long> reportedCardIds = new HashSet<>();
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         for (Long scope : affectedScopes) {
-            collectStrandedCards(scope, offenders, reportedCardIds);
+            collectStrandedCards(scope, propertyConfigs, offenders, reportedCardIds);
         }
         if (!offenders.isEmpty()) {
             throw ApiErrors.conflict("menu-item-targeted-by-cards",
@@ -205,9 +206,10 @@ public class MenuControl {
         if (roomId == null) {
             List<ApiErrorDetail> stranded = new ArrayList<>();
             Set<Long> reportedCardIds = new HashSet<>();
+            List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
             for (Long inheritingRoom : roomControl.allRoomIds()) {
                 if (repository.cardsOf(inheritingRoom).isEmpty()) {
-                    collectStrandedCards(inheritingRoom, stranded, reportedCardIds);
+                    collectStrandedCards(inheritingRoom, propertyConfigs, stranded, reportedCardIds);
                 }
             }
             if (!stranded.isEmpty()) {
@@ -242,7 +244,7 @@ public class MenuControl {
         List<MenuItemDefinitionTranslation> catalogueLabels = repository.definitionTranslations();
         List<GuestMenuItem> items = new ArrayList<>();
         for (MenuItemDefinition definition : repository.catalogue()) {
-            if (!enabled(roomId, definition.key)) {
+            if (!enabled(propertyConfigs, roomConfigs, definition.key)) {
                 continue;
             }
             MenuItemConfig roomConfig = configOf(roomConfigs, definition.key);
@@ -327,9 +329,15 @@ public class MenuControl {
         return repository.cardsOf(roomId).stream().map(MenuMapper::toDto).toList();
     }
 
+    /** The room's own rows, none for the property scope. */
+    private List<MenuItemConfig> roomConfigs(Long roomId) {
+        return roomId == null ? List.of() : repository.configsOf(roomId);
+    }
+
     private void validateConfigEntries(Long roomId, List<MenuItemConfigEntryDto> entries) {
         Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
         String mainLanguage = mainLanguage();
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> aboveCeiling = new ArrayList<>();
         for (MenuItemConfigEntryDto entry : entries) {
@@ -356,7 +364,7 @@ public class MenuControl {
             // ceiling amendment rule 2: a room cannot enable what the
             // property has disabled — the hotel doesn't offer it
             if (roomId != null && Boolean.TRUE.equals(entry.getEnabled())
-                    && !propertyEnabled(entry.getMenuItemKey())) {
+                    && !enabled(propertyConfigs, List.of(), entry.getMenuItemKey())) {
                 aboveCeiling.add(new ApiErrorDetail(
                         "'" + entry.getMenuItemKey() + "' is disabled at the property scope — the property is"
                                 + " the ceiling, a room cannot enable it")
@@ -376,6 +384,8 @@ public class MenuControl {
                     "A scope holds at most " + MAX_CARDS_PER_SCOPE + " action cards");
         }
         Map<String, List<HomeCard>> offered = moduleHostControl.homeCards();
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
+        List<MenuItemConfig> roomConfigs = roomConfigs(roomId);
         Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> disabledTargets = new ArrayList<>();
         for (ActionCardDto card : cards) {
@@ -387,7 +397,7 @@ public class MenuControl {
             if (!seen.add(name)) {
                 throw ApiErrors.badRequest("duplicate-card", "The card '" + name + "' is chosen twice");
             }
-            if (!enabled(roomId, card.getModule())) {
+            if (!enabled(propertyConfigs, roomConfigs, card.getModule())) {
                 disabledTargets.add(new ApiErrorDetail(
                         "Card '" + name + "' leads to a section that is disabled in scope " + scopeName(roomId))
                         .scope(scopeName(roomId))
@@ -425,13 +435,15 @@ public class MenuControl {
      * "every offending card and its scope": a property-level card inherited
      * by several rooms is one offender, not one per room.
      */
-    private void collectStrandedCards(Long scopeRoomId, List<ApiErrorDetail> offenders, Set<Long> reportedCardIds) {
+    private void collectStrandedCards(Long scopeRoomId, List<MenuItemConfig> propertyConfigs,
+            List<ApiErrorDetail> offenders, Set<Long> reportedCardIds) {
+        List<MenuItemConfig> roomConfigs = roomConfigs(scopeRoomId);
         List<ActionCardConfig> cards = repository.cardsOf(scopeRoomId);
         if (scopeRoomId != null && cards.isEmpty()) {
             cards = repository.cardsOf(null); // wholesale inheritance (REQ-308)
         }
         for (ActionCardConfig card : cards) {
-            if (!enabled(scopeRoomId, card.moduleKey) && reportedCardIds.add(card.id)) {
+            if (!enabled(propertyConfigs, roomConfigs, card.moduleKey) && reportedCardIds.add(card.id)) {
                 String name = card.moduleKey + "/" + card.cardKey;
                 offenders.add(new ApiErrorDetail(
                         "Card '" + name + "' leads to a section that would be disabled in scope "
@@ -443,39 +455,23 @@ public class MenuControl {
     }
 
     /**
-     * CEILING resolution (design amendment 2026-08-19, resolving review
-     * 🟡 #2): {@code enabled(room, k) = enabled(property, k) AND
+     * CEILING resolution: {@code enabled(room, k) = enabled(property, k) AND
      * room-override(k, default true)}. A property-level disable wins over any
-     * explicit room-level enable — room overrides are pure opt-outs.
-     * {@code enabled(property, k)} stays property row → catalogue default.
+     * explicit room-level enable — room overrides are pure opt-outs. Takes the
+     * rows, so that a caller asking for many keys reads them once.
+     *
+     * @param roomConfigs empty for the property scope
      */
-    private boolean enabled(Long scopeRoomId, String menuItemKey) {
-        if (MANDATORY_KEYS.contains(menuItemKey)) {
-            return true; // REQ-948: no row at any scope can take it away
-        }
-        boolean propertyEnabled = propertyEnabled(menuItemKey);
-        if (scopeRoomId == null || !propertyEnabled) {
-            return propertyEnabled;
-        }
-        return repository.configsOf(scopeRoomId).stream()
-                .filter(config -> config.menuItemKey.equals(menuItemKey))
-                .map(config -> config.enabled)
-                .filter(java.util.Objects::nonNull)
-                .findFirst()
-                .orElse(true);
+    private static boolean enabled(List<MenuItemConfig> propertyConfigs, List<MenuItemConfig> roomConfigs,
+            String menuItemKey) {
+        // no row at any scope can take a mandatory one away
+        return MANDATORY_KEYS.contains(menuItemKey)
+                || !disabledBy(propertyConfigs, menuItemKey) && !disabledBy(roomConfigs, menuItemKey);
     }
 
-    /** Property-scope resolution: property row → catalogue default (enabled). */
-    private boolean propertyEnabled(String menuItemKey) {
-        if (MANDATORY_KEYS.contains(menuItemKey)) {
-            return true; // REQ-948, and so the ceiling rules below never see it as disabled
-        }
-        return repository.configsOf(null).stream()
-                .filter(config -> config.menuItemKey.equals(menuItemKey))
-                .map(config -> config.enabled)
-                .filter(java.util.Objects::nonNull)
-                .findFirst()
-                .orElse(true);
+    private static boolean disabledBy(List<MenuItemConfig> configs, String menuItemKey) {
+        MenuItemConfig config = configOf(configs, menuItemKey);
+        return config != null && Boolean.FALSE.equals(config.enabled);
     }
 
     private static String scopeName(Long roomId) {
