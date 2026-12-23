@@ -589,6 +589,8 @@ broken record.
 | `--color-divider` | `color-mix(in srgb, var(--ink-900) 25%, transparent)` | — | The hairline between the appearance control and the clock | A role, not a fourth grey: mixed from the ink primitive so it stays rebrandable and survives the theme flip ([`dark-theme.md`](dark-theme.md) §3) |
 | `--color-status-offline` | `#A79DBA` | — | **Decorative status indicators only, never text**: the pairing screen's offline dot, the connection screen's `WifiSlash` glyph, the staleness pill's dot ([`screens-inhouse/`](screens-inhouse/), 2026-08-20) | `design-sheet.md` → *Status* 📋 palette, first value of it realised. Theme-stable (same value in both themes); as a text colour it would fail AA on the light surfaces (~2.2 : 1) — information always rides an adjacent standard text role |
 | `--color-status-warning` | `#895806` (light) · `#f9b84e` (dark) | — | **Foreground warning role — text, glyph or border, never a surface fill**: the escalated staleness banner's `WifiSlash` glyph ([`screens-inhouse/connection.md`](screens-inhouse/connection.md), 2026-08-27, `guest-payload-consolidation` REQ-952) | `design-sheet.md` → *Status* 📋 palette, **second** value realised from it. Derived from its `Warning #F8B84E` (hue 37°): the dark theme **is** that value, essentially unchanged, and the light one is the same hue darkened to a working lightness. Measured on glass — light **4.64** over `--mesh-6` and **5.17** over `--mesh-8`, dark **5.63** over `--night-6` and **4.86** over `--night-8` — all above 4.5 : 1 *deliberately*, though a decorative glyph needs none of it: text-capable from the start is the lesson of `--color-status-offline`'s permanent "never a text colour" caveat one row up. **Warning is not error** — `Danger #F26666` sits beside it in the same palette for destructive actions |
+| `--color-status-success` | `#0f6638` (light) · `#5fdc9c` (dark) | — | **Foreground role**: a departure on time ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Hue of `design-sheet.md`'s `Success #46D38A`, darkened for light, slightly lightened for dark. On glass: light **5.39** / **6.02** over `--mesh-6` / `--mesh-8`, dark **5.76** / **4.98** over `--night-6` / `--night-8`. On the departure board's selected row in dark it samples only **3.4 : 1** (secondary text and warning are no better there): enough for the large time, not for small text |
+| `--color-status-danger` | `#9e1b1b` (light) · `#ffabab` (dark) | — | **Foreground role**: a cancelled departure ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Hue of `design-sheet.md`'s `Danger #F26666`; that value itself reaches only 2.6–3.2 : 1 on dark glass, hence lighter there. On glass: light **6.11** / **6.83**, dark **5.51** / **4.76** over the same points; sampled on the board never below **5.2 : 1** |
 | `--text-board` | `1.375rem` (22px) | 800 / 1.2 | Departure board: stop name, destination, line number ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Between `--text-title` and `--text-h1`; read from further away |
 | `--color-badge-background` / `--color-badge-text` | light `--ink-900` / `--ink-on-dark`, dark `--ink-050` / `--ink-900` | — | Solid badge: departure line numbers, the chosen filter, the sought stop | The primary ink, inverted |
 | `--color-qr-foreground` / `--color-qr-background` | `var(--ink-900)` / `var(--ink-on-dark)` | — | QR code modules and tile ([`screens-inhouse/wlan.md`](screens-inhouse/wlan.md)). Theme-stable: **not** remapped in dark, or phones may fail to scan | — |
@@ -599,11 +601,11 @@ broken record.
 > runtime cost the on-premise principle does not justify. **Do not "fix" this
 > by adding a font file.** Logged as a deliberate deviation, not an oversight.
 
-`--color-divider` and `--color-status-warning` are the two the theme axis
-overrides; the divider's dark value and reasoning are in
+`--color-divider` and the warning, success and danger status roles are what the
+theme axis overrides; the divider's dark value and reasoning are in
 [`dark-theme.md`](dark-theme.md) §3, the warning role's in its own row above
 (the v1 palette value *is* the dark theme; the light one is derived from it).
-The other seven are colourless and identical in both themes, and
+The rest of the older rows are colourless and identical in both themes, and
 `--color-status-offline` is deliberately theme-stable (see its row).
 
 > **The warning role is a FOREGROUND role.** `#895806` as a *background* would

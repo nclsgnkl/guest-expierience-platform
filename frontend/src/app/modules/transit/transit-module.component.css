@@ -247,14 +247,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Never colour alone: the old time is struck through, a cancellation says so. */
-.transit__row--changed .transit__clock,
+/*
+ * The colour of the departure time: none without realtime. Never colour alone:
+ * "on time" and a cancellation say so, a delay strikes the old time through.
+ */
+.transit__row--on-time .transit__time,
+.transit__row--on-time .transit__clock,
+.transit__on-time {
+  color: var(--color-status-success);
+}
+
 .transit__row--changed .transit__time,
-.transit__row--cancelled .transit__time {
+.transit__row--changed .transit__clock {
   color: var(--color-status-warning);
 }
 
-.transit__row--changed .transit__clock {
+.transit__row--cancelled .transit__time {
+  color: var(--color-status-danger);
+}
+
+.transit__row--on-time .transit__clock,
+.transit__row--changed .transit__clock,
+.transit__on-time {
   font-weight: var(--text-title-weight);
 }
 

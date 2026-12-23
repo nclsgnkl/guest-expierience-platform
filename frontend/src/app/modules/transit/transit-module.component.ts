@@ -107,8 +107,9 @@ export class TransitModuleComponent {
 
   protected readonly rows = computed(() => {
     const texts = this.content().texts;
+    const stale = this.stale() !== null;
     return this.shown().map((departure) =>
-      toRow(departure, this.now(), this.format(), texts, this.sought()),
+      toRow(departure, this.now(), this.format(), texts, this.sought(), stale),
     );
   });
 

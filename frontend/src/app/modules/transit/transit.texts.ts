@@ -10,6 +10,7 @@ export const TRANSIT_TEXTS = {
   inMinutes: { de: 'in {n} min', en: 'in {n} min' },
   tomorrow: { de: 'morgen', en: 'tomorrow' },
   cancelled: { de: 'Fällt aus', en: 'Cancelled' },
+  onTime: { de: 'pünktlich', en: 'on time' },
   /** When the trip reaches the destination chosen in the filter. */
   arrival: { de: 'Ankunft {time}', en: 'arrives {time}' },
   track: { de: 'Gleis', en: 'Platform' },
@@ -30,8 +31,8 @@ export const TRANSIT_TEXTS = {
     en: 'As of {time} – may be out of date',
   },
   sources: {
-    de: 'Daten: transitous.org/sources · © OpenStreetMap-Mitwirkende',
-    en: 'Data: transitous.org/sources · © OpenStreetMap contributors',
+    de: 'Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert',
+    en: 'Timetable: DELFI e.V. / gtfs.de (CC BY 4.0), filtered',
   },
   bus: { de: 'Bus', en: 'Bus' },
   coach: { de: 'Fernbus', en: 'Coach' },

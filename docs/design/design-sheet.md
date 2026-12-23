@@ -159,14 +159,14 @@ mehr der Seitenhintergrund, sondern die Glasfüllung.
 
 ### Status 📋 — teilweise realisiert
 
-Aus v1 übernommen. Zwei der fünf Werte sind inzwischen als Token realisiert;
-die übrigen drei sind weiterhin nirgends eingesetzt und werden spätestens für
-Smart-Home-Zustände und Fehlermeldungen gebraucht.
+Aus v1 übernommen. Vier der fünf Werte sind inzwischen als Token realisiert;
+`Info` ist weiterhin nirgends eingesetzt. Success und Danger sind je Thema
+abgewandelt, die Werte stehen in [`tokens.md`](tokens.md).
 
 ```text
-Success  #46D38A   📋 noch nicht verwendet
+Success  #46D38A   ✅ realisiert 2026-12-23 als --color-status-success
 Warning  #F8B84E   ✅ realisiert 2026-08-27 als --color-status-warning
-Danger   #F26666   📋 noch nicht verwendet — die Rolle für destruktive Aktionen
+Danger   #F26666   ✅ realisiert 2026-12-23 als --color-status-danger (Ausfall); auch für destruktive Aktionen
 Info     #67B8FF   📋 noch nicht verwendet
 Offline  #A79DBA   ✅ realisiert 2026-08-20 als --color-status-offline
 ```

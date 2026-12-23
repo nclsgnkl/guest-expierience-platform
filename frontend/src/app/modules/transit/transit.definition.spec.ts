@@ -9,6 +9,7 @@ const DEPARTURE = {
   destination: 'Hauptbahnhof',
   scheduled: '2026-12-23T12:00:00Z',
   expected: '2026-12-23T12:02:00Z',
+  realtime: false,
   cancelled: false,
   stops: [{ name: 'Hauptbahnhof', time: '2026-12-23T12:20:00Z' }],
 };
@@ -60,6 +61,7 @@ describe('TRANSIT_LIVE', () => {
     ['no list', { ...ANSWER, departures: null }],
     ['an unreadable asOf', { ...ANSWER, asOf: 'soon' }],
     ['a departure without a time', { ...ANSWER, departures: [{ ...DEPARTURE, expected: '' }] }],
+    ['no word on realtime', { ...ANSWER, departures: [{ ...DEPARTURE, realtime: undefined }] }],
     ['a departure without stops', { ...ANSWER, departures: [{ ...DEPARTURE, stops: null }] }],
     ['a broken stop', { ...ANSWER, departures: [{ ...DEPARTURE, stops: [null] }] }],
   ])('rejects %s', (_, broken) => {

@@ -171,7 +171,9 @@ class DeparturesTest {
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
                 new Departures.Run(false, Map.of(1, 240, 2, 120)),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
-                new Departures.Run(true, Map.of()));
+                new Departures.Run(true, Map.of()),
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 25)),
+                new Departures.Run(false, Map.of(1, 0)));
         // two minutes after the planned time: the delayed bus is still to come
         Instant now = Instant.parse("2026-12-23T07:02:00Z");
 
@@ -183,6 +185,10 @@ class DeparturesTest {
         assertEquals(Instant.parse("2026-12-23T07:07:00Z"), late.getStops().get(0).getTime().toInstant());
         assertTrue(departures.get(1).getCancelled());
         assertTrue(departures.subList(2, departures.size()).stream().noneMatch(TransitDepartureDto::getCancelled));
+        // reported on schedule is not the same as nothing reported
+        assertTrue(late.getRealtime());
+        assertTrue(departures.get(2).getRealtime());
+        assertTrue(departures.subList(3, departures.size()).stream().noneMatch(TransitDepartureDto::getRealtime));
     }
 
     @Test

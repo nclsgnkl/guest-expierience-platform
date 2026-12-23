@@ -21,6 +21,9 @@ fährt und wohin.
 - Zeit: unter 60 Minuten „in X min“ (oder „jetzt“), sonst die Uhrzeit, an einem anderen Tag mit
   „morgen“ bzw. Wochentag. Es gilt die Ortszeit der Haltestelle.
 - Verspätungen erscheinen mit geplanter und neuer Zeit, Ausfälle als „Fällt aus“.
+- Farbe der Abfahrtszeit: neutral ohne Echtzeit für die Fahrt; grün mit „pünktlich“, wenn die
+  Echtzeit keine Verspätung meldet (auch vor Fahrtbeginn); Warngelb bei abweichender Zeit, die
+  Planzeit durchgestrichen; rot bei Ausfall. Ein veralteter Stand zeigt nichts mehr grün.
 - Vergangene Abfahrten verschwinden von selbst. Nachts steht dort die erste Fahrt am Morgen.
 - Ein Filter „Wohin?“ bietet „Alle“ und die Endziele der angezeigten Fahrten. Ein Ziel zeigt
   auch Fahrten, die dort nur unterwegs halten, und nennt bei jeder die Ankunft dort. Beim
@@ -44,8 +47,8 @@ fährt und wohin.
   aktuell“ dabei; nach 12 Stunden oder ohne kommende Fahrt „nicht verfügbar“.
 
 ### Datenquelle und Datenschutz
-- Quelle sind die offenen Daten von gtfs.de. Die Adressen für Fahrplan und Echtzeit kann der
-  Betreiber ändern. Der Bildschirm nennt Quelle und Lizenz.
+- Quelle sind die offenen Daten von gtfs.de (aus dem DELFI-Datensatz, CC BY 4.0). Die Adressen
+  für Fahrplan und Echtzeit kann der Betreiber ändern. Der Bildschirm nennt Quelle und Lizenz.
 - Nur die Box lädt, nie der Kiosk, und erst nach einer Suche oder gespeicherten Haltestelle. Sie
   überträgt nichts über Gäste, Unterkunft oder Haltestelle; gefiltert wird auf der Box.
 
@@ -57,5 +60,5 @@ Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
 - Offene Daten selbst auswerten statt einen Auskunftsdienst fragen: Dessen Bedingungen passen
   nicht zu einem verkauften Produkt, und die Box bleibt schlank.
 - Gefiltert wird nur nach Ziel: Gäste fragen „wohin“, nicht nach Liniennummern.
-- „Pünktlich“ wird nie behauptet; im Zweifel gilt die Planzeit. Mehr als 3 Minuten „zu früh“ gilt
-  als Datenfehler.
+- „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit. Mehr als
+  3 Minuten „zu früh“ gilt als Datenfehler.

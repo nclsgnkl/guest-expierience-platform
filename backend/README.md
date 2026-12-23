@@ -169,15 +169,18 @@ re-pair first. No device operation ever returns token material.
 
 The departure screen is calculated on the box from the open GTFS timetable of
 [gtfs.de](https://gtfs.de/) — kiosks never load anything, and nothing about the
-property or its stop is sent.
+property or its stop is sent. The data comes from
+[DELFI e.V.](https://www.delfi.de/) and is licensed
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the screen names both
+and says that it is filtered. Change that line with the source.
 
 - `GXP_TRANSIT_STATIC_URL` — the whole address of the GTFS archive; default the
   gtfs.de local transport feed of Germany.
 - The box loads nothing until a stop is searched or stored. A load is about
-  200 MB of download, needs 1 GB of free disk space for it (the file is deleted
-  afterwards) and keeps the timetable in the database. It happens after the
-  first search, after every change of the stop, and at night when the source has
-  something newer.
+  300 MB of download, needs 1 GB of free disk space for it (the file is deleted
+  afterwards), takes about two minutes on a Raspberry Pi 5 with a fast line and
+  keeps about 100 MB in the database. It happens after the first search, after
+  every change of the stop, and at night when the source has something newer.
 
 To set it up, as a manager:
 

@@ -17,6 +17,7 @@ const trip = (id: string, minutes: number, destination: string, ...stops: string
   destination,
   scheduled: at(minutes),
   expected: at(minutes),
+  realtime: false,
   cancelled: false,
   stops: stops.map((name) => ({ name, time: at(minutes + 10) })),
 });
@@ -104,6 +105,16 @@ describe('TransitModuleComponent', () => {
     expect(route()).toEqual(['Klinikum', 'Südwest']);
   });
 
+  it('says "pünktlich" only with realtime, and not from an old answer', () => {
+    const trips = [{ ...TRIPS[0]!, realtime: true }, TRIPS[1]!];
+    const screen = render(live(trips));
+    expect(screen.all('.transit__on-time')).toEqual(['pünktlich']);
+    expect(screen.rows()[0]!.textContent).toContain('pünktlich');
+
+    screen.update(live(trips, { failed: true }));
+    expect(screen.text()).not.toContain('pünktlich');
+  });
+
   it('filters by destination and marks where the guest wants to go', () => {
     const screen = render(live(TRIPS));
     expect(screen.chips().map((chip) => chip.textContent!.trim())).toEqual([
@@ -166,7 +177,7 @@ describe('TransitModuleComponent', () => {
   it('says loading before the first answer, and never "not available" then', () => {
     const screen = render(LIVE_WAITING);
     expect(screen.text()).toContain('werden geladen');
-    expect(screen.text()).toContain('transitous.org/sources');
+    expect(screen.text()).toContain('DELFI e.V. / gtfs.de (CC BY 4.0)');
   });
 
   it.each([

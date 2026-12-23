@@ -101,6 +101,12 @@
   --status-offline-raw: #a79dba;
   --status-warning-raw: #895806;
   --status-warning-dark-raw: #f9b84e;
+  /* Success and danger: the hues of the same palette's Success #46D38A and
+     Danger #F26666, darkened for light and, for danger, lightened for dark. */
+  --status-success-raw: #0f6638;
+  --status-success-dark-raw: #5fdc9c;
+  --status-danger-raw: #9e1b1b;
+  --status-danger-dark-raw: #ffabab;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -146,6 +152,11 @@
      First use: the escalated staleness banner's WifiSlash glyph (REQ-952) —
      the glyph names WHAT is wrong, the colour says THAT it matters. */
   --color-status-warning: var(--status-warning-raw);
+
+  /* Success and danger status — FOREGROUND roles like warning, text-capable
+     (docs/design/tokens.md). First use: the departure time on time, cancelled. */
+  --color-status-success: var(--status-success-raw);
+  --color-status-danger: var(--status-danger-raw);
 
   /* QR code: dark on light in BOTH themes — scanners expect it, so
      [data-theme='dark'] deliberately leaves these alone. */
@@ -394,6 +405,8 @@
      darkened derivation (see the primitives). --color-status-offline stays
      theme-stable beside it, unchanged. */
   --color-status-warning: var(--status-warning-dark-raw);
+  --color-status-success: var(--status-success-dark-raw);
+  --color-status-danger: var(--status-danger-dark-raw);
 
   /* Same colour, same -74.707deg axis, same 9:5 stop ratio as light, scaled
      to 20% alpha. */

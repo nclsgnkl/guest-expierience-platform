@@ -27,7 +27,8 @@ final class Departures {
     /**
      * What realtime says about a run.
      *
-     * @param delays seconds late by stop sequence; a call without one is on schedule
+     * @param delays seconds late by stop sequence, 0 for reported on schedule; of a
+     *               call without one nothing is known and the timetable holds
      */
     record Run(boolean cancelled, Map<Integer, Integer> delays) {
 
@@ -119,6 +120,7 @@ final class Departures {
                 .destination(name(timetable, calls.get(calls.size() - 1)))
                 .scheduled(time(boarding.scheduled(), zone))
                 .expected(time(boarding.expected(), zone))
+                .realtime(boarding.run().delays().containsKey(calls.get(boarding.index()).sequence()))
                 .cancelled(boarding.run().cancelled())
                 .platform(here == null || here.platform().isEmpty() ? null : here.platform());
         for (StopTimetable.Call call : calls.subList(boarding.index() + 1, calls.size())) {

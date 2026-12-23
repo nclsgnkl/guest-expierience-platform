@@ -43,9 +43,9 @@
 - [x] `TransitousClient`, `DepartureCache`, Kontakt-Variable und ihre Tests löschen
 ### 4 Betrieb und Oberfläche
 - [x] README; compose-Variable; Dev-Seed ohne id; Seeder-Test
-- [ ] Frontend nur Quellenzeile (+ Spec): „Fahrplan: gtfs.de (CC BY 4.0), gefiltert“; Wortlaut vorher
+- [x] Frontend nur Quellenzeile (+ Spec): „Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert“; Wortlaut vorher
       auf gtfs.de prüfen; `grep -ri transitous` leer (außer Git und diesem Plan)
-- [ ] Manuell auf dem Pi mit „Pentling Ortsmitte“: Suche, Importdauer, Speicher, Plattenplatz, Abfahrten
+- [x] Manuell auf dem Pi mit „Pentling Ortsmitte“: Suche, Importdauer, Speicher, Plattenplatz, Abfahrten
 ### 5 Echtzeit (`org.mobilitydata:gtfs-realtime-bindings`, freigegeben)
 - [ ] Echten Feed einmal von Hand ansehen: `route_id`, `stop_id`, `start_time`, `feed_version`? Fehlt
       alles, womit sich ein fremder Build erkennen lässt: anhalten und zurückmelden

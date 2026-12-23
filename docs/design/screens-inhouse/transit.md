@@ -26,7 +26,7 @@ rest of the content area, blocks `--space-4` apart:
      chosen row has a 2px `--color-text-primary` border on `--gradient-menu-active`.
    - **Route** (`21rem`): "Weiterer Weg", line and destination, then time and stop name per call.
      The sought destination is a solid bar.
-4. **Sources** line, `--text-label` secondary.
+4. **Sources** line, `--text-label` secondary: data basis, source, licence, "filtered".
 
 ## Time column
 
@@ -34,8 +34,13 @@ rest of the content area, blocks `--space-4` apart:
 |---|---|---|
 | under 60 min | `in 4 min`, `jetzt` | departure time |
 | later | `14:35` | `morgen` / weekday, if not today |
+| realtime, as planned | as above, in success colour | plus `pünktlich`, success colour |
 | changed (either way) | as above, in warning colour | plus timetable time struck through |
-| cancelled | `Fällt aus`, warning colour | timetable time struck through; destination struck, badge faded |
+| cancelled | `Fällt aus`, danger colour | timetable time struck through; destination struck, badge faded |
+
+Without realtime for the departure the time stays in the text colour. The colour is on the large
+time and the departure time beside it; "pünktlich", "Fällt aus" and the struck time say the same
+without it. An old answer (warning in the head) shows no `pünktlich`.
 
 Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, "Steig" otherwise.
 

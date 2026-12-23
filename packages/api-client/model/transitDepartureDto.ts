@@ -26,6 +26,10 @@ export interface TransitDepartureDto {
      * The realtime departure, else the scheduled one.
      */
     expected: string;
+    /**
+     * Whether realtime says how late this departure is, \"not at all\" included. False: nothing is known and `expected` is the timetable\'s.
+     */
+    realtime: boolean;
     cancelled: boolean;
     platform?: string | null;
     /**

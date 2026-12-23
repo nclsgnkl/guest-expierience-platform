@@ -52,6 +52,7 @@
                 class="transit__row"
                 [class.transit__row--cancelled]="row.cancelled"
                 [class.transit__row--changed]="row.changed"
+                [class.transit__row--on-time]="row.onTime"
                 [attr.aria-pressed]="row.id === selectedId()"
                 (click)="select(row.id)"
               >
@@ -65,6 +66,9 @@
                   <span class="transit__detail">
                     @if (row.day) {
                       <span>{{ row.day }}</span>
+                    }
+                    @if (row.onTime) {
+                      <span class="transit__on-time">{{ content().texts.onTime }}</span>
                     }
                     @if (row.planned) {
                       <s class="transit__planned">{{ row.planned }}</s>

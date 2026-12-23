@@ -13,6 +13,8 @@ export interface Departure {
   readonly destination: string;
   readonly scheduled: number;
   readonly expected: number;
+  /** Whether realtime covers this departure; without, `expected` is the timetable's. */
+  readonly realtime: boolean;
   readonly cancelled: boolean;
   readonly platform: string | null;
   readonly stops: readonly Call[];
@@ -104,6 +106,8 @@ export interface Row {
   /** The time it leaves, where `time` is a countdown. */
   readonly clock: string | null;
   readonly changed: boolean;
+  /** Realtime says it leaves as planned; never claimed without. */
+  readonly onTime: boolean;
   readonly cancelled: boolean;
 }
 
@@ -137,8 +141,11 @@ export function toRow(
   texts: TransitTexts,
   /** The stop names that mean the chosen destination. */
   sought: ReadonlySet<string> | null = null,
+  /** The answer is old: what it says to be on time may no longer be. */
+  stale = false,
 ): Row {
-  const { id, line, destination, scheduled, expected, cancelled, platform, stops } = departure;
+  const { id, line, destination, scheduled, expected, realtime, cancelled, platform, stops } =
+    departure;
   const call = cancelled ? undefined : stops.find((stop) => sought?.has(stop.name));
   const arrival = call && texts.arrival.replace('{time}', format.clock(call.time));
   const mode = MODES[departure.mode];
@@ -161,6 +168,7 @@ export function toRow(
     planned: cancelled || changed ? planned : null,
     clock: !cancelled && soon ? actual : null,
     changed: !cancelled && changed,
+    onTime: !cancelled && !changed && realtime && !stale,
     cancelled,
   };
 }

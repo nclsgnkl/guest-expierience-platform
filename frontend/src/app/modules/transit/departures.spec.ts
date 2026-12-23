@@ -21,6 +21,7 @@ function departure(change: Partial<Departure> & { in?: number } = {}): Departure
     destination: 'Hauptbahnhof',
     scheduled: time,
     expected: time,
+    realtime: false,
     cancelled: false,
     platform: null,
     stops: [],
@@ -67,6 +68,16 @@ describe('toRow', () => {
 
     const far = row({ scheduled: NOW + 90 * MINUTE, expected: NOW + 95 * MINUTE });
     expect(far).toMatchObject({ time: '14:35', planned: '14:30', clock: null, changed: true });
+  });
+
+  it('calls a trip on time only when realtime says so', () => {
+    expect(row({}).onTime).toBe(false);
+    expect(row({ realtime: true }).onTime).toBe(true);
+    expect(row({ realtime: true, cancelled: true }).onTime).toBe(false);
+    expect(
+      row({ realtime: true, scheduled: NOW + 5 * MINUTE, expected: NOW + 11 * MINUTE }).onTime,
+    ).toBe(false);
+    expect(toRow(departure({ realtime: true }), NOW, FORMAT, TEXTS, null, true).onTime).toBe(false);
   });
 
   it('calls seconds of delay no change', () => {
