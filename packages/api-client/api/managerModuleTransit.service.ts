@@ -43,7 +43,7 @@ export class ManagerModuleTransitService extends BaseService {
 
     /**
      * Read the departure settings
-     * Nothing stored yet answers an empty object.
+     * Nothing stored yet answers without region and stops.
      * @endpoint get /api/manager/modules/transit
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -98,7 +98,7 @@ export class ManagerModuleTransitService extends BaseService {
     }
 
     /**
-     * The departures of the stored stop, as guests get them
+     * The departures of all stored stops, as guests get them
      * Calculated from the loaded timetable. Without &#x60;asOf&#x60; there is nothing to show.
      * @endpoint get /api/manager/modules/transit/preview
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -282,7 +282,7 @@ export class ManagerModuleTransitService extends BaseService {
 
     /**
      * Replace the departure settings
-     * The region (a place name) only ranks the stop search. The stop is one search result, sent back as received; a new one starts loading its timetable. Without a stop the guest screen shows the placeholder. To search within a region, save it first.
+     * The region (a place name) only ranks the stop search. The stops are search results, sent back as received, in the order to show them; the first is the default. Two entries with the same name within 500 m are refused. A changed set of stops starts loading their timetable, a new order does not. Without stops the guest screen shows the placeholder. To search within a region, save it first.
      * @endpoint put /api/manager/modules/transit
      * @param transitModuleContentDto 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

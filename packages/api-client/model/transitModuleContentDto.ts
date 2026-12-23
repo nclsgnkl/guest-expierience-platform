@@ -15,6 +15,9 @@ export interface TransitModuleContentDto {
      * Place name the stop search prefers.
      */
     region?: string | null;
-    stop?: TransitStopDto;
+    /**
+     * The default first.
+     */
+    stops?: Array<TransitStopDto>;
 }
 

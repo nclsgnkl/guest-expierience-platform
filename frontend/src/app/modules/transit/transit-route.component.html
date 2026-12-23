@@ -1,0 +1,60 @@
+<h2 class="route__title">{{ texts().route }}</h2>
+<div class="route__trip">
+  <span class="route__line">{{ way().line }}</span>
+  <p class="route__to">
+    <span class="route__destination">{{ way().destination }}</span>
+    @if (way().mode) {
+      <span class="route__mode">{{ way().mode }}</span>
+    }
+  </p>
+</div>
+@if (way().stop; as stop) {
+  <p class="route__from">
+    {{ texts().leavesFrom }} <b class="route__stop">{{ stop }}</b
+    >{{ after() }}&ngsp;
+    @if (way().departs; as departs) {
+      @if (departs.planned) {
+        <s class="route__planned">{{ departs.planned }}</s
+        >&ngsp;
+      }
+      <span
+        class="route__departs"
+        [class.route__departs--early]="departs.change === 'early'"
+        [class.route__departs--late]="departs.change === 'late'"
+        >{{ departs.time }}</span
+      >
+      @if (departs.change === 'early') {
+        &ngsp;<span class="route__early">{{ texts().early }}</span>
+      }
+    } @else {
+      <span class="route__cancelled">{{ texts().cancelledInline }}</span>
+    }
+  </p>
+}
+@if (way().calls.length === 0) {
+  <p class="route__unknown">{{ texts().noRoute }}</p>
+} @else {
+  <ol #calls class="route__calls">
+    @for (stop of way().calls; track $index) {
+      <li
+        class="route__call"
+        [class.route__call--sought]="stop.sought"
+        [class.route__call--early]="stop.change === 'early'"
+        [class.route__call--late]="stop.change === 'late'"
+      >
+        <span class="route__call-times">
+          <span class="route__call-time">{{ stop.time }}</span>
+          @if (stop.planned) {
+            <s class="route__call-planned">{{ stop.planned }}</s>
+          }
+        </span>
+        <span class="route__call-stop">
+          <span class="route__call-name">{{ stop.name }}</span>
+          @if (stop.change === 'early') {
+            <span class="route__call-early">{{ texts().early }}</span>
+          }
+        </span>
+      </li>
+    }
+  </ol>
+}

@@ -170,7 +170,7 @@ re-pair first. No device operation ever returns token material.
 
 The departure screen is calculated on the box from the open GTFS timetable of
 [gtfs.de](https://gtfs.de/) — kiosks never load anything, and nothing about the
-property or its stop is sent. The data comes from
+property or its stops is sent. The data comes from
 [DELFI e.V.](https://www.delfi.de/) and is licensed
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Delays and
 cancellations come from the matching
@@ -190,8 +190,12 @@ with the source.
 - The box loads nothing until a stop is searched or stored. A load is about
   300 MB of download, needs 1 GB of free disk space for it (the file is deleted
   afterwards), takes about two minutes on a Raspberry Pi 5 with a fast line and
-  keeps about 100 MB in the database. It happens after the first search, after
-  every change of the stop, and at night when the source has something newer.
+  keeps about 100 MB in the database, up to about 300 MB with 8 busy stops
+  (the backend then uses up to about 1 GB of memory). It happens after the first
+  search, after every change of which stops are stored (not of their order), and
+  at night when the source has something newer.
+- A load takes at most 40,000 trips and a million stop times for all stops
+  together. Eight stops in a city centre come to about two thirds of that.
 
 To set it up, as a manager:
 
@@ -199,10 +203,12 @@ To set it up, as a manager:
    ranks nearby hits first).
 2. `GET /api/manager/modules/transit/stops?query=…`. The first time this answers
    `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
-   load has ended, or why it failed. Send the chosen hit back unchanged: `PUT`
-   with `{"region":"…","stop":{…}}`. That loads the timetable once more.
+   load has ended, or why it failed. Send up to 8 chosen hits back unchanged,
+   the default stop first: `PUT` with `{"region":"…","stops":[{…},{…}]}`. That
+   loads the timetable once more.
 3. When `GET …/transit/timetable` shows `builtAt`, check
-   `GET /api/manager/modules/transit/preview`.
+   `GET /api/manager/modules/transit/preview`. `stopsWithoutData` names the
+   stops the timetable has nothing for.
 4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
    the `transit` entry and `PUT` the whole list back (it replaces all entries).
 
@@ -453,7 +459,7 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), the departure screen for the stop "Pentling Ortsmitte", an active
+overflows), the departure screen for three stops in Pentling, an active
 stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
@@ -480,7 +486,7 @@ via the manager API is ever overwritten by a restart.
 
 ### Departures in development
 
-The seed stores the stop and enables the screen, and dev mode reads the gtfs.de
+The seed stores three stops and enables the screen, and dev mode reads the gtfs.de
 feeds, so it shows real departures; the first view loads the whole feed.
 `GXP_TRANSIT_STATIC_URL` and `GXP_TRANSIT_REALTIME_URL` name other sources.
 Start the two processes in two terminals, from the repository root:

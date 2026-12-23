@@ -12,7 +12,7 @@
 export interface TransitCallDto { 
     name: string;
     /**
-     * Key of the station the stop belongs to: the parent station\'s id, else the stop\'s own. Stops with the same key are one place, even under different names. Valid for one timetable build only, never store it.
+     * Key of the station the stop belongs to: the parent station\'s id, else one made of the stop\'s name. Stops with the same key are one place, even under different names. Valid for one timetable build only, never store it.
      */
     station: string;
     /**

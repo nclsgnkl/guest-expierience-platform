@@ -4,6 +4,7 @@ import { Component, computed, input, model, signal } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
 import type { Target } from './departures';
+import { EasedWidthDirective } from './eased-width.directive';
 import { fromLabel } from './from-time';
 import { TransitFromPickerComponent } from './transit-from-picker.component';
 import type { TransitTexts } from './transit.texts';
@@ -18,6 +19,7 @@ import type { TransitTexts } from './transit.texts';
     CdkConnectedOverlay,
     CdkOverlayOrigin,
     CdkTrapFocus,
+    EasedWidthDirective,
     NgIcon,
     TransitFromPickerComponent,
   ],

@@ -10,7 +10,6 @@ import { GuestDataService } from './guest-data.service';
 import {
   GuestLiveService,
   LIVE_INTERVAL_MS,
-  LIVE_RETRIES,
   LIVE_RETRY_MS,
   LIVE_TIMEOUT_MS,
 } from './guest-live.service';
@@ -169,19 +168,35 @@ describe('GuestLiveService', () => {
     other.close();
   });
 
-  it('asks again shortly while the server has nothing yet, then accepts that', async () => {
+  it('keeps asking shortly for as long as the server is still getting the data', async () => {
     const session = open();
 
-    for (let i = 0; i < LIVE_RETRIES; i++) {
+    // far longer than the server takes for an ordinary answer
+    for (let i = 0; i < 100; i++) {
       await answer({ value: '' });
-      expect(session.state().receivedAt).toBeNull();
+      expect(session.state()).toMatchObject({ data: null, receivedAt: null, pending: true });
       await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
     }
-    await answer({ value: '' });
-    expect(session.state().data).toEqual({ value: '' });
+    await answer({ value: 'one' });
+    expect(session.state().data).toEqual({ value: 'one' });
+    expect(session.state().pending).toBeUndefined();
 
     await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
     http.expectNone(URL);
+    session.close();
+  });
+
+  it('gives up the wait when a request fails, and takes it up again', async () => {
+    const session = open();
+    await answer({ value: '' });
+
+    await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
+    await fail(503);
+    expect(session.state()).toEqual({ data: null, receivedAt: null, failed: true });
+
+    await next();
+    await answer({ value: '' });
+    expect(session.state()).toMatchObject({ failed: false, pending: true });
     session.close();
   });
 

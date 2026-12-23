@@ -80,6 +80,7 @@ model/transitDestinationDto.ts
 model/transitLiveDto.ts
 model/transitModuleContentDto.ts
 model/transitStopDto.ts
+model/transitStopLinesDto.ts
 model/transitTimetableStatusDto.ts
 model/userCreateRequest.ts
 model/userDto.ts

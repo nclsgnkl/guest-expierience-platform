@@ -4,6 +4,7 @@ import { TRANSIT_LIVE, TRANSIT_MODULE } from './transit.definition';
 
 const DEPARTURE = {
   id: 'a',
+  stop: 'ortsmitte',
   line: '19',
   mode: 'BUS',
   destination: 'Hauptbahnhof',
@@ -26,16 +27,27 @@ const ANSWER = {
   serverTime: '2026-12-23T11:55:00Z',
   asOf: '2026-12-23T11:54:00Z',
   timeZone: 'Europe/Berlin',
+  stops: [{ key: 'ortsmitte', lines: ['19'] }],
   departures: [DEPARTURE],
   destinations: [{ station: 'hbf', names: ['Hauptbahnhof'] }],
 };
 
 describe('TRANSIT_MODULE', () => {
-  it('takes the stop name and nothing else', () => {
-    expect(TRANSIT_MODULE.parse({ stopName: 'Ortsmitte' }, 'de')).toEqual({
-      stopName: 'Ortsmitte',
-    });
-    for (const broken of [null, {}, { stopName: ' ' }, { stopName: 4 }]) {
+  it('takes the stops in their order and nothing without one', () => {
+    const stops = [
+      { key: 'b', name: 'Ortsmitte' },
+      { key: 'a', name: 'Kirche' },
+    ];
+
+    expect(TRANSIT_MODULE.parse({ stops }, 'de')).toEqual({ stops });
+    for (const broken of [
+      null,
+      {},
+      { stops: [] },
+      { stops: [null] },
+      { stops: [stops[0], { key: 'c', name: ' ' }] },
+      { stops: [{ name: 'Ortsmitte' }] },
+    ]) {
       expect(TRANSIT_MODULE.parse(broken, 'de')).toBeNull();
     }
   });
@@ -47,6 +59,7 @@ describe('TRANSIT_LIVE', () => {
 
     expect(board.asOf).toBe(Date.parse(ANSWER.asOf));
     expect(board.departures[0]).toMatchObject({
+      stop: 'ortsmitte',
       expected: Date.parse(DEPARTURE.expected),
       platform: null,
       stops: [
@@ -61,16 +74,19 @@ describe('TRANSIT_LIVE', () => {
     expect(TRANSIT_LIVE.pending!(board)).toBe(false);
   });
 
-  it.each([undefined, null])('has nothing to show yet with asOf %s', (asOf) => {
-    const board = TRANSIT_LIVE.parse({
+  it.each([undefined, null])('waits without asOf (%s) only while the box loads', (asOf) => {
+    const answer = {
       serverTime: ANSWER.serverTime,
       asOf,
+      stops: [{ key: 'ortsmitte', lines: [] }],
       departures: [],
       destinations: [],
-    })!;
+    };
+    const loading = TRANSIT_LIVE.parse({ ...answer, loading: true })!;
 
-    expect(board.asOf).toBeNull();
-    expect(TRANSIT_LIVE.pending!(board)).toBe(true);
+    expect(loading.asOf).toBeNull();
+    expect(TRANSIT_LIVE.pending!(loading)).toBe(true);
+    expect(TRANSIT_LIVE.pending!(TRANSIT_LIVE.parse({ ...answer, loading: false })!)).toBe(false);
   });
 
   it('leaves an unknown time zone to the device', () => {
@@ -80,6 +96,9 @@ describe('TRANSIT_LIVE', () => {
   it.each([
     ['nothing', null],
     ['no server time', { ...ANSWER, serverTime: undefined }],
+    ['no stops', { ...ANSWER, stops: undefined }],
+    ['a stop without lines', { ...ANSWER, stops: [{ key: 'ortsmitte' }] }],
+    ['no word on the stop', { ...ANSWER, departures: [{ ...DEPARTURE, stop: undefined }] }],
     ['no list', { ...ANSWER, departures: null }],
     ['no destinations', { ...ANSWER, destinations: undefined }],
     ['a nameless destination', { ...ANSWER, destinations: [{ station: 'hbf', names: [] }] }],

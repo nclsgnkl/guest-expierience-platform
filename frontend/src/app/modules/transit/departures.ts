@@ -12,6 +12,8 @@ export interface Call {
 
 export interface Departure {
   readonly id: string;
+  /** Key of the stored stop it leaves from. */
+  readonly stop: string;
   readonly line: string;
   readonly mode: string;
   readonly destination: string;
@@ -126,7 +128,7 @@ export interface Row {
   readonly id: string;
   readonly line: string;
   readonly destination: string;
-  /** Mode of transport and platform. */
+  /** Mode of transport (or the stop) and platform. */
   readonly meta: string;
   /** Under a filter, when the trip gets there. */
   readonly arrival: {
@@ -172,6 +174,16 @@ const MODES: Readonly<Record<string, keyof TransitTexts>> = {
 /** Modes that stop at a "Gleis" rather than a "Steig". */
 const ON_RAILS = new Set(['subway', 'tram', 'suburban', 'regional', 'longDistance', 'train']);
 
+/** The mode of transport, and where at its stop the trip leaves. */
+export function vehicle(departure: Departure, texts: TransitTexts) {
+  const mode = MODES[departure.mode];
+  const { platform } = departure;
+  return {
+    mode: mode ? texts[mode] : null,
+    platform: platform && `${texts[mode && ON_RAILS.has(mode) ? 'track' : 'bay']} ${platform}`,
+  };
+}
+
 export function toRow(
   departure: Departure,
   now: number,
@@ -181,13 +193,13 @@ export function toRow(
   sought: string | null = null,
   /** The answer is old: what it says to be on time may no longer be. */
   stale = false,
+  /** Name of the stop it leaves from, to say instead of the mode. */
+  from: string | null = null,
 ): Row {
-  const { id, line, destination, scheduled, expected, realtime, cancelled, platform, stops } =
-    departure;
+  const { id, line, destination, scheduled, expected, realtime, cancelled, stops } = departure;
   const call = cancelled ? undefined : stops.find((stop) => stop.station === sought);
   const arrival = call && clockTime(call.scheduled, call.time, format);
-  const mode = MODES[departure.mode];
-  const at = platform && `${texts[mode && ON_RAILS.has(mode) ? 'track' : 'bay']} ${platform}`;
+  const { mode, platform } = vehicle(departure, texts);
   const { time: actual, change } = clockTime(scheduled, expected, format);
   // whole minutes left, rounded down: never more time than there is
   const minutes = Math.floor((expected - now) / 60_000);
@@ -198,7 +210,11 @@ export function toRow(
     id,
     line,
     destination,
-    meta: [mode && texts[mode], at, departure.endsEarly && texts.endsEarly]
+    meta: [
+      from === null ? mode : `${texts.leavesFrom} ${from}`,
+      platform,
+      departure.endsEarly && texts.endsEarly,
+    ]
       .filter(Boolean)
       .join(' · '),
     arrival: arrival

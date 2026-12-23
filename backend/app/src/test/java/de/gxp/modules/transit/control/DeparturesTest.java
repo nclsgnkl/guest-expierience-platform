@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,6 +26,8 @@ import de.gxp.api.model.TransitCallDto;
 import de.gxp.api.model.TransitDepartureDto;
 import de.gxp.api.model.TransitDestinationDto;
 import de.gxp.api.model.TransitLiveDto;
+import de.gxp.api.model.TransitStopDto;
+import de.gxp.api.model.TransitStopLinesDto;
 import jakarta.ws.rs.WebApplicationException;
 
 /** Line 1 leaves platform 1 at 08:00 every day; see {@link GtfsFixture}. */
@@ -33,11 +36,16 @@ class DeparturesTest {
     /** Wednesday, 07:00 in Berlin. */
     private static final Instant NOW = Instant.parse("2026-12-23T06:00:00Z");
 
+    private static final TransitStopDto MARKT = GtfsFixture.stop(STOP, LAT, LON);
+    private static final TransitStopDto MID = GtfsFixture.stop("Müllerstraße", 49.01, LON);
+    private static final TransitStopDto APART = GtfsFixture.stop("Anderswo", 49.5, 12.5);
+    private static final TransitStopDto UNKNOWN = GtfsFixture.stop("Verschwunden", LAT, LON);
+
     @TempDir
     Path directory;
 
     private StopTimetable timetable(GtfsFixture feed, Instant built) throws IOException {
-        return TimetableImport.read(feed.zip(directory), STOP, LAT, LON, built, GtfsZip.Limits.DEFAULT)
+        return TimetableImport.read(feed.zip(directory), GtfsFixture.stops(), built, GtfsZip.Limits.DEFAULT)
                 .orElseThrow();
     }
 
@@ -73,7 +81,8 @@ class DeparturesTest {
         assertEquals("Europe/Berlin", live.getTimeZone());
         assertEquals(NOW, live.getAsOf().toInstant());
         TransitDepartureDto first = live.getDepartures().get(0);
-        assertEquals("t1|2026-12-23T07:00:00Z", first.getId());
+        assertEquals(id("t1|2026-12-23T07:00:00Z", MARKT), first.getId());
+        assertEquals(TimetableStore.key(MARKT), first.getStop());
         assertEquals("1", first.getLine());
         assertEquals("BUS", first.getMode());
         assertEquals("Musterdorf Bahnhof", first.getDestination());
@@ -101,9 +110,29 @@ class DeparturesTest {
         assertEquals("hbf", departures.get(0).getDestinationStation());
         assertEquals("Hauptbahnhof", departures.get(1).getDestination());
         assertEquals("hbf", departures.get(1).getDestinationStation());
-        // a stop without a station is its own
-        assertEquals(List.of("mid", "hbf"),
+        // a stop without a station goes by its name
+        assertEquals(List.of("name:Müllerstraße", "hbf"),
                 departures.get(1).getStops().stream().map(TransitCallDto::getStation).toList());
+    }
+
+    @Test
+    void equallyNamedStopsWithoutAStationAreOneDirection() throws IOException {
+        GtfsFixture feed = trips(
+                "north,08:00:00,08:00:00,p1,1,0", "north,08:10:00,08:10:00,a,2,0",
+                "south,09:00:00,09:00:00,p1,1,0", "south,09:10:00,09:10:00,b,3,0",
+                "through,10:00:00,10:00:00,p1,1,0", "through,10:05:00,10:05:00,b,2,0",
+                "through,10:10:00,10:10:00,end,3,0")
+                .rows("stops.txt",
+                        "a,Rathaus,49.03,12.0,0,,",
+                        "b,Rathaus,49.0301,12.0,0,,");
+        StopTimetable timetable = timetable(feed, NOW);
+
+        List<TransitDestinationDto> destinations = filtered(timetable, NOW, Map.of()).getDestinations();
+
+        assertEquals(List.of("name:Musterdorf Bahnhof", "name:Rathaus"),
+                destinations.stream().map(TransitDestinationDto::getStation).toList());
+        assertEquals(List.of("2026-12-23T08:00+01:00", "2026-12-23T09:00+01:00", "2026-12-23T10:00+01:00"),
+                scheduled(filtered(timetable, NOW, Map.of("to", "name:Rathaus"))).subList(0, 3));
     }
 
     @Test
@@ -116,19 +145,25 @@ class DeparturesTest {
         StopTimetable timetable = timetable(trips(rows.toArray(String[]::new)), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t10", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(1, -1200), Set.of()));
+                new Departures.Run(false, Map.of(1, -1200), Map.of(), Set.of()));
 
         List<TransitDepartureDto> departures = Departures.at(timetable, realtime, NOW.plusSeconds(3600))
                 .getDepartures();
 
         // the one that has left, then thirty to catch
         assertEquals(31, departures.size());
-        assertEquals("t10|2026-12-23T07:10:00Z", departures.get(0).getId());
-        assertEquals("t40|2026-12-23T07:40:00Z", departures.get(30).getId());
+        assertEquals(id("t10|2026-12-23T07:10:00Z", MARKT), departures.get(0).getId());
+        assertEquals(id("t40|2026-12-23T07:40:00Z", MARKT), departures.get(30).getId());
     }
 
     private static TransitLiveDto filtered(StopTimetable timetable, Instant now, Map<String, String> filter) {
-        return Departures.answer(Departures.board(timetable, Map.of(), now), DepartureFilter.of(filter), now);
+        List<String> stops = List.copyOf(timetable.platforms().keySet());
+        return Departures.answer(Departures.board(timetable, Map.of(), now), stops,
+                DepartureFilter.of(filter, stops), now);
+    }
+
+    private static String id(String tripAndTime, TransitStopDto stop) {
+        return tripAndTime + "|" + TimetableStore.key(stop);
     }
 
     private static List<String> scheduled(TransitLiveDto live) {
@@ -150,14 +185,15 @@ class DeparturesTest {
         TransitLiveDto all = filtered(timetable, NOW, Map.of());
         assertEquals(30, all.getDepartures().size());
         // offered whatever is listed, one entry per station
-        assertEquals(List.of("end", "far"),
+        assertEquals(List.of("name:Musterdorf Bahnhof", "name:Musterdorf, Markt"),
                 all.getDestinations().stream().map(TransitDestinationDto::getStation).toList());
 
-        TransitLiveDto passing = filtered(timetable, NOW, Map.of("to", "mid"));
+        TransitLiveDto passing = filtered(timetable, NOW, Map.of("to", "name:Müllerstraße"));
         assertEquals("2026-12-23T20:00+01:00", scheduled(passing).get(0));
         assertTrue(passing.getDepartures().stream()
-                .allMatch(departure -> departure.getDestinationStation().equals("far")));
-        assertEquals(scheduled(passing), scheduled(filtered(timetable, NOW, Map.of("to", "far"))));
+                .allMatch(departure -> departure.getDestinationStation().equals("name:Musterdorf, Markt")));
+        assertEquals(scheduled(passing),
+                scheduled(filtered(timetable, NOW, Map.of("to", "name:Musterdorf, Markt"))));
         assertTrue(filtered(timetable, NOW, Map.of("to", "gone")).getDepartures().isEmpty());
     }
 
@@ -302,11 +338,11 @@ class DeparturesTest {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(1, 240, 2, 120), Set.of()),
+                new Departures.Run(false, Map.of(1, 240), Map.of(2, 120), Set.of()),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
-                new Departures.Run(true, Map.of(), Set.of()),
+                new Departures.Run(true, Map.of(), Map.of(), Set.of()),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 25)),
-                new Departures.Run(false, Map.of(1, 0), Set.of()));
+                new Departures.Run(false, Map.of(1, 0), Map.of(), Set.of()));
         // two minutes after the planned time: the delayed bus is still to come
         Instant now = Instant.parse("2026-12-23T07:02:00Z");
 
@@ -329,9 +365,9 @@ class DeparturesTest {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(), Set.of(3)),
+                new Departures.Run(false, Map.of(), Map.of(), Set.of(3)),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
-                new Departures.Run(false, Map.of(), Set.of(2, 3)));
+                new Departures.Run(false, Map.of(), Map.of(), Set.of(2, 3)));
 
         List<TransitDepartureDto> departures = Departures.at(timetable, realtime, NOW).getDepartures();
 
@@ -347,6 +383,13 @@ class DeparturesTest {
         assertTrue(!gone.getEndsEarly());
         assertEquals("Musterdorf Bahnhof", gone.getDestination());
         assertTrue(!departures.get(2).getEndsEarly());
+
+        // the cancelled one stays listed for a stop it only would have passed
+        List<String> stops = List.copyOf(timetable.platforms().keySet());
+        List<TransitDepartureDto> towards = Departures.answer(Departures.board(timetable, realtime, NOW), stops,
+                DepartureFilter.of(Map.of("to", "name:Müllerstraße"), stops), NOW).getDepartures();
+        assertEquals(gone.getId(), towards.get(1).getId());
+        assertTrue(towards.get(1).getCancelled());
     }
 
     @Test
@@ -359,5 +402,95 @@ class DeparturesTest {
         assertNull(expired.getAsOf());
         assertTrue(expired.getDepartures().isEmpty());
         assertNull(Departures.at(null, Map.of(), NOW).getAsOf());
+    }
+
+    /** The stored stops' answer; without any picked, as a kiosk that names none gets it. */
+    private TransitLiveDto picked(GtfsFixture feed, List<TransitStopDto> stored, TransitStopDto... picked)
+            throws IOException {
+        StopTimetable timetable = TimetableImport.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT)
+                .orElseThrow();
+        List<String> keys = stored.stream().map(TimetableStore::key).toList();
+        Map<String, String> filter = picked.length == 0 ? Map.of()
+                : Map.of("stops", String.join(",", keys(picked)));
+        return Departures.answer(Departures.board(timetable, Map.of(), NOW), keys,
+                DepartureFilter.of(filter, keys), NOW);
+    }
+
+    private static List<String> keys(TransitStopDto... stops) {
+        return Stream.of(stops).map(TimetableStore::key).toList();
+    }
+
+    private static List<String> stops(TransitLiveDto live) {
+        return live.getDepartures().stream().map(TransitDepartureDto::getStop).toList();
+    }
+
+    private static List<String> stations(TransitLiveDto live) {
+        return live.getDestinations().stream().map(TransitDestinationDto::getStation).toList();
+    }
+
+    @Test
+    void mergesThePickedStopsByTimeAndListsATripOncePerStop() throws IOException {
+        TransitLiveDto live = picked(GtfsFixture.feed(), List.of(APART, MID, MARKT), MARKT, APART, MID);
+
+        // 08:00, 08:06 and 09:00, whatever the order of the stops
+        assertEquals(keys(MARKT, MID, APART), stops(live).subList(0, 3));
+        assertEquals(id("t1|2026-12-23T07:00:00Z", MARKT), live.getDepartures().get(0).getId());
+        assertEquals(id("t1|2026-12-23T07:06:00Z", MID), live.getDepartures().get(1).getId());
+        assertEquals(List.of("name:Musterdorf Bahnhof", "name:Musterdorf, Markt"), stations(live));
+    }
+
+    @Test
+    void withoutAPickTheFirstStopAloneNamesDeparturesAndDestinations() throws IOException {
+        TransitLiveDto live = picked(GtfsFixture.feed(), List.of(APART, MARKT));
+
+        assertTrue(stops(live).stream().allMatch(TimetableStore.key(APART)::equals));
+        assertEquals(List.of("name:Musterdorf, Markt"), stations(live));
+        // the lines of every stop, whatever is picked
+        assertEquals(keys(APART, MARKT), live.getStops().stream().map(TransitStopLinesDto::getKey).toList());
+        assertEquals(List.of("1"), live.getStops().get(1).getLines());
+    }
+
+    @Test
+    void neighbouringStopsBothListATripLeavingThemInTheSameMinute() throws IOException {
+        // two platforms of the first stop, then the second: each stop's last call counts
+        GtfsFixture feed = trips(
+                "t,08:00:00,08:00:00,p1,1,0", "t,08:00:00,08:00:00,p2,2,0",
+                "t,08:00:00,08:00:00,mid,3,0", "t,08:10:00,08:10:00,end,4,0");
+
+        List<TransitDepartureDto> departures = picked(feed, List.of(MARKT, MID), MARKT, MID).getDepartures();
+
+        assertEquals(List.of(id("t|2026-12-23T07:00:00Z", MARKT), id("t|2026-12-23T07:00:00Z", MID)),
+                departures.subList(0, 2).stream().map(TransitDepartureDto::getId).toList());
+        assertEquals("2", departures.get(0).getPlatform());
+    }
+
+    @Test
+    void aStopWithoutDataHasNoLinesAndAloneNothingToShow() throws IOException {
+        List<TransitStopDto> stored = List.of(MARKT, UNKNOWN);
+
+        TransitLiveDto alone = picked(GtfsFixture.feed(), stored, UNKNOWN);
+        TransitLiveDto both = picked(GtfsFixture.feed(), stored, UNKNOWN, MARKT);
+
+        assertNull(alone.getAsOf());
+        assertTrue(alone.getDepartures().isEmpty());
+        assertEquals(List.of(List.of("1"), List.of()),
+                alone.getStops().stream().map(TransitStopLinesDto::getLines).toList());
+        assertEquals(NOW, both.getAsOf().toInstant());
+        assertTrue(!both.getDepartures().isEmpty());
+    }
+
+    @Test
+    void sortsTheLinesOfAStopNaturallyAndNamesEachOnce() throws IOException {
+        GtfsFixture feed = trips(
+                "a,08:00:00,08:00:00,p1,1,0", "a,08:10:00,08:10:00,end,2,0",
+                "b,09:00:00,09:00:00,p1,1,0", "b,09:10:00,09:10:00,end,2,0",
+                "c,10:00:00,10:00:00,p1,1,0", "c,10:10:00,10:10:00,end,2,0",
+                "d,11:00:00,11:00:00,p1,1,0", "d,11:10:00,11:10:00,end,2,0")
+                .table("routes.txt", "route_id,route_short_name,route_long_name,route_type",
+                        "r10,10,,3", "r2,2,,3", "n1,N1,,3")
+                .table("trips.txt", "route_id,service_id,trip_id",
+                        "r10,daily,a", "n1,daily,b", "r2,daily,c", "r10,daily,d");
+
+        assertEquals(List.of("2", "10", "N1"), picked(feed, List.of(MARKT)).getStops().get(0).getLines());
     }
 }

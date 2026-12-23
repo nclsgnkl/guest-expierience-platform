@@ -24,16 +24,16 @@ CREATE TABLE transit_feed (
     index_built_at     timestamptz,  -- the build the stop search knows; NULL: none yet
     checked_at         timestamptz,
     error              text,
-    applied_stop       text,         -- the stop the loaded build was filtered for, found or not
-    stop_missing       boolean NOT NULL,
-    timetable_stop     text,         -- the stop the trips below belong to
+    applied_stops      text,         -- keys of the stops the loaded build was filtered for, found or not
+    stop_missing       boolean NOT NULL,  -- it knows none of them
+    timetable_stops    text,         -- keys of the stops the trips below were filtered for
     timetable_built_at timestamptz,
     time_zone          text,
     revision           text          -- changes whenever the trips do
 );
 
 -- Every stop of the feed, for the stop search. Replaced with each build, while
--- the tables below stay when a build no longer knows the configured stop.
+-- the tables below stay when a build no longer knows any configured stop.
 CREATE TABLE transit_stop_index (
     stop_id text PRIMARY KEY,
     name    text NOT NULL,
@@ -44,8 +44,8 @@ CREATE TABLE transit_stop_index (
     parent  text NOT NULL
 );
 
--- The imported trips, keyed like GTFS. Today only those calling at the
--- configured stop.
+-- The imported trips, keyed like GTFS. Today only those calling at one of the
+-- configured stops.
 CREATE TABLE transit_stop (
     stop_id  text PRIMARY KEY,
     name     text NOT NULL,

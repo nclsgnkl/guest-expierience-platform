@@ -6,9 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+
+import de.gxp.api.model.TransitStopDto;
 
 /**
  * A small synthetic feed. Station "Musterdorf, Markt" with two platforms, a
@@ -21,6 +24,16 @@ final class GtfsFixture {
     static final double LON = 12.0;
 
     private final Map<String, StringBuilder> tables = new LinkedHashMap<>();
+
+    /** A stored stop as the content holds it. */
+    static TransitStopDto stop(String name, double lat, double lon) {
+        return new TransitStopDto().name(name).lat(lat).lon(lon);
+    }
+
+    /** Only {@link #STOP}. */
+    static List<TransitStopDto> stops() {
+        return List.of(stop(STOP, LAT, LON));
+    }
 
     static GtfsFixture feed() {
         GtfsFixture feed = new GtfsFixture();

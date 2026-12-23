@@ -14,9 +14,8 @@ import {
 import { GuestDataService } from './guest-data.service';
 
 export const LIVE_INTERVAL_MS = 30_000;
-/** While the server has nothing yet (its first fetch may be running). */
-export const LIVE_RETRY_MS = 3_000;
-export const LIVE_RETRIES = 3;
+/** While the server is still getting the data. */
+export const LIVE_RETRY_MS = 5_000;
 /** Longer than the content fetch: the server may be asking a third party. */
 export const LIVE_TIMEOUT_MS = 10_000;
 
@@ -67,11 +66,16 @@ export class GuestLiveService {
     let asked = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
-    let retries = 0;
 
-    const narrowedTo = (query: LiveQuery) => (sameQuery(query) ? {} : { query });
+    const narrowedTo = (query: LiveQuery = {}) => (sameQuery(query) ? {} : { query });
     const nothing = () =>
       publish({ data: null, receivedAt: Date.now(), failed: false, ...narrowedTo(wanted) });
+
+    /** What is shown stays; a wait for the server ends. */
+    const failure = () => {
+      const { data, receivedAt, query } = state();
+      publish({ data, receivedAt, failed: true, ...narrowedTo(query) });
+    };
 
     const poll = async () => {
       const mine = asked;
@@ -88,17 +92,14 @@ export class GuestLiveService {
           return;
         }
         const data = source.parse(answer);
-        const pending = data !== null && (source.pending?.(data) ?? false);
         if (data === null) {
-          publish({ ...state(), failed: true });
-        } else if (pending && retries < LIVE_RETRIES) {
-          retries += 1;
+          failure();
+        } else if (source.pending?.(data)) {
+          // not held: it brings nothing to show on reopening
+          state.set({ ...state(), failed: false, pending: true });
           delay = LIVE_RETRY_MS;
         } else {
           publish({ data, receivedAt: Date.now(), failed: false, ...narrowedTo(query) });
-        }
-        if (!pending) {
-          retries = 0;
         }
       } catch (error) {
         if (closed || mine !== asked) {
@@ -114,7 +115,7 @@ export class GuestLiveService {
         if (status === 404) {
           nothing();
         } else {
-          publish({ ...state(), failed: true });
+          failure();
         }
       }
       timer = setTimeout(() => void poll(), delay);
@@ -130,7 +131,6 @@ export class GuestLiveService {
         }
         wanted = next;
         asked += 1;
-        retries = 0;
         clearTimeout(timer);
         // a failure of the query before says nothing about this one
         if (state().failed && !sameQuery(state().query, next)) {

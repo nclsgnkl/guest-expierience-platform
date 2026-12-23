@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,7 +25,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Loads the feed in the background, one run at a time: download to a temporary
- * file, filter to the configured stop, switch over. A failed run leaves what is
+ * file, filter to the configured stops, switch over. A failed run leaves what is
  * stored. Logs name neither the address nor the answer.
  */
 @ApplicationScoped
@@ -87,34 +88,34 @@ class TimetableLoader {
     /**
      * Starts a run, unless one is going on.
      *
-     * @param stop   reads the configured stop, {@code null} when there is none
-     * @param repeat the stop may have changed: run once more after a current run
+     * @param stops  reads the configured stops
+     * @param repeat the stops may have changed: run once more after a current run
      */
-    synchronized void request(Supplier<TransitStopDto> stop, boolean repeat) {
+    synchronized void request(Supplier<List<TransitStopDto>> stops, boolean repeat) {
         if (running) {
             again |= repeat;
             return;
         }
         running = true;
-        executor.execute(() -> drain(stop));
+        executor.execute(() -> drain(stops));
     }
 
     /**
-     * The stored stop was written. A current run may have read the one before,
+     * The stored stops were written. A current run may have read those before,
      * so another follows it; without a run, one starts if {@code behind} says so.
      * That is asked while no run can switch over.
      */
-    synchronized void stopChanged(Supplier<TransitStopDto> stop, BooleanSupplier behind) {
+    synchronized void stopsChanged(Supplier<List<TransitStopDto>> stops, BooleanSupplier behind) {
         if (running || behind.getAsBoolean()) {
-            request(stop, true);
+            request(stops, true);
         }
     }
 
-    private void drain(Supplier<TransitStopDto> stop) {
+    private void drain(Supplier<List<TransitStopDto>> stops) {
         boolean more = true;
         try {
             while (more) {
-                run(stop);
+                run(stops);
                 synchronized (this) {
                     more = again;
                     again = false;
@@ -130,7 +131,7 @@ class TimetableLoader {
         }
     }
 
-    private void run(Supplier<TransitStopDto> configured) {
+    private void run(Supplier<List<TransitStopDto>> configured) {
         try {
             load(configured.get());
             failedAt = null;
@@ -149,14 +150,13 @@ class TimetableLoader {
         }
     }
 
-    private void load(TransitStopDto stop) throws IOException, InterruptedException, FeedException {
-        if (stop == null) {
+    private void load(List<TransitStopDto> stops) throws IOException, InterruptedException, FeedException {
+        if (stops.isEmpty()) {
             store.removeTimetable();
         }
         TimetableStore.State state = store.state();
-        // ask for a newer build only when the loaded one has already served this stop
-        boolean conditional = state.indexBuiltAt() != null
-                && (stop == null || TimetableStore.key(stop).equals(state.appliedStop()));
+        // ask for a newer build only when the loaded one has already served these stops
+        boolean conditional = state.indexBuiltAt() != null && (stops.isEmpty() || state.filteredFor(stops));
         removeOrphans();
         Path archive = Files.createTempFile(TEMP_PREFIX, ".zip");
         try {
@@ -169,11 +169,13 @@ class TimetableLoader {
             GtfsZip.Limits limits = GtfsZip.Limits.DEFAULT;
             requireTables(archive, limits);
             Instant builtAt = builtAt(answer.lastModified());
-            Optional<StopTimetable> timetable = stop == null ? Optional.empty()
-                    : TimetableImport.read(archive, stop.getName(), stop.getLat(), stop.getLon(), builtAt, limits);
-            store.switchOver(archive, limits, builtAt, answer.etag(), answer.lastModified(), stop, timetable);
-            if (stop != null && timetable.isEmpty()) {
-                LOG.warn("Timetable loaded, but it does not know the configured stop");
+            Optional<StopTimetable> timetable = stops.isEmpty() ? Optional.empty()
+                    : TimetableImport.read(archive, stops, builtAt, limits);
+            store.switchOver(archive, limits, builtAt, answer.etag(), answer.lastModified(), stops, timetable);
+            int known = timetable.map(loaded -> loaded.platforms().size()).orElse(0);
+            if (known < stops.size()) {
+                LOG.warnf("Timetable loaded, but it does not know %d of the %d configured stops",
+                        stops.size() - known, stops.size());
             } else {
                 LOG.info("Timetable loaded");
             }

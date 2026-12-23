@@ -10,17 +10,21 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import de.gxp.api.model.TransitCallDto;
 import de.gxp.api.model.TransitDepartureDto;
 import de.gxp.api.model.TransitDestinationDto;
 import de.gxp.api.model.TransitLiveDto;
+import de.gxp.api.model.TransitStopLinesDto;
 
 /** The coming departures of a {@link StopTimetable}, as the screen gets them. */
 final class Departures {
@@ -32,30 +36,36 @@ final class Departures {
     /**
      * What realtime says about a run.
      *
-     * @param delays  seconds late by stop sequence, 0 for reported on schedule; of a
-     *                call without one nothing is known and the timetable holds
-     * @param skipped the sequences it passes without stopping
+     * @param departures seconds late on leaving by stop sequence, 0 for reported on
+     *                   schedule; of a call without one nothing is known and the
+     *                   timetable holds
+     * @param arrivals   the same on getting there
+     * @param skipped    the sequences it passes without stopping
      */
-    record Run(boolean cancelled, Map<Integer, Integer> delays, Set<Integer> skipped) {
+    record Run(boolean cancelled, Map<Integer, Integer> departures, Map<Integer, Integer> arrivals,
+            Set<Integer> skipped) {
 
-        static final Run AS_PLANNED = new Run(false, Map.of(), Set.of());
+        static final Run AS_PLANNED = new Run(false, Map.of(), Map.of(), Set.of());
     }
 
-    record Boarding(StopTimetable.Trip trip, int index, Instant dayStart, Run run, boolean cancelled,
+    /** @param stop key of the stored stop it leaves from */
+    record Boarding(String stop, StopTimetable.Trip trip, int index, Instant dayStart, Run run, boolean cancelled,
             Instant scheduled, Instant expected) {
     }
 
     /**
-     * Everything still to come in the days a guest can ask about, and where it
-     * ends; computed once for all guests.
+     * Everything still to come at all stops in the days a guest can ask about;
+     * computed once for all guests.
      *
      * @param zone      {@code null} when there is nothing to show
      * @param departing ordered by expected time
+     * @param ends      where the trips of each stop end: the names by station
+     * @param lines     the lines of each stop, in natural order
      */
     record Board(StopTimetable timetable, ZoneId zone, List<Boarding> departing,
-            List<TransitDestinationDto> destinations) {
+            Map<String, Map<String, Set<String>>> ends, Map<String, List<String>> lines) {
 
-        private static final Board NOTHING = new Board(null, null, List.of(), List.of());
+        private static final Board NOTHING = new Board(null, null, List.of(), Map.of(), Map.of());
     }
 
     static final Duration MAX_FEED_AGE = Duration.ofDays(30);
@@ -66,6 +76,9 @@ final class Departures {
     private static final int DAYS_AHEAD = DepartureFilter.DAYS_AHEAD + 1;
     /** Of those still to come; the ones that left early are listed on top. */
     private static final int MAX_DEPARTURES = 30;
+    private static final Comparator<String> COMPLETEST = Comparator.comparingInt(String::length).reversed()
+            .thenComparing(Comparator.naturalOrder());
+    private static final Pattern NUMBER = Pattern.compile("\\d+");
 
     private Departures() {
     }
@@ -79,20 +92,32 @@ final class Departures {
         List<Boarding> boardings = boardings(timetable, realtime, zone, now, now.minus(PAST_TOLERANCE));
         boardings.sort(Comparator.comparing(Boarding::expected).thenComparing(Boarding::scheduled)
                 .thenComparing(boarding -> boarding.trip().id()));
-        return new Board(timetable, zone, boardings, destinations(timetable, boardings));
+        return new Board(timetable, zone, boardings, ends(timetable, boardings), lines(boardings));
     }
 
-    /** What a guest gets of the board; nothing to show has no {@code asOf}. */
-    static TransitLiveDto answer(Board board, DepartureFilter filter, Instant now) {
+    /**
+     * What a guest gets of the board; nothing to show has no {@code asOf}.
+     *
+     * @param configured the keys of the stored stops
+     */
+    static TransitLiveDto answer(Board board, List<String> configured, DepartureFilter filter, Instant now) {
         OffsetDateTime serverTime = now.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
-        TransitLiveDto live = new TransitLiveDto().serverTime(serverTime);
-        if (board.zone() == null) {
+        TransitLiveDto live = new TransitLiveDto()
+                .serverTime(serverTime)
+                .stops(new ArrayList<>(configured.stream()
+                        .map(key -> new TransitStopLinesDto()
+                                .key(key)
+                                .lines(board.lines().getOrDefault(key, List.of())))
+                        .toList()));
+        if (board.zone() == null || filter.stops().stream().noneMatch(board.timetable()::serves)) {
             return live;
         }
         Instant gone = now.minus(PAST_TOLERANCE);
         Instant from = filter.fromInstant(board.zone(), now);
         Instant earliest = from == null || from.isBefore(gone) ? gone : from;
+        Set<String> stops = Set.copyOf(filter.stops());
         List<Boarding> wanted = board.departing().stream()
+                .filter(boarding -> stops.contains(boarding.stop()))
                 .filter(boarding -> notBefore(boarding.scheduled(), boarding.expected(), earliest))
                 .filter(boarding -> filter.station() == null
                         || reaches(board.timetable(), boarding, filter.station()))
@@ -101,16 +126,17 @@ final class Departures {
         return live
                 .asOf(serverTime)
                 .timeZone(board.timetable().timeZone())
-                .destinations(board.destinations())
+                .destinations(destinations(board, filter.stops()))
                 .departures(new ArrayList<>(wanted.stream()
                         .limit(left + MAX_DEPARTURES)
                         .map(boarding -> departure(board.timetable(), boarding, board.zone()))
                         .toList()));
     }
 
-    /** The unfiltered answer, computed afresh. */
+    /** The unfiltered answer for all stops of the timetable, computed afresh. */
     static TransitLiveDto at(StopTimetable timetable, Map<RunId, Run> realtime, Instant now) {
-        return answer(board(timetable, realtime, now), DepartureFilter.NONE, now);
+        List<String> stops = timetable == null ? List.of() : List.copyOf(timetable.platforms().keySet());
+        return answer(board(timetable, realtime, now), stops, DepartureFilter.all(stops), now);
     }
 
     /** Whether the timetable has a departure planned between the two instants. */
@@ -128,6 +154,7 @@ final class Departures {
     private static List<Boarding> boardings(StopTimetable timetable, Map<RunId, Run> realtime, ZoneId zone,
             Instant now, Instant earliest) {
         LocalDate today = LocalDate.ofInstant(now, zone);
+        Map<String, String> owners = timetable.owners();
         List<Boarding> boardings = new ArrayList<>();
         for (int offset = -DAYS_BACK; offset <= DAYS_AHEAD; offset++) {
             LocalDate day = today.plusDays(offset);
@@ -145,18 +172,19 @@ final class Departures {
                 // never from the last call: nothing departs there
                 for (int i = 0; i < trip.calls().size() - 1; i++) {
                     StopTimetable.Call call = trip.calls().get(i);
+                    String stop = owners.get(call.stopId());
                     // of calls at two platforms in a row, the one that leaves the stop counts
-                    if (!timetable.stopIds().contains(call.stopId()) || !call.pickup() || call.departure() < 0
-                            || timetable.stopIds().contains(trip.calls().get(i + 1).stopId())) {
+                    if (stop == null || !call.pickup() || call.departure() < 0
+                            || stop.equals(owners.get(trip.calls().get(i + 1).stopId()))) {
                         continue;
                     }
                     Instant scheduled = dayStart.plusSeconds(call.departure());
                     // a trip that serves nothing further on does not leave from here either
                     boolean cancelled = run.cancelled() || run.skipped().contains(call.sequence())
                             || lastServed(trip, i, run) == i;
-                    Instant expected = cancelled ? scheduled : expected(scheduled, run, call);
+                    Instant expected = cancelled ? scheduled : expected(scheduled, run.departures(), call);
                     if (notBefore(scheduled, expected, earliest)) {
-                        boardings.add(new Boarding(trip, i, dayStart, run, cancelled, scheduled, expected));
+                        boardings.add(new Boarding(stop, trip, i, dayStart, run, cancelled, scheduled, expected));
                     }
                 }
             }
@@ -189,20 +217,36 @@ final class Departures {
     }
 
     private static boolean reaches(StopTimetable timetable, Boarding boarding, String station) {
+        List<StopTimetable.Call> calls = boarding.trip().calls();
+        // a cancelled one is listed wherever it was planned to go
+        Stream<StopTimetable.Call> served = boarding.cancelled()
+                ? calls.subList(boarding.index() + 1, calls.size()).stream()
+                : way(boarding);
         return station(timetable, end(boarding)).equals(station)
-                || way(boarding).anyMatch(call -> station(timetable, call).equals(station));
+                || served.anyMatch(call -> station(timetable, call).equals(station));
     }
 
-    private static List<TransitDestinationDto> destinations(StopTimetable timetable, List<Boarding> boardings) {
-        Comparator<String> completest = Comparator.comparingInt(String::length).reversed()
-                .thenComparing(Comparator.naturalOrder());
-        Map<String, Set<String>> names = new TreeMap<>();
+    private static Map<String, Map<String, Set<String>>> ends(StopTimetable timetable, List<Boarding> boardings) {
+        Map<String, Map<String, Set<String>>> ends = new HashMap<>();
         for (Boarding boarding : boardings) {
             StopTimetable.Call end = end(boarding);
             String name = name(timetable, end);
             if (!name.isEmpty()) {
-                names.computeIfAbsent(station(timetable, end), key -> new TreeSet<>(completest)).add(name);
+                ends.computeIfAbsent(boarding.stop(), key -> new HashMap<>())
+                        .computeIfAbsent(station(timetable, end), key -> new TreeSet<>(COMPLETEST))
+                        .add(name);
             }
+        }
+        return ends;
+    }
+
+    /** A station where trips of several of the stops end is one destination. */
+    private static List<TransitDestinationDto> destinations(Board board, List<String> stops) {
+        Map<String, Set<String>> names = new TreeMap<>();
+        for (String stop : stops) {
+            board.ends().getOrDefault(stop, Map.of()).forEach((station, under) -> names
+                    .computeIfAbsent(station, key -> new TreeSet<>(COMPLETEST))
+                    .addAll(under));
         }
         return names.entrySet().stream()
                 .map(entry -> new TransitDestinationDto()
@@ -211,20 +255,38 @@ final class Departures {
                 .toList();
     }
 
+    /** Naturally sorted: 2 before 10. */
+    private static Map<String, List<String>> lines(List<Boarding> boardings) {
+        Comparator<String> natural = Comparator.<String, String>comparing(line -> NUMBER.matcher(line)
+                // numbers of equal width compare as text
+                .replaceAll(number -> "0".repeat(Math.max(0, 10 - number.group().length())) + number.group()))
+                .thenComparing(Comparator.naturalOrder());
+        Map<String, Set<String>> lines = new HashMap<>();
+        for (Boarding boarding : boardings) {
+            if (!boarding.trip().line().isEmpty()) {
+                lines.computeIfAbsent(boarding.stop(), key -> new TreeSet<>(natural)).add(boarding.trip().line());
+            }
+        }
+        return lines.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
+    }
+
     private static TransitDepartureDto departure(StopTimetable timetable, Boarding boarding, ZoneId zone) {
         StopTimetable.Trip trip = boarding.trip();
         List<StopTimetable.Call> calls = trip.calls();
         StopTimetable.Stop here = timetable.stops().get(calls.get(boarding.index()).stopId());
         StopTimetable.Call end = end(boarding);
         TransitDepartureDto departure = new TransitDepartureDto()
-                .id(trip.id() + "|" + boarding.scheduled())
+                // neighbouring stops can share trip and minute
+                .id(trip.id() + "|" + boarding.scheduled() + "|" + boarding.stop())
+                .stop(boarding.stop())
                 .line(trip.line())
                 .mode(trip.mode())
                 .destination(name(timetable, end))
                 .destinationStation(station(timetable, end))
                 .scheduled(time(boarding.scheduled(), zone))
                 .expected(time(boarding.expected(), zone))
-                .realtime(boarding.run().delays().containsKey(calls.get(boarding.index()).sequence()))
+                .realtime(boarding.run().departures().containsKey(calls.get(boarding.index()).sequence()))
                 .cancelled(boarding.cancelled())
                 .endsEarly(!boarding.cancelled() && end != calls.get(calls.size() - 1))
                 .platform(here == null || here.platform().isEmpty() ? null : here.platform());
@@ -234,7 +296,7 @@ final class Departures {
                     .name(name(timetable, call))
                     .station(station(timetable, call))
                     .scheduled(time(scheduled, zone))
-                    .time(time(expected(scheduled, boarding.run(), call), zone)));
+                    .time(time(expected(scheduled, boarding.run().arrivals(), call), zone)));
         });
         return departure;
     }
@@ -248,8 +310,8 @@ final class Departures {
         return last;
     }
 
-    private static Instant expected(Instant scheduled, Run run, StopTimetable.Call call) {
-        return scheduled.plusSeconds(run.delays().getOrDefault(call.sequence(), 0));
+    private static Instant expected(Instant scheduled, Map<Integer, Integer> delays, StopTimetable.Call call) {
+        return scheduled.plusSeconds(delays.getOrDefault(call.sequence(), 0));
     }
 
     private static String name(StopTimetable timetable, StopTimetable.Call call) {
@@ -257,9 +319,13 @@ final class Departures {
         return stop == null ? "" : stop.name();
     }
 
+    /** Without a station of the feed, equally named stops are one place. */
     private static String station(StopTimetable timetable, StopTimetable.Call call) {
         StopTimetable.Stop stop = timetable.stops().get(call.stopId());
-        return stop == null || stop.parent().isEmpty() ? call.stopId() : stop.parent();
+        if (stop != null && !stop.parent().isEmpty()) {
+            return stop.parent();
+        }
+        return stop == null || stop.name().isEmpty() ? call.stopId() : "name:" + stop.name();
     }
 
     private static OffsetDateTime time(Instant instant, ZoneId zone) {

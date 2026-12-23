@@ -35,7 +35,7 @@ export interface ModuleDefinition<
 export interface LiveSource<TData = unknown> {
   /** The untrusted answer → what the screen reads, or `null`. Never throws and never logs. */
   parse(data: unknown): TData | null;
-  /** True while the server has nothing to give yet: it is asked again shortly. */
+  /** True while the server is still getting the data: it is asked again shortly, until it is not. */
   pending?(data: TData): boolean;
 }
 
@@ -49,6 +49,8 @@ export interface LiveState<TData = unknown> {
   readonly receivedAt: number | null;
   /** The last request did not bring a readable answer. */
   readonly failed: boolean;
+  /** The server is still getting the data: what is held says nothing final. */
+  readonly pending?: boolean;
   /** What `data` was asked with, when narrowed. */
   readonly query?: LiveQuery;
 }

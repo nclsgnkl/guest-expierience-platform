@@ -25,9 +25,15 @@
   align-items: stretch;
   min-width: 0;
   height: var(--size-touch-board);
+  /* while the width eases, what does not fit yet */
+  overflow: clip;
   border: var(--border-glass);
   border-radius: var(--radius-2xl);
   background: var(--color-surface-glass);
+  transition:
+    background-color var(--motion-duration-medium) var(--motion-ease-out),
+    border-color var(--motion-duration-medium) var(--motion-ease-out),
+    color var(--motion-duration-medium) var(--motion-ease-out);
 }
 
 .filter__control--set {
@@ -37,6 +43,7 @@
 }
 
 .filter .filter__open {
+  flex: 1 0 auto;
   min-width: 13rem;
   gap: var(--space-3);
   padding: 0 var(--space-5);
@@ -85,7 +92,18 @@
   font-weight: var(--text-title-weight);
 }
 
+.filter__value--in {
+  animation: filter-in var(--motion-duration-medium) var(--motion-ease-out);
+}
+
+@keyframes filter-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .filter .filter__clear {
+  flex: none;
   position: relative;
   justify-content: center;
   width: var(--size-touch-board);

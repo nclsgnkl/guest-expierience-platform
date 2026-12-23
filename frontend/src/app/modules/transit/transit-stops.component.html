@@ -1,0 +1,84 @@
+@if (stops().length === 1) {
+  <p class="stops__name">{{ stops()[0]!.name }}</p>
+} @else {
+  <button
+    #heading="cdkOverlayOrigin"
+    cdkOverlayOrigin
+    type="button"
+    class="stops__switch"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="open()"
+    (click)="show()"
+  >
+    <span class="stops__name stops__name--cut">{{ label() }}</span>
+    <span class="stops__caret" aria-hidden="true"><ng-icon name="phosphorCaretDown" /></span>
+  </button>
+
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="heading"
+    [cdkConnectedOverlayOpen]="open()"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="8"
+    [cdkConnectedOverlayHasBackdrop]="true"
+    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    (backdropClick)="close()"
+    (overlayKeydown)="escape($event)"
+    (detach)="close()"
+  >
+    <div
+      class="stops__popover"
+      role="dialog"
+      cdkTrapFocus
+      cdkTrapFocusAutoCapture
+      [attr.aria-label]="texts().stops"
+    >
+      <p class="stops__heading">{{ texts().stops }}</p>
+      <button
+        type="button"
+        class="stops__all"
+        role="checkbox"
+        [attr.aria-checked]="all() ? 'true' : selected().length > 1 ? 'mixed' : 'false'"
+        (click)="toggleAll()"
+      >
+        <span class="stops__cell" aria-hidden="true">
+          <span class="stops__box"><ng-icon name="phosphorCheck" /></span>
+        </span>
+        {{ texts().allStops }}
+      </button>
+      <ul class="stops__list">
+        @for (stop of stops(); track stop.key) {
+          <li class="stops__option" [class.stops__option--on]="selected().includes(stop.key)">
+            <button
+              type="button"
+              class="stops__check stops__cell"
+              role="checkbox"
+              [attr.aria-checked]="selected().includes(stop.key)"
+              [attr.aria-label]="stop.name"
+              (click)="toggle(stop.key)"
+            >
+              <span class="stops__box" aria-hidden="true"><ng-icon name="phosphorCheck" /></span>
+            </button>
+            <button type="button" class="stops__only" (click)="only(stop.key)">
+              <span class="stops__title">{{ stop.name }}</span>
+              <span class="stops__lines">
+                @for (line of linesByStop().get(stop.key) ?? []; track line) {
+                  <span class="stops__line">{{ line }}</span>
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+      <div class="stops__foot">
+        <div class="stops__status" role="status">
+          <!-- a new element each time, so that it moves again -->
+          @for (taps of [nudged()]; track taps) {
+            <p class="stops__hint" [class.stops__hint--nudge]="taps > 0">{{ texts().keepOne }}</p>
+          }
+        </div>
+        <button type="button" class="stops__done" (click)="close()">{{ texts().done }}</button>
+      </div>
+    </div>
+  </ng-template>
+}

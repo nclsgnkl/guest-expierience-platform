@@ -15,6 +15,10 @@ export interface TransitDepartureDto {
      * Stays the same across refreshes.
      */
     id: string;
+    /**
+     * The `key` of the stored stop it leaves from.
+     */
+    stop: string;
     line: string;
     /**
      * Mode of transport, e.g. BUS or REGIONAL_RAIL.

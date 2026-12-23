@@ -1,8 +1,5 @@
 package de.gxp.modules.transit.control;
 
-import static de.gxp.modules.transit.control.GtfsFixture.LAT;
-import static de.gxp.modules.transit.control.GtfsFixture.LON;
-import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static de.gxp.modules.transit.control.RealtimeFixture.late;
 import static de.gxp.modules.transit.control.RealtimeFixture.skipped;
 import static de.gxp.modules.transit.control.RealtimeFixture.stop;
@@ -34,6 +31,7 @@ import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 
 import de.gxp.api.model.TransitCallDto;
 import de.gxp.api.model.TransitDepartureDto;
+import de.gxp.api.model.TransitStopDto;
 
 /**
  * One trip "t", daily: {@code start} 07:50, the guests' stop {@code p1} 08:00,
@@ -52,6 +50,10 @@ class RealtimeRunsTest {
 
     @BeforeEach
     void read() throws IOException {
+        timetable = read(GtfsFixture.stops());
+    }
+
+    private StopTimetable read(List<TransitStopDto> stored) throws IOException {
         GtfsFixture feed = GtfsFixture.feed()
                 .rows("stops.txt", "start,Startplatz,49.03,12.0,0,,")
                 .table("trips.txt", "route_id,service_id,trip_id", "r1,daily,t")
@@ -60,8 +62,11 @@ class RealtimeRunsTest {
                         "t,08:00:00,08:00:00,p1,2,0",
                         "t,08:05:00,08:05:00,mid,3,0",
                         "t,08:10:00,08:10:00,end,4,0");
-        timetable = TimetableImport.read(feed.zip(directory), STOP, LAT, LON, NOW, GtfsZip.Limits.DEFAULT)
-                .orElseThrow();
+        return TimetableImport.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT).orElseThrow();
+    }
+
+    private static String id(String tripAndTime) {
+        return tripAndTime + "|" + TimetableStore.key(GtfsFixture.stops().getFirst());
     }
 
     private TransitDepartureDto today(TripUpdate.Builder update) {
@@ -104,6 +109,21 @@ class RealtimeRunsTest {
         assertEquals(3, minutesLate(departure));
         // from mid onwards: how late it left mid
         assertEquals(List.of("Müllerstraße 08:09", "Musterdorf Bahnhof 08:16"), way(departure));
+    }
+
+    @Test
+    void atAStoredStopFurtherOnTheArrivalCountsForTheWayThereAndTheDepartureForBoarding() throws IOException {
+        timetable = read(List.of(GtfsFixture.stops().getFirst(), GtfsFixture.stop("Müllerstraße", 49.01, 12.0)));
+        StopTimeUpdate.Builder there = stop(3, "mid")
+                .setArrival(StopTimeEvent.newBuilder().setDelay(360))
+                .setDeparture(StopTimeEvent.newBuilder().setDelay(60));
+        var runs = RealtimeRuns.of(timetable,
+                Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 23)), trip("t", TODAY, there).build()));
+
+        List<TransitDepartureDto> departures = Departures.at(timetable, runs, NOW).getDepartures();
+
+        assertEquals(List.of("Müllerstraße 08:11", "Musterdorf Bahnhof 08:11"), way(departures.get(0)));
+        assertEquals("08:06", departures.get(1).getExpected().toLocalTime().toString());
     }
 
     @Test
@@ -156,9 +176,9 @@ class RealtimeRunsTest {
         List<TransitDepartureDto> after = Departures.at(timetable, runs, Instant.parse("2026-12-23T07:00:31Z"))
                 .getDepartures();
 
-        assertEquals("t|2026-12-23T07:00:00Z", before.get(0).getId());
-        assertEquals("t|2026-12-24T07:00:00Z", before.get(1).getId());
-        assertEquals("t|2026-12-24T07:00:00Z", after.get(0).getId());
+        assertEquals(id("t|2026-12-23T07:00:00Z"), before.get(0).getId());
+        assertEquals(id("t|2026-12-24T07:00:00Z"), before.get(1).getId());
+        assertEquals(id("t|2026-12-24T07:00:00Z"), after.get(0).getId());
     }
 
     @Test
@@ -170,9 +190,9 @@ class RealtimeRunsTest {
 
         List<TransitDepartureDto> departures = Departures.at(timetable, runs, now).getDepartures();
 
-        assertEquals("t|2026-12-24T07:00:00Z", departures.get(0).getId());
+        assertEquals(id("t|2026-12-24T07:00:00Z"), departures.get(0).getId());
         assertEquals("2026-12-23T08:30+01:00", departures.get(0).getExpected().toString());
-        assertEquals("t|2026-12-25T07:00:00Z", departures.get(1).getId());
+        assertEquals(id("t|2026-12-25T07:00:00Z"), departures.get(1).getId());
     }
 
     @Test
@@ -186,12 +206,12 @@ class RealtimeRunsTest {
         TransitDepartureDto after = Departures.at(timetable, runs, Instant.parse("2026-12-23T07:00:31Z"))
                 .getDepartures().get(0);
 
-        assertEquals("t|2026-12-23T07:00:00Z", before.getId());
+        assertEquals(id("t|2026-12-23T07:00:00Z"), before.getId());
         assertEquals(-4, minutesLate(before));
         assertEquals(List.of("Müllerstraße 08:01", "Musterdorf Bahnhof 08:06"), way(before));
         assertEquals(List.of("08:05", "08:10"),
                 before.getStops().stream().map(call -> call.getScheduled().toLocalTime().toString()).toList());
-        assertEquals("t|2026-12-24T07:00:00Z", after.getId());
+        assertEquals(id("t|2026-12-24T07:00:00Z"), after.getId());
     }
 
     @Test
@@ -202,7 +222,7 @@ class RealtimeRunsTest {
         List<TransitDepartureDto> departures = Departures
                 .at(timetable, runs, Instant.parse("2026-12-23T07:04:30Z")).getDepartures();
 
-        assertEquals("t|2026-12-23T07:00:00Z", departures.get(0).getId());
+        assertEquals(id("t|2026-12-23T07:00:00Z"), departures.get(0).getId());
     }
 
     @Test

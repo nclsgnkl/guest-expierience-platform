@@ -6,7 +6,7 @@ endpoint:
     tags: [manager-module-transit]
     operationId: getTransitModuleContent
     summary: Read the departure settings
-    description: Nothing stored yet answers an empty object.
+    description: Nothing stored yet answers without region and stops.
     security:
       - bearerAuth: []
     responses:
@@ -27,9 +27,11 @@ endpoint:
     operationId: updateTransitModuleContent
     summary: Replace the departure settings
     description: >-
-      The region (a place name) only ranks the stop search. The stop is one
-      search result, sent back as received; a new one starts loading its
-      timetable. Without a stop the guest screen shows the placeholder. To
+      The region (a place name) only ranks the stop search. The stops are
+      search results, sent back as received, in the order to show them; the
+      first is the default. Two entries with the same name within 500 m are
+      refused. A changed set of stops starts loading their timetable, a new
+      order does not. Without stops the guest screen shows the placeholder. To
       search within a region, save it first.
     security:
       - bearerAuth: []
@@ -96,7 +98,7 @@ previewEndpoint:
   get:
     tags: [manager-module-transit]
     operationId: getTransitPreview
-    summary: The departures of the stored stop, as guests get them
+    summary: The departures of all stored stops, as guests get them
     description: >-
       Calculated from the loaded timetable. Without `asOf` there is nothing to
       show.
@@ -104,7 +106,7 @@ previewEndpoint:
       - bearerAuth: []
     responses:
       "200":
-        description: Coming departures of the stored stop.
+        description: Coming departures of all stored stops in one list.
         content:
           application/json:
             schema:
@@ -149,8 +151,12 @@ components:
           type: [string, "null"]
           description: Place name the stop search prefers.
           maxLength: 100
-        stop:
-          $ref: "#/components/schemas/TransitStopDto"
+        stops:
+          type: array
+          maxItems: 8
+          description: The default first.
+          items:
+            $ref: "#/components/schemas/TransitStopDto"
     TransitStopDto:
       title: TransitStopDto
       type: object
@@ -178,24 +184,40 @@ components:
       title: TransitLiveDto
       type: object
       description: >-
-        On the guest data path two filters narrow `departures`, which holds the
-        next 30 of what is left. `from:2026-12-24T14:30` is a start time on the
-        stop's wall clock, on a full or half hour, from yesterday (which counts
-        as now) to the seventh day ahead. `to:<station>` is one of
-        `destinations`: the trips that end there or call there on the way.
-      required: [serverTime, departures, destinations]
+        On the guest data path three filters narrow `departures`, which holds
+        the next 30 of what is left. `stops:<key>,<key>` picks the stops by
+        their `key`, without it the first one; an unknown or repeated key is
+        refused. `from:2026-12-24T14:30` is a start time on the stop's wall
+        clock, on a full or half hour, from yesterday (which counts as now) to
+        the seventh day ahead. `to:<station>` is one of `destinations`: the
+        trips that end there or call there on the way. The guest content lists
+        the stops as `stops`, each with `key` and `name`, the default first.
+      required: [serverTime, loading, stops, departures, destinations]
       properties:
         serverTime:
           type: string
           format: date-time
           description: The box's clock when it answered.
+        loading:
+          type: boolean
+          description: >-
+            A load of the timetable is running: without `asOf` the departures may
+            still come.
         asOf:
           type: [string, "null"]
           format: date-time
-          description: When the departures were calculated; absent or null when there is nothing to show.
+          description: >-
+            When the departures were calculated; absent or null when there is
+            nothing to show, as when none of the picked stops has data.
         timeZone:
           type: [string, "null"]
-          description: IANA time zone of the stop.
+          description: IANA time zone of the stops.
+        stops:
+          type: array
+          description: >-
+            Every stored stop in the stored order, whatever the filters.
+          items:
+            $ref: "#/components/schemas/TransitStopLinesDto"
         departures:
           type: array
           description: >-
@@ -206,10 +228,27 @@ components:
         destinations:
           type: array
           description: >-
-            The stations where the trips of the coming days end, whatever the
-            filters.
+            The stations where the trips of the picked stops end in the coming
+            days, whatever `from` and `to`.
           items:
             $ref: "#/components/schemas/TransitDestinationDto"
+    TransitStopLinesDto:
+      title: TransitStopLinesDto
+      type: object
+      required: [key, lines]
+      properties:
+        key:
+          type: string
+          description: >-
+            Names the stored stop, as in the guest content. Stays as long as the
+            stop is stored as it is.
+        lines:
+          type: array
+          description: >-
+            The lines leaving there in the coming days, in natural order; empty
+            when unknown.
+          items:
+            type: string
     TransitDestinationDto:
       title: TransitDestinationDto
       type: object
@@ -227,11 +266,14 @@ components:
     TransitDepartureDto:
       title: TransitDepartureDto
       type: object
-      required: [id, line, mode, destination, destinationStation, scheduled, expected, realtime, cancelled, endsEarly, stops]
+      required: [id, stop, line, mode, destination, destinationStation, scheduled, expected, realtime, cancelled, endsEarly, stops]
       properties:
         id:
           type: string
           description: Stays the same across refreshes.
+        stop:
+          type: string
+          description: The `key` of the stored stop it leaves from.
         line:
           type: string
         mode:
@@ -278,8 +320,8 @@ components:
           type: string
           description: >-
             Key of the station the stop belongs to: the parent station's id,
-            else the stop's own. Stops with the same key are one place, even
-            under different names. Valid for one timetable build only, never
+            else one made of the stop's name. Stops with the same key are one
+            place, even under different names. Valid for one timetable build only, never
             store it.
         scheduled:
           type: string
@@ -292,7 +334,7 @@ components:
     TransitTimetableStatusDto:
       title: TransitTimetableStatusDto
       type: object
-      required: [loading]
+      required: [loading, stopsWithoutData]
       properties:
         loading:
           type: boolean
@@ -301,8 +343,8 @@ components:
           type: [string, "null"]
           format: date-time
           description: >-
-            When the timetable of the stored stop was built; null without one,
-            the departures are then unavailable.
+            When the timetable of the stored stops was built; null when none of
+            them has data, the departures are then unavailable.
         validUntil:
           type: [string, "null"]
           format: date-time
@@ -315,5 +357,10 @@ components:
           type: [string, "null"]
           description: >-
             Why the last load failed: download-failed, feed-too-large,
-            insufficient-space, feed-invalid, stop-missing (the timetable does
-            not know the stored stop) or import-failed.
+            insufficient-space, feed-invalid, stop-missing (the timetable knows
+            none of the stored stops) or import-failed.
+        stopsWithoutData:
+          type: array
+          description: Names of the stored stops the timetable has no data for.
+          items:
+            type: string

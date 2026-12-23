@@ -19,7 +19,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Cuts the trips of one stop out of a feed archive. */
+import de.gxp.api.model.TransitStopDto;
+
+/** Cuts the trips of the stored stops out of a feed archive. */
 final class TimetableImport {
 
     private static final Pattern TIME = Pattern.compile("(\\d{1,3}):([0-5]\\d):([0-5]\\d)");
@@ -48,17 +50,20 @@ final class TimetableImport {
     }
 
     /**
-     * Empty when the feed does not know the stop.
+     * Empty when the feed knows none of the stops.
      *
      * @throws IOException when the archive cannot be read or passes a limit
      */
-    static Optional<StopTimetable> read(Path archive, String name, double lat, double lon, Instant builtAt,
+    static Optional<StopTimetable> read(Path archive, List<TransitStopDto> wanted, Instant builtAt,
             GtfsZip.Limits limits) throws IOException {
         try (GtfsZip zip = new GtfsZip(archive, limits)) {
-            Set<String> stopIds = GtfsStops.resolve(zip, name, lat, lon);
-            if (stopIds.isEmpty()) {
+            Map<String, Set<String>> platforms = StopTimetable.platforms(
+                    wanted.stream().map(TimetableStore::key).toList(), GtfsStops.resolve(zip, wanted));
+            if (platforms.isEmpty()) {
                 return Optional.empty();
             }
+            Set<String> stopIds = new HashSet<>();
+            platforms.values().forEach(stopIds::addAll);
             String timeZone = timeZone(zip);
             Set<String> tripIds = tripsCallingAt(zip, stopIds);
             Map<String, List<StopTimetable.Call>> calls = calls(zip, tripIds);
@@ -71,7 +76,7 @@ final class TimetableImport {
             List<StopTimetable.Service> services = new ArrayList<>();
             Map<String, Integer> serviceIndex = new HashMap<>();
             List<StopTimetable.Trip> trips = new ArrayList<>();
-            // the stop's own ids too: a stored timetable finds its stop again among them
+            // the stops' own ids too: a stored timetable finds its stops again among them
             Set<String> called = new HashSet<>(stopIds);
             rows.forEach((tripId, row) -> {
                 Calendar calendar = calendars.get(row.serviceId());
@@ -87,7 +92,7 @@ final class TimetableImport {
                 way.forEach(call -> called.add(call.stopId()));
                 trips.add(new StopTimetable.Trip(tripId, row.routeId(), route.line(), route.mode(), service, way));
             });
-            return Optional.of(new StopTimetable(name, lat, lon, timeZone, builtAt.getEpochSecond(), stopIds,
+            return Optional.of(new StopTimetable(timeZone, builtAt.getEpochSecond(), platforms,
                     GtfsStops.describe(zip, called), services, trips));
         } catch (GtfsException e) {
             throw e;
@@ -107,7 +112,7 @@ final class TimetableImport {
         }
     }
 
-    /** First pass over {@code stop_times}: which trips concern the stop at all. */
+    /** First pass over {@code stop_times}: which trips concern the stops at all. */
     private static Set<String> tripsCallingAt(GtfsZip zip, Set<String> stopIds) throws IOException {
         Set<String> tripIds = new HashSet<>();
         try (Csv csv = zip.table("stop_times.txt")) {
@@ -116,7 +121,7 @@ final class TimetableImport {
             while (csv.next()) {
                 if (stopIds.contains(csv.get(stop)) && tripIds.add(csv.get(trip))
                         && tripIds.size() > zip.limits().trips()) {
-                    throw new GtfsException("too many trips at the stop");
+                    throw new GtfsException("too many trips at the stops");
                 }
             }
         }

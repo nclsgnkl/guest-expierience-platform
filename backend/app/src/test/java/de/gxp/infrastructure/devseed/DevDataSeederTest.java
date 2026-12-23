@@ -1,6 +1,7 @@
 package de.gxp.infrastructure.devseed;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
+import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -103,6 +105,21 @@ class DevDataSeederTest {
                 .body("home.actionCards[0].title.de", equalTo("Check-Out"));
     }
 
+    @Test
+    void storesThreeStopsTheManagerApiAccepts() {
+        String token = ManagerFixtures.login(ManagerFixtures.USERNAME, "dev-seed-test-password-1");
+        Map<String, Object> content = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/modules/transit")
+                .then().statusCode(200)
+                .body("stops.name", contains("Pentling Ortsmitte", "Pentling Hölkeringer Straße",
+                        "Pentling Ahornstraße"))
+                .extract().path("$");
+
+        given().header("Authorization", "Bearer " + token).contentType("application/json").body(content)
+                .when().put("/api/manager/modules/transit")
+                .then().statusCode(200);
+    }
+
     /** GPath to the `info` catalogue item — by key, never by position. */
     private static final String INFO_MODULE = "menu.items.find { it.key == 'info' }.module";
 
@@ -153,7 +170,7 @@ class DevDataSeederTest {
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
-                .body("menu.items.find { it.key == 'transit' }.module.stopName", equalTo("Pentling Ortsmitte"));
+                .body("menu.items.find { it.key == 'transit' }.module.stops[0].name", equalTo("Pentling Ortsmitte"));
 
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/modules/transit/data")

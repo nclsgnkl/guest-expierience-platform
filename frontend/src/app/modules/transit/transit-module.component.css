@@ -2,7 +2,7 @@
   display: contents;
 }
 
-/* Takes what the section frame leaves; only the two lists scroll. */
+/* Takes what the section frame leaves; only the lists scroll. */
 .transit {
   flex: 1;
   align-self: stretch;
@@ -13,9 +13,7 @@
 }
 
 .transit p,
-.transit h2,
-.transit ul,
-.transit ol {
+.transit ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,12 +38,15 @@
   gap: var(--space-1) var(--space-6);
 }
 
-.transit__stop {
-  min-width: 0;
-  font-size: var(--text-board);
-  font-weight: var(--text-board-weight);
-  line-height: var(--text-board-line-height);
-  overflow-wrap: anywhere;
+/* With the switch the heading stays on one line: it is cut, the warning is not. */
+.transit__head--switch {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.transit__head--switch .transit__stale {
+  flex: none;
+  height: calc(var(--text-board) * var(--text-board-line-height));
 }
 
 .transit__stale {
@@ -66,19 +67,11 @@
   backdrop-filter: var(--blur-glass);
 }
 
-.transit__message {
-  align-self: stretch;
-  text-align: center;
-  font-size: var(--text-board);
-  font-weight: var(--text-board-weight);
-  line-height: var(--text-board-line-height);
+.transit__filter-space {
+  height: var(--size-touch-board);
 }
 
-.transit p.transit__message {
-  padding: var(--space-9) var(--space-6);
-}
-
-/* The two panels. */
+/* The two panels. They stay; what is in them comes and goes. */
 .transit__board {
   flex: 1;
   min-height: 0;
@@ -86,8 +79,77 @@
   gap: var(--space-4);
 }
 
-.transit__list,
-.transit__calls {
+/* One cell: what leaves and what comes lie on top of each other. */
+.transit__main,
+.transit__route {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
+}
+
+.transit__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.transit__layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* What leaves does not take the taps meant for what has come. */
+.transit__layer:has(> .transit__out) {
+  pointer-events: none;
+}
+
+.transit__layer > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* After the old one has left. */
+.transit__in {
+  animation: transit-in var(--motion-duration-medium) var(--motion-ease-out)
+    var(--motion-duration-short) both;
+}
+
+.transit__out {
+  animation: transit-out var(--motion-duration-short) var(--motion-ease-in) both;
+}
+
+@keyframes transit-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+}
+
+@keyframes transit-out {
+  to {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+.transit__message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+}
+
+.transit p.transit__message {
+  padding: var(--space-6);
+}
+
+.transit__list {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -95,8 +157,6 @@
 }
 
 .transit ul.transit__list {
-  flex: 1;
-  min-width: 0;
   padding: var(--space-3);
 }
 
@@ -257,111 +317,11 @@
 .transit__route {
   flex: none;
   width: 21rem;
+}
+
+.transit__way {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-}
-
-.transit__route-title {
-  font-size: var(--text-body);
-  font-weight: var(--text-label-weight);
-  line-height: var(--text-body-line-height);
-  color: var(--color-text-secondary);
-}
-
-.transit p.transit__route-trip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-divider);
-}
-
-.transit__route-destination {
-  min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: var(--text-title);
-  font-weight: var(--text-title-weight);
-  line-height: var(--text-title-line-height);
-}
-
-.transit__no-route {
-  font-size: var(--text-body-lg);
-  line-height: var(--text-body-lg-line-height);
-}
-
-.transit__calls {
-  flex: 1;
-  min-height: 0;
-}
-
-/* Time and stop; below a changed time the timetable's, below the stop "early". */
-.transit__call {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-2);
-  font-size: var(--text-body-lg);
-  line-height: var(--text-title-line-height);
-}
-
-.transit__call-times,
-.transit__call-stop {
-  display: flex;
-  flex-direction: column;
-}
-
-.transit__call-times {
-  flex: none;
-  min-width: 3.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.transit__call-stop {
-  min-width: 0;
-}
-
-.transit__call-time {
-  font-weight: var(--text-title-weight);
-}
-
-.transit__call-name {
-  overflow-wrap: anywhere;
-}
-
-.transit__call-planned {
-  color: var(--color-text-secondary);
-}
-
-.transit__call-early {
-  font-weight: var(--text-title-weight);
-}
-
-.transit__call--late .transit__call-time {
-  color: var(--color-status-warning);
-}
-
-.transit__call--early .transit__call-time,
-.transit__call-early {
-  color: var(--color-status-early);
-}
-
-.transit__call--sought {
-  border-radius: var(--radius-md);
-  background: var(--color-badge-background);
-  color: var(--color-badge-text);
-  font-weight: var(--text-title-weight);
-}
-
-/* The status colours do not hold on the solid bar; struck time and word remain. */
-.transit__call.transit__call--sought span,
-.transit__call.transit__call--sought s {
-  color: inherit;
 }
 
 .transit__sources {
