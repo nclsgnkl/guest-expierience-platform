@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<title>Entwurf: Modulsystem</title>
+<!-- Entwurf, kein App-Code. Farben, Maße und Schrift kommen aus der App (tokens.css, Schriftdateien),
+     Bilder liegen daneben; die Datei läuft ohne Netz aus dem ausgecheckten Repository. -->
+<link rel="stylesheet" href="../../../../frontend/src/styles/tokens.css" />
+<style>
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400; src: url('../../../../frontend/src/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 700; src: url('../../../../frontend/src/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-700.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 800; src: url('../../../../frontend/src/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-800.woff2') format('woff2'); }
+
+/* Werte, die dieser Entwurf neu vorschlägt. */
+:root {
+  --size-hit: max(var(--size-touch-min), 44px);      /* 44 px auch bei 1024 × 768 */
+  --size-widget-col: 13.75rem;                       /* 220 px bei 1280, 176 px bei 1024 */
+  --size-widget-head: max(3rem, 44px);
+  --color-surface-widget: var(--color-surface-glass);  /* hell wie die Karten */
+  --shadow-widget: 0 4px 20px 0 rgb(44 31 74 / 0.1); /* kürzer als bei den Karten, die Spalte beschneidet ihn oben */
+  --size-more: 1.75rem;                              /* Streifen "n weitere" unter der Spalte */
+  --motion-flip: 450ms;
+  --ease-flip: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Ladeanzeige: Werte des Zweigs feature/module-transit-departures */
+  --size-spinner: 2.75rem;
+  --motion-duration-spin: 900ms;
+}
+/* Dunkel ist das Glas der Karten zu dünn: Hinter der Spalte liegt das helle Hausbild. */
+[data-theme='dark'] { --color-surface-widget: color-mix(in srgb, color-mix(in srgb, var(--surface-popover-dark-raw) 92%, white) 90%, transparent); --shadow-widget: 0 4px 20px 0 rgb(6 3 14 / 0.4); }
+.reduced { --motion-flip: 0ms; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--font-family-base); }
+[hidden] { display: none !important; }
+.icon { display: block; width: 1em; height: 1em; fill: currentColor; flex: none; }
+
+/* ---------- Steuerleiste: bewusst in anderer Optik, nicht Teil des Bildschirms ---------- */
+.bar { font: 12px/1.3 system-ui, sans-serif; color: #e7e9ee; background: #2a2d33; border-bottom: 1px solid #000; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.bar b { font-weight: 600; width: 100%; }
+.bar b small { font-weight: 400; color: #aab0bb; font-size: 12px; }
+.bar fieldset { border: 0; margin: 0; padding: 0; display: flex; align-items: center; }
+.bar legend { float: left; padding: 0 7px 0 0; color: #aab0bb; }
+.bar button { font: inherit; color: inherit; background: #3a3e46; border: 1px solid #50555f; padding: 6px 9px; cursor: pointer; margin-left: -1px; }
+.bar fieldset button:first-of-type { border-radius: 5px 0 0 5px; }
+.bar fieldset button:last-of-type { border-radius: 0 5px 5px 0; }
+.bar fieldset button:only-of-type { border-radius: 5px; }
+.bar button[aria-pressed='true'] { background: #dfe3ea; color: #17191d; border-color: #dfe3ea; }
+.bar .do button { background: #1f5f8f; border-color: #3b83b8; }
+.bar button:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 1px; }
+.stage { padding: 20px; display: flex; justify-content: center; overflow: auto; }
+.stage__box { flex: none; }
+.bezel { transform-origin: 0 0; border: 12px solid #0b0c0e; border-radius: 22px; overflow: hidden; width: max-content; }
+.nobar .bar { display: none; }
+.nobar .stage { padding: 0; display: block; overflow: hidden; }
+.nobar .bezel { border: 0; border-radius: 0; }
+
+/* ---------- Bildschirm: wie gebaut (global.css, shell, sidebar, status-bar, home-content) ---------- */
+.kiosk { position: relative; overflow: hidden; color: var(--color-text-primary); display: flex; gap: var(--space-8); padding: var(--space-6) var(--space-7); user-select: none; -webkit-user-select: none;
+  background-color: var(--color-mesh-base);
+  background-image:
+    radial-gradient(ellipse 44rem 29rem at 0% 0%, var(--color-mesh-1) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 0%, var(--color-mesh-2) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 0%, var(--color-mesh-3) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 0%, var(--color-mesh-4) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 0% 33.33%, var(--color-mesh-5) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 33.33%, var(--color-mesh-6) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 33.33%, var(--color-mesh-7) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 33.33%, var(--color-mesh-8) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 0% 66.67%, var(--color-mesh-9) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 66.67%, var(--color-mesh-10) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 66.67%, var(--color-mesh-11) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 66.67%, var(--color-mesh-12) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 0% 100%, var(--color-mesh-13) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 100%, var(--color-mesh-14) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 100%, var(--color-mesh-15) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 100%, var(--color-mesh-16) 0%, transparent 100%); }
+.kiosk button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.kiosk button:focus-visible { outline: 2px solid var(--color-text-primary); outline-offset: -2px; }
+.kiosk p, .kiosk h1, .kiosk h2, .kiosk ul, .kiosk ol { margin: 0; padding: 0; list-style: none; }
+.grad { fill: url(#grad); }
+.stop1 { stop-color: var(--color-icon-active-start); } .stop2 { stop-color: var(--color-icon-active-end); }
+.glass { background: var(--color-surface-glass); border: var(--border-glass); box-shadow: var(--shadow-panel); backdrop-filter: var(--blur-glass); }
+
+.side { flex: none; width: var(--size-sidebar); display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: var(--color-surface-menu); backdrop-filter: var(--blur-glass); border-radius: var(--radius-2xl); padding: var(--space-6) var(--space-3); }
+.side__logo { width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-lg); background: var(--gradient-icon); opacity: .9; display: grid; place-items: center; }
+.side__logo img { width: 60%; height: 60%; }
+.side__items { width: 100%; }
+.side__item { width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); padding: 0; border: 0; background: none; border-radius: var(--radius-md); }
+.side__item .icon { font-size: var(--size-icon-md); }
+.side__item span { font-size: var(--text-label); font-weight: var(--text-label-weight); line-height: var(--text-label-line-height); }
+.side__item.is-active { background: var(--gradient-menu-active); }
+.side__item.is-active span { font-weight: var(--text-label-active-weight); }
+
+.status { position: absolute; top: var(--space-6); right: var(--space-7); display: flex; align-items: center; gap: var(--space-3); height: var(--size-touch-min); font-weight: 700; }
+.status__menu { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); min-width: var(--size-touch-min); font-size: var(--text-status); }
+.status__menu .icon { font-size: var(--size-icon-xs); } .status__menu .icon + .icon, .status__menu span + .icon { font-size: var(--size-icon-caret); opacity: .7; }
+.status__line { width: 1px; height: 100%; background: var(--color-divider); }
+.status__clock { font-size: var(--text-clock); line-height: var(--text-clock-line-height); font-variant-numeric: tabular-nums; }
+
+.pill, .banner { position: absolute; top: calc(var(--space-6) + var(--size-touch-min) + var(--space-1)); right: var(--space-7); display: flex; align-items: center; background: var(--color-surface-glass); border: var(--border-glass); backdrop-filter: var(--blur-glass); }
+.pill { gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: 999px; font-size: var(--text-status); font-weight: 700; line-height: 1.3; color: var(--color-text-secondary); }
+.pill .icon { font-size: var(--size-icon-xs); color: var(--color-status-offline); }
+.banner { gap: var(--space-4); width: max-content; padding: var(--space-4) var(--space-5) var(--space-4) var(--space-3); border-radius: var(--radius-2xl); box-shadow: var(--shadow-panel); z-index: 2; }
+.banner .icon { font-size: var(--size-icon-md); color: var(--color-status-warning); }
+.banner__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-1) !important; }
+.banner strong { font-size: var(--text-title); font-weight: 800; line-height: 1.3; }
+.banner__asof { font-size: var(--text-status); font-weight: 700; line-height: 1.3; color: var(--color-text-secondary); }
+.banner__body { font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); }
+
+.main { flex: 1; min-width: 0; }
+.home { position: relative; z-index: 0; display: flex; height: 100%; gap: var(--space-7); }
+.home__art { position: absolute; z-index: -1; left: calc(24.78125rem - var(--space-7) - var(--size-sidebar) - var(--space-8)); top: calc(4.84375rem - var(--space-6)); width: 48.4375rem; height: 31.21875rem; object-fit: contain; pointer-events: none; }
+.home__screen { flex: none; width: calc(4 * var(--card) + 3 * var(--space-4)); display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-9) 0; }
+.home { --card: var(--size-panel); }
+.home__cards { display: flex; gap: var(--space-4); }
+.hero { width: var(--size-heading); display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-body-lg); line-height: var(--text-body-lg-line-height); }
+.hero__sub { display: flex; align-items: center; gap: var(--space-3); } .hero__sub .icon { font-size: var(--size-icon-sm); }
+.hero h1 { font-size: var(--text-display); font-weight: 800; line-height: 1.1; margin-bottom: 1.375rem; }
+.card { width: var(--card); height: var(--size-panel); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-6) var(--space-5); border-radius: var(--radius-2xl); text-align: left; }
+.card__icon { flex: 1; padding: var(--space-3) var(--space-1); }
+.card__tile { width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-xl); background: var(--gradient-icon); opacity: .9; color: var(--color-text-on-dark); display: grid; place-items: center; font-size: var(--size-icon-lg); }
+.card__text { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-1); }
+.card__title { font-size: var(--text-title); font-weight: 800; line-height: 1.3; white-space: nowrap; }
+.card__row { display: flex; align-items: flex-end; gap: var(--space-1); font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); }
+.card__row span { flex: 1; } .card__row .icon { font-size: var(--size-icon-sm); color: var(--color-text-primary); }
+
+/* Alternative Breite: 300 px bei 1280, 240 px bei 1024. Vier Karten passen mit 180 statt 196 px. */
+.wide { --size-widget-col: 18.75rem; }
+.wide .home { --card: 11.25rem; gap: var(--space-5); }
+
+/* ---------- Widget-Spalte ---------- */
+.col { position: relative; width: var(--size-widget-col); flex: none; display: flex; flex-direction: column; }
+/* Rand für Schatten: Die Spalte beschneidet sonst sichtbar links und rechts. */
+.col__view { flex: 1; min-height: 0; margin-inline: calc(-1 * var(--space-7)); padding-inline: var(--space-7); overflow-y: auto; scrollbar-width: none; scroll-snap-type: y mandatory; pointer-events: none; }
+.col__view.is-free { scroll-snap-type: none; }
+.col__view.is-free .col__list { pointer-events: none; }
+.col__view.is-held { overflow: hidden; scroll-snap-type: none; }
+.col__list { pointer-events: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+.col__rest { flex: none; margin-top: calc(-1 * var(--space-4)); }
+.col__more { flex: none; height: var(--size-more); display: flex; align-items: flex-end; justify-content: center; gap: var(--space-2); font-size: var(--text-status); font-weight: 700; line-height: 1.3; }
+.col__more .icon { font-size: var(--size-icon-xs); }
+.col__more.is-end > * { visibility: hidden; }
+.is-held .col__list { transition: transform var(--motion-flip) var(--ease-flip); }
+
+.slot { flex: none; position: relative; scroll-snap-align: start; perspective: 75rem; }
+.is-held .slot { transition: height var(--motion-flip) var(--ease-flip); }
+.slot.is-blocked .face > * { opacity: .45; }
+.flip { position: absolute; inset: 0; }
+.flip.is-turning { transform-style: preserve-3d; transition: transform var(--motion-flip) var(--ease-flip); }
+.flip.is-turning .face { backface-visibility: hidden; visibility: visible; }
+.flip.is-back { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: var(--radius-lg); overflow: hidden; }
+.front { background: var(--color-surface-widget); box-shadow: var(--shadow-widget); }
+.back { transform: rotateY(180deg); visibility: hidden; background: var(--color-surface-popover); border: var(--border-glass); box-shadow: var(--shadow-widget); }
+/* In Ruhe ohne 3D: scharfe Schrift, Glas-Weichzeichner sicher erhalten. */
+.flip.is-settled { transform: none; }
+.flip.is-settled .front { visibility: hidden; }
+.flip.is-settled .back { transform: none; visibility: visible; }
+
+.head { flex: none; height: var(--size-widget-head); display: flex; align-items: center; padding-left: var(--space-5); }
+.head h2 { flex: 1; min-width: 0; font-size: var(--text-status); font-weight: 800; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
+.head button { flex: none; width: var(--size-hit); height: 100%; display: grid; place-items: center; padding: 0; border: 0; background: none; font-size: var(--size-icon-xs); border-radius: var(--radius-md); }
+.head button:active .icon { transform: scale(.9); }
+.body { flex: 1; min-height: 0; padding: 0 var(--space-5) var(--space-4); display: flex; flex-direction: column; font-size: var(--text-body); line-height: 1.4; }
+.quiet { color: var(--color-text-secondary); }
+
+/* Einheitliche Zustände des Kerns */
+.msg { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); text-align: center; font-size: var(--text-body); font-weight: 700; line-height: 1.3; }
+.msg .icon { font-size: 1.75rem; color: var(--color-text-secondary); }
+.msg--empty { color: var(--color-text-secondary); font-weight: 400; }
+.msg small { font-size: var(--text-body-lg); font-weight: 400; color: var(--color-text-secondary); }
+.spin { flex: none; width: var(--size-spinner); height: var(--size-spinner); border: .25rem solid var(--color-divider); border-top-color: var(--color-text-primary); border-radius: 50%; animation: turn var(--motion-duration-spin) linear infinite; }
+.msg--wait { animation: appear 250ms ease-out 300ms both; }
+.slot .spin { width: 1.75rem; height: 1.75rem; border-width: .1875rem; }
+.reduced .spin { animation: none; } .reduced .msg--wait { animation-duration: 0ms; }
+.slot--low .msg { flex-direction: row; text-align: left; justify-content: flex-start; gap: var(--space-4); }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes appear { from { opacity: 0; } }
+
+.kiosk .notice { position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-popover); box-shadow: var(--shadow-panel); font-size: var(--text-body); font-weight: 700; line-height: 1.3; }
+.notice .icon { font-size: var(--size-icon-xs); color: var(--color-status-warning); }
+
+/* Abfahrten */
+.dep__cols { display: flex; justify-content: space-between; font-size: var(--text-label); font-weight: 700; line-height: 1.3; color: var(--color-text-secondary); padding-bottom: var(--space-1); }
+.dep { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dep li { flex: 1; min-height: 0; border-top: 1px solid var(--color-divider); display: grid; grid-template: 'line time' auto 'dest dest' auto / 1fr auto; align-content: center; align-items: center; gap: var(--space-1) var(--space-3); }
+.dep__line { grid-area: line; justify-self: start; min-width: 2.5rem; padding: .125rem var(--space-3); border-radius: var(--space-3); background: var(--color-badge-background); color: var(--color-badge-text); font-weight: 800; text-align: center; line-height: 1.3; }
+.dep__dest { grid-area: dest; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.dep__time { grid-area: time; font-size: var(--text-title); font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.wide .dep__dest, .wide .dep__line { font-size: 1rem; } .wide .dep__time { font-size: 1.25rem; }
+
+/* Beispiel-Widgets */
+.wx { display: flex; align-items: center; justify-content: space-between; } .wx b { font-size: 2.5rem; font-weight: 800; line-height: 1.1; } .wx .icon { font-size: 3rem; }
+.big { font-size: var(--text-title); font-weight: 800; line-height: 1.3; }
+.mus { display: flex; align-items: center; gap: var(--space-4); } .mus__art { flex: none; width: 3rem; height: 3rem; border-radius: var(--radius-md); background: var(--gradient-icon); color: var(--color-text-on-dark); display: grid; place-items: center; font-size: 1.5rem; } .mus div:last-child { min-width: 0; }
+.tips { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-text-secondary) transparent; margin-right: calc(-1 * var(--space-4)); padding-right: var(--space-4) !important; }
+.slot.is-part .tips { overflow: hidden; }
+.tips li { padding: var(--space-4) 0; border-top: 1px solid var(--color-divider); } .tips b { display: block; font-weight: 700; line-height: 1.3; }
+
+/* Auslauf in Listen, die selbst scrollen, solange unten noch etwas folgt */
+.has-more { mask-image: linear-gradient(to top, transparent, #000 2.5rem); }
+
+/* Einstellungsseite: für alle Widgets gleich */
+.fields { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-text-secondary) transparent; overscroll-behavior: contain; border-block: 1px solid transparent; }
+.fields.is-long { border-top-color: var(--color-divider); }
+.fields__in { padding: var(--space-3) var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-6); }
+.field__label { font-size: var(--text-body); font-weight: 800; line-height: 1.3; }
+.field__hint { font-size: var(--text-body); line-height: 1.3; color: var(--color-text-secondary); margin-top: var(--space-1) !important; }
+.opts { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.opts--short { display: grid; grid-template-columns: repeat(3, 1fr); }
+.wide .opts--short { grid-template-columns: repeat(4, 1fr); }
+.kiosk .opt { min-height: var(--size-hit); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: none; text-align: left; font-size: var(--text-body); font-weight: 700; line-height: 1.2; }
+.opts--short .opt { justify-content: center; padding: 0; font-size: 1rem; font-weight: 800; }
+.kiosk .opt.is-on { background: var(--color-badge-background); color: var(--color-badge-text); border-color: transparent; }
+.opt .icon { font-size: var(--size-icon-xs); }
+.kiosk .toggle { width: 100%; min-height: var(--size-hit); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: 0; border: 0; background: none; text-align: left; font-size: var(--text-body); font-weight: 800; line-height: 1.3; }
+.toggle i { flex: none; width: 2.75rem; height: 1.625rem; border-radius: 999px; border: 2px solid var(--color-text-secondary); display: flex; align-items: center; padding: 0 .1875rem; transition: background 180ms; }
+.toggle i::after { content: ''; width: 1rem; height: 1rem; border-radius: 50%; background: var(--color-text-secondary); transition: transform 180ms; }
+.toggle.is-on i { background: var(--color-badge-background); border-color: var(--color-badge-background); }
+.toggle.is-on i::after { background: var(--color-badge-text); transform: translateX(1.125rem); }
+.foot { flex: none; padding: var(--space-3) var(--space-5) var(--space-5); }
+.kiosk .done { width: 100%; height: var(--size-hit); display: flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-md); background: var(--color-badge-background); color: var(--color-badge-text); font-size: 1rem; font-weight: 800; }
+.done .spin { width: 1.375rem; height: 1.375rem; border-width: .1875rem; border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
+
+/* ---------- Bereich ---------- */
+.sec { height: 100%; padding-top: var(--space-9); display: flex; flex-direction: column; gap: var(--space-6); }
+.sec h1 { font-size: var(--text-h1); font-weight: 800; line-height: 1.1; }
+.kiosk .backbtn { position: absolute; top: var(--space-6); height: var(--size-hit); display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-5) 0 var(--space-4); border-radius: 999px; font-size: 1rem; font-weight: 700; box-shadow: none; }
+.backbtn .icon { font-size: 1.25rem; }
+.panel { flex: 1; min-height: 0; border-radius: var(--radius-2xl); display: flex; }
+.panel .msg { gap: var(--space-5); font-size: var(--text-board); font-weight: 800; } .panel .msg .icon { font-size: var(--size-spinner); }
+.ph { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); text-align: center; } .ph h1 { font-size: var(--text-display); font-weight: 800; line-height: 1.1; } .ph p { font-size: var(--text-body-lg); color: var(--color-text-secondary); }
+.tr { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.tr__stop { font-size: var(--text-board); font-weight: 800; line-height: 1.2; }
+.tr__filters { display: flex; gap: var(--space-5); }
+.tr__filter { height: var(--size-touch-board); width: 13.125rem; border-radius: 999px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-5); font-size: var(--text-body-lg); font-weight: 700; box-shadow: none; } .tr__filter span { flex: 1; } .tr__filter .icon { font-size: var(--size-icon-sm); } .tr__filter .icon:last-child { font-size: var(--size-icon-caret); }
+.tr__filter.is-set { width: auto; background: var(--color-badge-background); color: var(--color-badge-text); } .tr__filter.is-set small { display: block; font-size: var(--text-label); font-weight: 400; } .tr__filter.is-set .icon:last-child { font-size: var(--size-icon-xs); margin-left: var(--space-4); }
+.tr__board { flex: 1; min-height: 0; display: flex; gap: var(--space-4); }
+.tr__list { flex: 1; border-radius: var(--radius-2xl); padding: var(--space-3) !important; overflow: hidden; }
+.tr__list li { height: 5.25rem; display: flex; align-items: center; gap: var(--space-5); padding: 0 var(--space-4); border: 2px solid transparent; box-shadow: 0 -1px 0 var(--color-divider); }
+.tr__list li:first-child { border-color: var(--color-text-primary); background: var(--fill-row-selected); border-radius: var(--radius-md); box-shadow: none; }
+.tr__line { flex: none; width: 5.5rem; height: 2.5rem; border-radius: var(--radius-md); background: var(--color-badge-background); color: var(--color-badge-text); display: grid; place-items: center; font-size: var(--text-board); font-weight: 800; }
+.tr__trip { flex: 1; } .tr__trip b { display: block; font-size: var(--text-board); font-weight: 800; line-height: 1.2; } .tr__trip span, .tr__when span { font-size: var(--text-body-lg); color: var(--color-text-secondary); line-height: 1.4; }
+.tr__when { text-align: right; } .tr__when b { display: block; font-size: var(--text-h1); font-weight: 800; line-height: 1.1; }
+.tr__route { width: 21rem; border-radius: var(--radius-2xl); padding: var(--space-5); font-size: var(--text-body-lg); } .tr__route li { display: flex; gap: var(--space-5); padding: var(--space-3) 0; } .tr__route li b { min-width: 3.25rem; font-variant-numeric: tabular-nums; } .tr__route h2 { font-size: var(--text-title); font-weight: 800; padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-divider); margin-bottom: var(--space-3); }
+.tr__src { font-size: var(--text-label); color: var(--color-text-secondary); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="grad" gradientTransform="rotate(49 0.5 0.5)"><stop class="stop1" offset="0%" /><stop class="stop2" offset="100%" /></linearGradient>
+<!-- Phosphor Icons, wie in der App -->
+<symbol id="i-ArrowLeft" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"></path></symbol>
+<symbol id="i-ArrowRight" viewBox="0 0 256 256"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"></path></symbol>
+<symbol id="i-Bus" viewBox="0 0 256 256"><path d="M184,32H72A32,32,0,0,0,40,64V208a16,16,0,0,0,16,16H80a16,16,0,0,0,16-16V192h64v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V64A32,32,0,0,0,184,32ZM56,176V120H200v56Zm0-96H200v24H56ZM72,48H184a16,16,0,0,1,16,16H56A16,16,0,0,1,72,48Zm8,160H56V192H80Zm96,0V192h24v16Zm-72-60a12,12,0,1,1-12-12A12,12,0,0,1,104,148Zm72,0a12,12,0,1,1-12-12A12,12,0,0,1,176,148Zm72-68v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM24,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0Z"></path></symbol>
+<symbol id="i-CaretDown" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></symbol>
+<symbol id="i-CheckSquare" viewBox="0 0 256 256"><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM208,208V48H48V208H208Z"></path></symbol>
+<symbol id="i-Circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Z"></path></symbol>
+<symbol id="i-CircleDashed" viewBox="0 0 256 256"><path d="M96.26,37.05A8,8,0,0,1,102,27.29a104.11,104.11,0,0,1,52,0,8,8,0,0,1-2,15.75,8.15,8.15,0,0,1-2-.26,88.09,88.09,0,0,0-44,0A8,8,0,0,1,96.26,37.05ZM53.79,55.14a104.05,104.05,0,0,0-26,45,8,8,0,0,0,15.42,4.27,88,88,0,0,1,22-38.09A8,8,0,0,0,53.79,55.14ZM43.21,151.55a8,8,0,1,0-15.42,4.28,104.12,104.12,0,0,0,26,45,8,8,0,0,0,11.41-11.22A88.14,88.14,0,0,1,43.21,151.55ZM150,213.22a88,88,0,0,1-44,0,8,8,0,1,0-4,15.49,104.11,104.11,0,0,0,52,0,8,8,0,0,0-4-15.49ZM222.65,146a8,8,0,0,0-9.85,5.58,87.91,87.91,0,0,1-22,38.08,8,8,0,1,0,11.42,11.21,104,104,0,0,0,26-45A8,8,0,0,0,222.65,146Zm-9.86-41.54a8,8,0,0,0,15.42-4.28,104,104,0,0,0-26-45,8,8,0,1,0-11.41,11.22A88,88,0,0,1,212.79,104.45Z"></path></symbol>
+<symbol id="i-Clock" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"></path></symbol>
+<symbol id="i-CloudSlash" viewBox="0 0 256 256"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L81.32,88.55l-.06.12A65,65,0,0,0,72,88a64,64,0,0,0,0,128h88a87.34,87.34,0,0,0,31.8-5.93l10.28,11.31a8,8,0,1,0,11.84-10.76ZM160,200H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.3.12A88.4,88.4,0,0,0,72,128a8,8,0,0,0,16,0,72.25,72.25,0,0,1,5.06-26.54l87,95.7A71.66,71.66,0,0,1,160,200Zm88-72a87.89,87.89,0,0,1-22.35,58.61A8,8,0,0,1,213.71,176,72,72,0,0,0,117.37,70a8,8,0,0,1-9.48-12.89A88,88,0,0,1,248,128Z"></path></symbol>
+<symbol id="i-CloudSun" viewBox="0 0 256 256"><path d="M164,72a76.2,76.2,0,0,0-20.26,2.73,55.63,55.63,0,0,0-9.41-11.54l9.51-13.57a8,8,0,1,0-13.11-9.18L121.22,54A55.9,55.9,0,0,0,96,48c-.58,0-1.16,0-1.74,0L91.37,31.71a8,8,0,1,0-15.75,2.77L78.5,50.82A56.1,56.1,0,0,0,55.23,65.67L41.61,56.14a8,8,0,1,0-9.17,13.11L46,78.77A55.55,55.55,0,0,0,40,104c0,.57,0,1.15,0,1.72L23.71,108.6a8,8,0,0,0,1.38,15.88,8.24,8.24,0,0,0,1.39-.12l16.32-2.88a55.74,55.74,0,0,0,5.86,12.42A52,52,0,0,0,84,224h80a76,76,0,0,0,0-152ZM56,104a40,40,0,0,1,72.54-23.24,76.26,76.26,0,0,0-35.62,40,52.14,52.14,0,0,0-31,4.17A40,40,0,0,1,56,104ZM164,208H84a36,36,0,1,1,4.78-71.69c-.37,2.37-.63,4.79-.77,7.23a8,8,0,0,0,16,.92,58.91,58.91,0,0,1,1.88-11.81c0-.16.09-.32.12-.48A60.06,60.06,0,1,1,164,208Z"></path></symbol>
+<symbol id="i-DotsThree" viewBox="0 0 256 256"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></symbol>
+<symbol id="i-GearSix" viewBox="0 0 256 256"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"></path></symbol>
+<symbol id="i-Globe" viewBox="0 0 256 256"><path d="M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z"></path></symbol>
+<symbol id="i-House" viewBox="0 0 256 256"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"></path></symbol>
+<symbol id="i-Info" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z"></path></symbol>
+<symbol id="i-Key" viewBox="0 0 256 256"><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"></path></symbol>
+<symbol id="i-LightbulbFilament" viewBox="0 0 256 256"><path d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.5C39.74,56.83,78.26,17.15,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.64,71.64,0,0,0,27.64,56.3h0A32,32,0,0,1,96,186v6h24V147.31L90.34,117.66a8,8,0,0,1,11.32-11.32L128,132.69l26.34-26.35a8,8,0,0,1,11.32,11.32L136,147.31V192h24v-6a32.12,32.12,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Z"></path></symbol>
+<symbol id="i-MapPin" viewBox="0 0 256 256"><path d="M128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Zm0-112a88.1,88.1,0,0,0-88,88c0,31.4,14.51,64.68,42,96.25a254.19,254.19,0,0,0,41.45,38.3,8,8,0,0,0,9.18,0A254.19,254.19,0,0,0,174,200.25c27.45-31.57,42-64.85,42-96.25A88.1,88.1,0,0,0,128,16Zm0,206c-16.53-13-72-60.75-72-118a72,72,0,0,1,144,0C200,161.23,144.53,209,128,222Z"></path></symbol>
+<symbol id="i-Moon" viewBox="0 0 256 256"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"></path></symbol>
+<symbol id="i-MusicNotes" viewBox="0 0 256 256"><path d="M212.92,17.69a8,8,0,0,0-6.86-1.45l-128,32A8,8,0,0,0,72,56V166.08A36,36,0,1,0,88,196V110.25l112-28v51.83A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.69ZM52,216a20,20,0,1,1,20-20A20,20,0,0,1,52,216ZM88,93.75V62.25l112-28v31.5ZM180,184a20,20,0,1,1,20-20A20,20,0,0,1,180,184Z"></path></symbol>
+<symbol id="i-RadioButton" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-144a56,56,0,1,0,56,56A56.06,56.06,0,0,0,128,72Zm0,96a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"></path></symbol>
+<symbol id="i-SparkleFill" viewBox="0 0 256 256"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"></path></symbol>
+<symbol id="i-Square" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,176H48V48H208V208Z"></path></symbol>
+<symbol id="i-Sun" viewBox="0 0 256 256"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"></path></symbol>
+<symbol id="i-Warning" viewBox="0 0 256 256"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></symbol>
+<symbol id="i-WifiHigh" viewBox="0 0 256 256"><path d="M140,204a12,12,0,1,1-12-12A12,12,0,0,1,140,204ZM237.08,87A172,172,0,0,0,18.92,87,8,8,0,0,0,29.08,99.37a156,156,0,0,1,197.84,0A8,8,0,0,0,237.08,87ZM205,122.77a124,124,0,0,0-153.94,0A8,8,0,0,0,61,135.31a108,108,0,0,1,134.06,0,8,8,0,0,0,11.24-1.3A8,8,0,0,0,205,122.77Zm-32.26,35.76a76.05,76.05,0,0,0-89.42,0,8,8,0,0,0,9.42,12.94,60,60,0,0,1,70.58,0,8,8,0,1,0,9.42-12.94Z"></path></symbol>
+<symbol id="i-WifiSlash" viewBox="0 0 256 256"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76l-52-57.15a60,60,0,0,0-57.41,7.24,8,8,0,1,1-9.42-12.93A75.43,75.43,0,0,1,128,144c1.28,0,2.55,0,3.82.1L104.9,114.49A108,108,0,0,0,61,135.31,8,8,0,0,1,49.73,134,8,8,0,0,1,51,122.77a124.27,124.27,0,0,1,41.71-21.66L69.37,75.4a155.43,155.43,0,0,0-40.29,24A8,8,0,0,1,18.92,87,171.87,171.87,0,0,1,58,62.86L42.08,45.38A8,8,0,1,1,53.92,34.62ZM128,192a12,12,0,1,0,12,12A12,12,0,0,0,128,192ZM237.08,87A172.3,172.3,0,0,0,106,49.4a8,8,0,1,0,2,15.87A158.33,158.33,0,0,1,128,64a156.25,156.25,0,0,1,98.92,35.37A8,8,0,0,0,237.08,87ZM195,135.31a8,8,0,0,0,11.24-1.3,8,8,0,0,0-1.3-11.24,124.25,124.25,0,0,0-51.73-24.2A8,8,0,1,0,150,114.24,108.12,108.12,0,0,1,195,135.31Z"></path></symbol>
+<symbol id="i-X" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></symbol>
+</defs></svg>
+<div class="bar" id="bar"></div>
+<div class="stage"><div class="stage__box" id="box"><div class="bezel" id="bezel"><div class="kiosk" id="kiosk"></div></div></div></div>
+<script>
+'use strict';
+const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)];
+const icon = (n, c = '') => `<svg class="icon ${c}" viewBox="0 0 256 256" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- Zustand, in der Adresse hinter # nachlesbar ---------- */
+const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', col: 'narrow', cards: '2', art: 'yes', exact: 'no',
+  motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', dur: '400', bar: '1' };
+for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S) S[k] = v;
+
+const CONTROLS = [
+  ['theme', 'Darstellung', { light: 'Hell', dark: 'Dunkel' }],
+  ['size', 'Größe', { '1024x768': '1024 × 768', '1280x832': '1280 × 832' }],
+  ['view', 'Ansicht', { home: 'Startseite', section: 'Bereich', jumped: 'Bereich nach Sprung' }],
+  ['count', 'Widgets', { 1: '1', 3: '3', 6: '6' }],
+  ['state', 'Zustand', { normal: 'Normal', loading: 'Laden', unavailable: 'Nicht verfügbar', empty: 'Ohne Inhalt', mixed: 'Gemischt (3 Widgets)' }],
+  ['offline', 'Offline', { no: 'Nein', pill: 'Pille', banner: 'Banner' }],
+  ['lines', 'Linien', { 3: '3', 40: '40' }],
+  ['col', 'Spaltenbreite', { narrow: '220 / 176 px (heute)', wide: '300 / 240 px (Vorschlag)' }],
+  ['cards', 'Karten', { 2: '2', 4: '4 (Beispiel)' }],
+  ['art', 'Hausbild', { yes: 'Ja', no: 'Nein' }],
+  ['exact', 'Höhen gehen genau auf', { no: 'Nein', yes: 'Ja (6 Widgets)' }],
+  ['motion', 'Bewegung', { full: 'Normal', reduced: 'Wenig' }],
+  ['dur', 'Rückkehr nach oben', { 250: '250 ms', 400: '400 ms', 600: '600 ms', 800: '800 ms' }],
+];
+function drawBar() {
+  $('#bar').innerHTML = `<b>Steuerung des Entwurfs <small>· gehört nicht zum Bildschirm · Echtes Widget: Abfahrten. Wetter, Musik, Ausflüge, Müll und Licht sind nur Beispiele für verschiedene Höhen und Felder. <span id="scale"></span></small></b>` +
+    CONTROLS.map(([k, l, o]) => `<fieldset><legend>${l}</legend>${Object.entries(o).map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</fieldset>`).join('') +
+    `<fieldset class="do"><legend>Auslösen</legend><button data-do="idle">3 Minuten ohne Berührung</button><button data-do="saveError">Speicherfehler</button><button data-do="loadError">Einstellungen nicht ladbar</button></fieldset>`;
+}
+$('#bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.do) return void ACT[b.dataset.do]();
+  S[b.dataset.k] = b.dataset.v; from = null;
+  if (['count', 'exact', 'cards'].includes(b.dataset.k)) S.view = 'home';
+  if (b.dataset.k === 'exact' && b.dataset.v === 'yes') S.count = '6';
+  if (b.dataset.k === 'state' && b.dataset.v === 'mixed') { S.view = 'home'; S.count = '3'; }
+  render();
+});
+
+/* ---------- Beispieldaten ---------- */
+const LINES40 = '1 2 3 4 5 6 7 8 9 10 11 12 16 17 19 21 23 24 26 27 28 30 31 33 34 36 41 42 43 C1 C2 X4 N1 N2 N3 N4 N5 RB51 RE50 SEV5'.split(' ');
+const TRIPS = [['19', 'Regensburg Hauptbahnhof/Albertstraße', '16:47'], ['7', 'Hermann-Höcherl-Straße', '16:52'], ['16', 'Großberg Ort', '16:58'], ['7', 'Pentling', '17:07'], ['19', 'Lengfeld Deutenhof', '17:17'], ['RB51', 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', '17:19'], ['16', 'Burgweinting Kirchfeldallee', '17:28'], ['7', 'Hermann-Höcherl-Straße', '17:32'], ['19', 'Regensburg Hauptbahnhof/Albertstraße', '17:47'], ['16', 'Großberg Ort', '17:58'], ['N1', 'Regensburg Dachauplatz', '23:40'], ['SEV5', 'Undorf Bahnhof', '18:05']];
+const TIPS = [['Strandbad Guggenberger See', '12 min mit dem Rad'], ['Steinerne Brücke', '18 min mit dem Bus'], ['Wochenmarkt', 'Samstag, 7–13 Uhr'], ['Walhalla', '25 min mit dem Auto'], ['Naturpark-Runde', '6 km, leicht'], ['Dom St. Peter', '20 min mit dem Bus'], ['Biergarten am Fluss', '9 min zu Fuß'], ['Befreiungshalle Kelheim', '30 min mit dem Auto'], ['Kletterwald', '15 min mit dem Auto'], ['Historisches Museum', '22 min mit dem Bus'], ['Donauschifffahrt', 'ab 10 Uhr stündlich'], ['Spielplatz am Ort', '4 min zu Fuß'], ['Aussichtspunkt Keilberg', '16 min mit dem Auto']];
+/* Felder: Art toggle | one | many. Höhe in rem, "col" = spaltenhoch. */
+const WIDGETS = [
+  { id: 'transit', title: 'Abfahrten', h: 19.5, wide: 20.5, to: 'Abfahrten', fields: () => [{ id: 'lines', type: 'many', label: 'Linien', options: S.lines === '40' ? LINES40 : ['7', '16', '19'] }],
+    front: (v) => { const pick = v.lines, t = TRIPS.filter((x) => (S.lines === '40' || ['7', '16', '19'].includes(x[0])) && (!pick.length || pick.includes(x[0]))).slice(0, 3);
+      return t.length ? `<div class="dep__cols"><span>Linie, Ziel</span><span>Planzeit</span></div><ul class="dep">${t.map(([l, d, z]) => `<li><span class="dep__line">${l}</span><span class="dep__time">${z}</span><span class="dep__dest">${d}</span></li>`).join('')}</ul>` : `<p class="msg">Keine Abfahrten für diese Auswahl.</p>`; } },
+  { id: 'weather', title: 'Wetter', h: 9.5, to: 'Wetter', fields: () => [{ id: 'unit', type: 'one', label: 'Einheit', options: ['Celsius', 'Fahrenheit'] }, { id: 'wind', type: 'toggle', label: 'Wind anzeigen' }],
+    front: (v) => `<div class="wx"><b>${v.unit[0] === 'Fahrenheit' ? '73' : '23'}°</b>${icon('CloudSun')}</div><p>Leicht bewölkt</p><p class="quiet">${v.wind.length ? 'Wind 12 km/h' : v.unit[0] === 'Fahrenheit' ? 'H 77° · T 59°' : 'H 25° · T 15°'}</p>` },
+  { id: 'music', title: 'Musik', h: 8, to: 'Musik', fields: () => [{ id: 'room', type: 'one', label: 'Lautsprecher', options: ['Wohnzimmer', 'Küche', 'Terrasse'] }, { id: 'genre', type: 'many', label: 'Musikrichtung', options: ['Jazz und Soul', 'Klassik', 'Elektronisch'] }, { id: 'cover', type: 'toggle', label: 'Titelbild zeigen' }],
+    front: (v) => `<div class="mus">${v.cover.length ? `<div class="mus__art">${icon('MusicNotes')}</div>` : ''}<div><p class="big">Abendlicht</p><p class="quiet">${v.room[0]}</p></div></div>` },
+  { id: 'tips', title: 'Ausflüge', h: 'col', to: 'Ausflüge', fields: () => [{ id: 'what', type: 'many', label: 'Was anzeigen?', options: ['Natur und Seen', 'Kultur und Geschichte', 'Essen und Trinken', 'Für Kinder'] }],
+    front: () => `<ul class="tips">${TIPS.map(([a, b]) => `<li><b>${a}</b><span class="quiet">${b}</span></li>`).join('')}</ul>` },
+  { id: 'waste', title: 'Müll', h: 7, to: 'Müll', front: () => `<p class="big">Morgen</p><p class="quiet">Restmüll und Biotonne</p>` },
+  { id: 'light', title: 'Licht', h: 7, to: 'Smart Home', fields: () => [{ id: 'all', type: 'toggle', label: 'Auch ausgeschaltete zeigen' }],
+    front: (v) => `<p class="big">3 Lampen an</p><p class="quiet">${v.all.length ? '5 aus' : 'Wohnzimmer, Küche'}</p>` },
+];
+const VALUES = { transit: { lines: [] }, weather: { unit: ['Celsius'], wind: [] }, music: { room: ['Wohnzimmer'], genre: [], cover: ['true'] }, tips: { what: [] }, light: { all: [] } };
+const CARDS = [['WifiHigh', 'Gäste-WLAN', 'Per QR-Code verbinden', 'WLAN'], ['Key', 'Check-out', 'Bis 11:00 Uhr am Abreisetag', 'Info'], ['MapPin', 'Umgebung', 'Tipps und Ausflüge', 'Umgebung'], ['LightbulbFilament', 'Smart Home', 'Alles im Haus auf einen Blick', 'Smart Home']];
+
+/* ---------- Bildschirm ---------- */
+let from = null, section = 'Abfahrten', open = null, busy = false, slots = [];
+const rem = () => parseFloat(document.documentElement.style.fontSize);
+const LOADING = `<div class="msg msg--wait" role="status"><span class="spin"></span>Wird geladen …</div>`;
+const OFF = (long) => `<div class="msg" role="status">${icon('CloudSlash')}<span>Gerade nicht verfügbar</span>${long ? '<small>Sobald es wieder geht, erscheint der Inhalt von selbst.</small>' : ''}</div>`;
+const EMPTY = `<div class="msg msg--empty">${icon('CircleDashed')}<span>Noch nichts eingerichtet</span></div>`;
+
+function render() {
+  const [w, h] = S.size.split('x').map(Number), root = document.documentElement;
+  open = null; busy = false;
+  root.dataset.theme = S.theme;
+  root.style.fontSize = Math.min(w * 0.0125, h * 0.019231) + 'px';
+  root.classList.toggle('reduced', S.motion === 'reduced');
+  root.classList.toggle('nobar', S.bar === '0');
+  const k = $('#kiosk'); k.style.width = w + 'px'; k.style.height = h + 'px'; k.classList.toggle('wide', S.col === 'wide');
+  if (S.view === 'section' && !from) section = 'Abfahrten';
+  if (S.view === 'jumped') section = 'Abfahrten';
+  const act = S.view === 'home' ? 'Home' : section;
+  k.innerHTML = `<nav class="side" aria-label="Hauptnavigation"><div class="side__logo"><img src="../../../../frontend/src/assets/branding/logo-placeholder.svg" alt=""></div>
+    <div class="side__items">${[['House', 'Home'], ['Info', 'Info'], ['WifiHigh', 'WLAN'], ['Bus', 'Abfahrten'], ['DotsThree', 'Mehr']].map((i) => navItem(i, act)).join('')}</div>
+    <div class="side__items">${navItem(['GearSix', 'Einstellungen'], act)}</div></nav>
+    <main class="main">${S.view === 'home' ? homeHtml() : sectionHtml()}</main>
+    <div class="status"><span class="status__menu">${icon('Globe')}<span>DE</span>${icon('CaretDown')}</span><span class="status__menu">${icon(S.theme === 'dark' ? 'Moon' : 'Sun')}${icon('CaretDown')}</span><span class="status__line"></span><span class="status__clock">16:42</span></div>
+    ${S.offline === 'pill' ? `<div class="pill" role="status">${icon('WifiSlash')}Stand 16:20</div>` : ''}
+    ${S.offline === 'banner' ? `<div class="banner" role="status">${icon('WifiSlash')}<div><p class="banner__row"><strong>Diese Anzeige ist nicht aktuell</strong><span class="banner__asof">Stand 15:05</span></p><p class="banner__body">Seit über einer Stunde besteht keine Verbindung zum Server. Bitte den Gastgeber informieren.</p></div></div>` : ''}`;
+  drawBar(); fit();
+  if (S.view === 'home') layout();
+  const p = new URLSearchParams(S); p.delete('bar'); if (S.bar === '1') try { history.replaceState(null, '', '#' + p); } catch { /* egal */ }
+}
+const navItem = ([i, l], act) => `<button class="side__item ${l === act ? 'is-active' : ''}" data-nav="${l}">${icon(i, l === act ? 'grad' : '')}<span>${l}</span></button>`;
+const homeHtml = () => `<div class="home">${S.art === 'yes' ? '<img class="home__art" src="hero-artwork.webp" alt="">' : ''}
+  <div class="home__screen"><div class="hero"><p class="hero__sub">${icon('SparkleFill', 'grad')}Schön, dass ihr da seid</p><h1>Willkommen im Airbnb von Lisa!</h1><p>Entspannt euch, genießt die Zeit und fühlt euch wie zuhause.</p></div>
+  <div class="home__cards">${CARDS.slice(0, +S.cards).map(([i, t, d, to]) => `<button class="card glass" data-nav="${to}"><span class="card__icon"><span class="card__tile">${icon(i)}</span></span><span class="card__text"><span class="card__title">${t}</span><span class="card__row"><span>${d}</span>${icon('ArrowRight')}</span></span></button>`).join('')}</div></div>
+  <div class="col"><div class="col__view"><div class="col__list">${WIDGETS.slice(0, +S.count).map(slotHtml).join('')}<div class="col__rest"></div></div></div><div class="col__more" hidden></div></div></div>`;
+const stateOf = (i) => (S.state === 'mixed' ? ['loading', 'unavailable', 'empty'][i] ?? 'normal' : S.state);
+function slotHtml(w, i) {
+  const st = stateOf(i);
+  return `<section class="slot ${w.h < 11 ? 'slot--low' : ''}" data-i="${i}" aria-label="${w.title}"><div class="flip"><div class="face front glass"><div class="head"><h2>${w.title}</h2>
+    ${w.fields && st !== 'empty' ? `<button data-set aria-label="${w.title}: Einstellungen">${icon('GearSix')}</button>` : ''}<button data-jump aria-label="${w.title} öffnen">${icon('ArrowRight')}</button></div>
+    <div class="body">${bodyHtml(w, st)}</div></div><div class="face back" inert></div></div></section>`;
+}
+const bodyHtml = (w, st) => ({ loading: LOADING, unavailable: OFF(false), empty: EMPTY })[st] ?? w.front(VALUES[w.id]);
+function sectionHtml() {
+  const back = S.view === 'jumped' ? `<button class="backbtn glass" data-back>${icon('ArrowLeft')}Zurück</button>` : '';
+  const st = S.state === 'mixed' ? 'normal' : S.state;
+  if (st === 'empty' || section !== 'Abfahrten') return `${back}<div class="ph"><h1>${section}</h1><p>${st === 'empty' ? 'Bald verfügbar.' : 'In diesem Entwurf nicht ausgearbeitet.'}</p></div>`;
+  if (st !== 'normal') return `${back}<div class="sec"><h1>${section}</h1><div class="panel glass">${st === 'loading' ? LOADING : OFF(true)}</div></div>`;
+  const jumped = S.view === 'jumped';
+  const rows = jumped ? [['19', 'Regensburg Hauptbahnhof', 'in 5 min', '16:47'], ['19', 'Regensburg Hauptbahnhof', 'in 35 min', '17:17'], ['RB51', 'Neumarkt (Oberpfalz)', 'in 37 min', '17:19'], ['19', 'Regensburg Hauptbahnhof', '17:47', ''], ['19', 'Regensburg Hauptbahnhof', '18:17', ''], ['19', 'Regensburg Hauptbahnhof', '18:47', '']]
+    : TRIPS.slice(0, 6).map(([l, d, z]) => { const m = (+z.slice(0, 2) - 16) * 60 + +z.slice(3) - 42; return [l, d, `in ${m} min`, z]; });
+  return `${back}<div class="sec"><h1>Abfahrten</h1><div class="tr"><p class="tr__stop">Pentling Ortsmitte</p><div class="tr__filters">
+    ${jumped ? `<span class="tr__filter glass is-set">${icon('MapPin')}<span><small>Richtung</small>Regensburg Hauptbahnhof</span>${icon('X')}</span>` : `<span class="tr__filter glass">${icon('MapPin')}<span>Richtung</span>${icon('CaretDown')}</span>`}
+    <span class="tr__filter glass">${icon('Clock')}<span>Ab jetzt</span>${icon('CaretDown')}</span></div>
+    <div class="tr__board"><ul class="tr__list glass">${rows.map(([l, d, t, z]) => `<li><span class="tr__line">${l}</span><span class="tr__trip"><b>${d}</b><span>${l[0] === 'R' ? 'Zug · Gleis 2' : 'Bus · Steig 1'}</span></span><span class="tr__when"><b>${t}</b><span>${z}</span></span></li>`).join('')}</ul>
+    <div class="tr__route glass"><h2>${rows[0][1]}</h2><ul>${[['16:48', 'Pentling Ahornstraße'], ['16:50', 'Pentling Rotsäulenweg'], ['16:51', 'Regensburg Ziegetsdorf'], ['16:54', 'Otto-Wels-Straße'], ['17:04', 'Regensburg Hauptbahnhof']].map(([z, n]) => `<li><b>${z}</b><span>${n}</span></li>`).join('')}</ul></div></div>
+    <p class="tr__src">Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert · Echtzeit: gtfs.de (CC BY-SA 4.0)</p></div></div>`;
+}
+/* Verkleinert den Bildschirm, wenn das Fenster zu klein ist. */
+function fit() {
+  const b = $('#bezel'), [w, h] = S.size.split('x').map(Number), full = [w + 24, h + 24];
+  const s = S.bar === '0' ? 1 : Math.min(1, (innerWidth - 40) / full[0], Math.max(0.5, (innerHeight - $('#bar').offsetHeight - 40) / full[1]));
+  b.style.transform = s < 1 ? `scale(${s})` : ''; const o = S.bar === '0' ? 0 : 24;
+  $('#box').style.width = (w + o) * s + 'px'; $('#box').style.height = (h + o) * s + 'px';
+  $('#scale').textContent = s < 1 ? `Verkleinert auf ${Math.round(s * 100)} %, Fenster vergrößern für echte Größe.` : '';
+}
+addEventListener('resize', fit);
+
+/* ---------- Spalte: Höhen, Einrasten, Hinweis auf weitere ---------- */
+const view = () => $('.col__view');
+function layout() {
+  const col = $('.col'), v = view(), more = $('.col__more'), r = rem(), gap = 0.75 * r;
+  const over = $('.pill') ?? $('.banner');
+  // Beginnt unter Statusleiste, Pille oder Banner.
+  const top = over ? over.offsetTop + over.offsetHeight : (1.5 + 2.75) * r;
+  col.style.paddingTop = top - 1.5 * r + 0.5 * r + 'px';
+  slots = $$('.slot');
+  const measure = () => { const H = v.clientHeight; const hs = slots.map((_, i) => { const w = WIDGETS[i], x = (S.col === 'wide' && w.wide) || w.h; return x === 'col' ? H : Math.min(x * r, H); });
+    if (S.exact === 'yes' && hs.length > 3) hs[2] = H - hs[0] - hs[1] - 2 * gap; return [H, hs, hs.reduce((a, b) => a + b, 0) + gap * (hs.length - 1)]; };
+  more.hidden = true; let [H, hs, total] = measure();
+  if (total > H + 1) { more.hidden = false; [H, hs, total] = measure(); }
+  slots.forEach((s, i) => (s.style.height = hs[i] + 'px'));
+  // Leerraum am Ende: das erste Widget, ab dem der Rest ganz passt, kann noch oben einrasten.
+  let off = 0, rest = 0; if (total > H + 1) for (const x of hs) { if (total - off <= H + 1) { rest = H - (total - off); break; } off += x + gap; }
+  $('.col__rest').style.height = Math.max(0, rest) + 'px';
+  v.addEventListener('scroll', hint, { passive: true }); hint(); $$('.tips').forEach(fade);
+}
+function hint() {
+  const v = view(); if (!v) return;
+  const more = $('.col__more'), edge = v.scrollTop + v.clientHeight; let n = 0;
+  slots.forEach((s) => { const cut = s.offsetTop - slots[0].offsetTop + s.offsetHeight - edge, f = $('.front', s); if (cut > 2) n++;
+    // Nur ganz sichtbar scrollt die eigene Liste, sonst bewegt das Wischen die Spalte.
+    s.classList.toggle('is-part', cut > 2 || s.offsetTop - slots[0].offsetTop < v.scrollTop - 2);
+    // Auslauf liegt auf dem angeschnittenen Widget selbst; auf der Spalte ginge der Glas-Weichzeichner verloren.
+    f.style.maskImage = cut > 2 && cut < s.offsetHeight ? `linear-gradient(to top, transparent ${cut}px, #000 ${cut + 3 * rem()}px)` : ''; });
+  more.classList.toggle('is-end', !n || !!open);
+  const html = `${icon('CaretDown')}<span>${n} ${n === 1 ? 'weiteres' : 'weitere'}</span>`; if (more.dataset.n !== String(n)) { more.dataset.n = n; more.innerHTML = html; }
+}
+
+const fade = (el) => el?.classList.toggle('has-more', el.scrollHeight - el.scrollTop - el.clientHeight > 2);
+document.addEventListener('scroll', (e) => { if (e.target.matches?.('.tips, .fields')) fade(e.target); }, true);
+
+/* ---------- Einstellungsseite ---------- */
+function drawBack(keep) {
+  const { w, slot, draft } = open, back = $('.back', slot), top = keep ? $('.fields', back).scrollTop : 0;
+  const opt = (f, o) => { const on = draft[f.id].includes(o), short = f.options.every((x) => x.length <= 4);
+    return `<button class="opt ${on ? 'is-on' : ''}" data-f="${f.id}" data-o="${o}" role="${f.type === 'one' ? 'radio' : 'checkbox'}" aria-checked="${on}">${short ? '' : icon(f.type === 'one' ? (on ? 'RadioButton' : 'Circle') : on ? 'CheckSquare' : 'Square')}${o}</button>`; };
+  back.innerHTML = `<div class="head"><h2>${w.title}</h2></div><div class="fields"><div class="fields__in">${w.fields().map((f) => f.type === 'toggle'
+    ? `<button class="toggle ${draft[f.id].length ? 'is-on' : ''}" data-f="${f.id}" role="switch" aria-checked="${!!draft[f.id].length}">${f.label}<i></i></button>`
+    : `<div role="${f.type === 'one' ? 'radiogroup' : 'group'}" aria-label="${f.label}"><p class="field__label">${f.label}</p>${f.type === 'many' ? `<p class="field__hint">${draft[f.id].length ? `${draft[f.id].length} gewählt` : 'Keine gewählt: alle'}</p>` : ''}<div class="opts ${f.options.every((x) => x.length <= 4) ? 'opts--short' : ''}">${f.options.map((o) => opt(f, o)).join('')}</div></div>`).join('')}</div></div>
+    <div class="foot"><button class="done" data-done>Fertig</button></div>`;
+  $('.fields', back).scrollTop = top; if (keep) fade($('.fields', back));
+}
+let flipMs = () => (S.motion === 'reduced' ? 0 : 450);
+async function openSettings(i) {
+  if (open || busy) return; busy = true;
+  const slot = slots[i], w = WIDGETS[i], v = view(), list = $('.col__list'), flip = $('.flip', slot), H = v.clientHeight;
+  open = { w, slot, draft: structuredClone(VALUES[w.id]), h: slot.offsetHeight };
+  $('.notice', slot)?.remove(); drawBack();
+  const back = $('.back', slot), need = $('.head', back).offsetHeight + $('.fields__in', back).offsetHeight + $('.foot', back).offsetHeight + 4;
+  const h = Math.min(Math.max(open.h, need), H), grow = h - open.h, at = slot.offsetTop - slots[0].offsetTop - v.scrollTop;
+  const last = slots.at(-1), end = last.offsetTop - slots[0].offsetTop + last.offsetHeight - v.scrollTop + grow;
+  // Wächst nach oben und unten, nutzt aber zuerst freien Platz unten und bleibt ganz sichtbar.
+  let up = Math.min(grow / 2, Math.max(0, end - H)); up = Math.min(Math.max(up, at + h - H), at);
+  v.classList.add('is-held'); list.style.transform = 'translateY(0px)'; slot.style.zIndex = 1;
+  slots.forEach((s) => { $('.front', s).style.maskImage = ''; if (s !== slot) { s.inert = true; s.classList.add('is-blocked'); } });
+  $('.front', slot).inert = true; $('.fields', back).classList.toggle('is-long', need > h + 1);
+  flip.classList.add('is-turning'); void slot.offsetHeight;
+  slot.style.height = h + 'px'; list.style.transform = `translateY(${-up}px)`; flip.classList.add('is-back'); $('.col__more').classList.add('is-end');
+  await wait(flipMs()); if (!open || open.slot !== slot) return;
+  flip.classList.remove('is-turning'); flip.classList.add('is-settled'); back.inert = false; busy = false; fade($('.fields', back));
+}
+async function closeSettings(note) {
+  const { slot, w, h } = open, i = +slot.dataset.i, v = view(), list = $('.col__list'), flip = $('.flip', slot), back = $('.back', slot); busy = true;
+  back.inert = true; $('.body', slot).innerHTML = bodyHtml(w, stateOf(i)); if (note) showNotice(slot, note);
+  flip.classList.remove('is-settled'); flip.classList.add('is-turning'); void slot.offsetHeight;
+  slot.style.height = h + 'px'; list.style.transform = 'translateY(0px)'; flip.classList.remove('is-back');
+  await wait(flipMs()); if (!open || open.slot !== slot) return;
+  flip.classList.remove('is-turning'); back.innerHTML = ''; slot.style.zIndex = ''; list.style.transform = ''; $('.front', slot).inert = false;
+  slots.forEach((s) => { s.inert = false; s.classList.remove('is-blocked'); });
+  v.classList.remove('is-held'); open = null; busy = false; hint();
+}
+function showNotice(slot, text) {
+  $('.notice', slot)?.remove(); $('.front', slot).insertAdjacentHTML('beforeend', `<p class="notice" role="status">${icon('Warning')}${text}</p>`);
+  const n = $('.notice', slot); if (S.bar === '1') setTimeout(() => n.remove(), 6000);
+}
+let failNext = false;
+async function done() {
+  if (!open || busy) return; const { slot, w, draft } = open; busy = true;
+  if (failNext) { failNext = false; const b = $('.done', slot); b.innerHTML = '<span class="spin"></span>'; b.setAttribute('aria-label', 'Wird gespeichert'); await wait(900); if (open?.slot === slot) await closeSettings('Nicht gespeichert'); return; }
+  VALUES[w.id] = draft; await closeSettings();
+}
+
+/* ---------- Auslöser ---------- */
+const ACT = {
+  async idle() {
+    if (S.view !== 'home') { S.view = 'home'; from = null; return render(); }
+    if (busy) return; if (open) await closeSettings();
+    const v = view(), start = v.scrollTop, ms = S.motion === 'reduced' ? 0 : +S.dur; const inner = () => $$('.tips').forEach((t) => (t.scrollTop = 0));
+    if (start < 1) return inner();
+    busy = true; v.classList.add('is-free');
+    await new Promise((ok) => { const t0 = performance.now(), ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+      const step = (now) => { const t = ms ? Math.min(1, Math.max(0, now - t0) / ms) : 1; v.scrollTop = start * (1 - ease(t)); t < 1 ? requestAnimationFrame(step) : ok(); }; ms ? requestAnimationFrame(step) : step(t0); });
+    v.classList.remove('is-free'); busy = false; inner(); hint();
+  },
+  async saveError() {
+    if (S.view !== 'home' || busy) return;
+    if (!open) { const i = slots.findIndex((s) => $('[data-set]', s) && s.offsetTop - slots[0].offsetTop >= view().scrollTop - 1); if (i < 0) return; await openSettings(i); await wait(500); }
+    if (!open) return; const f = $('.back [data-f]:not(.is-on)', open.slot); f?.click(); await wait(400); failNext = true; done();
+  },
+  loadError() { if (S.view !== 'home' || open || busy) return; const s = slots.find((s) => $('[data-set]', s) && s.offsetTop - slots[0].offsetTop >= view().scrollTop - 1); if (s) showNotice(s, 'Einstellungen gerade nicht verfügbar'); },
+};
+
+$('#kiosk').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.nav) { if (b.dataset.nav === 'Mehr') return; S.view = b.dataset.nav === 'Home' ? 'home' : 'section'; section = from = b.dataset.nav; return render(); }
+  if ('back' in b.dataset) { S.view = 'section'; section = from = 'Info'; return render(); }
+  if ('jump' in b.dataset) { section = from = WIDGETS[+b.closest('.slot').dataset.i].to; S.view = 'section'; return render(); }
+  if ('set' in b.dataset) return void openSettings(+b.closest('.slot').dataset.i);
+  if ('done' in b.dataset) return void done();
+  if (b.dataset.f && open && !busy) { const f = open.w.fields().find((x) => x.id === b.dataset.f), d = open.draft, o = b.dataset.o;
+    d[f.id] = f.type === 'toggle' ? (d[f.id].length ? [] : ['true']) : f.type === 'one' ? [o] : d[f.id].includes(o) ? d[f.id].filter((x) => x !== o) : [...d[f.id], o];
+    drawBack(true); if (open) $('.fields', open.slot).classList.toggle('is-long', $('.fields__in', open.slot).offsetHeight > $('.fields', open.slot).clientHeight + 1); }
+});
+document.fonts.ready.then(render);
+</script>
+</body>
+</html>

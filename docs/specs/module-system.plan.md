@@ -7,10 +7,10 @@
 - Migrationen ab V13 (V12 gehört zu transit; nach dem Rebase prüfen). Vertragsänderung → `./mvnw verify`, Client mit committen. Jeder Block läuft für sich.
 
 ## 1. Mock-ups (sofort möglich, kein App-Code; Freigabe durch den Besitzer)
-- [ ] Hell/dunkel, 1024×768 und 1280×832: zwei Karten, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget, dazu das Widget ohne Inhalt, klar unterscheidbar und in gleicher Höhe, „Zurück“ im Bereich.
-- [ ] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen; Rückkehr nach oben als Bewegung, Dauer abstimmen (Vorschlag 400 ms, unabhängig vom Weg).
-- [ ] Rückseite nur mit „Fertig“, alle Feldarten, 3 und 40 Linien; gewachsen als oberes, mittleres, unteres Widget; Drehung als Bewegung; Hinweis auf der Vorderseite nach Fehler.
-- [ ] Spalte unter Offline-Pille und -Banner; 220 px (1280) bzw. 176 px (1024) Breite mit langen Zielnamen prüfen.
+- [x] Hell/dunkel, 1024×768 und 1280×832: zwei Karten, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget, dazu das Widget ohne Inhalt, klar unterscheidbar und in gleicher Höhe, „Zurück“ im Bereich.
+- [x] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen; Rückkehr nach oben als Bewegung, Dauer abstimmen (Vorschlag 400 ms, unabhängig vom Weg).
+- [x] Rückseite nur mit „Fertig“, alle Feldarten, 3 und 40 Linien; gewachsen als oberes, mittleres, unteres Widget; Drehung als Bewegung; Hinweis auf der Vorderseite nach Fehler.
+- [x] Spalte unter Offline-Pille und -Banner; 220 px (1280) bzw. 176 px (1024) Breite mit langen Zielnamen prüfen.
 - [ ] Ergebnis nach `docs/design/screens-inhouse/module-system.md`; Spaltenhinweise in `home.md` und `connection.md` ersetzen.
 
 ## 2. Rebase und Fehlerbehebung (Code ab hier erst nach Abschluss des transit-Zweigs)
