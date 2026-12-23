@@ -17,6 +17,10 @@ export class HomeReturnService {
   private readonly router = inject(Router);
   private readonly stateRouting = inject(GuestStateRoutingService);
 
+  private readonly _timeouts = signal(0);
+  /** Counts up whenever the time is over, also where the kiosk then stays. */
+  readonly timeouts = this._timeouts.asReadonly();
+
   private readonly _resets = signal(0);
   /** Counts up when the time is over and Home is already on screen: it then starts over. */
   readonly homeResets = this._resets.asReadonly();
@@ -54,6 +58,7 @@ export class HomeReturnService {
   }
 
   private goHome(): void {
+    this._timeouts.update((count) => count + 1);
     this.stateRouting.forgetRoute();
     const url = this.router.url;
     if (isStateRoute(url)) {

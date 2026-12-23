@@ -268,6 +268,30 @@ describe('app.routes', () => {
       expect(element.textContent).toContain('Willkommen!');
     });
 
+    it.each([
+      ['„Mehr“', '.sidebar__menu-items [aria-haspopup]'],
+      ['the language', 'app-status-bar-menu:first-of-type button'],
+      ['the appearance', 'app-status-bar-menu:nth-of-type(2) button'],
+    ])('closes the open menu of %s, over a section and over Home', async (_, trigger) => {
+      const element = await openSettings();
+      const more = ['a', 'b', 'c'].map((id) => ({ ...CONFIG.menuItems[1]!, id, route: `/${id}` }));
+      config.set({ ...CONFIG, menuItems: [...CONFIG.menuItems, ...more] });
+      await pass(0);
+      const menu = () => document.querySelector('.cdk-overlay-container [role="menu"]');
+
+      for (const from of ['/einstellungen', '/']) {
+        expect(url()).toBe(from);
+        document.dispatchEvent(new Event('pointerdown'));
+        element.querySelector<HTMLElement>(trigger)!.click();
+        await pass(0);
+        expect(menu()).not.toBeNull();
+
+        await pass(HOME_RETURN_MS);
+        expect(url()).toBe('/');
+        expect(menu()).toBeNull();
+      }
+    });
+
     it('starts at Home after a longer standby, but where the guest was after a short one', async () => {
       await openSettings();
       occupancy.set('VACANT');

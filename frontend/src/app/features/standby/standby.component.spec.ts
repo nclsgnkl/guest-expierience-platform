@@ -15,6 +15,7 @@ import type { ResolvedPropertyConfig } from '../../core/content/property.model';
 import { GuestAssetService } from '../../core/guest/guest-asset.service';
 import { GuestDataService } from '../../core/guest/guest-data.service';
 import { STALE_ESCALATION_MS } from '../../core/guest/staleness.service';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { StandbyComponent } from './standby.component';
@@ -93,6 +94,7 @@ describe('StandbyComponent', () => {
         },
         /* The status bar, pill and banner read these; standby itself reads
            property(). */
+        { provide: HomeReturnService, useValue: { timeouts: signal(0) } },
         {
           provide: GuestDataService,
           useValue: { connection, staleSince, occupancy },

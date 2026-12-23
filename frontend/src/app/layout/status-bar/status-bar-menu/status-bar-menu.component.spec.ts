@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideIcons } from '@ng-icons/core';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@ng-icons/phosphor-icons/regular';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { HomeReturnService } from '../../../core/home-return/home-return.service';
 import { PREFERENCE_GATEWAY } from '../../../core/preferences/preference-gateway';
 import { StatusBarMenuComponent, type StatusBarMenuOption } from './status-bar-menu.component';
 
@@ -54,6 +55,7 @@ describe('StatusBarMenuComponent', () => {
       imports: [StatusBarMenuComponent],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: HomeReturnService, useValue: { timeouts: signal(0) } },
         provideIcons({ phosphorCaretDown, phosphorCheck, phosphorMoon, phosphorSun }),
         {
           provide: PREFERENCE_GATEWAY,
