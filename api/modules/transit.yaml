@@ -201,8 +201,8 @@ components:
         loading:
           type: boolean
           description: >-
-            A load of the timetable is running: without `asOf` the departures may
-            still come.
+            One of the picked stops has no data and a load of the timetable is
+            running: its departures may still come.
         asOf:
           type: [string, "null"]
           format: date-time

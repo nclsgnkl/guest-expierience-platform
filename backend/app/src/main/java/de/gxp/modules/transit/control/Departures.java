@@ -133,6 +133,11 @@ final class Departures {
                         .toList()));
     }
 
+    /** Whether one of the stops has no data, so that a load could still bring it some. */
+    static boolean lacksData(Board board, List<String> stops) {
+        return board.zone() == null || !stops.stream().allMatch(board.timetable()::serves);
+    }
+
     /** The unfiltered answer for all stops of the timetable, computed afresh. */
     static TransitLiveDto at(StopTimetable timetable, Map<RunId, Run> realtime, Instant now) {
         List<String> stops = timetable == null ? List.of() : List.copyOf(timetable.platforms().keySet());

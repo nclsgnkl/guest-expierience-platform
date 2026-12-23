@@ -565,6 +565,39 @@ class TransitModuleTest {
     }
 
     @Test
+    void onlyAPickedStopWithoutDataIsLoading() {
+        loaded();
+        server.hold();
+        putStops(stop(STOP, LAT), stop("Müllerstraße", 49.01)).statusCode(200);
+        String added = keys().get(1);
+
+        showsLine("1").body("loading", equalTo(false));
+        narrowed("stops:" + added).statusCode(200)
+                .body("asOf", nullValue())
+                .body("loading", equalTo(true));
+        narrowed("stops:" + String.join(",", keys())).statusCode(200)
+                .body("asOf", notNullValue())
+                .body("loading", equalTo(true));
+
+        server.release();
+        TransitTables.awaitIdle(loader);
+        narrowed("stops:" + added).statusCode(200)
+                .body("asOf", notNullValue())
+                .body("loading", equalTo(false));
+    }
+
+    @Test
+    void theNightlyCheckOfACompleteTimetableIsNoLoading() {
+        loaded();
+        server.hold();
+        host.runNightly();
+        awaitRequests(2);
+
+        status().body("loading", equalTo(true));
+        showsLine("1").body("loading", equalTo(false));
+    }
+
+    @Test
     void anotherOrderChangesTheDefaultStopWithoutALoad() {
         loaded(stop(STOP, LAT), apart());
         shownStop(STOP);

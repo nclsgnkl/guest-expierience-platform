@@ -175,7 +175,8 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
             Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
             return Departures.board(timetable, runs, Instant.now());
         });
-        return Departures.answer(board, keys(stops), filter, Instant.now()).loading(loading);
+        return Departures.answer(board, keys(stops), filter, Instant.now())
+                .loading(loading && Departures.lacksData(board, filter.stops()));
     }
 
     private static List<String> keys(List<TransitStopDto> stops) {
