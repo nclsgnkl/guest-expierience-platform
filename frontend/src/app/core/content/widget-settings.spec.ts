@@ -77,12 +77,17 @@ describe('shownFields', () => {
 });
 
 describe('usable', () => {
-  it('is not while a dependent field has no choice at all, whatever else there is', () => {
-    const { fields, values } = settings();
-    const [stop, lines, wind] = fields;
-    const without = { ...lines!, choices: [] };
-    expect(usable({ fields: [stop!, without], values })).toBe(false);
-    expect(usable({ fields: [stop!, without, wind!], values })).toBe(false);
+  const { fields, values } = settings();
+  const [stop, lines, wind] = fields;
+
+  it('is not while the box does not know the choices of a field, whatever else there is', () => {
+    const unknown = { ...lines!, choices: null };
+    expect(usable({ fields: [stop!, unknown], values })).toBe(false);
+    expect(usable({ fields: [stop!, unknown, wind!], values })).toBe(false);
+  });
+
+  it('is while there is none, so that the other fields can be changed', () => {
+    expect(usable({ fields: [stop!, { ...lines!, choices: [] }], values })).toBe(true);
   });
 
   it('is not without anything to decide', () => {

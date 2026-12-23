@@ -3,6 +3,7 @@ package de.gxp.modulehost.control;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
@@ -80,6 +81,18 @@ class WidgetSettingsTest {
                 Map.of("big", List.of("true")), Map.of("stop", List.of("b"))));
         assertEquals(Map.of("big", List.of(), "stop", List.of("a")), settings.effective(
                 Map.of("big", List.of("true")), Map.of("big", List.of())));
+    }
+
+    @Test
+    void choicesThatAreNotKnownStayApartFromNone() {
+        WidgetField unknown = new WidgetField("lines", Kind.MULTIPLE, TEXT, TEXT, "stop", null);
+        WidgetField none = new WidgetField("lines", Kind.MULTIPLE, TEXT, TEXT, "stop", List.of());
+
+        assertNull(settings(STOP, unknown).toDtos().get(1).getChoices());
+        assertEquals(List.of(), settings(STOP, none).toDtos().get(1).getChoices());
+        assertEquals(values("a"), settings(STOP, unknown).effective(Map.of(), values("a", "2")));
+        assertThrows(WebApplicationException.class,
+                () -> settings(STOP, unknown).requireValid(values("a", "2")));
     }
 
     static Stream<Arguments> refused() {

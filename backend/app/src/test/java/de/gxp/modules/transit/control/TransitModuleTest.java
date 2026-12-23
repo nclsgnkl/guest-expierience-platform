@@ -768,7 +768,7 @@ class TransitModuleTest {
 
         // first now: there is nothing to show for it, and nothing newer to ask for
         putStops(apart(), stop(STOP, LAT)).statusCode(200);
-        unavailable().body("stops.lines", equalTo(List.of(List.of(), List.of("2"))));
+        unavailable().body("stops.lines", equalTo(Arrays.asList(null, List.of("2"))));
         // the other one is still there to be picked
         narrowed("stops:" + keys().get(1)).statusCode(200).body("departures[0].line", equalTo("2"));
         TransitTables.awaitIdle(loader);

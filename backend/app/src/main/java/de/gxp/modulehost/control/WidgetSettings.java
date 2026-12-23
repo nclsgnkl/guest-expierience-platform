@@ -46,6 +46,10 @@ final class WidgetSettings {
                         module);
                 continue;
             }
+            if (field.kind() != Kind.TOGGLE && field.choices() == null) {
+                fields.add(field);
+                continue;
+            }
             List<Choice> choices = new ArrayList<>();
             Set<String> values = new HashSet<>();
             for (Choice choice : field.kind() == Kind.TOGGLE ? List.<Choice>of() : field.choices()) {
@@ -131,6 +135,9 @@ final class WidgetSettings {
         if (field.kind() == Kind.TOGGLE) {
             return List.of(ON);
         }
+        if (field.choices() == null) {
+            return List.of();
+        }
         List<String> decisive = field.dependsOn() == null ? null : values.get(field.dependsOn());
         return field.choices().stream()
                 .filter(choice -> field.dependsOn() == null
@@ -147,7 +154,7 @@ final class WidgetSettings {
                         .label(field.label())
                         .hint(field.hint())
                         .dependsOn(field.dependsOn())
-                        .choices(field.choices().stream()
+                        .choices(field.choices() == null ? null : field.choices().stream()
                                 .map(choice -> new WidgetChoiceDto()
                                         .value(choice.value())
                                         .label(choice.label())

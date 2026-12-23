@@ -15,8 +15,8 @@ export interface TransitStopLinesDto {
      */
     key: string;
     /**
-     * The lines leaving there in the coming days, in natural order; empty when unknown.
+     * The lines leaving there in the coming days, in natural order; empty when nothing leaves, absent or null when the stop has no data.
      */
-    lines: Array<string>;
+    lines?: Array<string> | null;
 }
 

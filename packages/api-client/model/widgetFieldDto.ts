@@ -29,9 +29,9 @@ export interface WidgetFieldDto {
      */
     dependsOn?: string | null;
     /**
-     * Empty for a toggle, and when there is nothing to choose right now.
+     * Empty for a toggle, and when there is nothing to choose. Absent or null while the box does not know the choices: the settings cannot be opened then, because saving would delete what was chosen.
      */
-    choices: Array<WidgetChoiceDto>;
+    choices?: Array<WidgetChoiceDto> | null;
 }
 export namespace WidgetFieldDto {
     export const KindEnum = {

@@ -238,7 +238,7 @@ components:
     TransitStopLinesDto:
       title: TransitStopLinesDto
       type: object
-      required: [key, lines]
+      required: [key]
       properties:
         key:
           type: string
@@ -246,10 +246,10 @@ components:
             Names the stored stop, as in the guest content. Stays as long as the
             stop is stored as it is.
         lines:
-          type: array
+          type: [array, "null"]
           description: >-
             The lines leaving there in the coming days, in natural order; empty
-            when unknown.
+            when nothing leaves, absent or null when the stop has no data.
           items:
             type: string
     TransitDestinationDto:

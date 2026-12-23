@@ -2534,7 +2534,7 @@ components:
     WidgetFieldDto:
       type: object
       description: Something that can be set in a widget. Texts carry both languages, de and en.
-      required: [name, kind, label, choices]
+      required: [name, kind, label]
       properties:
         name:
           type: string
@@ -2554,8 +2554,11 @@ components:
             The name of an earlier single choice that decides which choices there
             are; absent or null for a field of its own.
         choices:
-          type: array
-          description: Empty for a toggle, and when there is nothing to choose right now.
+          type: [array, "null"]
+          description: >-
+            Empty for a toggle, and when there is nothing to choose. Absent or null
+            while the box does not know the choices: the settings cannot be opened
+            then, because saving would delete what was chosen.
           items:
             $ref: "#/components/schemas/WidgetChoiceDto"
     WidgetChoiceDto:

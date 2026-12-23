@@ -15,7 +15,9 @@ import java.util.Map;
  *                  without one
  * @param dependsOn the name of an earlier single choice that decides which choices
  *                  there are, itself depending on none; {@code null} without one
- * @param choices   empty for a toggle
+ * @param choices   empty for a toggle; {@code null} while they are not known: the
+ *                  settings stay closed then, because saving would delete what was
+ *                  chosen
  */
 public record WidgetField(String name, Kind kind, Map<String, String> label, Map<String, String> hint,
         String dependsOn, List<Choice> choices) {

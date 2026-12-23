@@ -18,8 +18,8 @@ export interface SettingField {
   readonly hint: Localized<string> | null;
   /** The earlier single choice that decides which choices there are. */
   readonly dependsOn: string | null;
-  /** Empty for a toggle. */
-  readonly choices: readonly SettingChoice[];
+  /** Empty for a toggle; `null` while the box does not know them. */
+  readonly choices: readonly SettingChoice[] | null;
 }
 
 export interface WidgetSettings {
@@ -30,11 +30,10 @@ export interface WidgetSettings {
 /** What can be chosen in a field, given the values of the others. */
 export function choicesOf(field: SettingField, values: SettingValues): readonly SettingChoice[] {
   const decisive = field.dependsOn === null ? null : (values[field.dependsOn] ?? []);
+  const choices = field.choices ?? [];
   return decisive === null
-    ? field.choices
-    : field.choices.filter((choice) =>
-        choice.availableFor.some((value) => decisive.includes(value)),
-      );
+    ? choices
+    : choices.filter((choice) => choice.availableFor.some((value) => decisive.includes(value)));
 }
 
 /**
@@ -67,13 +66,12 @@ export function shownFields(
 }
 
 /**
- * Whether the settings can be opened. Not while a dependent field has no choice
- * with any value of the deciding one: the box does not know them right now, and
- * saving would delete what the guest chose there.
+ * Whether the settings can be opened. Not while the box does not know the choices
+ * of a field: saving would delete what the guest chose there.
  */
 export function usable(settings: WidgetSettings): boolean {
   return (
-    settings.fields.every((field) => field.dependsOn === null || field.choices.length > 0) &&
+    settings.fields.every((field) => field.choices !== null) &&
     shownFields(settings, settle(settings, settings.values)).length > 0
   );
 }

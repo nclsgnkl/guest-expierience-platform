@@ -146,7 +146,7 @@ describe('WidgetSettingsComponent', () => {
   });
 
   it('hides the only stop, but hands it over', () => {
-    const side = open([{ ...STOP, choices: STOP.choices.slice(0, 1) }, LINES], {
+    const side = open([{ ...STOP, choices: STOP.choices!.slice(0, 1) }, LINES], {
       stop: ['Ortsmitte'],
       lines: [],
     });

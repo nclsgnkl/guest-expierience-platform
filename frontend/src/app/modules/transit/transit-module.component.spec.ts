@@ -66,14 +66,14 @@ function live(
     asOf = at(asOfMinutes) as string | null,
     query = undefined as LiveQuery | undefined,
     destinations = ends(departures),
-    stops = [{ key: 'ortsmitte', lines: [] as string[] }],
+    stops = undefined as { key: string; lines: string[] | null }[] | undefined,
   } = {},
 ): LiveState {
   const data = TRANSIT_LIVE.parse({
     serverTime: at(0),
     asOf,
     timeZone: 'Europe/Berlin',
-    stops,
+    stops: stops ?? [{ key: 'ortsmitte', lines: asOf === null ? null : [] }],
     departures,
     destinations,
   });
@@ -673,10 +673,32 @@ describe('TransitModuleComponent', () => {
       expect(screen.asked()).toEqual({ stops: 'klinikum', from });
     });
 
-    describe('and the filter by line', () => {
-      const by = (...lines: [string[], string[], string[]]) =>
+    it('keeps a direction while one of the stops may still have it', () => {
+      const withData = (...lines: (string[] | null)[]) =>
         STOPS.map(({ key }, i) => ({ key, lines: lines[i]! }));
-      const RUNNING = by(['10', 'RE 1', '2', ''], ['2', 'S7'], []);
+      const partly = withData(['1'], ['2'], null);
+      const screen = render(answer(TRIPS, { stops: partly }), STOPS);
+      screen.towards('Südwest');
+      screen.openStops();
+      screen.stopTap('only', 'Arkaden');
+      screen.openStops();
+      screen.stopTap('check', 'Klinikum');
+      const query = { stops: 'arkaden,klinikum', to: 'Südwest' };
+      expect(screen.asked()).toEqual(query);
+
+      const none = { query, destinations: ends([TRIPS[0]!]) };
+      screen.update({ ...answer([], { ...none, stops: partly }), pending: true });
+      expect(screen.asked()).toEqual(query);
+      expect(screen.text()).toContain('werden geladen');
+
+      screen.update(answer([], { ...none, stops: withData(['1'], ['2'], []) }));
+      expect(screen.asked()).toEqual({ stops: 'arkaden,klinikum' });
+    });
+
+    describe('and the filter by line', () => {
+      const by = (...lines: (string[] | null)[]) =>
+        STOPS.map(({ key }, i) => ({ key, lines: lines[i]! }));
+      const RUNNING = by(['10', 'RE 1', '2', ''], ['2', 'S7'], null);
       const line = (screen: ReturnType<typeof render>) =>
         screen.element.querySelector('.filter__open--line .filter__chosen')?.textContent ?? null;
 
@@ -755,6 +777,7 @@ describe('TransitModuleComponent', () => {
       it.each<[string, string[], LiveQuery]>([
         ['has the line', ['2', '7'], { stops: 'klinikum', line: '2' }],
         ['does not have it', ['7', '8'], { stops: 'klinikum' }],
+        ['has no departures at all', [], { stops: 'klinikum' }],
       ])('waits for the lines of a stop still loading, which then %s', (_, lines, asked) => {
         const screen = render(answer(TRIPS, { stops: RUNNING }), STOPS);
         screen.choose('line', '2');
@@ -771,8 +794,22 @@ describe('TransitModuleComponent', () => {
         screen.pass(0.02);
         expect(screen.asked()).toEqual(asked);
         expect(line(screen)).toBe(asked['line'] ?? null);
-        expect(screen.text()).not.toContain('Keine Abfahrten');
+        expect(screen.text()).not.toContain('Keine Abfahrten für diese Auswahl.');
         expect(screen.lines()).toEqual(asked['line'] ? ['A'] : []);
+      });
+
+      it('drops at once at a stop where nothing leaves, also together with others', () => {
+        const stops = by(['10', '2'], ['S7'], []);
+        const screen = render(answer(TRIPS, { stops }), STOPS);
+        screen.choose('line', '2');
+        screen.openStops();
+        screen.stopTap('check', 'Klinikum');
+        expect(screen.asked()).toEqual({ stops: 'ortsmitte,klinikum', line: '2' });
+
+        screen.stopTap('check', 'Arkaden');
+        screen.stopTap('check', 'Ortsmitte');
+        expect(screen.asked()).toEqual({ stops: 'arkaden,klinikum' });
+        expect(line(screen)).toBeNull();
       });
 
       it('can be removed while the lines of the stop stay unknown', () => {
@@ -818,7 +855,7 @@ describe('TransitModuleComponent', () => {
         expect(screen.lines()).toEqual(['A']);
 
         // an answer without any timetable does not say so
-        screen.update(answer([], { stops: by([], [], []), asOf: null, query }));
+        screen.update(answer([], { stops: by(null, null, null), asOf: null, query }));
         expect(screen.asked()).toEqual({ line: 'RE 1' });
 
         screen.update(answer([], { stops: by(['10', '2'], [], []), query }));

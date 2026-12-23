@@ -51,6 +51,8 @@ interface Choice {
   readonly picked: Target | null;
 }
 
+const BASIC: Choice = { stops: null, line: null, from: null, picked: null };
+
 function queryOf({ stops, line, from, picked }: Choice): LiveQuery {
   return {
     ...(stops !== null && { stops: stops.join(',') }),
@@ -69,12 +71,15 @@ function choiceOf(
   return kept.length === 0 || (kept.length === 1 && kept[0] === stops[0]!.key) ? null : kept;
 }
 
-/** Whether `line` runs at stops with these lines; `null` while one without any may still have it. */
-function runsAt(line: string, stops: readonly (readonly string[])[]): boolean | null {
-  if (stops.some((lines) => lines.includes(line))) {
+/** The lines of each of some stops; `null` for one without data. */
+type LinesOfStops = readonly (readonly string[] | null)[];
+
+/** Whether `line` runs at these stops; `null` while one without data may still have it. */
+function runsAt(line: string, stops: LinesOfStops): boolean | null {
+  if (stops.some((lines) => lines?.includes(line))) {
     return true;
   }
-  return stops.every((lines) => lines.length > 0) ? false : null;
+  return stops.includes(null) ? null : false;
 }
 
 /**
@@ -133,11 +138,11 @@ export class TransitModuleComponent {
     () => this.choice() ?? [this.content().stops[0]!.key],
   );
 
-  /** The lines of the stops, kept while an answer has none. */
+  /** The lines of the stops, kept while an answer knows none. */
   protected readonly lines = linkedSignal<readonly StopLines[], readonly StopLines[]>({
     source: () => this.board()?.stops ?? [],
     computation: (stops, previous) =>
-      stops.some((stop) => stop.lines.length > 0) ? stops : (previous?.value ?? []),
+      stops.some((stop) => stop.lines !== null) ? stops : (previous?.value ?? []),
   });
 
   private readonly linesHere = computed(() => this.linesAt(this.selectedStops()));
@@ -157,28 +162,35 @@ export class TransitModuleComponent {
   /** The chosen one is among them even while its stop has no data. */
   protected readonly lineNames = computed(() => {
     const line = this.line();
-    return lineNames([...this.linesHere(), line === null ? [] : [line]]);
+    return lineNames([
+      ...this.linesHere().map((lines) => lines ?? []),
+      line === null ? [] : [line],
+    ]);
   });
 
   protected readonly targets = computed(() => targets(this.board()?.destinations ?? []));
 
+  /** The answer is for the chosen stops, all of which have data: it has all their stations. */
+  private readonly stationsKnown = computed(
+    () =>
+      (this.board()?.asOf ?? null) !== null &&
+      this.live().query?.['stops'] === queryOf({ ...BASIC, stops: this.choice() })['stops'] &&
+      !this.linesHere().includes(null),
+  );
+
   /** The chosen direction; `null` is all, where it drops when the station is gone. */
   protected readonly picked = linkedSignal<
-    { offered: readonly Target[]; answered: boolean },
+    { offered: readonly Target[]; known: boolean },
     Target | null
   >({
-    // an answer without `asOf` says nothing about the stations
-    source: () => ({
-      offered: this.targets(),
-      answered: (this.board()?.asOf ?? null) !== null,
-    }),
-    computation: ({ offered, answered }, previous) => {
+    source: () => ({ offered: this.targets(), known: this.stationsKnown() }),
+    computation: ({ offered, known }, previous) => {
       const chosen = previous?.value ?? null;
-      if (chosen === null || !answered) {
-        return chosen;
+      if (chosen === null) {
+        return null;
       }
       const station = findAgain(offered, chosen);
-      return offered.find((target) => target.station === station) ?? null;
+      return offered.find((target) => target.station === station) ?? (known ? null : chosen);
     },
   });
 
@@ -244,9 +256,12 @@ export class TransitModuleComponent {
       if (nothing && (failed || this.offline() || this.old())) {
         return 'unavailable';
       }
-      // a stop whose timetable is being loaded may turn out to have the line
+      // a stop whose timetable is being loaded may turn out to have the line or station
       const line = this.line();
-      const open = line !== null && runsAt(line, this.linesHere()) === null;
+      const picked = this.picked();
+      const open =
+        (line !== null && runsAt(line, this.linesHere()) === null) ||
+        (picked !== null && !this.stationsKnown() && !this.targets().includes(picked));
       return nothing && pending && open ? 'loading' : 'ready';
     }
     return pending || (receivedAt === null && !failed) ? 'loading' : 'unavailable';
@@ -353,7 +368,7 @@ export class TransitModuleComponent {
   private returnToAnswered(): void {
     // before the first answer: the basic view, also after a jump to another stop
     let answered: { chosen: Choice; tapped: string | null } = {
-      chosen: { stops: null, line: null, from: null, picked: null },
+      chosen: BASIC,
       tapped: null,
     };
     effect(() => {
@@ -373,8 +388,8 @@ export class TransitModuleComponent {
     });
   }
 
-  private linesAt(keys: readonly string[]): readonly (readonly string[])[] {
-    return keys.map((key) => this.lines().find((stop) => stop.key === key)?.lines ?? []);
+  private linesAt(keys: readonly string[]): LinesOfStops {
+    return keys.map((key) => this.lines().find((stop) => stop.key === key)?.lines ?? null);
   }
 
   private stopName(key: string): string | null {

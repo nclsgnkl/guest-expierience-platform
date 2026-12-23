@@ -20,7 +20,8 @@ export interface TransitContent {
 
 export interface StopLines {
   readonly key: string;
-  readonly lines: readonly string[];
+  /** `null`: the stop has no data; empty: nothing leaves in the coming days. */
+  readonly lines: readonly string[] | null;
 }
 
 export interface TransitScreen extends TransitContent {
@@ -60,11 +61,10 @@ function parse(view: unknown): TransitContent | null {
 function stopLines(value: unknown): StopLines | null {
   const entry = fields(value);
   const key = entry?.['key'];
-  const lines = entry?.['lines'];
+  const lines = entry?.['lines'] ?? null;
   return typeof key === 'string' &&
-    Array.isArray(lines) &&
-    lines.every((line) => typeof line === 'string')
-    ? { key, lines: lines as string[] }
+    (lines === null || (Array.isArray(lines) && lines.every((line) => typeof line === 'string')))
+    ? { key, lines: lines as string[] | null }
     : null;
 }
 
@@ -178,7 +178,7 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
   },
   pending: (board) => board.loading,
   // the chosen stop may have nothing yet while another one can be chosen
-  ready: (board) => board.asOf !== null || board.stops.some((stop) => stop.lines.length > 0),
+  ready: (board) => board.asOf !== null || board.stops.some((stop) => stop.lines !== null),
 };
 
 export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {

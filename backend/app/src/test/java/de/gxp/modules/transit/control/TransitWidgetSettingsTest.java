@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.io.IOException;
 import java.net.URI;
@@ -280,5 +281,16 @@ class TransitWidgetSettingsTest {
         // a stop added in front does not move the guest elsewhere
         stops(APART, MARKT);
         applies(MARKT, "10");
+    }
+
+    @Test
+    void theLinesAreUnknownWithoutDataButNoneWhereNothingLeaves() {
+        TransitStopDto end = GtfsFixture.stop("Musterdorf Bahnhof", 49.02, LON);
+        stops(GtfsFixture.stop("Verschwunden", LAT, LON));
+        chooseWidget(Map.of()).statusCode(200);
+        get("/settings").body("fields[1].name", equalTo("lines")).body("fields[1].choices", nullValue());
+
+        stops(end);
+        get("/settings").body("fields[1].choices", hasSize(0));
     }
 }

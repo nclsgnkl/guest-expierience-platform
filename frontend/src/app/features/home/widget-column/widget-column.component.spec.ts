@@ -508,7 +508,7 @@ describe('WidgetColumnComponent', () => {
     it('stay closed while the box does not know the lines: saving would delete them', async () => {
       const [stop, lines] = SETTINGS.fields;
       const column = await openSettings({
-        fields: [stop, { ...lines, choices: [] }],
+        fields: [stop, { ...lines, choices: null }],
         values: { stop: ['a'], lines: [] },
       });
       expect(column.side()).toBeNull();

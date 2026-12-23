@@ -43,7 +43,7 @@ function answerOf(chosen: string, served: string[], loading = false, first = 5) 
     loading,
     asOf: known ? at(0) : null,
     timeZone: known ? 'Europe/Berlin' : null,
-    stops: ['a', 'b'].map((key) => ({ key, lines: served.includes(key) ? ['19'] : [] })),
+    stops: ['a', 'b'].map((key) => ({ key, lines: served.includes(key) ? ['19'] : null })),
     departures: known
       ? ['Nordheim', 'Südwest'].map((destination, i) => ({
           id: `${chosen}-${i}`,

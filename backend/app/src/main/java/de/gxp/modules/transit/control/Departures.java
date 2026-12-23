@@ -63,7 +63,7 @@ final class Departures {
      * @param zone      {@code null} when there is nothing to show
      * @param departing ordered by expected time
      * @param ends      where the trips of each stop end: the names by station
-     * @param lines     the lines of each stop, in natural order
+     * @param lines     the lines of each stop with any, in natural order
      */
     record Board(StopTimetable timetable, ZoneId zone, List<Boarding> departing,
             Map<String, Map<String, Set<String>>> ends, Map<String, List<String>> lines) {
@@ -116,7 +116,9 @@ final class Departures {
                 .stops(new ArrayList<>(configured.stream()
                         .map(key -> new TransitStopLinesDto()
                                 .key(key)
-                                .lines(board.lines().getOrDefault(key, List.of())))
+                                .lines(lacksData(board, List.of(key))
+                                        ? null
+                                        : board.lines().getOrDefault(key, List.of())))
                         .toList()));
         if (board.zone() == null || filter.stops().stream().noneMatch(board.timetable()::serves)) {
             return live;

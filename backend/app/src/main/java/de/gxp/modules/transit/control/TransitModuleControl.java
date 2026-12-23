@@ -102,6 +102,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
             return null;
         }
         Departures.Board board = planned(timetables.timetable(timetables.state(), stops));
+        boolean known = keys(stops).stream().anyMatch(key -> !Departures.lacksData(board, List.of(key)));
         return List.of(
                 new WidgetField(STOP_FIELD, WidgetField.Kind.SINGLE, Map.of("de", "Haltestelle", "en", "Stop"), null,
                         null, stops.stream()
@@ -109,7 +110,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
                                 .toList()),
                 new WidgetField(LINES_FIELD, WidgetField.Kind.MULTIPLE, Map.of("de", "Linien", "en", "Lines"),
                         Map.of("de", "Keine gewählt: alle", "en", "None selected: all"), STOP_FIELD,
-                        Departures.stopsByLine(board, keys(stops)).entrySet().stream()
+                        !known ? null : Departures.stopsByLine(board, keys(stops)).entrySet().stream()
                                 .map(line -> WidgetField.Choice.named(line.getKey(), line.getKey(), line.getValue()))
                                 .toList()));
     }

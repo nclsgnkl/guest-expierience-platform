@@ -60,11 +60,12 @@ function toSettings({ fields, values }: GuestWidgetSettings): WidgetSettings {
       label,
       hint: hint ?? null,
       dependsOn: dependsOn ?? null,
-      choices: choices.map((choice) => ({
-        value: choice.value,
-        label: choice.label,
-        availableFor: choice.availableFor ?? [],
-      })),
+      choices:
+        choices?.map((choice) => ({
+          value: choice.value,
+          label: choice.label,
+          availableFor: choice.availableFor ?? [],
+        })) ?? null,
     })),
     values,
   };

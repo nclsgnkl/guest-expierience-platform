@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -572,10 +573,29 @@ class DeparturesTest {
 
         assertNull(alone.getAsOf());
         assertTrue(alone.getDepartures().isEmpty());
-        assertEquals(List.of(List.of("1"), List.of()),
+        assertEquals(Arrays.asList(List.of("1"), null),
                 alone.getStops().stream().map(TransitStopLinesDto::getLines).toList());
         assertEquals(NOW, both.getAsOf().toInstant());
         assertTrue(!both.getDepartures().isEmpty());
+    }
+
+    @Test
+    void aStopWithDataWhereNothingLeavesHasNoLinesInsteadOfUnknownOnes() throws IOException {
+        // the last call of every trip
+        TransitStopDto end = GtfsFixture.stop("Musterdorf Bahnhof", 49.02, 12.0);
+
+        TransitLiveDto live = picked(trips(
+                "t,08:00:00,08:00:00,p1,1,0", "t,08:10:00,08:10:00,end,2,0"), List.of(MARKT, end, UNKNOWN), end);
+
+        assertEquals(NOW, live.getAsOf().toInstant());
+        assertTrue(live.getDepartures().isEmpty());
+        assertTrue(live.getDestinations().isEmpty());
+        assertEquals(Arrays.asList(List.of("1"), List.of(), null),
+                live.getStops().stream().map(TransitStopLinesDto::getLines).toList());
+        // an outdated timetable knows nothing any more
+        TransitLiveDto without = Departures.answer(Departures.board(null, Map.of(), NOW), List.of("key"),
+                DepartureFilter.all(List.of("key")), NOW);
+        assertNull(without.getStops().get(0).getLines());
     }
 
     @Test
