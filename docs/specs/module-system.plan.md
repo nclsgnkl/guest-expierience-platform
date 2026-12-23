@@ -1,14 +1,15 @@
 # Plan: Modulsystem (nach dem Feature löschen)
 
 ## Ansatz
-- **Eine Quelle:** Das Backend-Modul deklariert Karten, Widgets und Einstellfelder (optionales SPI-Interface neben `LiveDataModule`). Der Host validiert, der Kiosk rendert, was er bekommt. Die `ModuleDefinition` im Frontend erhält nur optionale Zusätze: `widgets` (Schlüssel → Komponente + `LiveSource`), `parseParams`, `staysOpen`; `LiveSource.pending` wird zu `readiness(data, now)`.
+- **Eine Quelle:** Das Backend-Modul deklariert Karten, Widgets und Einstellfelder (optionales SPI-Interface neben `LiveDataModule`). Der Host validiert, der Kiosk rendert, was er bekommt. Die `ModuleDefinition` im Frontend erhält nur optionale Zusätze: `widgets` (Schlüssel → Komponente, Höhe in rem, `LiveSource`), `parseParams`, `staysOpen`; `LiveSource.pending` wird zu `readiness(data, now)`.
 - **Felder:** Name, Art (Schalter/eine/mehrere), Beschriftung de/en, feste Auswahl oder vom Modul zur Laufzeit geliefert. Werte sind immer Listen von Zeichenketten (Schalter: `["true"]` oder leer).
 - **Speicher:** Karten und Widgets bleiben im Menü-Feature, weil die Abschaltsperre beide sehen muss. Gastwerte: eigene Tabelle je Aufenthalt und Widget (FK, Kaskade); „aktiver Aufenthalt“ kommt wie bei Sprache/Darstellung aus Token-Zimmer und Uhr. Kein Aufräumjob.
 - Migrationen ab V13 (V12 gehört zu transit; nach dem Rebase prüfen). Vertragsänderung → `./mvnw verify`, Client mit committen. Jeder Block läuft für sich.
 
 ## 1. Mock-ups (sofort möglich, kein App-Code; Freigabe durch den Besitzer)
-- [ ] Hell/dunkel, 1024×768 und 1280×832: Spalte mit 1–3 Widgets, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget, „Zurück“ im Bereich.
-- [ ] Rückseite mit allen Feldarten, 3 und 40 Linien, Speicherfehler; gewachsen als oberes, mittleres, unteres Widget; Drehung als Bewegung.
+- [ ] Hell/dunkel, 1024×768 und 1280×832: zwei Karten, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget (Höhe bleibt gleich), „Zurück“ im Bereich.
+- [ ] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen.
+- [ ] Rückseite nur mit „Fertig“, alle Feldarten, 3 und 40 Linien; gewachsen als oberes, mittleres, unteres Widget; Drehung als Bewegung; Hinweis auf der Vorderseite nach Fehler.
 - [ ] Spalte unter Offline-Pille und -Banner; 220 px (1280) bzw. 176 px (1024) Breite mit langen Zielnamen prüfen.
 - [ ] Ergebnis nach `docs/design/screens-inhouse/module-system.md`; Spaltenhinweise in `home.md` und `connection.md` ersetzen.
 
@@ -23,27 +24,28 @@
 - [ ] Tests: Import läuft → Laden → Inhalt; Import gescheitert; keine Antwort und Erholung; Fehler nach Daten behält sie; Filter ohne Antwort bleibt bedienbar.
 
 ## 4. Rückkehr zur Startseite
-- [ ] Dienst in der Shell, Berührung startet neu, `staysOpen` hält an; setzt auch die nach Standby wiederhergestellte Adresse zurück. Tests: Einstellungen, Standby, Kopplung.
+- [ ] Dienst in der Shell, Berührung startet neu, `staysOpen` hält an; stellt auf der Startseite die Widget-Spalte nach oben (ab Block 6); setzt auch die nach Standby wiederhergestellte Adresse zurück. Tests: Einstellungen, Standby, Kopplung.
 
 ## 5. Karten aus Modulen
-- [ ] SPI-Karten für info (2), wlan, transit, Texte mit Platzhaltern; `GET /api/manager/home-catalogue`; `ActionCardDto` wird `{module, card}`, Listenfolge = Reihenfolge; Gast-Vertrag bleibt gleich.
-- [ ] V13: Karten auf info/wlan/transit der passenden Modulkarte zuordnen (info → „Wichtige Infos“), Doppelte und übrige löschen, Texttabelle und Icon entfernen; Dev-Seed anpassen.
+- [ ] SPI-Karten für info („Check-out“) und wlan, Texte mit Platzhaltern; `GET /api/manager/home-catalogue`; `ActionCardDto` wird `{module, card}`, Listenfolge = Reihenfolge; Gast-Vertrag bleibt gleich.
+- [ ] V13: Karten mit Ziel wlan werden „Gäste-WLAN“ (je Ebene die erste), alle anderen gelöscht, auch die auf info; Texttabelle und Icon entfallen. „Check-out“ wählt die Migration nicht, das tut der Betreiber über die Manager-API. Ein Zimmer ohne verbleibende eigene Karte erbt die der Unterkunft. Dev-Seed wählt beide.
 - [ ] Tests: Migration mit Altdaten, unbekannt/doppelt → 400, Modul ohne Inhalt, werfendes Modul verliert nur seine Karten.
 
 ## 6. Widgets anzeigen
-- [ ] V14 `widget_config` (Unterkunft/Zimmer, Reihenfolge); Manager-GET/PUT für beide Ebenen mit Audit; Abschaltsperre erweitern; `home.widgets` im Gast-Inhalt; `GET /api/guest/widgets/{module}/{widget}/data`, gleicher 404 für alles nicht Gewählte. Menükonfiguration je Anfrage einmal laden.
-- [ ] Kiosk: Spalte, Rahmen, Sprung; Live-Cache je Widget, Schlüssel enthält Inhalt und Werte; fehlendes `home.widgets` = leer; Spalte beginnt unter Pille bzw. Banner.
+- [ ] V14 `widget_config` (Unterkunft/Zimmer, Reihenfolge, je Ebene jedes Widget einmal; keine Obergrenze in Vertrag oder DB, das Angebot begrenzt); Manager-GET/PUT für beide Ebenen mit Audit; Abschaltsperre erweitern; `home.widgets` im Gast-Inhalt; `GET /api/guest/widgets/{module}/{widget}/data`, gleicher 404 für alles nicht Gewählte. Menükonfiguration je Anfrage einmal laden.
+- [ ] Kiosk-Spalte: CSS `scroll-snap` (Start, zwingend), `max-height` = Spalte; Leerraum am Ende so berechnet, dass das erste Widget, ab dem der Rest ganz passt, oben einrasten kann; Auslauf am Rand als Hinweis. Innere Listen geben die Wischbewegung am Ende an die Spalte weiter.
+- [ ] Rahmen, Sprung; Live-Cache je Widget, Schlüssel enthält Inhalt und Werte; fehlendes `home.widgets` = leer; Spalte beginnt unter Pille bzw. Banner.
 - [ ] transit-Widget: Board ohne Echtzeit in eigenem Cache; einige Fahrten Vorrat für kurze Ausfälle.
-- [ ] Tests: Widget löst keinen Echtzeit-Abruf aus; fremdes Zimmer; alter Cache; unbekanntes oder defektes Widget lässt den Rest stehen.
+- [ ] Tests: Widget löst keinen Echtzeit-Abruf aus; fremdes Zimmer; alter Cache; unbekanntes oder defektes Widget lässt den Rest stehen; im Browser: Einrasten und letztes Widget bei verschiedenen Höhen.
 
 ## 7. Widget-Einstellungen
-- [ ] V15 Startwerte und Gastwerte; `GET`/`PUT /api/guest/widgets/{module}/{widget}/settings` (nur Geräterolle, Zimmer aus Token, 409 ohne Aufenthalt). GET liefert Felder, Auswahl, Start- und geltende Werte. PUT prüft Widget gewählt, Feld bekannt, Werte ⊆ Auswahl, Anzahl und Länge; Werte gleich Startwerten löschen den Gasteintrag. Nichts davon loggen. Gastwerte in den ETag-Stempel.
+- [ ] V15 Startwerte und Gastwerte; `GET`/`PUT /api/guest/widgets/{module}/{widget}/settings` (nur Geräterolle, Zimmer aus Token, 409 ohne Aufenthalt). GET liefert Felder, Auswahl und geltende Werte. PUT prüft Widget gewählt, Feld bekannt, Werte ⊆ Auswahl, Anzahl und Länge. Nichts davon loggen. Gastwerte in den ETag-Stempel.
 - [ ] transit: Linien der Haltestelle als Auswahl, erst filtern, dann auf 3 kürzen; ohne Fahrplan keine Auswahl.
-- [ ] Kiosk: CSS-3D-Drehung, `prefers-reduced-motion` → direkter Wechsel; abgewandte Seite und übrige Widgets `inert`. Höhe wächst bis Spaltenhöhe, Spalte verschiebt sich, bis das Widget ganz sichtbar ist (oben nach unten, unten nach oben, Mitte nach Bedarf). Ein Abruf im Hintergrund setzt die Eingabe nicht zurück. `backdrop-filter` mit 3D auf dem Zielgerät prüfen.
-- [ ] Tests: neuer Aufenthalt, Umzug des Aufenthalts, abgewählte Linie, unzulässige/zu große Werte, zwei Geräte, Speichern offline, Rückkehr nach 3 min schließt ungespeichert, Fokus nie auf der Rückseite.
+- [ ] Kiosk: Felder erst laden, dann drehen; „Fertig“ ohne Änderung schreibt nicht; Fehler oder 4 s ohne Antwort → Vorderseite, alte Werte, Hinweis. CSS-3D-Drehung, `prefers-reduced-motion` → direkter Wechsel; abgewandte Seite und übrige Widgets `inert`. Höhe wächst bis Spaltenhöhe; währenddessen Einrasten und Scrollen aus, Spalte so gestellt, dass das Widget ganz sichtbar ist, danach wieder einrasten. Ein Abruf im Hintergrund setzt die Eingabe nicht zurück. `backdrop-filter` mit 3D auf dem Zielgerät prüfen.
+- [ ] Tests: neuer Aufenthalt, Umzug des Aufenthalts, abgewählte Linie, unzulässige/zu große Werte, zwei Geräte, Laden und Speichern offline, Rückkehr nach 3 min schließt ungespeichert, Fokus nie auf der Rückseite.
 
 ## 8. Sprünge
 - [ ] `core/modules/`: Typen je Ziel und `<app-module-link>`; Übergabe im Router-State, `parseParams` prüft im Ziel, Zurück über die Browser-Historie. Tests mit Testmodulen: Ziel inaktiv, ungültige Auswahl, Ziel lädt noch, Kette A→B→C.
 
 ## 9. Abschluss
-- [ ] Im Browser messen (beide Größen, hell/dunkel); Modulvertrag in `frontend/CLAUDE.md` und `backend/CLAUDE.md`; Hinweis Daueraufenthalt in `backend/README.md`; Review; diese Datei löschen.
+- [ ] Im Browser messen (beide Größen, hell/dunkel); Modulvertrag in `frontend/CLAUDE.md` und `backend/CLAUDE.md`; in `backend/README.md` unter „Permanent stays“ ergänzen: Widget-Werte der Gäste bleiben dauerhaft und gehen späteren Startwerten vor; nur ein neu angelegter Aufenthalt beginnt wieder mit den Startwerten; „Check-out“ dort nicht wählen; Review; diese Datei löschen.
