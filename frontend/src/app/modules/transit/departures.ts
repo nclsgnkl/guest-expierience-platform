@@ -43,29 +43,23 @@ export function hasLeft(departure: Departure, now: number): boolean {
   return departure.expected < now - GONE_AFTER_MS;
 }
 
-/** A station the filter offers. */
-export interface Target {
+/** A station where trips of the coming days end, as the server names it. */
+export interface Destination {
   readonly station: string;
-  /** The most complete of its destination names. */
-  readonly label: string;
-  /** All of them: how a choice finds its station again after a re-import. */
+  /** The names trips end under there, the most complete first. */
   readonly names: readonly string[];
 }
 
-/** What the filter offers: the stations where the listed trips end. */
-export function destinations(departures: readonly Departure[]): readonly Target[] {
-  const stations = new Map<string, Set<string>>();
-  for (const { destination, destinationStation } of departures) {
-    if (destination !== '') {
-      const names = stations.get(destinationStation) ?? new Set();
-      stations.set(destinationStation, names.add(destination));
-    }
-  }
-  return [...stations]
-    .map(([station, set]) => {
-      const names = [...set].sort((a, b) => b.length - a.length || a.localeCompare(b));
-      return { station, label: names[0]!, names };
-    })
+/** A station the filter offers. */
+export interface Target extends Destination {
+  /** The most complete of its names; the others find it again after a re-import. */
+  readonly label: string;
+}
+
+/** What the filter offers, by name. */
+export function targets(destinations: readonly Destination[]): readonly Target[] {
+  return destinations
+    .map((destination) => ({ ...destination, label: destination.names[0]! }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
@@ -79,15 +73,6 @@ export function findAgain(targets: readonly Target[], chosen: Target): string | 
   );
   const found = named.find((target) => target.station === chosen.station) ?? named[0];
   return found?.station ?? null;
-}
-
-/** The trips that end at the station or call there on the way. */
-export function towards(departures: readonly Departure[], station: string): readonly Departure[] {
-  return departures.filter(
-    (departure) =>
-      departure.destinationStation === station ||
-      departure.stops.some((stop) => stop.station === station),
-  );
 }
 
 /** Times as they are at the stop, whatever the device's own zone. */

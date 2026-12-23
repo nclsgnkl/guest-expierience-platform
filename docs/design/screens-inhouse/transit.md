@@ -1,10 +1,10 @@
 # Screen: Departures (`transit` module) — in-repo design
 
 **Tokens:** [../tokens.md](../tokens.md) · **Behaviour:** [../../specs/transit-departures.md](../../specs/transit-departures.md)
-**Source:** designed in-repo, no Figma counterpart. The owner waived the mockup approval.
+**Source:** designed in-repo, no Figma counterpart. The owner approved a mockup of the filters.
 **Screenshots:** [../assets/transit/](../assets/transit/), 1024 × 768 (one at 1280 × 832),
-`transit-<state>-<light|dark>.png`, taken from the built screen. `real` is a live answer at night;
-the other states reshape such an answer. The CSS of the module is the reference for values.
+`transit-<state>-<light|dark>.png`, taken from the built screen against a made-up timetable,
+some states by reshaping its answers. The CSS of the module is the reference for values.
 
 ## Layout
 
@@ -13,16 +13,21 @@ rest of the content area, blocks `--space-4` apart:
 
 1. **Head:** stop name (`--text-board`); beside it, only when stale, `phosphorWifiSlash` and the
    warning in `--color-status-warning`.
-2. **Filter** (only with two or more destination stations): "Wohin?", the chip "Alle" (fixed),
-   then one chip per station, under the longest of its destination names, in one row that swipes
-   sideways, alphabetical. Chips are pills at least
-   `--size-touch-min + --space-3` high, labels at most two lines. The chosen one is solid
-   (`--color-badge-*`).
+2. **Filters:** two pills, `--size-touch-board` high: "Richtung" (`phosphorMapPin`, only with two
+   or more destination stations) and "Ab jetzt" (`phosphorClock`), each with a caret. A set one
+   is solid (`--color-badge-*`), says its choice ("Richtung" small above the station; "Ab heute,
+   14:30", "Ab Fr., 25.12., 08:00") and has a `phosphorX` behind a hairline that removes it.
+   Their popovers open below, on `--color-surface-popover`; a tap outside or Escape closes.
+   - **Direction** (`26rem`): the stations alphabetically, one row each, under the longest of
+     their names; the chosen one solid with `phosphorCheck`. The list scrolls in itself.
+   - **Start time** (`36rem`): "Heute", "Morgen", "Anderer Tag" (unfolds the six further days; a
+     chosen one names it), then all 48 half hours in eight columns, past ones faded and disabled,
+     as is the hour the clocks skip. One tap applies.
 3. **Board:** two glass panels side by side, `--space-4` apart, filling the height; each scrolls in
    itself.
    - **List** (`flex: 1`): one button per departure, at least `5.25rem` high, `--color-divider`
      between them. Line badge (`5.5rem`, solid) · destination (`--text-board`, two lines) over mode,
-     platform, „endet früher“ and, under a filter, arrival at the destination (`--text-body-lg`, secondary) · time,
+     platform, „endet früher“ and, under a direction, arrival at the destination (`--text-body-lg`, secondary) · time,
      right-aligned (`--text-h1`) over day, „früher“, struck-through timetable time and departure time. The
      chosen row has a 2px `--color-text-primary` border on `--fill-row-selected`.
    - **Route** (`21rem`): "Weiterer Weg", line and destination, then time and stop name per call;
@@ -46,7 +51,7 @@ Without realtime for the departure the time stays in the text colour. The colour
 time and the departure time beside it; "pünktlich", "früher", "Fällt aus" and the struck time say
 the same without it. An old answer (warning in the head) shows no `pünktlich`.
 
-Arrival (under a filter) and route calls follow the same rule for delayed and early, never green:
+Arrival (under a direction) and route calls follow the same rule for delayed and early, never green:
 arrival in the line under the destination (colour, struck time, „früher“). On the solid bar of the
 sought destination no status colour holds: badge text, struck time and word remain.
 
@@ -56,10 +61,12 @@ Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, 
 
 | State | Screen |
 |---|---|
-| departures | filter, list, route |
+| departures | filters, list, route |
 | no trip with a known way | list alone, full width |
 | chosen trip without a known way | route panel says so (no layout jump) |
-| no departures | one panel: "Zurzeit keine Abfahrten." |
+| no departures | one panel: "Zurzeit keine Abfahrten.", under a filter "Keine Abfahrten für diese Auswahl." |
+| filter just changed | filters; "Abfahrten werden geladen …" until its answer |
+| filter set, loading or not available | the filters stay above the panel |
 | older than 5 min or request failed | warning in the head, list stays |
 | before the first answer | "Abfahrten werden geladen …" |
 | no data, older than 12 h, or stale with nothing left | "Abfahrten gerade nicht verfügbar" |

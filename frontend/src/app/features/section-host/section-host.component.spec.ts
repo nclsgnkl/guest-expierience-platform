@@ -6,6 +6,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, UrlSegment } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -16,6 +17,8 @@ import { GuestLiveService } from '../../core/guest/guest-live.service';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
+  type LiveNarrow,
+  type LiveQuery,
   type LiveState,
   type ModuleDefinition,
 } from '../../core/modules/module-api';
@@ -49,6 +52,7 @@ const NOTE_MODULE: ModuleDefinition = {
 class LiveModuleComponent {
   readonly content = input.required<{ note: string }>();
   readonly live = input.required<LiveState>();
+  readonly narrow = input.required<LiveNarrow>();
 }
 
 const LIVE_MODULE: ModuleDefinition = {
@@ -95,11 +99,20 @@ class MockPropertyContentService {
 
 /** Records who is being polled: `open` counts up, `close` marks it ended. */
 class MockLiveService {
-  readonly sessions: { key: string; closed: boolean; state: WritableSignal<LiveState> }[] = [];
-  open(key: string, _source: unknown, _content: string) {
-    const session = { key, closed: false, state: signal<LiveState>(LIVE_WAITING) };
+  readonly sessions: {
+    key: string;
+    closed: boolean;
+    state: WritableSignal<LiveState>;
+    query: LiveQuery;
+  }[] = [];
+  open(key: string, _source: unknown, _content: string, query: LiveQuery) {
+    const session = { key, closed: false, state: signal<LiveState>(LIVE_WAITING), query };
     this.sessions.push(session);
-    return { state: session.state.asReadonly(), close: () => (session.closed = true) };
+    return {
+      state: session.state.asReadonly(),
+      narrow: (next: LiveQuery) => (session.query = next),
+      close: () => (session.closed = true),
+    };
   }
 }
 
@@ -151,6 +164,29 @@ describe('SectionHostComponent', () => {
       item('info', '/info', { note: 'Meeresrauschen-77' }),
       item('umgebung', '/umgebung', { note }),
     ],
+  });
+
+  it('passes a module’s query on until the section is left', async () => {
+    property.set(withLive());
+    const { fixture, url, live } = renderAtUrl('/umgebung');
+    const narrow = fixture.debugElement
+      .query(By.directive(LiveModuleComponent))
+      .componentInstance.narrow() as LiveNarrow;
+
+    narrow({ to: 'hbf' });
+    await fixture.whenStable();
+    expect(live.sessions[0]!.query).toEqual({ to: 'hbf' });
+
+    // new content opens a new session, for the same choice
+    property.set(withLive('Bahnhof'));
+    await fixture.whenStable();
+    expect(live.sessions[1]!.query).toEqual({ to: 'hbf' });
+
+    url.next(segmentsOf('/info'));
+    await fixture.whenStable();
+    url.next(segmentsOf('/umgebung'));
+    await fixture.whenStable();
+    expect(live.sessions.at(-1)!.query).toEqual({});
   });
 
   it('polls a live module only while its screen is shown', async () => {

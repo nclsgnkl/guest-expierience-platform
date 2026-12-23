@@ -1,4 +1,12 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgComponentOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -6,7 +14,14 @@ import { ActivatedRoute } from '@angular/router';
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem } from '../../core/content/property.model';
 import { GuestLiveService, type LiveSession } from '../../core/guest/guest-live.service';
-import { GUEST_MODULES, LIVE_WAITING, type ModuleDefinition } from '../../core/modules/module-api';
+import {
+  GUEST_MODULES,
+  LIVE_WAITING,
+  sameQuery,
+  type LiveNarrow,
+  type LiveQuery,
+  type ModuleDefinition,
+} from '../../core/modules/module-api';
 import { itemForRoute } from '../../layout/sidebar/menu-split';
 import { SectionPlaceholderComponent } from '../section-placeholder/section-placeholder.component';
 
@@ -19,7 +34,8 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * module named like it; everything else (nothing to show, or a route the menu
  * does not claim) is the placeholder. The `<h1>` lives here because every
  * module shares it. A module with live data also gets `live`, fetched as long
- * as its screen is shown and afresh when its content changes.
+ * as its screen is shown and afresh when its content changes, and `narrow`,
+ * whose query lasts until the section is left.
  */
 @Component({
   selector: 'app-section-host',
@@ -64,6 +80,13 @@ export class SectionHostComponent {
 
   private readonly session = signal<{ version: string; session: LiveSession } | null>(null);
 
+  private readonly query = linkedSignal<string | undefined, LiveQuery>({
+    source: () => this.definition()?.key,
+    computation: () => ({}),
+    equal: sameQuery,
+  });
+  private readonly narrow: LiveNarrow = (query) => this.query.set(query);
+
   protected readonly module = computed(() => {
     const definition = this.definition();
     if (!definition) {
@@ -79,7 +102,7 @@ export class SectionHostComponent {
       open?.version === `${definition.key}:${this.contentVersion()}`
         ? open.session.state()
         : LIVE_WAITING;
-    return { component: definition.component, inputs: { content, live } };
+    return { component: definition.component, inputs: { content, live, narrow: this.narrow } };
   });
 
   constructor() {
@@ -92,9 +115,13 @@ export class SectionHostComponent {
         return;
       }
       const { key, live } = definition;
-      const session = untracked(() => liveService.open(key, live, content));
+      const session = untracked(() => liveService.open(key, live, content, this.query()));
       this.session.set({ version: `${key}:${content}`, session });
       onCleanup(() => session.close());
+    });
+    effect(() => {
+      const query = this.query();
+      this.session()?.session.narrow(query);
     });
   }
 }

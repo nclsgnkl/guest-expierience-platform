@@ -7,19 +7,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
-import de.gxp.api.model.TransitLiveDto;
-
 class AnswerCacheTest {
 
     private static final Instant NOW = Instant.parse("2026-12-23T06:00:00Z");
 
-    private final AnswerCache answers = new AnswerCache();
+    private final AnswerCache<Object> answers = new AnswerCache<>();
     private final AtomicInteger computed = new AtomicInteger();
 
     private void ask(Object heard, Instant now) {
         answers.answer(null, heard, now, () -> {
             computed.incrementAndGet();
-            return new TransitLiveDto();
+            return new Object();
         });
     }
 

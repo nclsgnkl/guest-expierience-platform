@@ -93,13 +93,28 @@ public class ModuleHostControl {
     /**
      * The live data of the module behind the key; empty unless that module has
      * some and is configured. Not transactional, the module may call out: only
-     * reading the content is. A failing module answers {@code 503}.
+     * reading the content is. A failing module answers {@code 503}, a filter it
+     * refuses {@code 400}.
      */
-    public Optional<Map<String, Object>> liveData(String key) {
-        return modules.get(key) instanceof LiveDataModule<?> module ? live(module) : Optional.empty();
+    public Optional<Map<String, Object>> liveData(String key, List<String> filter) {
+        return modules.get(key) instanceof LiveDataModule<?> module
+                ? live(module, byName(filter))
+                : Optional.empty();
     }
 
-    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module) {
+    /** The contract bounds number, length and shape of the {@code name:value} entries. */
+    private static Map<String, String> byName(List<String> filter) {
+        Map<String, String> named = new LinkedHashMap<>();
+        for (String entry : filter == null ? List.<String>of() : filter) {
+            int colon = entry.indexOf(':');
+            if (colon < 1 || named.put(entry.substring(0, colon), entry.substring(colon + 1)) != null) {
+                throw ApiErrors.badRequest("validation-failed", "filter needs name:value, each name once");
+            }
+        }
+        return named;
+    }
+
+    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter) {
         try {
             Optional<C> content;
             try {
@@ -109,8 +124,12 @@ public class ModuleHostControl {
                 LOG.warnf("Module '%s' has no live data: its content cannot be read", module.key());
                 return Optional.empty();
             }
-            return content.map(module::liveData).map(this::wire);
+            return content.map(stored -> module.liveData(stored, filter)).map(this::wire);
         } catch (Exception e) {
+            // what the module refuses of the guest's filter; it quotes nothing
+            if (e instanceof WebApplicationException refused && refused.getResponse().getStatus() == 400) {
+                throw refused;
+            }
             // caught here, or the server would log a message that may quote the content
             LOG.warnf("Module '%s' gave no live data: %s", module.key(), e.getClass().getName());
             throw ApiErrors.serviceUnavailable("module-data-unavailable", "The data is not available right now");

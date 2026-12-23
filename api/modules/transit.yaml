@@ -177,7 +177,13 @@ components:
     TransitLiveDto:
       title: TransitLiveDto
       type: object
-      required: [serverTime, departures]
+      description: >-
+        On the guest data path two filters narrow `departures`, which holds the
+        next 30 of what is left. `from:2026-12-24T14:30` is a start time on the
+        stop's wall clock, on a full or half hour, from yesterday (which counts
+        as now) to the seventh day ahead. `to:<station>` is one of
+        `destinations`: the trips that end there or call there on the way.
+      required: [serverTime, departures, destinations]
       properties:
         serverTime:
           type: string
@@ -197,6 +203,27 @@ components:
             ordered by expected time: those that left early come first.
           items:
             $ref: "#/components/schemas/TransitDepartureDto"
+        destinations:
+          type: array
+          description: >-
+            The stations where the trips of the coming days end, whatever the
+            filters.
+          items:
+            $ref: "#/components/schemas/TransitDestinationDto"
+    TransitDestinationDto:
+      title: TransitDestinationDto
+      type: object
+      required: [station, names]
+      properties:
+        station:
+          type: string
+          description: The `station` of TransitCallDto.
+        names:
+          type: array
+          minItems: 1
+          description: The names trips end under there, the most complete first.
+          items:
+            type: string
     TransitDepartureDto:
       title: TransitDepartureDto
       type: object

@@ -80,7 +80,7 @@ class TransitLiveHostingTest {
     void theModuleIsAskedOutsideATransaction() {
         QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
             @Override
-            public Object liveData(TransitModuleContentDto content) {
+            public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
                 return Map.of("inTransaction", QuarkusTransaction.isActive());
             }
         }, TransitModuleControl.class);
@@ -92,7 +92,7 @@ class TransitLiveHostingTest {
     void aFailingModuleIsA503AndItsMessageReachesNeitherKioskNorLog() {
         QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
             @Override
-            public Object liveData(TransitModuleContentDto content) {
+            public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
                 throw new IllegalStateException("cannot show " + content.getStop().getName());
             }
         }, TransitModuleControl.class);

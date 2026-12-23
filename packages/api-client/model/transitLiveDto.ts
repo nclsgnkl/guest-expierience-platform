@@ -8,8 +8,12 @@
  * Do not edit the class manually.
  */
 import { TransitDepartureDto } from './transitDepartureDto';
+import { TransitDestinationDto } from './transitDestinationDto';
 
 
+/**
+ * On the guest data path two filters narrow `departures`, which holds the next 30 of what is left. `from:2026-12-24T14:30` is a start time on the stop\'s wall clock, on a full or half hour, from yesterday (which counts as now) to the seventh day ahead. `to:<station>` is one of `destinations`: the trips that end there or call there on the way.
+ */
 export interface TransitLiveDto { 
     /**
      * The box\'s clock when it answered.
@@ -27,5 +31,9 @@ export interface TransitLiveDto {
      * Departures until the later of their scheduled and expected time, ordered by expected time: those that left early come first.
      */
     departures: Array<TransitDepartureDto>;
+    /**
+     * The stations where the trips of the coming days end, whatever the filters.
+     */
+    destinations: Array<TransitDestinationDto>;
 }
 

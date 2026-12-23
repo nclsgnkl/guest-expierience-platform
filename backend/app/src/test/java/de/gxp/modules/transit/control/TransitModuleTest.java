@@ -537,14 +537,41 @@ class TransitModuleTest {
     }
 
     @Test
+    void aGuestNarrowsTheDeparturesAndNothingElseIsAccepted() {
+        loaded();
+
+        data().statusCode(200).body("destinations.names", equalTo(List.of(List.of("Musterdorf Bahnhof"))));
+        narrowed("to:mid").statusCode(200).body("departures[0].line", equalTo("1"));
+        narrowed("to:elsewhere").statusCode(200)
+                .body("departures", hasSize(0))
+                .body("destinations", hasSize(1))
+                .body("asOf", notNullValue());
+
+        for (String[] refused : new String[][] {
+                {"from:tomorrow"}, {"from:2000-01-01T00:00"}, {"line:1"}, {"to"}, {"to:"},
+                {"to:mid", "to:end"}, {"to:" + "x".repeat(300)},
+                {"a:1", "b:1", "c:1", "d:1", "e:1"}}) {
+            narrowed(refused).statusCode(400).body("code", equalTo("validation-failed"));
+        }
+    }
+
+    private ValidatableResponse narrowed(String... filter) {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .queryParam("filter", (Object[]) filter)
+                .when().get("/api/guest/modules/transit/data")
+                .then();
+    }
+
+    @Test
     void manyViewersWithinSecondsShareOneAnswer() {
         loaded();
         TransitModuleContentDto content = control.get();
 
-        TransitLiveDto first = (TransitLiveDto) control.liveData(content);
-        TransitLiveDto second = (TransitLiveDto) control.liveData(content);
+        TransitLiveDto first = (TransitLiveDto) control.liveData(content, Map.of());
+        TransitLiveDto second = (TransitLiveDto) control.liveData(content, Map.of("to", "nowhere"));
 
-        assertSame(first.getDepartures(), second.getDepartures());
+        // computed once, whatever each viewer filters by
+        assertSame(first.getDestinations(), second.getDestinations());
         // the kiosk sets its clock by this: never the time the answer was computed
         assertFalse(second.getServerTime().isBefore(first.getServerTime()));
     }

@@ -51,6 +51,7 @@ export * from './systemInfo';
 export * from './systemReadiness';
 export * from './transitCallDto';
 export * from './transitDepartureDto';
+export * from './transitDestinationDto';
 export * from './transitLiveDto';
 export * from './transitModuleContentDto';
 export * from './transitStopDto';

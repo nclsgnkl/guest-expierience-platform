@@ -24,6 +24,7 @@ import {
   phosphorSun,
   phosphorWifiHigh,
   phosphorWifiSlash,
+  phosphorX,
 } from '@ng-icons/phosphor-icons/regular';
 // The heading sparkle is the one glyph rendered in the `fill` weight: the
 // reference render shows it solid and gradient-filled, where every other glyph
@@ -72,6 +73,8 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *   - `phosphorDotsThree` — the sidebar's overflow trigger, app chrome rather
  *     than wire content (02-design.md §7.1).
  *
+ * `phosphorX` removes a filter on a module screen.
+ *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
  * the connection screen's offline glyph, and a Wi-Fi page marked with a
  * struck-out Wi-Fi symbol reads as "no connection".
@@ -103,6 +106,7 @@ export const REGISTERED_ICONS = {
   phosphorSun,
   phosphorWifiHigh,
   phosphorWifiSlash,
+  phosphorX,
 };
 
 /** What an unknown wire icon name renders as — neutral, never a crash. */

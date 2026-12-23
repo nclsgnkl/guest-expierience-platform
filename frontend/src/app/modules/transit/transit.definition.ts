@@ -1,5 +1,5 @@
 import type { LiveSource, ModuleDefinition } from '../../core/modules/module-api';
-import type { Call, Departure } from './departures';
+import type { Call, Departure, Destination } from './departures';
 import { TransitModuleComponent } from './transit-module.component';
 import { TRANSIT_TEXTS, type TransitTexts } from './transit.texts';
 
@@ -18,6 +18,8 @@ export interface Board {
   readonly asOf: number | null;
   readonly timeZone: string | null;
   readonly departures: readonly Departure[];
+  /** Whatever the answer is narrowed to, the same. */
+  readonly destinations: readonly Destination[];
 }
 
 function parse(view: unknown): TransitContent | null {
@@ -102,18 +104,36 @@ function departure(value: unknown): Departure | null {
   };
 }
 
+function destination(value: unknown): Destination | null {
+  const entry = fields(value);
+  const station = entry?.['station'];
+  const names = entry?.['names'];
+  return typeof station === 'string' &&
+    Array.isArray(names) &&
+    names.length > 0 &&
+    names.every((name) => typeof name === 'string')
+    ? { station, names: names as string[] }
+    : null;
+}
+
 export const TRANSIT_LIVE: LiveSource<Board> = {
   parse(data) {
     const answer = fields(data);
     const serverTime = instant(answer?.['serverTime']);
     const list = answer?.['departures'];
-    if (answer === null || serverTime === null || !Array.isArray(list)) {
+    const ends = answer?.['destinations'];
+    if (answer === null || serverTime === null || !Array.isArray(list) || !Array.isArray(ends)) {
       return null;
     }
     const given = answer['asOf'];
     const asOf = instant(given);
     const departures = list.map(departure);
-    if ((given !== undefined && given !== null && asOf === null) || departures.includes(null)) {
+    const destinations = ends.map(destination);
+    if (
+      (given !== undefined && given !== null && asOf === null) ||
+      departures.includes(null) ||
+      destinations.includes(null)
+    ) {
       return null;
     }
     return {
@@ -121,6 +141,7 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
       asOf,
       timeZone: knownZone(answer['timeZone']),
       departures: departures as Departure[],
+      destinations: destinations as Destination[],
     };
   },
   pending: (board) => board.asOf === null,

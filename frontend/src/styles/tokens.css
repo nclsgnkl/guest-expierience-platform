@@ -87,9 +87,11 @@
   --surface-glass-raw: rgb(255 246 240 / 0.6);
   --surface-glass-border-raw: rgb(255 255 255 / 0.4);
   --surface-menu-raw: rgb(255 246 240 / 0.4);
+  --surface-popover-raw: rgb(255 244 242 / 0.97);
   --surface-glass-dark-raw: rgb(246 240 255 / 0.14);
   --surface-glass-border-dark-raw: rgb(255 255 255 / 0.14);
   --surface-menu-dark-raw: rgb(246 240 255 / 0.09);
+  --surface-popover-dark-raw: rgb(66 40 56 / 0.97);
   --surface-selected-dark-raw: rgb(6 3 14 / 0.4);
 
   /* Status palette (design-sheet.md 📋, first value realised 2026-08-20 —
@@ -125,6 +127,8 @@
   --color-surface-glass: var(--surface-glass-raw);
   --color-surface-glass-border: var(--surface-glass-border-raw);
   --color-surface-menu: var(--surface-menu-raw);
+  /* Popovers over a list with text: all but opaque. */
+  --color-surface-popover: var(--surface-popover-raw);
   /* Hairline separators. A role, not a primitive: the status bar's divider
      has to survive the theme flip, and mixing the ink role's own primitive
      with `transparent` keeps it tied to the palette's warmth instead of
@@ -319,6 +323,8 @@
      else; inflating this one token to compensate would break its
      relationship with the type and spacing around it (02-design.md §9.1). */
   --size-touch-min: 2.75rem;
+  /* Controls of a module screen: at 1024 x 768 the minimum above is 35px. */
+  --size-touch-board: 3.75rem;
   --size-icon-tile: 3.5rem;
 
   /* Icon glyph sizes. 2026-08-18: replaced a single --size-icon-glyph
@@ -403,6 +409,7 @@
   --color-surface-glass: var(--surface-glass-dark-raw);
   --color-surface-glass-border: var(--surface-glass-border-dark-raw);
   --color-surface-menu: var(--surface-menu-dark-raw);
+  --color-surface-popover: var(--surface-popover-dark-raw);
 
   /* A hairline on a dark surface is a light one. 22%, not 25%: white on dark
      carries further, the same reason the glass border drops from 0.4 to

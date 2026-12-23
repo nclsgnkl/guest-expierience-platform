@@ -36,7 +36,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     private final TimetableStore timetables;
     private final TimetableLoader loader;
     private final RealtimeLoader realtime;
-    private final AnswerCache answers = new AnswerCache();
+    private final AnswerCache<Departures.Board> answers = new AnswerCache<>();
 
     TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader,
             RealtimeLoader realtime) {
@@ -68,9 +68,9 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     }
 
     @Override
-    public Object liveData(TransitModuleContentDto content) {
+    public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
         TransitStopDto stop = content.getStop();
-        return stop == null ? null : departures(stop);
+        return stop == null ? null : departures(stop, DepartureFilter.of(filter));
     }
 
     @Override
@@ -133,7 +133,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         if (stop == null) {
             throw ApiErrors.notFound("transit-stop-missing", "No stop is stored yet");
         }
-        return departures(stop);
+        return departures(stop, DepartureFilter.NONE);
     }
 
     public TransitTimetableStatusDto status() {
@@ -156,17 +156,18 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
      * What is stored, with realtime where there is some, and a load in the
      * background when the timetable is missing or old.
      */
-    private TransitLiveDto departures(TransitStopDto stop) {
+    private TransitLiveDto departures(TransitStopDto stop, DepartureFilter filter) {
         TimetableStore.State state = timetables.state();
         boolean served = TimetableStore.key(stop).equals(state.appliedStop());
         if ((!served || overdue(state)) && !loader.recentlyFailed()) {
             loader.request(this::storedStop, false);
         }
         StopTimetable timetable = timetables.timetable(state, stop);
-        return answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
+        Departures.Board board = answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
             Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
-            return Departures.at(timetable, runs, Instant.now());
+            return Departures.board(timetable, runs, Instant.now());
         });
+        return Departures.answer(board, filter, Instant.now());
     }
 
     private TransitStopDto storedStop() {

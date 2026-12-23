@@ -2,7 +2,7 @@
   display: contents;
 }
 
-/* Takes what the section frame leaves; only the two lists and the chips scroll. */
+/* Takes what the section frame leaves; only the two lists scroll. */
 .transit {
   flex: 1;
   align-self: stretch;
@@ -76,62 +76,6 @@
 
 .transit p.transit__message {
   padding: var(--space-9) var(--space-6);
-}
-
-/* Filter: one row, swiped sideways. */
-.transit__filter {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.transit__where {
-  flex: none;
-  font-size: var(--text-title);
-  font-weight: var(--text-title-weight);
-  line-height: var(--text-title-line-height);
-}
-
-.transit__chips {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  gap: var(--space-3);
-  overflow-x: auto;
-  /* also the hint, for a mouse, that there is more to the right */
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-divider) transparent;
-}
-
-.transit__chip {
-  flex: none;
-  min-width: 4.5rem;
-  max-width: 17rem;
-  /* above the minimum: at 1024 x 768 that alone is 35px */
-  min-height: calc(var(--size-touch-min) + var(--space-3));
-  padding: var(--space-1) var(--space-5);
-  border: var(--border-glass);
-  border-radius: var(--radius-2xl);
-  background: var(--color-surface-glass);
-}
-
-.transit button.transit__chip {
-  font-size: var(--text-body);
-  font-weight: var(--text-label-weight);
-  line-height: var(--text-label-line-height);
-}
-
-.transit button.transit__chip[aria-pressed='true'] {
-  background: var(--color-badge-background);
-  color: var(--color-badge-text);
-}
-
-.transit__chip-label {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
 }
 
 /* The two panels. */

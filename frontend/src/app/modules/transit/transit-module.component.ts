@@ -2,29 +2,38 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
   type ElementRef,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
-import { LIVE_WAITING, type LiveState } from '../../core/modules/module-api';
+import {
+  LIVE_WAITING,
+  sameQuery,
+  type LiveNarrow,
+  type LiveQuery,
+  type LiveState,
+} from '../../core/modules/module-api';
 import {
   MAX_AGE_MS,
   STALE_AFTER_MS,
   clockTime,
-  destinations,
   findAgain,
   hasLeft,
   stopTime,
+  targets,
   toRow,
-  towards,
   upcoming,
   type Target,
 } from './departures';
+import { reached } from './from-time';
+import { TransitFilterComponent } from './transit-filter.component';
 import type { Board, TransitScreen } from './transit.definition';
 
 /** How often countdowns move on between two answers. */
@@ -32,19 +41,20 @@ const TICK_MS = 10_000;
 
 /**
  * The `transit` module's screen (`docs/design/screens-inhouse/transit.md`): the
- * next departures, a filter by destination and the way of the chosen trip.
+ * next departures, filters by direction and start time, and the way of the
+ * chosen trip. The server narrows: it only sends the next departures.
  */
 @Component({
   selector: 'app-transit-module',
-  imports: [NgIcon],
+  imports: [NgIcon, TransitFilterComponent],
   templateUrl: './transit-module.component.html',
   styleUrl: './transit-module.component.css',
 })
 export class TransitModuleComponent {
   readonly content = input.required<TransitScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
+  readonly narrow = input<LiveNarrow>(() => undefined);
 
-  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly calls = viewChild<ElementRef<HTMLElement>>('calls');
   private readonly tick = signal(0);
 
@@ -52,21 +62,67 @@ export class TransitModuleComponent {
   private readonly board = computed(() => this.live().data as Board | null);
 
   /** The server's time, carried forward by this device's clock. */
-  private readonly now = computed(() => {
+  protected readonly now = computed(() => {
     this.tick();
     const board = this.board();
     const receivedAt = this.live().receivedAt;
     return board && receivedAt !== null ? Date.now() + board.serverTime - receivedAt : Date.now();
   });
 
+  /** Kept while an answer says nothing, so that the filters stay usable. */
+  protected readonly timeZone = linkedSignal<string | null, string | null>({
+    source: () => this.board()?.timeZone ?? null,
+    computation: (zone, previous) => zone ?? previous?.value ?? null,
+  });
+
+  protected readonly targets = computed(() => targets(this.board()?.destinations ?? []));
+
+  /** The chosen direction; `null` is all, where it drops when the station is gone. */
+  protected readonly picked = linkedSignal<readonly Target[], Target | null>({
+    source: this.targets,
+    computation: (offered, previous) => {
+      const chosen = previous?.value ?? null;
+      if (chosen === null || offered.length === 0) {
+        return chosen;
+      }
+      const station = findAgain(offered, chosen);
+      return offered.find((target) => target.station === station) ?? null;
+    },
+  });
+
+  /** The chosen start time; `null` is now, where it returns once reached. */
+  protected readonly from = linkedSignal<number, string | null>({
+    source: this.now,
+    computation: (now, previous) => {
+      const from = previous?.value ?? null;
+      const zone = untracked(this.timeZone);
+      return from !== null && zone !== null && !reached(from, now, zone) ? from : null;
+    },
+  });
+
+  private readonly query = computed<LiveQuery>(
+    () => {
+      const from = this.from();
+      const to = this.picked()?.station;
+      return { ...(from !== null && { from }), ...(to !== undefined && { to }) };
+    },
+    { equal: sameQuery },
+  );
+
+  protected readonly narrowed = computed(() => !sameQuery(this.query()));
+
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
+    const { receivedAt, failed, query } = this.live();
+    // what is held answers another choice
+    if (!sameQuery(query, this.query())) {
+      return failed ? 'unavailable' : 'loading';
+    }
     const asOf = this.board()?.asOf;
     if (asOf !== undefined && asOf !== null && this.now() - asOf <= MAX_AGE_MS) {
       // old data with nothing left to catch says nothing about what is still coming
       const nothing = this.departures().every((departure) => hasLeft(departure, this.now()));
       return nothing && this.outdated(asOf) ? 'unavailable' : 'ready';
     }
-    const { receivedAt, failed } = this.live();
     return receivedAt === null && !failed ? 'loading' : 'unavailable';
   });
 
@@ -89,34 +145,19 @@ export class TransitModuleComponent {
     upcoming(this.board()?.departures ?? [], this.now()),
   );
 
-  protected readonly targets = computed(() => destinations(this.departures()));
-
-  /** The chosen station's key; `null` is "all", where it drops when the station is gone. */
-  protected readonly picked = linkedSignal<readonly Target[], string | null>({
-    source: this.targets,
-    computation: (targets, previous) => {
-      const chosen = previous?.source.find((target) => target.station === previous.value);
-      return chosen ? findAgain(targets, chosen) : null;
-    },
-  });
-
-  private readonly shown = computed(() => {
-    const picked = this.picked();
-    return picked === null ? this.departures() : towards(this.departures(), picked);
-  });
-
   protected readonly rows = computed(() => {
     const texts = this.content().texts;
     const stale = this.stale() !== null;
-    return this.shown().map((departure) =>
-      toRow(departure, this.now(), this.format(), texts, this.picked(), stale),
+    const sought = this.picked()?.station ?? null;
+    return this.departures().map((departure) =>
+      toRow(departure, this.now(), this.format(), texts, sought, stale),
     );
   });
 
   private readonly tapped = signal<string | null>(null);
 
   private readonly selected = computed(() => {
-    const shown = this.shown();
+    const shown = this.departures();
     const toCatch = shown.filter((departure) => !hasLeft(departure, this.now()));
     return (
       shown.find((departure) => departure.id === this.tapped()) ??
@@ -131,10 +172,10 @@ export class TransitModuleComponent {
   /** `null` when no listed trip has a known way: the list then stands alone. */
   protected readonly route = computed(() => {
     const trip = this.selected();
-    if (!trip || !this.shown().some((departure) => departure.stops.length > 0)) {
+    if (!trip || !this.departures().some((departure) => departure.stops.length > 0)) {
       return null;
     }
-    const sought = this.picked();
+    const sought = this.picked()?.station;
     const format = this.format();
     return {
       line: trip.line,
@@ -150,17 +191,21 @@ export class TransitModuleComponent {
   constructor() {
     const timer = setInterval(() => this.tick.update((ticks) => ticks + 1), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(() => this.narrow()(this.query()));
   }
 
   private outdated(asOf: number): boolean {
     return this.live().failed || this.now() - asOf > STALE_AFTER_MS;
   }
 
-  protected pick(station: string | null): void {
-    this.picked.set(station);
+  protected pick(target: Target | null): void {
+    this.picked.set(target);
     this.tapped.set(null);
-    this.toTop(this.list());
-    this.toTop(this.calls());
+  }
+
+  protected startAt(from: string | null): void {
+    this.from.set(from);
+    this.tapped.set(null);
   }
 
   protected select(id: string): void {

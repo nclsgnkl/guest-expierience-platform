@@ -5,6 +5,7 @@ import static de.gxp.modules.transit.control.GtfsFixture.LON;
 import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -22,7 +23,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import de.gxp.api.model.TransitCallDto;
 import de.gxp.api.model.TransitDepartureDto;
+import de.gxp.api.model.TransitDestinationDto;
 import de.gxp.api.model.TransitLiveDto;
+import jakarta.ws.rs.WebApplicationException;
 
 /** Line 1 leaves platform 1 at 08:00 every day; see {@link GtfsFixture}. */
 class DeparturesTest {
@@ -122,6 +125,93 @@ class DeparturesTest {
         assertEquals(31, departures.size());
         assertEquals("t10|2026-12-23T07:10:00Z", departures.get(0).getId());
         assertEquals("t40|2026-12-23T07:40:00Z", departures.get(30).getId());
+    }
+
+    private static TransitLiveDto filtered(StopTimetable timetable, Instant now, Map<String, String> filter) {
+        return Departures.answer(Departures.board(timetable, Map.of(), now), DepartureFilter.of(filter), now);
+    }
+
+    private static List<String> scheduled(TransitLiveDto live) {
+        return live.getDepartures().stream().map(departure -> departure.getScheduled().toString()).toList();
+    }
+
+    @Test
+    void findsARarelyServedDirectionBehindTheNextThirtyAlsoWhereATripOnlyPasses() throws IOException {
+        List<String> rows = new ArrayList<>();
+        for (int minute = 10; minute <= 49; minute++) {
+            rows.add("t" + minute + ",08:" + minute + ":00,08:" + minute + ":00,p1,1,0");
+            rows.add("t" + minute + ",09:00:00,09:00:00,end,2,0");
+        }
+        rows.add("rare,20:00:00,20:00:00,p1,1,0");
+        rows.add("rare,20:10:00,20:10:00,mid,2,0");
+        rows.add("rare,20:20:00,20:20:00,far,3,0");
+        StopTimetable timetable = timetable(trips(rows.toArray(String[]::new)), NOW);
+
+        TransitLiveDto all = filtered(timetable, NOW, Map.of());
+        assertEquals(30, all.getDepartures().size());
+        // offered whatever is listed, one entry per station
+        assertEquals(List.of("end", "far"),
+                all.getDestinations().stream().map(TransitDestinationDto::getStation).toList());
+
+        TransitLiveDto passing = filtered(timetable, NOW, Map.of("to", "mid"));
+        assertEquals("2026-12-23T20:00+01:00", scheduled(passing).get(0));
+        assertTrue(passing.getDepartures().stream()
+                .allMatch(departure -> departure.getDestinationStation().equals("far")));
+        assertEquals(scheduled(passing), scheduled(filtered(timetable, NOW, Map.of("to", "far"))));
+        assertTrue(filtered(timetable, NOW, Map.of("to", "gone")).getDepartures().isEmpty());
+    }
+
+    @Test
+    void startsAtTheChosenTimeUpToTheSeventhDayAndItsNight() throws IOException {
+        StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
+
+        assertEquals("2026-12-23T08:00+01:00",
+                scheduled(filtered(timetable, NOW, Map.of("from", "2026-12-23T08:00"))).get(0));
+        assertEquals("2026-12-24T08:00+01:00",
+                scheduled(filtered(timetable, NOW, Map.of("from", "2026-12-23T08:30"))).get(0));
+        // past the last of the seventh day: the morning after
+        assertEquals("2026-12-31T08:00+01:00",
+                scheduled(filtered(timetable, NOW, Map.of("from", "2026-12-30T23:30"))).get(0));
+        // a time gone by is now, also yesterday's just after midnight
+        assertEquals("2026-12-23T08:00+01:00",
+                scheduled(filtered(timetable, NOW, Map.of("from", "2026-12-22T23:30"))).get(0));
+    }
+
+    @Test
+    void readsTheStartTimeOnTheStopsClockWhenItChanges() throws IOException {
+        GtfsFixture feed = trips(
+                "a,01:45:00,01:45:00,p1,1,0", "a,01:55:00,01:55:00,end,2,0",
+                "b,02:45:00,02:45:00,p1,1,0", "b,02:55:00,02:55:00,end,2,0",
+                "c,03:45:00,03:45:00,p1,1,0", "c,03:55:00,03:55:00,end,2,0");
+        // 27 March 2027: 02:30 does not exist the next night, and counts as 03:30
+        Instant spring = Instant.parse("2027-03-27T12:00:00Z");
+        assertEquals("2027-03-28T03:45+02:00",
+                scheduled(filtered(timetable(feed, spring), spring, Map.of("from", "2027-03-28T02:30"))).get(0));
+
+        // 30 October 2027: 02:30 comes twice the next night, and counts as the first
+        Instant autumn = Instant.parse("2027-10-30T12:00:00Z");
+        Instant first = filtered(timetable(feed, autumn), autumn, Map.of("from", "2027-10-31T02:30"))
+                .getDepartures().get(0).getScheduled().toInstant();
+        assertEquals(Instant.parse("2027-10-31T00:45:00Z"), first);
+    }
+
+    @Test
+    void refusesWhatIsNoFilterOfTheScreen() throws IOException {
+        StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
+        for (Map<String, String> filter : List.of(
+                Map.of("line", "1"),
+                Map.of("from", "2026-12-23T08:15"),
+                Map.of("from", "2026-12-23T08:00:00"),
+                Map.of("from", "2026-12-23T08:00Z"),
+                Map.of("from", "2026-02-30T08:00"),
+                Map.of("from", "2026-12-23T24:00"),
+                Map.of("from", "2026-12-31T00:00"),
+                Map.of("from", "2026-12-21T23:30"),
+                Map.of("from", "+999999999-12-31T23:30"))) {
+            WebApplicationException refused = assertThrows(WebApplicationException.class,
+                    () -> filtered(timetable, NOW, filter), filter.toString());
+            assertEquals(400, refused.getResponse().getStatus(), filter.toString());
+        }
     }
 
     @Test

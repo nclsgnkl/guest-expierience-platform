@@ -185,6 +185,40 @@ describe('GuestLiveService', () => {
     session.close();
   });
 
+  it('asks at once for a narrowed one, drops the late answer to the old, and keeps none', async () => {
+    const session = open();
+    const earlier = http.expectOne(URL);
+
+    session.narrow({ to: 'a:1', from: '2026-12-24T08:00' });
+    const narrowed = `${URL}?filter=to%3Aa%3A1&filter=from%3A2026-12-24T08%3A00`;
+    const request = http.expectOne(narrowed);
+    earlier.flush({ value: 'too late' });
+    request.flush({ value: 'narrow' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state()).toMatchObject({
+      data: { value: 'narrow' },
+      query: { to: 'a:1', from: '2026-12-24T08:00' },
+    });
+
+    await next();
+    http.expectOne(narrowed).flush({}, { status: 503, statusText: 'x' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state().failed).toBe(true);
+
+    // back to all of it: the failure was not this query's
+    session.narrow({});
+    expect(session.state().failed).toBe(false);
+    await answer({ value: 'all' });
+    expect(session.state().query).toBeUndefined();
+
+    session.narrow({ to: 'b' });
+    http.expectOne(`${URL}?filter=to%3Ab`).flush({ value: 'b' });
+    await vi.advanceTimersByTimeAsync(0);
+    session.close();
+    expect(open().state().data).toEqual({ value: 'all' });
+    http.expectOne(URL);
+  });
+
   it('ignores an answer that arrives after closing', async () => {
     const session = open();
     const request = http.expectOne(URL);

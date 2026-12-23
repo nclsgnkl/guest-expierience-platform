@@ -76,6 +76,7 @@ model/systemInfo.ts
 model/systemReadiness.ts
 model/transitCallDto.ts
 model/transitDepartureDto.ts
+model/transitDestinationDto.ts
 model/transitLiveDto.ts
 model/transitModuleContentDto.ts
 model/transitStopDto.ts

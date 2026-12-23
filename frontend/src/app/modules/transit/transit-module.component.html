@@ -8,43 +8,34 @@
     }
   </div>
 
+  @if (timeZone(); as zone) {
+    <!-- with a filter set, also without departures: it has to be removable -->
+    @if (state() === 'ready' || narrowed()) {
+      <app-transit-filter
+        [texts]="content().texts"
+        [targets]="targets()"
+        [picked]="picked()"
+        [from]="from()"
+        [now]="now()"
+        [timeZone]="zone"
+        (pickedChange)="pick($event)"
+        (fromChange)="startAt($event)"
+      />
+    }
+  }
+
   @if (state() !== 'ready') {
     <p class="transit__panel transit__message" role="status">
       {{ state() === 'loading' ? content().texts.loading : content().texts.unavailable }}
     </p>
   } @else {
-    @if (targets().length > 1) {
-      <div class="transit__filter" role="group" [attr.aria-label]="content().texts.where">
-        <span class="transit__where">{{ content().texts.where }}</span>
-        <!-- outside the swiped row: the way back must stay in sight -->
-        <button
-          type="button"
-          class="transit__chip"
-          [attr.aria-pressed]="picked() === null"
-          (click)="pick(null)"
-        >
-          {{ content().texts.all }}
-        </button>
-        <div class="transit__chips">
-          @for (target of targets(); track target.station) {
-            <button
-              type="button"
-              class="transit__chip"
-              [attr.aria-pressed]="picked() === target.station"
-              (click)="pick(target.station)"
-            >
-              <span class="transit__chip-label">{{ target.label }}</span>
-            </button>
-          }
-        </div>
-      </div>
-    }
-
     @if (rows().length === 0) {
-      <p class="transit__panel transit__message">{{ content().texts.none }}</p>
+      <p class="transit__panel transit__message" role="status">
+        {{ narrowed() ? content().texts.noneSelected : content().texts.none }}
+      </p>
     } @else {
       <div class="transit__board">
-        <ul #list class="transit__panel transit__list">
+        <ul class="transit__panel transit__list">
           @for (row of rows(); track row.id) {
             <li class="transit__item">
               <button

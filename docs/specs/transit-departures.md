@@ -34,10 +34,16 @@ fährt und wohin.
   Ist ein verfrühter Bus schon weg, bleibt seine Zeile bis zur Planzeit ausgegraut stehen, nennt
   die Uhrzeit statt der Restzeit und ist nicht vorausgewählt. Nachts steht dort die erste Fahrt
   am Morgen.
-- Ein Filter „Wohin?“ bietet „Alle“ und die Endstationen der angezeigten Fahrten. Halte, die der
-  Fahrplan zu einer Station zusammenfasst, sind ein Ziel, auch unter verschiedenen Namen; es
-  heißt wie der vollständigste davon. Ein Ziel zeigt auch Fahrten, die dort nur unterwegs halten,
-  und nennt bei jeder die Ankunft dort. Beim Verlassen steht er wieder auf „Alle“.
+- Ein Filter „Richtung“ wählt eine der Endstationen der kommenden sieben Tage (erst ab zwei).
+  Halte, die der Fahrplan zu einer Station zusammenfasst, sind ein Ziel, auch unter verschiedenen
+  Namen; es heißt wie der vollständigste davon. Ein Ziel zeigt auch Fahrten, die dort nur
+  unterwegs halten, und nennt bei jeder die Ankunft dort.
+- Ein Filter „Ab jetzt“ wählt eine Startzeit: heute, morgen oder ein Tag bis sieben Tage voraus,
+  zur vollen oder halben Stunde; ein Tipp auf die Uhrzeit übernimmt sie. Ist sie erreicht, gilt
+  wieder „jetzt“. Für spätere Zeiten fehlt meist die Echtzeit, sie stehen dann neutral da.
+- Unter einem Filter sind es die nächsten passenden Abfahrten, auch Tage später. Passt keine,
+  sagt der Bildschirm das. Jeder Filter lässt sich einzeln entfernen; beim Verlassen stehen beide
+  wieder auf Anfang.
 - Antippen einer Fahrt zeigt ihren weiteren Weg mit Zeiten; anfangs ist die nächste gewählt.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 
@@ -54,7 +60,8 @@ fährt und wohin.
 - Ohne Echtzeit (kein Internet, älter als 5 Minuten, unpassend zum Fahrplan, unglaubwürdig) gilt
   ohne Hinweis die Planzeit. Der Fahrplan funktioniert so auch offline.
 - Erreicht der Kiosk die Box nicht, steht nach 5 Minuten „Stand HH:mm – möglicherweise nicht
-  aktuell“ dabei; nach 12 Stunden oder ohne kommende Fahrt „nicht verfügbar“.
+  aktuell“ dabei; nach 12 Stunden oder ohne kommende Fahrt „nicht verfügbar“. Ebenso, wenn sie
+  eine neue Filterwahl nicht beantwortet.
 
 ### Datenquelle und Datenschutz
 - Quelle sind die offenen Daten von gtfs.de: Fahrplan aus dem DELFI-Datensatz (CC BY 4.0),
@@ -70,7 +77,8 @@ Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
 ## Entscheidungen
 - Offene Daten selbst auswerten statt einen Auskunftsdienst fragen: Dessen Bedingungen passen
   nicht zu einem verkauften Produkt, und die Box bleibt schlank.
-- Gefiltert wird nur nach Ziel: Gäste fragen „wohin“, nicht nach Liniennummern.
+- Gefiltert wird nach Ziel und Startzeit, nicht nach Liniennummern: Gäste fragen „wohin“ und
+  „wann“.
 - „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit.
 - Verfrühungen erscheinen so, wie die Quelle sie meldet, auch große und schon vor Fahrtbeginn:
   Die Box beurteilt nicht, was ein Datenfehler ist. Nur Verspätungen über 12 Stunden gelten

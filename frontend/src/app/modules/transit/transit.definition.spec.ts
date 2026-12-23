@@ -27,6 +27,7 @@ const ANSWER = {
   asOf: '2026-12-23T11:54:00Z',
   timeZone: 'Europe/Berlin',
   departures: [DEPARTURE],
+  destinations: [{ station: 'hbf', names: ['Hauptbahnhof'] }],
 };
 
 describe('TRANSIT_MODULE', () => {
@@ -61,7 +62,12 @@ describe('TRANSIT_LIVE', () => {
   });
 
   it.each([undefined, null])('has nothing to show yet with asOf %s', (asOf) => {
-    const board = TRANSIT_LIVE.parse({ serverTime: ANSWER.serverTime, asOf, departures: [] })!;
+    const board = TRANSIT_LIVE.parse({
+      serverTime: ANSWER.serverTime,
+      asOf,
+      departures: [],
+      destinations: [],
+    })!;
 
     expect(board.asOf).toBeNull();
     expect(TRANSIT_LIVE.pending!(board)).toBe(true);
@@ -75,6 +81,8 @@ describe('TRANSIT_LIVE', () => {
     ['nothing', null],
     ['no server time', { ...ANSWER, serverTime: undefined }],
     ['no list', { ...ANSWER, departures: null }],
+    ['no destinations', { ...ANSWER, destinations: undefined }],
+    ['a nameless destination', { ...ANSWER, destinations: [{ station: 'hbf', names: [] }] }],
     ['an unreadable asOf', { ...ANSWER, asOf: 'soon' }],
     ['a departure without a time', { ...ANSWER, departures: [{ ...DEPARTURE, expected: '' }] }],
     ['no word on realtime', { ...ANSWER, departures: [{ ...DEPARTURE, realtime: undefined }] }],

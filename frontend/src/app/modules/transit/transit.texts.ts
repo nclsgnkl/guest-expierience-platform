@@ -4,8 +4,20 @@ import type { Localized } from '../../core/modules/module-api';
 export const TRANSIT_TEXTS = {
   /** `Intl` locale for weekday names. */
   locale: { de: 'de-DE', en: 'en-GB' },
-  where: { de: 'Wohin?', en: 'Where to?' },
-  all: { de: 'Alle', en: 'All' },
+  /** The filter by where the trips get. */
+  direction: { de: 'Richtung', en: 'Direction' },
+  removeDirection: { de: 'Richtung entfernen', en: 'Remove direction' },
+  /** The filter by start time, unset and set. */
+  fromNow: { de: 'Ab jetzt', en: 'From now' },
+  fromAt: { de: 'Ab {day}, {time}', en: 'From {day}, {time}' },
+  backToNow: { de: 'Zurück zu jetzt', en: 'Back to now' },
+  pickFrom: { de: 'Abfahrten ab …', en: 'Departures from …' },
+  pickHint: { de: 'Uhrzeit antippen zum Übernehmen', en: 'Tap a time to apply it' },
+  today: { de: 'Heute', en: 'Today' },
+  tomorrowDay: { de: 'Morgen', en: 'Tomorrow' },
+  otherDay: { de: 'Anderer Tag', en: 'Another day' },
+  /** Today inside the label of the start time; "tomorrow" is below. */
+  todayInLabel: { de: 'heute', en: 'today' },
   now: { de: 'jetzt', en: 'now' },
   inMinutes: { de: 'in {n} min', en: 'in {n} min' },
   tomorrow: { de: 'morgen', en: 'tomorrow' },
@@ -24,6 +36,10 @@ export const TRANSIT_TEXTS = {
     en: 'The stops of this trip are not known.',
   },
   none: { de: 'Zurzeit keine Abfahrten.', en: 'No departures at the moment.' },
+  noneSelected: {
+    de: 'Keine Abfahrten für diese Auswahl.',
+    en: 'No departures for this selection.',
+  },
   loading: { de: 'Abfahrten werden geladen …', en: 'Loading departures …' },
   unavailable: {
     de: 'Abfahrten gerade nicht verfügbar',
