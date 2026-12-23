@@ -47,7 +47,7 @@ import jakarta.inject.Inject;
 /**
  * The realtime feed: fetched when someone views departures, at most once per
  * interval and shared by all viewers. Of the whole country's updates only those
- * for the trips at the stop are kept, in memory. Logs name neither the address
+ * for the trips at the stops are kept, in memory. Logs name neither the address
  * nor the answer.
  */
 @ApplicationScoped

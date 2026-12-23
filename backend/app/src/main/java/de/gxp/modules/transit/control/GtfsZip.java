@@ -15,7 +15,7 @@ import java.util.zip.ZipFile;
  */
 final class GtfsZip implements Closeable {
 
-    /** Bounds on what a feed, and the configured stop within it, may hold. */
+    /** Bounds on what a feed, and the configured stops within it, may hold. */
     record Limits(long stopTimesBytes, long tableBytes, int lineLength, int stops, int trips, int stopTimes) {
 
         static final Limits DEFAULT = new Limits(4L << 30, 500L << 20, 8 * 1024, 200, 40_000, 1_000_000);

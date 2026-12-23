@@ -1,8 +1,5 @@
 package de.gxp.modules.transit.control;
 
-import static de.gxp.modules.transit.control.GtfsFixture.LAT;
-import static de.gxp.modules.transit.control.GtfsFixture.LON;
-import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static de.gxp.modules.transit.control.RealtimeFixture.late;
 import static de.gxp.modules.transit.control.RealtimeFixture.skipped;
 import static de.gxp.modules.transit.control.RealtimeFixture.stop;
@@ -60,7 +57,7 @@ class RealtimeRunsTest {
                         "t,08:00:00,08:00:00,p1,2,0",
                         "t,08:05:00,08:05:00,mid,3,0",
                         "t,08:10:00,08:10:00,end,4,0");
-        timetable = TimetableImport.read(feed.zip(directory), STOP, LAT, LON, NOW, GtfsZip.Limits.DEFAULT)
+        timetable = TimetableImport.read(feed.zip(directory), GtfsFixture.stops(), NOW, GtfsZip.Limits.DEFAULT)
                 .orElseThrow();
     }
 

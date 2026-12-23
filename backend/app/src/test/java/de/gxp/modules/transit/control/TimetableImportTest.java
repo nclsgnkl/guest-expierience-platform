@@ -19,6 +19,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import de.gxp.api.model.TransitStopDto;
+
 class TimetableImportTest {
 
     private static final Instant BUILT = Instant.parse("2026-12-20T00:00:00Z");
@@ -27,7 +29,7 @@ class TimetableImportTest {
     Path directory;
 
     private Optional<StopTimetable> read(Path zip, GtfsZip.Limits limits) throws IOException {
-        return TimetableImport.read(zip, STOP, LAT, LON, BUILT, limits);
+        return TimetableImport.read(zip, GtfsFixture.stops(), BUILT, limits);
     }
 
     private Optional<StopTimetable> read(GtfsFixture feed) throws IOException {
@@ -56,7 +58,54 @@ class TimetableImportTest {
     void isEmptyWhenTheFeedNoLongerKnowsTheStop() throws IOException {
         Path zip = GtfsFixture.feed().zip(directory);
 
-        assertTrue(TimetableImport.read(zip, "Verschwunden", LAT, LON, BUILT, GtfsZip.Limits.DEFAULT).isEmpty());
+        assertTrue(TimetableImport.read(zip, List.of(GtfsFixture.stop("Verschwunden", LAT, LON)), BUILT,
+                GtfsZip.Limits.DEFAULT).isEmpty());
+    }
+
+    @Test
+    void keepsEveryTripOnceForAllStopsAndLeavesOutTheUnknownOnes() throws IOException {
+        TransitStopDto markt = GtfsFixture.stop(STOP, LAT, LON);
+        TransitStopDto onTheWay = GtfsFixture.stop("Müllerstraße", 49.01, LON);
+        TransitStopDto apart = GtfsFixture.stop("Anderswo", 49.5, 12.5);
+        TransitStopDto unknown = GtfsFixture.stop("Verschwunden", LAT, LON);
+
+        StopTimetable timetable = TimetableImport.read(GtfsFixture.feed().zip(directory),
+                List.of(unknown, markt, onTheWay, apart), BUILT, GtfsZip.Limits.DEFAULT).orElseThrow();
+
+        assertEquals(List.of(TimetableStore.key(markt), TimetableStore.key(onTheWay), TimetableStore.key(apart)),
+                List.copyOf(timetable.platforms().keySet()));
+        assertEquals(List.of(Set.of("st", "p1", "p2"), Set.of("mid"), Set.of("other")),
+                List.copyOf(timetable.platforms().values()));
+        assertEquals(List.of("t1", "elsewhere"), timetable.trips().stream().map(StopTimetable.Trip::id).toList());
+    }
+
+    @Test
+    void givesAPlatformTwoStopsClaimToTheEarlierOne() throws IOException {
+        // another name, the same station
+        TransitStopDto markt = GtfsFixture.stop(STOP, LAT, LON);
+        TransitStopDto platform = GtfsFixture.stop("Markt Steig B", 49.0002, LON);
+        Path zip = GtfsFixture.feed().zip(directory);
+        Set<String> station = Set.of("st", "p1", "p2");
+
+        for (List<TransitStopDto> stops : List.of(List.of(markt, platform), List.of(platform, markt))) {
+            StopTimetable timetable = TimetableImport.read(zip, stops, BUILT, GtfsZip.Limits.DEFAULT).orElseThrow();
+
+            assertEquals(List.of(station, Set.of()), List.copyOf(timetable.platforms().values()));
+        }
+    }
+
+    @Test
+    void countsTheTripsAndStopTimesOfAllStopsTogether() throws IOException {
+        Path zip = GtfsFixture.feed().zip(directory);
+        List<TransitStopDto> both = List.of(GtfsFixture.stop(STOP, LAT, LON), GtfsFixture.stop("Anderswo", 49.5, 12.5));
+        long big = 1 << 20;
+
+        assertTrue(TimetableImport.read(zip, both, BUILT, new GtfsZip.Limits(big, big, 200, 3, 2, 5)).isPresent());
+        for (GtfsZip.Limits tight : List.of(
+                new GtfsZip.Limits(big, big, 200, 3, 1, 5),
+                new GtfsZip.Limits(big, big, 200, 3, 2, 4))) {
+            assertThrows(GtfsException.class, () -> TimetableImport.read(zip, both, BUILT, tight), tight.toString());
+        }
     }
 
     @Test

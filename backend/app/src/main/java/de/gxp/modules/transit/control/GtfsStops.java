@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import de.gxp.api.model.TransitStopDto;
+
 /**
  * The stops of a feed: reading {@code stops.txt}, the stop search, and finding a
  * stored stop again. A stop is
@@ -143,35 +145,54 @@ final class GtfsStops {
         return lats.isEmpty() ? null : new Position(median(lats), median(lons));
     }
 
-    /** The ids a stored stop has in this feed; empty when the feed no longer knows it. */
-    static Set<String> resolve(GtfsZip zip, String name, double lat, double lon) throws IOException {
-        return resolve(visitor -> scan(zip, visitor), name, lat, lon, zip.limits().stops());
+    /**
+     * The ids each stored stop has in this feed, in their order; empty where the
+     * feed no longer knows the stop.
+     */
+    static List<Set<String>> resolve(GtfsZip zip, List<TransitStopDto> stored) throws IOException {
+        return resolve(visitor -> scan(zip, visitor), stored, zip.limits().stops());
     }
 
-    static Set<String> resolve(Rows rows, String name, double lat, double lon, int max) throws IOException {
-        String wanted = normalise(name);
-        Set<String> named = new HashSet<>();
-        Set<String> stations = new HashSet<>();
+    /** @param max platforms a stop may have */
+    static List<Set<String>> resolve(Rows rows, List<TransitStopDto> stored, int max) throws IOException {
+        List<String> wanted = stored.stream().map(stop -> normalise(stop.getName())).toList();
+        List<Set<String>> named = stored.stream().<Set<String>>map(stop -> new HashSet<>()).toList();
+        List<Set<String>> stations = stored.stream().<Set<String>>map(stop -> new HashSet<>()).toList();
         rows.scan(row -> {
-            if (row.located() && normalise(row.name()).equals(wanted)
-                    && metres(lat, lon, row.lat(), row.lon()) <= SAME_STOP_METRES) {
-                named.add(row.id());
-                stations.add(row.parent().isEmpty() ? row.id() : row.parent());
+            if (!row.located()) {
+                return;
+            }
+            String name = normalise(row.name());
+            for (int i = 0; i < stored.size(); i++) {
+                TransitStopDto stop = stored.get(i);
+                if (name.equals(wanted.get(i))
+                        && metres(stop.getLat(), stop.getLon(), row.lat(), row.lon()) <= SAME_STOP_METRES) {
+                    named.get(i).add(row.id());
+                    stations.get(i).add(row.parent().isEmpty() ? row.id() : row.parent());
+                }
             }
         });
-        if (named.isEmpty()) {
-            return Set.of();
+        List<Set<String>> ids = named.stream().<Set<String>>map(HashSet::new).toList();
+        if (ids.stream().allMatch(Set::isEmpty)) {
+            return ids;
         }
-        Set<String> ids = new HashSet<>(named);
         rows.scan(row -> {
-            if (stations.contains(row.id()) || stations.contains(row.parent())) {
-                ids.add(row.id());
-            }
-            if (ids.size() > max) {
-                throw new GtfsException("too many platforms at the stop");
+            for (int i = 0; i < stored.size(); i++) {
+                if (stations.get(i).contains(row.id()) || stations.get(i).contains(row.parent())) {
+                    ids.get(i).add(row.id());
+                }
+                if (ids.get(i).size() > max) {
+                    throw new GtfsException("too many platforms at the stop");
+                }
             }
         });
         return ids;
+    }
+
+    /** Whether two stored stops would be found as one: equal names close together. */
+    static boolean same(TransitStopDto stop, TransitStopDto other) {
+        return normalise(stop.getName()).equals(normalise(other.getName()))
+                && metres(stop.getLat(), stop.getLon(), other.getLat(), other.getLon()) <= SAME_STOP_METRES;
     }
 
     /** The given stops. */

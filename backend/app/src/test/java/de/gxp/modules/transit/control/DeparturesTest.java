@@ -1,8 +1,5 @@
 package de.gxp.modules.transit.control;
 
-import static de.gxp.modules.transit.control.GtfsFixture.LAT;
-import static de.gxp.modules.transit.control.GtfsFixture.LON;
-import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,7 +34,7 @@ class DeparturesTest {
     Path directory;
 
     private StopTimetable timetable(GtfsFixture feed, Instant built) throws IOException {
-        return TimetableImport.read(feed.zip(directory), STOP, LAT, LON, built, GtfsZip.Limits.DEFAULT)
+        return TimetableImport.read(feed.zip(directory), GtfsFixture.stops(), built, GtfsZip.Limits.DEFAULT)
                 .orElseThrow();
     }
 

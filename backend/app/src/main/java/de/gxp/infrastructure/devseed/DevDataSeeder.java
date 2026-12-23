@@ -129,12 +129,16 @@ public class DevDataSeeder {
             """;
 
     /**
-     * A real stop as the stop search returns it, so that dev shows its real
+     * Real stops as the stop search returns them, so that dev shows their real
      * departures.
      */
     private static final String TRANSIT_CONTENT = """
             {"region": "Regensburg",
-             "stop": {"name": "Pentling Ortsmitte", "lat": 48.983227, "lon": 12.058329}}
+             "stops": [
+               {"name": "Pentling Ortsmitte", "lat": 48.983204, "lon": 12.058365},
+               {"name": "Pentling Hölkeringer Straße", "lat": 48.980793, "lon": 12.062048},
+               {"name": "Pentling Ahornstraße", "lat": 48.986683, "lon": 12.05832}
+             ]}
             """;
 
     private final EntityManager entityManager;

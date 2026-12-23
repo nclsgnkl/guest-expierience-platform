@@ -2,18 +2,24 @@ package de.gxp.modules.transit.control;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -29,7 +35,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * What the box keeps of the feed, in the module's tables, and the timetable of
- * the configured stop in memory. Every method is its own transaction.
+ * the configured stops in memory. Every method is its own transaction.
  */
 @ApplicationScoped
 class TimetableStore implements GtfsStops.StopIndex {
@@ -40,12 +46,30 @@ class TimetableStore implements GtfsStops.StopIndex {
     /** Writing or reading a whole timetable can take longer than the default on a small box. */
     private static final int TIMEOUT_SECONDS = 15 * 60;
 
-    /** The row of {@code transit_feed}; all {@code null} before the first load. */
+    /**
+     * The row of {@code transit_feed}; all {@code null} before the first load.
+     *
+     * @param appliedStops   the keys of the stops the loaded build was filtered for, found or not
+     * @param timetableStops the keys of those the stored trips were filtered for
+     */
     record State(Instant indexBuiltAt, String etag, String lastModified, Instant checkedAt, String error,
-            String appliedStop, String timetableStop, Instant timetableBuiltAt, String revision) {
+            String appliedStops, String timetableStops, Instant timetableBuiltAt, String revision) {
+
+        /** Whether the loaded build was filtered for these stops, in whatever order. */
+        boolean filteredFor(List<TransitStopDto> stops) {
+            return keys(stops.stream().map(TimetableStore::key).toList()).equals(appliedStops);
+        }
+
+        /**
+         * Not so for a stop added since: it may lie on the way of stored trips,
+         * which are only some of its own.
+         */
+        boolean hasDataFor(TransitStopDto stop) {
+            return split(timetableStops).contains(key(stop));
+        }
     }
 
-    private record Held(String revision, String stopKey, StopTimetable timetable) {
+    private record Held(String revision, List<String> stopKeys, StopTimetable timetable) {
     }
 
     private final TransitRepository repository;
@@ -57,9 +81,24 @@ class TimetableStore implements GtfsStops.StopIndex {
         this.mapper = mapper;
     }
 
-    /** Names a stop across builds, as it is stored in the content. */
+    /** Names a stop across builds, made of what is stored in the content; never a feed's id. */
     static String key(TransitStopDto stop) {
-        return stop.getName() + "|" + stop.getLat() + "|" + stop.getLon();
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(
+                    (stop.getName() + "|" + stop.getLat() + "|" + stop.getLon()).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    /** A set of stop keys as one column value. */
+    private static String keys(Collection<String> keys) {
+        return String.join(" ", new TreeSet<>(keys));
+    }
+
+    private static Set<String> split(String keys) {
+        return keys == null ? Set.of() : Set.of(keys.split(" "));
     }
 
     State state() {
@@ -67,18 +106,22 @@ class TimetableStore implements GtfsStops.StopIndex {
             TransitFeed feed = repository.feed();
             return feed == null ? new State(null, null, null, null, null, null, null, null, null)
                     : new State(feed.indexBuiltAt, feed.etag, feed.lastModified, feed.checkedAt, feed.error,
-                            feed.appliedStop, feed.timetableStop, feed.timetableBuiltAt, feed.revision);
+                            feed.appliedStops, feed.timetableStops, feed.timetableBuiltAt, feed.revision);
         });
     }
 
-    /** {@code null} unless the stored trips belong to this stop. Read once per revision. */
-    synchronized StopTimetable timetable(State state, TransitStopDto stop) {
-        String stopKey = key(stop);
-        if (!stopKey.equals(state.timetableStop())) {
+    /**
+     * The stored trips of those of the stops they were filtered for, {@code null}
+     * without any. Read once per revision and order of the stops.
+     */
+    synchronized StopTimetable timetable(State state, List<TransitStopDto> stops) {
+        List<TransitStopDto> withData = stops.stream().filter(state::hasDataFor).toList();
+        if (withData.isEmpty()) {
             return null;
         }
-        if (held == null || !Objects.equals(held.revision(), state.revision()) || !held.stopKey().equals(stopKey)) {
-            held = QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).call(() -> load(stop));
+        List<String> stopKeys = withData.stream().map(TimetableStore::key).toList();
+        if (held == null || !Objects.equals(held.revision(), state.revision()) || !held.stopKeys().equals(stopKeys)) {
+            held = QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).call(() -> load(withData));
         }
         return held.timetable();
     }
@@ -97,20 +140,20 @@ class TimetableStore implements GtfsStops.StopIndex {
     /**
      * Takes over a new build in one transaction: readers see the old state or
      * the new. The stop search always gets the new stops; the trips are only
-     * replaced when the build knows the stop.
+     * replaced when the build knows one of the configured stops.
      *
-     * @param stop      {@code null} when none is configured
-     * @param timetable empty when there is no stop or the build does not know it
+     * @param stops     the configured ones, empty without any
+     * @param timetable empty without stops or when the build knows none of them
      */
     void switchOver(Path archive, GtfsZip.Limits limits, Instant builtAt, String etag, String lastModified,
-            TransitStopDto stop, Optional<StopTimetable> timetable) throws IOException {
+            List<TransitStopDto> stops, Optional<StopTimetable> timetable) throws IOException {
         try {
             QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
                 indexStops(archive, limits);
                 TransitFeed feed = repository.theFeed();
                 timetable.ifPresent(loaded -> {
                     replaceTrips(loaded);
-                    feed.timetableStop = key(stop);
+                    feed.timetableStops = keys(loaded.platforms().keySet());
                     feed.timetableBuiltAt = builtAt;
                     feed.timeZone = loaded.timeZone();
                     feed.revision = UUID.randomUUID().toString();
@@ -119,8 +162,8 @@ class TimetableStore implements GtfsStops.StopIndex {
                 feed.etag = etag;
                 feed.lastModified = lastModified;
                 feed.checkedAt = Instant.now();
-                feed.appliedStop = stop == null ? null : key(stop);
-                feed.stopMissing = stop != null && timetable.isEmpty();
+                feed.appliedStops = stops.isEmpty() ? null : keys(stops.stream().map(TimetableStore::key).toList());
+                feed.stopMissing = !stops.isEmpty() && timetable.isEmpty();
                 feed.error = feed.stopMissing ? STOP_MISSING : null;
             });
         } catch (UncheckedIOException e) {
@@ -133,7 +176,7 @@ class TimetableStore implements GtfsStops.StopIndex {
         QuarkusTransaction.requiringNew().run(() -> {
             TransitFeed feed = repository.theFeed();
             feed.checkedAt = Instant.now();
-            // the same build still does not know the stop
+            // the same build still does not know the stops
             feed.error = feed.stopMissing ? STOP_MISSING : null;
         });
     }
@@ -146,12 +189,12 @@ class TimetableStore implements GtfsStops.StopIndex {
     void removeTimetable() {
         QuarkusTransaction.requiringNew().run(() -> {
             TransitFeed feed = repository.feed();
-            if (feed == null || feed.appliedStop == null && feed.timetableStop == null) {
+            if (feed == null || feed.appliedStops == null && feed.timetableStops == null) {
                 return;
             }
             clearTrips();
-            feed.appliedStop = null;
-            feed.timetableStop = null;
+            feed.appliedStops = null;
+            feed.timetableStops = null;
             feed.timetableBuiltAt = null;
             feed.timeZone = null;
             feed.revision = UUID.randomUUID().toString();
@@ -162,12 +205,15 @@ class TimetableStore implements GtfsStops.StopIndex {
         });
     }
 
-    private Held load(TransitStopDto stop) {
+    private Held load(List<TransitStopDto> wanted) {
         repository.repeatableRead();
         TransitFeed feed = repository.feed();
-        String stopKey = key(stop);
-        if (feed == null || !stopKey.equals(feed.timetableStop)) {
-            return new Held(feed == null ? null : feed.revision, stopKey, null);
+        // the state the caller saw may have been replaced since
+        Set<String> filtered = split(feed == null ? null : feed.timetableStops);
+        List<String> stopKeys = wanted.stream().map(TimetableStore::key).toList();
+        List<TransitStopDto> found = wanted.stream().filter(stop -> filtered.contains(key(stop))).toList();
+        if (found.isEmpty()) {
+            return new Held(feed == null ? null : feed.revision, stopKeys, null);
         }
         Map<String, StopTimetable.Stop> stops = new HashMap<>();
         List<GtfsStops.Row> rows = new ArrayList<>();
@@ -182,16 +228,20 @@ class TimetableStore implements GtfsStops.StopIndex {
             stops.put(id, new StopTimetable.Stop(name, platform, lat, lon, parent));
             rows.add(new GtfsStops.Row(id, name, lat, lon, false, parent, platform));
         }
-        Set<String> stopIds;
+        List<Set<String>> resolved;
         try {
-            stopIds = GtfsStops.resolve(visitor -> {
+            resolved = GtfsStops.resolve(visitor -> {
                 for (GtfsStops.Row row : rows) {
                     visitor.visit(row);
                 }
-            }, stop.getName(), stop.getLat(), stop.getLon(), Integer.MAX_VALUE);
+            }, found, Integer.MAX_VALUE);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        Map<String, Set<String>> platforms = StopTimetable.platforms(
+                found.stream().map(TimetableStore::key).toList(), resolved);
+        Set<String> stopIds = new HashSet<>();
+        platforms.values().forEach(stopIds::addAll);
 
         Map<String, Set<Long>> added = new HashMap<>();
         Map<String, Set<Long>> removed = new HashMap<>();
@@ -233,8 +283,9 @@ class TimetableStore implements GtfsStops.StopIndex {
                         serviceIndex.get((String) column[4]), calls.get(id)));
             }
         }
-        return new Held(feed.revision, stopKey, new StopTimetable(stop.getName(), stop.getLat(), stop.getLon(),
-                feed.timeZone, feed.timetableBuiltAt.getEpochSecond(), stopIds, stops, services, trips));
+        return new Held(feed.revision, stopKeys, platforms.isEmpty() ? null
+                : new StopTimetable(feed.timeZone, feed.timetableBuiltAt.getEpochSecond(), platforms, stops, services,
+                        trips));
     }
 
     private void indexStops(Path archive, GtfsZip.Limits limits) {

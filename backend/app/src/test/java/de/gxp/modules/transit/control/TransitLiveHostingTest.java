@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.LogRecord;
 
@@ -48,7 +49,7 @@ class TransitLiveHostingTest {
         deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Transit-Kiosk");
         sql("update menu_item_config set enabled = true where room_id is null and menu_item_key = 'transit'");
         given().header("Authorization", "Bearer " + ManagerFixtures.login()).contentType("application/json")
-                .body(Map.of("stop", Map.of("name", SECRET, "lat", 49, "lon", 12)))
+                .body(Map.of("stops", List.of(Map.of("name", SECRET, "lat", 49, "lon", 12))))
                 .when().put("/api/manager/modules/transit").then().statusCode(200);
     }
 
@@ -93,7 +94,7 @@ class TransitLiveHostingTest {
         QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
             @Override
             public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
-                throw new IllegalStateException("cannot show " + content.getStop().getName());
+                throw new IllegalStateException("cannot show " + content.getStops().getFirst().getName());
             }
         }, TransitModuleControl.class);
         LogSweep logs = new LogSweep();

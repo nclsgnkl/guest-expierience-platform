@@ -6,7 +6,7 @@ endpoint:
     tags: [manager-module-transit]
     operationId: getTransitModuleContent
     summary: Read the departure settings
-    description: Nothing stored yet answers an empty object.
+    description: Nothing stored yet answers without region and stops.
     security:
       - bearerAuth: []
     responses:
@@ -27,9 +27,11 @@ endpoint:
     operationId: updateTransitModuleContent
     summary: Replace the departure settings
     description: >-
-      The region (a place name) only ranks the stop search. The stop is one
-      search result, sent back as received; a new one starts loading its
-      timetable. Without a stop the guest screen shows the placeholder. To
+      The region (a place name) only ranks the stop search. The stops are
+      search results, sent back as received, in the order to show them; the
+      first is the default. Two entries with the same name within 500 m are
+      refused. A changed set of stops starts loading their timetable, a new
+      order does not. Without stops the guest screen shows the placeholder. To
       search within a region, save it first.
     security:
       - bearerAuth: []
@@ -96,7 +98,7 @@ previewEndpoint:
   get:
     tags: [manager-module-transit]
     operationId: getTransitPreview
-    summary: The departures of the stored stop, as guests get them
+    summary: The departures of the default stop, as guests get them
     description: >-
       Calculated from the loaded timetable. Without `asOf` there is nothing to
       show.
@@ -104,7 +106,7 @@ previewEndpoint:
       - bearerAuth: []
     responses:
       "200":
-        description: Coming departures of the stored stop.
+        description: Coming departures of the first stored stop.
         content:
           application/json:
             schema:
@@ -149,8 +151,12 @@ components:
           type: [string, "null"]
           description: Place name the stop search prefers.
           maxLength: 100
-        stop:
-          $ref: "#/components/schemas/TransitStopDto"
+        stops:
+          type: array
+          maxItems: 8
+          description: The default first.
+          items:
+            $ref: "#/components/schemas/TransitStopDto"
     TransitStopDto:
       title: TransitStopDto
       type: object
@@ -292,7 +298,7 @@ components:
     TransitTimetableStatusDto:
       title: TransitTimetableStatusDto
       type: object
-      required: [loading]
+      required: [loading, stopsWithoutData]
       properties:
         loading:
           type: boolean
@@ -301,8 +307,8 @@ components:
           type: [string, "null"]
           format: date-time
           description: >-
-            When the timetable of the stored stop was built; null without one,
-            the departures are then unavailable.
+            When the timetable of the stored stops was built; null when none of
+            them has data, the departures are then unavailable.
         validUntil:
           type: [string, "null"]
           format: date-time
@@ -315,5 +321,10 @@ components:
           type: [string, "null"]
           description: >-
             Why the last load failed: download-failed, feed-too-large,
-            insufficient-space, feed-invalid, stop-missing (the timetable does
-            not know the stored stop) or import-failed.
+            insufficient-space, feed-invalid, stop-missing (the timetable knows
+            none of the stored stops) or import-failed.
+        stopsWithoutData:
+          type: array
+          description: Names of the stored stops the timetable has no data for.
+          items:
+            type: string

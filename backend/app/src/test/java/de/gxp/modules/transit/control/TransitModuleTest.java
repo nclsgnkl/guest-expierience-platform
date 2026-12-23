@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.LogRecord;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -172,10 +173,31 @@ class TransitModuleTest {
         return admin().body(body).when().put(PATH).then();
     }
 
+    @SafeVarargs
+    private ValidatableResponse putStops(Map<String, Object>... stops) {
+        return put(Map.of("stops", List.of(stops)));
+    }
+
+    /** A second stop of the fixture, with a trip of its own. */
+    private static Map<String, Object> apart() {
+        return new HashMap<>(Map.of("name", "Anderswo", "lat", 49.5, "lon", 12.5));
+    }
+
     /** Stores the fixture's stop and waits for its timetable. */
     private void loaded() {
-        put(Map.of("stop", stop(STOP, LAT))).statusCode(200);
+        loaded(stop(STOP, LAT));
+    }
+
+    @SafeVarargs
+    private void loaded(Map<String, Object>... stops) {
+        putStops(stops).statusCode(200);
         TransitTables.awaitIdle(loader);
+    }
+
+    private void shownStop(String name) {
+        given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body(GUEST + ".stopName", equalTo(name));
     }
 
     private void nightly() {
@@ -246,7 +268,7 @@ class TransitModuleTest {
         TransitTables.awaitIdle(loader);
         Map<String, Object> hit = search("Musterdorf, Markt").statusCode(200).extract().path("[0]");
 
-        put(Map.of("stop", hit)).statusCode(200);
+        putStops(hit).statusCode(200);
         TransitTables.awaitIdle(loader);
 
         showsLine("1")
@@ -284,13 +306,14 @@ class TransitModuleTest {
                         "extra,20261224,1", "gaps,20261226,2", "gaps,20261223,1");
         Path zip = feed.zip(directory);
         Instant built = Instant.parse("2026-12-22T00:00:00Z");
-        StopTimetable read = TimetableImport.read(zip, STOP, LAT, LON, built, GtfsZip.Limits.DEFAULT).orElseThrow();
-        TransitStopDto stop = new TransitStopDto().name(STOP).lat(LAT).lon(LON);
+        List<TransitStopDto> stops = List.of(GtfsFixture.stop(STOP, LAT, LON),
+                GtfsFixture.stop("Müllerstraße", 49.01, LON));
+        StopTimetable read = TimetableImport.read(zip, stops, built, GtfsZip.Limits.DEFAULT).orElseThrow();
 
-        store.switchOver(zip, GtfsZip.Limits.DEFAULT, built, null, null, stop, java.util.Optional.of(read));
-        StopTimetable stored = store.timetable(store.state(), stop);
+        store.switchOver(zip, GtfsZip.Limits.DEFAULT, built, null, null, stops, java.util.Optional.of(read));
+        StopTimetable stored = store.timetable(store.state(), stops);
 
-        assertEquals(read.stopIds(), stored.stopIds());
+        assertEquals(read.platforms(), stored.platforms());
         assertEquals(read.stops(), stored.stops());
         for (Instant now : List.of(Instant.parse("2026-12-23T06:00:00Z"), Instant.parse("2026-12-26T06:00:00Z"))) {
             assertEquals(Departures.at(read, Map.of(), now), Departures.at(stored, Map.of(), now));
@@ -409,8 +432,8 @@ class TransitModuleTest {
     }
 
     @Test
-    void aBuildThatNoLongerKnowsTheStopKeepsItsTripsAndUpdatesTheSearch() throws IOException {
-        loaded();
+    void aBuildThatKnowsNoStopAnyMoreKeepsTheTripsAndUpdatesTheSearch() throws IOException {
+        loaded(stop(STOP, LAT), apart());
         GtfsFixture renamed = GtfsFixture.feed().table("stops.txt",
                 "stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station",
                 "n1,Musterdorf Neuer Markt,49.0,12.0,0,");
@@ -418,7 +441,10 @@ class TransitModuleTest {
 
         nightly();
 
-        status().body("error", equalTo("stop-missing")).body("builtAt", notNullValue());
+        status().body("error", equalTo("stop-missing"))
+                .body("builtAt", notNullValue())
+                .body("stopsWithoutData", hasSize(0));
+        assertEquals(2, count("transit_trip"));
         search("neuer").statusCode(200).body("$", hasSize(1));
         showsLine("1").body("departures[0].destination", equalTo("Musterdorf Bahnhof"));
         showsLine("1");
@@ -444,11 +470,11 @@ class TransitModuleTest {
         loaded();
         server.hold();
 
-        put(Map.of("stop", stop("Anderswo", 49.5) )).statusCode(200);
+        putStops(stop("Anderswo", 49.5)).statusCode(200);
         unavailable();
         status().body("loading", equalTo(true)).body("builtAt", nullValue());
         // changed again while the load for the second stop is running
-        put(Map.of("stop", Map.of("name", "Müllerstraße", "lat", 49.01, "lon", LON))).statusCode(200);
+        putStops(stop("Müllerstraße", 49.01)).statusCode(200);
         server.release();
         TransitTables.awaitIdle(loader);
 
@@ -493,10 +519,10 @@ class TransitModuleTest {
     void theStopChangedBackDuringALoadIsTheOneLoaded() {
         loaded();
         server.hold();
-        put(Map.of("stop", stop("Müllerstraße", 49.01))).statusCode(200);
+        putStops(stop("Müllerstraße", 49.01)).statusCode(200);
         awaitRequests(2);
 
-        put(Map.of("stop", stop(STOP, LAT))).statusCode(200);
+        putStops(stop(STOP, LAT)).statusCode(200);
         server.release();
         TransitTables.awaitIdle(loader);
 
@@ -508,15 +534,100 @@ class TransitModuleTest {
     void aStopRemovedDuringALoadLeavesNoTrips() {
         loaded();
         server.hold();
-        put(Map.of("stop", stop("Müllerstraße", 49.01))).statusCode(200);
+        putStops(stop("Müllerstraße", 49.01)).statusCode(200);
         awaitRequests(2);
 
-        put(Map.of()).statusCode(200);
+        put(Map.of("stops", List.of())).statusCode(200);
         server.release();
         TransitTables.awaitIdle(loader);
 
         assertEquals(0, count("transit_trip"));
         assertEquals(0, count("transit_stop_time"));
+    }
+
+    @Test
+    void anAddedStopHasNoDataUntilItIsLoadedAlsoOnTheWayOfStoredTrips() {
+        loaded();
+        server.hold();
+
+        putStops(stop(STOP, LAT), stop("Müllerstraße", 49.01)).statusCode(200);
+
+        status().body("stopsWithoutData", equalTo(List.of("Müllerstraße"))).body("builtAt", notNullValue());
+        showsLine("1");
+        server.release();
+        TransitTables.awaitIdle(loader);
+        status().body("stopsWithoutData", hasSize(0));
+        assertEquals(2, server.requests.size(), "one reload");
+        assertEquals(1, count("transit_trip"), "a trip of two stops is stored once");
+    }
+
+    @Test
+    void anotherOrderChangesTheDefaultStopWithoutALoad() {
+        loaded(stop(STOP, LAT), apart());
+        shownStop(STOP);
+        showsLine("1").body("departures[0].destination", equalTo("Musterdorf Bahnhof"));
+        assertEquals(2, count("transit_trip"));
+
+        loaded(apart(), stop(STOP, LAT));
+
+        shownStop("Anderswo");
+        showsLine("1").body("departures[0].destination", equalTo(STOP));
+        assertEquals(1, server.requests.size());
+    }
+
+    @Test
+    void aRemovedStopsTripsGoWithTheReload() {
+        loaded(stop(STOP, LAT), apart());
+
+        loaded(stop(STOP, LAT));
+
+        assertEquals(1, count("transit_trip"));
+        assertEquals(3, count("transit_stop_time"));
+        assertEquals(2, server.requests.size());
+        showsLine("1");
+    }
+
+    @Test
+    void aStopTheBuildDoesNotKnowHasNoDataWhileTheOthersAreUpdated() throws IOException {
+        loaded(stop(STOP, LAT), apart());
+        server.serve(line("2").table("stops.txt",
+                "stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code",
+                "st,\"Musterdorf, Markt\",49.0,12.0,1,,",
+                "p1,\"Musterdorf, Markt\",49.0001,12.0,0,st,1",
+                "mid,Müllerstraße,49.01,12.0,0,,",
+                "end,Musterdorf Bahnhof,49.02,12.0,0,,"), directory, "\"v2\"");
+
+        nightly();
+
+        showsLine("2");
+        status().body("stopsWithoutData", equalTo(List.of("Anderswo"))).body("error", nullValue());
+        assertEquals(1, count("transit_trip"));
+
+        // first now: there is nothing to show for it, and nothing newer to ask for
+        putStops(apart(), stop(STOP, LAT)).statusCode(200);
+        unavailable();
+        TransitTables.awaitIdle(loader);
+        assertEquals(2, server.requests.size());
+    }
+
+    @Test
+    void aFailedLoadKeepsTheStopsThereWere() {
+        loaded();
+        server.fail(500);
+
+        loaded(stop(STOP, LAT), apart());
+
+        status().body("error", equalTo("download-failed"))
+                .body("stopsWithoutData", equalTo(List.of("Anderswo")));
+        assertEquals(1, count("transit_trip"));
+        showsLine("1");
+    }
+
+    @Test
+    void equallyNamedStopsFarApartAreTwo() {
+        loaded(stop(STOP, LAT), stop(STOP, 50.0));
+
+        status().body("stopsWithoutData", hasSize(0));
     }
 
     @Test
@@ -624,13 +735,19 @@ class TransitModuleTest {
                 Arguments.of("longitude out of range", stopWith("lon", -180.1)),
                 Arguments.of("latitude not a number", stopWith("lat", "NaN")),
                 Arguments.of("long area", stopWith("area", "x".repeat(201))),
-                Arguments.of("U+0000 in area", stopWith("area", "a\0b")));
+                Arguments.of("U+0000 in area", stopWith("area", "a\0b")),
+                Arguments.of("nine stops", Map.of("stops",
+                        IntStream.range(0, 9).mapToObj(i -> stop("Halt " + i, LAT)).toList())),
+                Arguments.of("no stop in the list", Map.of("stops", Arrays.asList(stop(STOP, LAT), null))),
+                Arguments.of("the same stop twice",
+                        Map.of("stops", List.of(stop(STOP, LAT), stop("musterdorf markt", LAT + 0.004)))));
     }
 
+    /** Behind a valid one: every stop is checked. */
     private static Map<String, Object> stopWith(String field, Object value) {
-        Map<String, Object> stop = stop(STOP, LAT);
+        Map<String, Object> stop = stop("Müllerstraße", 49.01);
         stop.put(field, value);
-        return Map.of("stop", stop);
+        return Map.of("stops", List.of(stop(STOP, LAT), stop));
     }
 
     @ParameterizedTest(name = "{0}")

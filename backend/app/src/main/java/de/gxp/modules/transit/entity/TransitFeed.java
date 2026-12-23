@@ -31,17 +31,17 @@ public class TransitFeed {
 
     public String error;
 
-    /** The stop the loaded build was filtered for, whether it knew it or not. */
-    @Column(name = "applied_stop")
-    public String appliedStop;
+    /** The keys of the stops the loaded build was filtered for, whether it knew them or not. */
+    @Column(name = "applied_stops")
+    public String appliedStops;
 
-    /** The loaded build does not know {@link #appliedStop}. */
+    /** The loaded build knows none of {@link #appliedStops}. */
     @Column(name = "stop_missing")
     public boolean stopMissing;
 
-    /** The stop the stored trips belong to. */
-    @Column(name = "timetable_stop")
-    public String timetableStop;
+    /** The keys of the stops the stored trips were filtered for. */
+    @Column(name = "timetable_stops")
+    public String timetableStops;
 
     @Column(name = "timetable_built_at")
     public Instant timetableBuiltAt;

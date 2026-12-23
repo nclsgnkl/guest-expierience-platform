@@ -15,7 +15,7 @@ export interface TransitTimetableStatusDto {
      */
     loading: boolean;
     /**
-     * When the timetable of the stored stop was built; null without one, the departures are then unavailable.
+     * When the timetable of the stored stops was built; null when none of them has data, the departures are then unavailable.
      */
     builtAt?: string | null;
     /**
@@ -27,8 +27,12 @@ export interface TransitTimetableStatusDto {
      */
     checkedAt?: string | null;
     /**
-     * Why the last load failed: download-failed, feed-too-large, insufficient-space, feed-invalid, stop-missing (the timetable does not know the stored stop) or import-failed.
+     * Why the last load failed: download-failed, feed-too-large, insufficient-space, feed-invalid, stop-missing (the timetable knows none of the stored stops) or import-failed.
      */
     error?: string | null;
+    /**
+     * Names of the stored stops the timetable has no data for.
+     */
+    stopsWithoutData: Array<string>;
 }
 

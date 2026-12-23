@@ -1,20 +1,47 @@
 package de.gxp.modules.transit.control;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * The trips calling at one stop: what is read from a feed, stored, and held in
- * memory to calculate departures.
+ * The trips calling at the stored stops: what is read from a feed, stored, and
+ * held in memory to calculate departures. Each trip is in it once.
  *
- * @param builtAt when the feed was built, epoch seconds; bounds how long it holds
- * @param stopIds the ids of the stored stop in this feed
- * @param stops   every stop the trips call at and the stored stop's own, by id
+ * @param builtAt   when the feed was built, epoch seconds; bounds how long it holds
+ * @param platforms the ids in this feed of each stored stop the timetable has
+ *                  data for, by stop key, in the stored order; an id belongs to
+ *                  one stop only
+ * @param stops     every stop the trips call at and the stored stops' own, by id
  */
-record StopTimetable(String name, double lat, double lon, String timeZone, long builtAt, Set<String> stopIds,
-        Map<String, Stop> stops, List<Service> services, List<Trip> trips) {
+record StopTimetable(String timeZone, long builtAt, Map<String, Set<String>> platforms, Map<String, Stop> stops,
+        List<Service> services, List<Trip> trips) {
+
+    /**
+     * @param resolved the ids of each of the stored stops, empty for an unknown one
+     * @return {@link #platforms()}: a platform two stops claim is the earlier one's
+     */
+    static Map<String, Set<String>> platforms(List<String> keys, List<Set<String>> resolved) {
+        Map<String, Set<String>> platforms = new LinkedHashMap<>();
+        Set<String> claimed = new HashSet<>();
+        for (int i = 0; i < keys.size(); i++) {
+            if (!resolved.get(i).isEmpty()) {
+                Set<String> own = new HashSet<>(resolved.get(i));
+                own.removeAll(claimed);
+                claimed.addAll(own);
+                platforms.put(keys.get(i), own);
+            }
+        }
+        return platforms;
+    }
+
+    /** The ids departures are calculated for: those of the first stop. */
+    Set<String> stopIds() {
+        return platforms.values().iterator().next();
+    }
 
     /**
      * @param lat    {@code NaN} when the feed gives no position

@@ -1,8 +1,5 @@
 package de.gxp.modules.transit.control;
 
-import static de.gxp.modules.transit.control.GtfsFixture.LAT;
-import static de.gxp.modules.transit.control.GtfsFixture.LON;
-import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static de.gxp.modules.transit.control.RealtimeFixture.feed;
 import static de.gxp.modules.transit.control.RealtimeFixture.gzipped;
 import static de.gxp.modules.transit.control.RealtimeFixture.late;
@@ -55,7 +52,7 @@ class RealtimeLoaderTest {
     @BeforeEach
     void start() throws IOException {
         server = new FakeFeedServer(0);
-        timetable = TimetableImport.read(GtfsFixture.feed().zip(directory), STOP, LAT, LON, NOW,
+        timetable = TimetableImport.read(GtfsFixture.feed().zip(directory), GtfsFixture.stops(), NOW,
                 GtfsZip.Limits.DEFAULT).orElseThrow();
         loader = loader(LIMITS);
     }

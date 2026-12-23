@@ -87,8 +87,8 @@ class GtfsStopsTest {
                 "7,\"Musterdorf, Markt\",49.003,12.0,0,",
                 "5,\"Musterdorf, Markt\",49.2,12.0,0,");
         try (GtfsZip zip = open(renumbered)) {
-            assertEquals(Set.of("9", "91", "7"), GtfsStops.resolve(zip, STOP, LAT, LON));
-            assertTrue(GtfsStops.resolve(zip, STOP, 48.0, LON).isEmpty());
+            assertEquals(List.of(Set.of("9", "91", "7"), Set.of()), GtfsStops.resolve(zip,
+                    List.of(GtfsFixture.stop(STOP, LAT, LON), GtfsFixture.stop(STOP, 48.0, LON))));
         }
     }
 }

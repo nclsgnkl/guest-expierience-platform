@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,7 +23,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Control: the {@code transit} module, the next departures at the property's
- * stop, from a timetable the box loads itself. No request waits for that load;
+ * stops, from a timetable the box loads itself. No request waits for that load;
  * one waits briefly for realtime.
  */
 @ApplicationScoped
@@ -63,20 +64,20 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
 
     @Override
     public Object guestView(TransitModuleContentDto content, ModuleContext context) {
-        TransitStopDto stop = content.getStop();
-        return stop == null ? null : Map.of("stopName", stop.getName());
+        List<TransitStopDto> stops = stops(content);
+        return stops.isEmpty() ? null : Map.of("stopName", stops.getFirst().getName());
     }
 
     @Override
     public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
-        TransitStopDto stop = content.getStop();
-        return stop == null ? null : departures(stop, DepartureFilter.of(filter));
+        List<TransitStopDto> stops = stops(content);
+        return stops.isEmpty() ? null : departures(stops, DepartureFilter.of(filter));
     }
 
     @Override
     public void runNightly() {
-        if (storedStop() != null && !loader.recentlyFailed()) {
-            loader.request(this::storedStop, false);
+        if (!storedStops().isEmpty() && !loader.recentlyFailed()) {
+            loader.request(this::storedStops, false);
         }
     }
 
@@ -89,17 +90,16 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
             content.setRegion(null);
         }
         requireNoNul("region", content.getRegion());
-        if (content.getStop() != null) {
-            validate(content.getStop());
-        }
+        List<TransitStopDto> stops = stops(content);
+        validate(stops);
+        content.setStops(stops);
         contents.write(this, content);
-        if (content.getStop() == null) {
+        if (stops.isEmpty()) {
             // first: a run that ends in between is then removed as well
-            loader.stopChanged(this::storedStop, () -> false);
+            loader.stopsChanged(this::storedStops, () -> false);
             timetables.removeTimetable();
         } else {
-            String stop = TimetableStore.key(content.getStop());
-            loader.stopChanged(this::storedStop, () -> !stop.equals(timetables.state().appliedStop()));
+            loader.stopsChanged(this::storedStops, () -> !timetables.state().filteredFor(stops));
         }
         return content;
     }
@@ -113,7 +113,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         TimetableStore.State state = timetables.state();
         boolean empty = state.indexBuiltAt() == null;
         if (empty || overdue(state)) {
-            loader.request(this::storedStop, false);
+            loader.request(this::storedStops, false);
         }
         if (empty) {
             throw ApiErrors.serviceUnavailable("transit-timetable-loading",
@@ -129,40 +129,41 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     }
 
     public TransitLiveDto preview() {
-        TransitStopDto stop = get().getStop();
-        if (stop == null) {
+        List<TransitStopDto> stops = stops(get());
+        if (stops.isEmpty()) {
             throw ApiErrors.notFound("transit-stop-missing", "No stop is stored yet");
         }
-        return departures(stop, DepartureFilter.NONE);
+        return departures(stops, DepartureFilter.NONE);
     }
 
     public TransitTimetableStatusDto status() {
         // before the state: a run that has ended has stored it
         boolean loading = loader.loading();
         TimetableStore.State state = timetables.state();
-        TransitStopDto stop = get().getStop();
-        Instant builtAt = stop != null && TimetableStore.key(stop).equals(state.timetableStop())
-                ? state.timetableBuiltAt()
-                : null;
+        List<TransitStopDto> stops = stops(get());
+        Instant builtAt = stops.stream().anyMatch(state::hasDataFor) ? state.timetableBuiltAt() : null;
         return new TransitTimetableStatusDto()
                 .loading(loading)
                 .builtAt(utc(builtAt))
                 .validUntil(builtAt == null ? null : utc(builtAt.plus(Departures.MAX_FEED_AGE)))
                 .checkedAt(utc(state.checkedAt()))
-                .error(state.error());
+                .error(state.error())
+                .stopsWithoutData(new ArrayList<>(stops.stream()
+                        .filter(stop -> !state.hasDataFor(stop))
+                        .map(TransitStopDto::getName)
+                        .toList()));
     }
 
     /**
-     * What is stored, with realtime where there is some, and a load in the
-     * background when the timetable is missing or old.
+     * The departures of the first stop: what is stored, with realtime where there
+     * is some, and a load in the background when the timetable is missing or old.
      */
-    private TransitLiveDto departures(TransitStopDto stop, DepartureFilter filter) {
+    private TransitLiveDto departures(List<TransitStopDto> stops, DepartureFilter filter) {
         TimetableStore.State state = timetables.state();
-        boolean served = TimetableStore.key(stop).equals(state.appliedStop());
-        if ((!served || overdue(state)) && !loader.recentlyFailed()) {
-            loader.request(this::storedStop, false);
+        if ((!state.filteredFor(stops) || overdue(state)) && !loader.recentlyFailed()) {
+            loader.request(this::storedStops, false);
         }
-        StopTimetable timetable = timetables.timetable(state, stop);
+        StopTimetable timetable = state.hasDataFor(stops.getFirst()) ? timetables.timetable(state, stops) : null;
         Departures.Board board = answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
             Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
             return Departures.board(timetable, runs, Instant.now());
@@ -170,8 +171,12 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         return Departures.answer(board, filter, Instant.now());
     }
 
-    private TransitStopDto storedStop() {
-        return get().getStop();
+    private List<TransitStopDto> storedStops() {
+        return stops(get());
+    }
+
+    private static List<TransitStopDto> stops(TransitModuleContentDto content) {
+        return content.getStops() == null ? new ArrayList<>() : content.getStops();
     }
 
     private static boolean overdue(TimetableStore.State state) {
@@ -186,13 +191,22 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         return instant == null ? null : instant.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
     }
 
-    /** The contract bounds lengths and ranges; what it cannot express is checked here. */
-    private static void validate(TransitStopDto stop) {
-        if (stop.getName().isBlank()) {
-            throw ApiErrors.badRequest("validation-failed", "stop.name must not be blank");
+    /** The contract bounds lengths, ranges and the number; what it cannot express is checked here. */
+    private static void validate(List<TransitStopDto> stops) {
+        for (int i = 0; i < stops.size(); i++) {
+            TransitStopDto stop = stops.get(i);
+            if (stop == null) {
+                throw ApiErrors.badRequest("validation-failed", "stops must not contain null");
+            }
+            if (stop.getName().isBlank()) {
+                throw ApiErrors.badRequest("validation-failed", "stops.name must not be blank");
+            }
+            requireNoNul("stops.name", stop.getName());
+            requireNoNul("stops.area", stop.getArea());
+            if (stops.subList(0, i).stream().anyMatch(earlier -> GtfsStops.same(earlier, stop))) {
+                throw ApiErrors.badRequest("validation-failed", "stops must not hold the same stop twice");
+            }
         }
-        requireNoNul("stop.name", stop.getName());
-        requireNoNul("stop.area", stop.getArea());
     }
 
     /** PostgreSQL's jsonb cannot hold U+0000. */

@@ -100,7 +100,7 @@ tags:
     description: Content of the wlan module, the guest WiFi (admin only).
   - name: manager-module-transit
     description: >-
-      The transit module's stop, stop search and departure preview (admin only).
+      The transit module's stops, stop search and departure preview (admin only).
 paths:
   /api/system/health:
     get:

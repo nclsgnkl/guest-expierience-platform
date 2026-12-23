@@ -1,86 +1,64 @@
 # ÖPNV-Abfahrten
 
 ## Ziel
-Gäste sehen auf einen Blick, wann an der Haltestelle der Unterkunft der nächste Bus oder Zug
-fährt und wohin.
+Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug fährt und wohin.
 
 ## Verhalten
-
-### Einrichten (Manager-API)
-- Eigener Menüeintrag „Abfahrten“, ab Werk deaktiviert. Gilt für die ganze Unterkunft.
-- Der Betreiber nennt optional eine Gegend (Ortsname), sucht die Haltestelle nach Namen und
-  speichert genau eine; Steige eines Bahnhofs zählen als eine. Treffer nahe der Gegend stehen
-  zuerst, mit Entfernung dorthin. Eine Vorschau zeigt die Abfahrten, wie Gäste sie sehen.
-- Hat die Box noch keinen Fahrplan, startet die Suche das Laden und meldet das.
-- Der Betreiber sieht Stand und Gültigkeit des Fahrplans, laufendes Laden und den letzten Fehler.
-- Ohne gespeicherte Haltestelle zeigt der Bereich den Platzhalter.
-
-### Bildschirm
-- Haltestelle und nächste Abfahrten aller Richtungen: Linie, Ziel (letzte Haltestelle der Fahrt),
-  Verkehrsmittel, Zeit, Gleis.
-- Zeit: unter 60 Minuten „in X min“ (oder „jetzt“), sonst die Uhrzeit, an einem anderen Tag mit
-  „morgen“ bzw. Wochentag. Es gilt die Ortszeit der Haltestelle.
-- Verspätete und verfrühte Fahrten erscheinen mit geplanter und neuer Zeit, verfrühte zusätzlich
-  mit „früher“, Ausfälle als „Fällt aus“. Das gilt für die Abfahrt, die Ankunft am gewählten Ziel
-  und die Halte im weiteren Weg. Entfällt nur
-  ein Teil des Wegs, fehlen diese Halte im weiteren Weg; entfällt das Ende, ist Ziel der letzte
-  bediente Halt, mit „endet früher“. Trifft es die eigene Haltestelle oder jeden Halt danach,
-  heißt es ebenfalls „Fällt aus“.
-- Farbe der Abfahrtszeit: neutral ohne Echtzeit für die Fahrt; grün mit „pünktlich“, wenn die
-  Echtzeit keine Abweichung meldet (auch vor Fahrtbeginn); Warngelb bei Verspätung und Blau bei
-  „früher“, die Planzeit durchgestrichen; rot bei Ausfall. Ankunft und Halte tragen nur Gelb und
-  Blau. Ein veralteter Stand zeigt nichts mehr grün.
-- Vergangene Abfahrten verschwinden von selbst, nach der späteren von Plan- und gemeldeter Zeit.
-  Ist ein verfrühter Bus schon weg, bleibt seine Zeile bis zur Planzeit ausgegraut stehen, nennt
-  die Uhrzeit statt der Restzeit und ist nicht vorausgewählt. Nachts steht dort die erste Fahrt
-  am Morgen.
-- Ein Filter „Richtung“ wählt eine der Endstationen der kommenden sieben Tage (erst ab zwei).
-  Halte, die der Fahrplan zu einer Station zusammenfasst, sind ein Ziel, auch unter verschiedenen
-  Namen; es heißt wie der vollständigste davon. Halte ohne Station sind eines, wenn sie gleich
-  heißen. Ein Ziel zeigt auch Fahrten, die dort nur
-  unterwegs halten, und nennt bei jeder die Ankunft dort.
-- Ein Filter „Ab jetzt“ wählt eine Startzeit: heute, morgen oder ein Tag bis sieben Tage voraus,
-  zur vollen oder halben Stunde; ein Tipp auf die Uhrzeit übernimmt sie. Ist sie erreicht, gilt
-  wieder „jetzt“. Für spätere Zeiten fehlt meist die Echtzeit, sie stehen dann neutral da.
-- Unter einem Filter sind es die nächsten passenden Abfahrten, auch Tage später. Passt keine,
-  sagt der Bildschirm das. Jeder Filter lässt sich einzeln entfernen; beim Verlassen stehen beide
-  wieder auf Anfang.
-- Antippen einer Fahrt zeigt ihren weiteren Weg mit Zeiten; anfangs ist die nächste gewählt.
+- Menüeintrag „Abfahrten“, ab Werk deaktiviert. Über die Manager-API sucht der Betreiber
+  Haltestellen nach Namen (optional eine Gegend bevorzugt) und speichert bis zu 8 in fester
+  Reihenfolge; die erste ist der Standard. Er sieht eine Vorschau über alle, den Stand des
+  Fahrplans, Fehler und Haltestellen ohne Daten. Ohne Haltestelle steht der Platzhalter da.
+- Je Abfahrt: Linie, Ziel (letzter Halt), Verkehrsmittel, Steig oder Gleis und Zeit in Ortszeit
+  („jetzt“, „in X min“, ab 60 Minuten die Uhrzeit, ggf. „morgen“ oder Wochentag).
+- Die Überschrift nennt die gewählte Haltestelle, mehrere als Liste („A, B, C“, zu lang mit „…“
+  abgeschnitten), sind alle gewählt „Alle Haltestellen“. Bei mehreren Haltestellen öffnet sie eine
+  Auswahl mit Häkchen, Liniennummern und „Alle Haltestellen“: Der Name zeigt nur diese und
+  schließt, das Häkchen nimmt sie dazu oder weg. Mindestens eine bleibt gewählt, Änderungen
+  wirken sofort, „Fertig“ schließt nur. Sind alle gewählt, führt „Alle“ zur ersten zurück.
+  Beim Verlassen gilt wieder die erste.
+- Mehrere gewählte ergeben eine Liste nach Zeit, eine Fahrt an zwei davon steht zweimal darin.
+  Jede Zeile nennt dann statt des Verkehrsmittels „ab <Haltestelle>“.
+- Antippen einer Fahrt zeigt Linie, Ziel, Verkehrsmittel, den weiteren Weg und immer, auch bei
+  nur einer Haltestelle, „ab <Haltestelle> · Steig n“. Anfangs ist die nächste gewählt.
+- Verspätete und verfrühte Fahrten zeigen Plan- und neue Zeit, Ausfälle „Fällt aus“, auch bei
+  Ankunft und weiterem Weg. Entfallene Halte fehlen dort; entfällt das Ende, gilt der letzte
+  bediente als Ziel („endet früher“). Entfällt der Abfahrtsort oder alles danach, fällt sie aus.
+- Abfahrtszeit: neutral ohne Echtzeit, grün „pünktlich“ ohne gemeldete Abweichung, gelb
+  verspätet, blau „früher“, rot bei Ausfall. Ankunft und Halte tragen nur Gelb und Blau.
+- Abfahrten verschwinden nach der späteren von Plan- und gemeldeter Zeit. Ein zu früh
+  abgefahrener Bus bleibt bis zur Planzeit ausgegraut und ist nicht vorausgewählt.
+- Filter „Richtung“ (ab zwei Zielen): Endstationen der nächsten sieben Tage an den gewählten
+  Haltestellen, gleichnamige oder zu einer Station gehörende Halte als ein Ziel. Er zeigt auch
+  Fahrten, die dort nur halten, mit Ankunft.
+- Filter „Ab jetzt“: Startzeit bis sieben Tage voraus zur halben Stunde; erreicht, gilt „jetzt“.
+- Beide Filter bleiben beim Wechsel der Haltestellen (Richtung nur, solange es das Ziel dort
+  gibt), sind einzeln entfernbar und beginnen nach dem Verlassen neu. Passt keine Fahrt, sagt
+  der Bildschirm das.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
-
-### Fahrplan und Echtzeit
-- Die Box lädt den ganzen Fahrplan und behält daraus die Haltestellen für die Suche und die
-  Fahrten ihrer Haltestelle: nach dem Speichern, auch bei jedem Wechsel, und sobald nachts ein
-  neuer Stand vorliegt. Die geladene Datei bewahrt sie nicht auf. Fehlt der Fahrplan oder wurde
-  die Prüfung versäumt, holt sie das nach, sobald jemand die Abfahrten ansieht.
-- Scheitert das Laden oder fehlt die Haltestelle im neuen Stand, gilt der bisherige weiter.
-- Ein Fahrplan gilt höchstens 30 Tage. Ohne gültigen Fahrplan, auch kurz nach einem Wechsel der
-  Haltestelle, heißt es „Abfahrten gerade nicht verfügbar“.
-- Verspätungen und Ausfälle werden höchstens alle 2 Minuten geholt, nur während jemand die
-  Abfahrten ansieht und demnächst eine Fahrt ansteht. Sie erscheinen also kurz nach dem Öffnen.
-- Ohne Echtzeit (kein Internet, älter als 5 Minuten, unpassend zum Fahrplan, unglaubwürdig) gilt
-  ohne Hinweis die Planzeit. Der Fahrplan funktioniert so auch offline.
-- Erreicht der Kiosk die Box nicht, steht nach 5 Minuten „Stand HH:mm – möglicherweise nicht
-  aktuell“ dabei; nach 12 Stunden oder ohne kommende Fahrt „nicht verfügbar“. Ebenso, wenn sie
-  eine neue Filterwahl nicht beantwortet.
-
-### Datenquelle und Datenschutz
-- Quelle sind die offenen Daten von gtfs.de: Fahrplan aus dem DELFI-Datensatz (CC BY 4.0),
-  Echtzeit CC BY-SA 4.0. Die Adressen kann der Betreiber ändern. Der Bildschirm nennt Quellen
-  und Lizenzen.
-- Nur die Box lädt, nie der Kiosk, und erst nach einer Suche oder gespeicherten Haltestelle. Sie
-  überträgt nichts über Gäste, Unterkunft oder Haltestelle; gefiltert wird auf der Box.
+- Die Box lädt den Fahrplan und behält die Fahrten der gewählten Haltestellen: neu nach Änderung
+  der Auswahl (nicht der Reihenfolge) und bei neuem Stand in der Nacht. Versäumtes holt sie beim
+  nächsten Ansehen nach.
+- Scheitert das Laden oder kennt der neue Stand keine der Haltestellen, gilt der bisherige
+  weiter. Fehlen nur einige, werden die übrigen aktualisiert, die fehlenden sind ohne Daten.
+- Ein Fahrplan gilt höchstens 30 Tage. Hat keine gewählte Haltestelle gültige Daten, heißt es
+  „Abfahrten gerade nicht verfügbar“.
+- Echtzeit wird höchstens alle 2 Minuten geholt, nur solange jemand zusieht und eine Fahrt
+  ansteht. Ohne brauchbare (offline, älter als 5 Minuten, unpassend) gilt still die Planzeit.
+- Erreicht der Kiosk die Box nicht, warnt er nach 5 Minuten mit dem Stand und zeigt nichts grün;
+  nach 12 Stunden, ohne kommende Fahrt oder bei unbeantworteter Auswahl „nicht verfügbar“.
+- Quelle: offene Daten von gtfs.de (Fahrplan aus DELFI, CC BY 4.0; Echtzeit CC BY-SA 4.0),
+  Adressen änderbar, auf dem Bildschirm genannt. Nur die Box lädt, erst nach Suche oder
+  Speichern, und überträgt nichts über Gäste, Unterkunft oder Haltestellen.
 
 ## Nicht enthalten
-Verbindungsauskunft, Ankünfte, zweite Haltestelle, Fernverkehr, Karte, Störungsmeldungen,
-Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
+Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, gemerkte oder
+zimmerabhängige Auswahl, Fernverkehr, Karte, Störungsmeldungen, Fußweg, Zugangsdaten für
+Datenquellen, Manager-Oberfläche.
 
 ## Entscheidungen
-- Offene Daten selbst auswerten statt einen Auskunftsdienst fragen: Dessen Bedingungen passen
-  nicht zu einem verkauften Produkt, und die Box bleibt schlank.
-- Gefiltert wird nach Ziel und Startzeit, nicht nach Liniennummern: Gäste fragen „wohin“ und
-  „wann“.
-- „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit.
-- Verfrühungen erscheinen so, wie die Quelle sie meldet, auch große und schon vor Fahrtbeginn:
-  Die Box beurteilt nicht, was ein Datenfehler ist. Nur Verspätungen über 12 Stunden gelten
-  nicht.
+- Offene Daten selbst auswerten: Die Bedingungen der Auskunftsdienste passen nicht zu einem
+  verkauften Produkt, und die Box bleibt schlank.
+- Gefiltert wird nach Ziel und Zeit, nicht nach Linien: Gäste fragen „wohin“ und „wann“.
+- Gleiche Fahrten werden nicht zusammengefasst: Der Gast wählt, wo er einsteigt.
+- „Pünktlich“ nur mit Echtzeit. Verfrühungen gelten wie gemeldet; nur Verspätungen über
+  12 Stunden werden verworfen.
