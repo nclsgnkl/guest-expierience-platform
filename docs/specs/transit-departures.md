@@ -42,8 +42,9 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 - Scheitert das Laden oder kennt der neue Stand keine der Haltestellen, gilt der bisherige
   weiter. Fehlen nur einige, werden die übrigen aktualisiert, die fehlenden sind ohne Daten.
   Ohne Daten ist auch eine Haltestelle, deren Steige alle schon zu einer früheren gehören.
-- Ein Fahrplan gilt höchstens 30 Tage. Hat keine gewählte Haltestelle gültige Daten, heißt es
-  „Abfahrten gerade nicht verfügbar“.
+- Ein Fahrplan gilt höchstens 30 Tage. Hat keine gewählte Haltestelle gültige Daten, bleibt die
+  Ladeanzeige, solange die Box den Fahrplan lädt; sonst heißt es „Abfahrten gerade nicht
+  verfügbar“.
 - Echtzeit wird höchstens alle 2 Minuten geholt, nur solange jemand zusieht und eine Fahrt
   ansteht. Ohne brauchbare (offline, älter als 5 Minuten, unpassend) gilt still die Planzeit.
 - Erreicht der Kiosk die Box nicht, warnt er nach 5 Minuten mit dem Stand und zeigt nichts grün;

@@ -192,12 +192,17 @@ components:
         the seventh day ahead. `to:<station>` is one of `destinations`: the
         trips that end there or call there on the way. The guest content lists
         the stops as `stops`, each with `key` and `name`, the default first.
-      required: [serverTime, stops, departures, destinations]
+      required: [serverTime, loading, stops, departures, destinations]
       properties:
         serverTime:
           type: string
           format: date-time
           description: The box's clock when it answered.
+        loading:
+          type: boolean
+          description: >-
+            A load of the timetable is running: without `asOf` the departures may
+            still come.
         asOf:
           type: [string, "null"]
           format: date-time

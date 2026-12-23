@@ -26,6 +26,8 @@ export interface TransitScreen extends TransitContent {
 /** The live answer, its times as epoch ms. */
 export interface Board {
   readonly serverTime: number;
+  /** The box is loading the timetable. */
+  readonly loading: boolean;
   /** `null`: there is nothing to show. */
   readonly asOf: number | null;
   readonly timeZone: string | null;
@@ -185,6 +187,7 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
     }
     return {
       serverTime,
+      loading: answer['loading'] === true,
       asOf,
       timeZone: knownZone(answer['timeZone']),
       stops: stops as StopLines[],
@@ -192,7 +195,7 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
       destinations: destinations as Destination[],
     };
   },
-  pending: (board) => board.asOf === null,
+  pending: (board) => board.asOf === null && board.loading,
 };
 
 export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {

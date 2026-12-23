@@ -81,7 +81,8 @@ Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, 
 | filter set, loading or not available | the filters stay above the panel |
 | older than 5 min or request failed | warning in the head, list stays |
 | before the first answer | as "filter just changed", the filters' place still empty |
-| no data, older than 12 h, or stale with nothing left | "Abfahrten gerade nicht verfügbar" |
+| no data while the box loads the timetable | as before the first answer, for as long as the load runs |
+| no data and no load running, older than 12 h, or stale with nothing left | "Abfahrten gerade nicht verfügbar" |
 | no stop stored | the existing section placeholder |
 
 Texts (de/en) are in `frontend/src/app/modules/transit/transit.texts.ts`.

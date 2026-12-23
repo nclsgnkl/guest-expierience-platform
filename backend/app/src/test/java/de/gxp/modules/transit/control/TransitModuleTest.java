@@ -474,7 +474,7 @@ class TransitModuleTest {
         server.hold();
 
         putStops(stop("Anderswo", 49.5)).statusCode(200);
-        unavailable();
+        unavailable().body("loading", equalTo(true));
         status().body("loading", equalTo(true)).body("builtAt", nullValue());
         // changed again while the load for the second stop is running
         putStops(stop("Müllerstraße", 49.01)).statusCode(200);
@@ -764,8 +764,9 @@ class TransitModuleTest {
         loaded();
         status().body("error", equalTo("download-failed"));
 
-        unavailable();
-        unavailable();
+        // nothing is running: the screen must not wait
+        unavailable().body("loading", equalTo(false));
+        unavailable().body("loading", equalTo(false));
         nightly();
         TransitTables.awaitIdle(loader);
         assertEquals(1, server.requests.size());

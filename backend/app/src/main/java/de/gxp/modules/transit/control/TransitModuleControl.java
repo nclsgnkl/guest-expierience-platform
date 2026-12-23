@@ -167,12 +167,15 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         if ((!state.filteredFor(stops) || overdue(state)) && !loader.recentlyFailed()) {
             loader.request(this::storedStops, false);
         }
+        // before the state is read again: a run that has ended has stored it
+        boolean loading = loader.loading();
+        state = timetables.state();
         StopTimetable timetable = timetables.timetable(state, stops);
         Departures.Board board = answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
             Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
             return Departures.board(timetable, runs, Instant.now());
         });
-        return Departures.answer(board, keys(stops), filter, Instant.now());
+        return Departures.answer(board, keys(stops), filter, Instant.now()).loading(loading);
     }
 
     private static List<String> keys(List<TransitStopDto> stops) {

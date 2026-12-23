@@ -491,6 +491,20 @@ describe('TransitModuleComponent', () => {
     expect(screen.text()).toContain('Echtzeit: gtfs.de (CC BY-SA 4.0)');
   });
 
+  it('waits, instead of "not available", while the box is still getting the data', () => {
+    const before = live([], { asOf: null });
+    const screen = render({ ...before, pending: true });
+    expect(screen.text()).toContain('werden geladen');
+
+    screen.pass(10);
+    expect(screen.text()).toContain('werden geladen');
+    expect(screen.text()).not.toContain('nicht verfügbar');
+
+    screen.update(before);
+    screen.pass(1);
+    expect(screen.text()).toContain('gerade nicht verfügbar');
+  });
+
   it.each([
     ['the request failed', { data: null, receivedAt: null, failed: true }],
     ['there is nothing to show', { data: null, receivedAt: 1, failed: false }],

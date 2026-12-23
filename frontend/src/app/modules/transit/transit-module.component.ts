@@ -159,7 +159,7 @@ export class TransitModuleComponent {
   protected readonly filtered = computed(() => this.from() !== null || this.picked() !== null);
 
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
-    const { receivedAt, failed, query } = this.live();
+    const { receivedAt, failed, pending, query } = this.live();
     // what is held answers another choice, or the default changed and the content still lags
     const another = this.board()?.departures.some(
       (departure) => !this.selectedStops().includes(departure.stop),
@@ -173,7 +173,7 @@ export class TransitModuleComponent {
       const nothing = this.departures().every((departure) => hasLeft(departure, this.now()));
       return nothing && this.outdated(asOf) ? 'unavailable' : 'ready';
     }
-    return receivedAt === null && !failed ? 'loading' : 'unavailable';
+    return pending || (receivedAt === null && !failed) ? 'loading' : 'unavailable';
   });
 
   private readonly waiting = spinning(() => this.state() === 'loading');

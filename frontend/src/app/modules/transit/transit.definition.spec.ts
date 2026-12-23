@@ -74,17 +74,19 @@ describe('TRANSIT_LIVE', () => {
     expect(TRANSIT_LIVE.pending!(board)).toBe(false);
   });
 
-  it.each([undefined, null])('has nothing to show yet with asOf %s', (asOf) => {
-    const board = TRANSIT_LIVE.parse({
+  it.each([undefined, null])('waits without asOf (%s) only while the box loads', (asOf) => {
+    const answer = {
       serverTime: ANSWER.serverTime,
       asOf,
       stops: [{ key: 'ortsmitte', lines: [] }],
       departures: [],
       destinations: [],
-    })!;
+    };
+    const loading = TRANSIT_LIVE.parse({ ...answer, loading: true })!;
 
-    expect(board.asOf).toBeNull();
-    expect(TRANSIT_LIVE.pending!(board)).toBe(true);
+    expect(loading.asOf).toBeNull();
+    expect(TRANSIT_LIVE.pending!(loading)).toBe(true);
+    expect(TRANSIT_LIVE.pending!(TRANSIT_LIVE.parse({ ...answer, loading: false })!)).toBe(false);
   });
 
   it('leaves an unknown time zone to the device', () => {
