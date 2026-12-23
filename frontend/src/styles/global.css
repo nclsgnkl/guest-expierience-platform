@@ -167,6 +167,24 @@ body {
   transform: rotate(45deg);
 }
 
+/* A list that scrolls inside a widget (`appWidgetList`): only while the widget is
+   fully visible, until then a swipe on it moves the column, as it does at the
+   list's end. It fades out while more follows. */
+.widget-list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+}
+
+[data-partial] .widget-list {
+  overflow-y: hidden;
+}
+
+.widget-list--more {
+  mask-image: linear-gradient(to top, transparent, #000 var(--space-8));
+}
+
 /* Mesh-gradient background (REQ-004 -> guest-frontend-integration REQ-521):
    one shared class, because the composition now paints four surfaces — the
    shell and the three full-screen states (pairing, standby, connection),

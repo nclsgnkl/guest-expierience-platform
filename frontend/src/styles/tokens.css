@@ -129,6 +129,8 @@
   --color-surface-menu: var(--surface-menu-raw);
   /* Popovers over a list with text: all but opaque. */
   --color-surface-popover: var(--surface-popover-raw);
+  /* Front of a widget: denser than the glass, the artwork lies behind it. */
+  --color-surface-widget: color-mix(in srgb, var(--color-surface-glass) 80%, white);
   /* Hairline separators. A role, not a primitive: the status bar's divider
      has to survive the theme flip, and mixing the ink role's own primitive
      with `transparent` keeps it tied to the palette's warmth instead of
@@ -318,6 +320,8 @@
   --border-disabled: 0.09375rem dashed var(--color-text-secondary);
   --color-disabled-fill: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
   --shadow-panel: 0 10px 40px 0 rgb(44 31 74 / 0.1);
+  /* Shorter, because the widget column cuts it off at the top. */
+  --shadow-widget: 0 4px 20px 0 rgb(44 31 74 / 0.1);
   --blur-glass: blur(8px);
 
   /* Sizing */
@@ -370,6 +374,10 @@
      docs/design/tokens.md -> Sizing (round-3 review finding #12). */
   --size-sidebar-item: 4.5rem;
   --size-panel: 12.25rem;
+  /* Home: four cards, --space-5 and the widget column fill the content area
+     exactly. --size-panel stays the cards' height. */
+  --size-home-card: 11.25rem;
+  --size-widget-col: 18.75rem;
   /* The heading block's fixed width (docs/design/screens/home.md -> Heading
      block; REQ-014). 2026-08-18 correction: this was 48.75rem/780px, which
      is the RAW Figma value on the 2x canvas and was the only number in that
@@ -387,8 +395,11 @@
   --motion-duration-short: 150ms;
   --motion-duration-medium: 250ms;
   --motion-duration-spin: 900ms;
+  /* A widget turning to its settings and back. */
+  --motion-flip: 450ms;
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-flip: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 /* Changes apply at once. */
@@ -396,6 +407,7 @@
   :root {
     --motion-duration-short: 0ms;
     --motion-duration-medium: 0ms;
+    --motion-flip: 0ms;
   }
 }
 
@@ -430,6 +442,11 @@
   --color-surface-glass-border: var(--surface-glass-border-dark-raw);
   --color-surface-menu: var(--surface-menu-dark-raw);
   --color-surface-popover: var(--surface-popover-dark-raw);
+  --color-surface-widget: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--surface-popover-dark-raw) 92%, white) 90%,
+    transparent
+  );
 
   /* A hairline on a dark surface is a light one. 22%, not 25%: white on dark
      carries further, the same reason the glass border drops from 0.4 to
@@ -468,6 +485,7 @@
 
   /* A shadow on a dark surface must be far darker and stronger to exist. */
   --shadow-panel: 0 10px 40px 0 rgb(6 3 14 / 0.5);
+  --shadow-widget: 0 4px 20px 0 rgb(6 3 14 / 0.4);
 
   /* The mesh, position for position (REQ-103). Same grid, same hues, same
      movement -- only the lightness band changes. */

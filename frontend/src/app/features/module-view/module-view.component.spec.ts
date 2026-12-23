@@ -1,4 +1,4 @@
-import { Component, input, provideZonelessChangeDetection } from '@angular/core';
+import { Component, ErrorHandler, input, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideIcons } from '@ng-icons/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,29 @@ class ScreenComponent {
 @Component({ template: 'screen: {{ content().note }}' })
 class PlainComponent {
   readonly content = input.required<{ note: string }>();
+}
+
+/** Fails while it has the value "bad", or as soon as it is created. */
+@Component({ template: 'widget: {{ shown() }}' })
+class FragileComponent {
+  readonly content = input.required<{ note: string }>();
+  readonly live = input.required<LiveState<{ value: string }>>();
+  protected shown(): string {
+    const value = this.live().data!.value;
+    if (value === 'bad') {
+      throw new Error('broken widget');
+    }
+    return value;
+  }
+}
+
+const failed = vi.fn();
+
+@Component({ template: '' })
+class StillbornComponent {
+  constructor() {
+    throw new Error('broken widget');
+  }
 }
 
 /** `value` is empty while the server is still getting it. */
@@ -55,11 +78,17 @@ describe('ModuleViewComponent', () => {
     return renderModule({ component: ScreenComponent, live: source }, live);
   }
 
-  function renderModule(definition: Pick<ModuleDefinition, 'component' | 'live'>, live: LiveState) {
+  function renderModule(
+    definition: Pick<ModuleDefinition, 'component' | 'live'>,
+    live: LiveState,
+    look: 'section' | 'widget' = 'section',
+    content: object | null = { note: 'a' },
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideIcons(REGISTERED_ICONS),
+        { provide: ErrorHandler, useValue: { handleError: failed } },
         {
           provide: PREFERENCE_GATEWAY,
           useValue: {
@@ -72,7 +101,8 @@ describe('ModuleViewComponent', () => {
     });
     const fixture = TestBed.createComponent(ModuleViewComponent);
     fixture.componentRef.setInput('definition', definition);
-    fixture.componentRef.setInput('content', { note: 'a' });
+    fixture.componentRef.setInput('content', content);
+    fixture.componentRef.setInput('look', look);
     fixture.componentRef.setInput('live', live);
     fixture.detectChanges();
     return {
@@ -159,5 +189,54 @@ describe('ModuleViewComponent', () => {
 
     TestBed.resetTestingModule();
     expect(render(answer('useless'), { ...SOURCE, ready }).text()).toContain(UNAVAILABLE);
+  });
+
+  describe('of a widget', () => {
+    beforeEach(() => failed.mockClear());
+
+    const widget = (component: ModuleDefinition['component'], live: LiveState) =>
+      renderModule({ component, live: SOURCE }, live, 'widget');
+
+    it('follows its data like a section, with a shorter message', () => {
+      const view = widget(FragileComponent, FAILED);
+      expect(view.text()).toBe(UNAVAILABLE);
+
+      view.update(answer('one'));
+      expect(view.text()).toBe('widget: one');
+      view.update(answer('two'));
+      expect(view.text()).toBe('widget: two');
+      expect(failed).not.toHaveBeenCalled();
+    });
+
+    it('says that nothing is set up, at once and whatever the data, until there is content', () => {
+      const definition = { component: FragileComponent, live: SOURCE };
+      const view = renderModule(definition, LIVE_WAITING, 'widget', null);
+      expect(view.text()).toBe('Noch nichts eingerichtet');
+
+      view.fixture.componentRef.setInput('content', { note: 'a' });
+      view.update(answer('one'));
+      expect(view.text()).toBe('widget: one');
+    });
+
+    it('is not available while it fails, and comes back with an answer it can show', () => {
+      const view = widget(FragileComponent, answer('bad'));
+      expect(view.text()).toBe(UNAVAILABLE);
+      view.update(answer('bad'));
+      expect(failed).toHaveBeenCalledTimes(1);
+
+      view.update(answer('one'));
+      expect(view.text()).toBe('widget: one');
+
+      view.update(answer('bad'));
+      expect(view.text()).toBe(UNAVAILABLE);
+    });
+
+    it('is not created over and over when it already fails at that', () => {
+      const view = widget(StillbornComponent, answer('one'));
+      view.update(answer('two'));
+
+      expect(view.text()).toBe(UNAVAILABLE);
+      expect(failed).toHaveBeenCalledTimes(1);
+    });
   });
 });

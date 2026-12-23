@@ -4,24 +4,21 @@ import { PropertyContentService } from '../../core/content/property-content.serv
 import { ActionCardComponent } from './action-card/action-card.component';
 import { HeadingBlockComponent } from './heading-block/heading-block.component';
 import { HeroArtworkComponent } from './hero-artwork/hero-artwork.component';
+import { WidgetColumnComponent } from './widget-column/widget-column.component';
 
 /**
- * Home's main-content region (docs/design/screens/home.md -> Layout's
- * `Welcome` row): heading block + card row + hero artwork + a reserved,
- * empty `flex: 1` widget-column element (REQ-014).
- *
- * guest-frontend-integration: the content is the server's home payload
- * (REQ-511) — 0–4 cards lay out in the same flex row (fewer cards simply
- * leave space; no layout logic change), and the whole region renders only
- * while home content is held (`home()` non-null). Since
- * guest-payload-consolidation the home half arrives in the same payload as
- * the occupancy, so an occupied room can no longer be held without it — the
- * `@if` stays as defence against a payload neither the mapper nor the
- * occupancy guard should ever let through.
+ * Home (docs/design/screens/home.md, docs/design/screens-inhouse/module-system.md
+ * -> Home layout): heading, cards and artwork, and the widget column. Rendered
+ * only while there is a guest's content.
  */
 @Component({
   selector: 'app-home-content',
-  imports: [HeadingBlockComponent, ActionCardComponent, HeroArtworkComponent],
+  imports: [
+    ActionCardComponent,
+    HeadingBlockComponent,
+    HeroArtworkComponent,
+    WidgetColumnComponent,
+  ],
   templateUrl: './home-content.component.html',
   styleUrl: './home-content.component.css',
 })

@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideIcons } from '@ng-icons/core';
@@ -13,6 +13,7 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HomeContentComponent } from './home-content.component';
+import { WidgetColumnComponent } from './widget-column/widget-column.component';
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type {
   ResolvedActionCard,
@@ -21,9 +22,8 @@ import type {
 import { GuestAssetService } from '../../core/guest/guest-asset.service';
 
 /**
- * REQ-511/515 — the variable-content layout: 0 and 4 cards both render
- * without special-casing (flex handles fewer items), and the reserved
- * widget column survives the wire era.
+ * 0 and 4 cards both render without special-casing. The widget column has a
+ * spec of its own.
  */
 function card(id: string, icon: string): ResolvedActionCard {
   return {
@@ -67,6 +67,9 @@ function config(cards: ResolvedActionCard[]): ResolvedPropertyConfig {
   };
 }
 
+@Component({ selector: 'app-widget-column', template: '' })
+class WidgetColumnStubComponent {}
+
 describe('HomeContentComponent', () => {
   const property = signal<ResolvedPropertyConfig>(config([]));
 
@@ -87,17 +90,10 @@ describe('HomeContentComponent', () => {
         }),
       ],
     });
-  });
-
-  it('renders an empty, present flex:1 widget-column element (REQ-014)', () => {
-    property.set(config([]));
-    const fixture = TestBed.createComponent(HomeContentComponent);
-    fixture.detectChanges();
-
-    const widgets: HTMLElement = fixture.nativeElement.querySelector('.home-content__widgets');
-    expect(widgets).toBeTruthy();
-    expect(widgets.textContent?.trim()).toBe('');
-    expect(getComputedStyle(widgets).flexGrow).toBe('1');
+    TestBed.overrideComponent(HomeContentComponent, {
+      remove: { imports: [WidgetColumnComponent] },
+      add: { imports: [WidgetColumnStubComponent] },
+    });
   });
 
   it('renders 0 cards without overflow logic — the row is simply empty', () => {

@@ -27,6 +27,12 @@ export const de = {
   'module.loading': 'Wird geladen …',
   'module.unavailable': 'Gerade nicht verfügbar',
   'module.unavailable.hint': 'Sobald es wieder geht, erscheint der Inhalt von selbst.',
+  'widget.empty': 'Noch nichts eingerichtet',
+  'widget.settings.aria': '{title}: Einstellungen',
+  'widget.open.aria': '{title} öffnen',
+  /* Below the widget column. */
+  'widgets.more': '{n} weitere',
+  'widgets.more.one': '1 weiteres',
   'statusBar.language.aria': 'Sprache wählen',
   'statusBar.appearance.aria': 'Darstellung wählen',
   'statusBar.time.aria': 'Aktuelle Uhrzeit',

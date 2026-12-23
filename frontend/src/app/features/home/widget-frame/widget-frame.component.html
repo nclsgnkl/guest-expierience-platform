@@ -1,0 +1,36 @@
+<section class="widget" [attr.aria-label]="widget().title">
+  <div class="widget__front" [style.mask-image]="fade()">
+    <header class="widget__head">
+      <h2 class="widget__title">{{ widget().title }}</h2>
+      @if (settings() && section().module !== null) {
+        <button
+          type="button"
+          class="widget__button"
+          [disabled]="offline()"
+          [attr.aria-label]="t('widget.settings.aria', { title: widget().title })"
+          (click)="settingsOpened.emit()"
+        >
+          <span class="lock-symbol">
+            <ng-icon name="phosphorGearSix" size="1em" aria-hidden="true" />
+          </span>
+        </button>
+      }
+      <button
+        type="button"
+        class="widget__button"
+        [attr.aria-label]="t('widget.open.aria', { title: widget().title })"
+        (click)="jump()"
+      >
+        <ng-icon name="phosphorArrowRight" size="1em" aria-hidden="true" />
+      </button>
+    </header>
+    <div class="widget__body">
+      <app-module-view
+        [definition]="view()"
+        [content]="section().module"
+        [live]="live()"
+        [look]="low() ? 'low-widget' : 'widget'"
+      />
+    </div>
+  </div>
+</section>

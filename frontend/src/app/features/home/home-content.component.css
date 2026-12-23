@@ -17,7 +17,7 @@
      The column now fills the content area and pushes heading to the top,
      cards to the bottom, leaving the space between them deliberately empty. */
   align-items: stretch;
-  gap: var(--space-7);
+  gap: var(--space-5);
   height: 100%;
   width: 100%;
   /* Containing block AND stacking context for the hero artwork layer
@@ -31,7 +31,10 @@
   z-index: 0;
 }
 
+/* As wide as four cards, however many there are: the column has a fixed place. */
 .home-content__screen {
+  flex: none;
+  width: calc(4 * var(--size-home-card) + 3 * var(--space-4));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -45,8 +48,4 @@
   display: flex;
   flex-direction: row;
   gap: var(--space-4);
-}
-
-.home-content__widgets {
-  flex: 1;
 }

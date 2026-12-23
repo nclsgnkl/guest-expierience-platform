@@ -5,6 +5,7 @@ import {
   phosphorCaretDown,
   phosphorCheck,
   phosphorCircle,
+  phosphorCircleDashed,
   phosphorClock,
   phosphorCloudSlash,
   phosphorDotsThree,
@@ -75,7 +76,8 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *     than wire content (02-design.md §7.1).
  *
  * `phosphorX` removes a filter on a module screen; `phosphorCloudSlash` stands
- * where a module has nothing to show right now.
+ * where a module has nothing to show right now, `phosphorCircleDashed` where a
+ * widget's section has nothing set up yet.
  *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
  * the connection screen's offline glyph, and a Wi-Fi page marked with a
@@ -88,6 +90,7 @@ export const REGISTERED_ICONS = {
   phosphorCaretDown,
   phosphorCheck,
   phosphorCircle,
+  phosphorCircleDashed,
   phosphorClock,
   phosphorCloudSlash,
   phosphorDotsThree,

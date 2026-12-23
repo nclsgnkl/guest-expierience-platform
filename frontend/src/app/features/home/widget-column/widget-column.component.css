@@ -1,0 +1,68 @@
+/* Starts below the status bar and what lies under it, ends with the sidebar. */
+:host {
+  flex: none;
+  width: var(--size-widget-col);
+  height: 100%;
+  padding-top: calc(var(--size-touch-min) + var(--space-3));
+  display: flex;
+  flex-direction: column;
+  /* one rem, read by the component */
+  font-size: 1rem;
+  color: var(--color-text-primary);
+}
+
+:host(.widget-column--below-notice) {
+  padding-top: calc(
+    var(--size-touch-min) + var(--space-1) + var(--widget-column-notice) + var(--space-3)
+  );
+}
+
+/* Wider than the widgets, so that it does not cut off their shadows; only the
+   list takes touches, not that margin. */
+.widget-column__view {
+  flex: 1;
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-7));
+  padding-inline: var(--space-7);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+  pointer-events: none;
+}
+
+.widget-column__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  pointer-events: auto;
+}
+
+.widget-column__view--returning {
+  scroll-snap-type: none;
+}
+
+.widget-column__view--returning .widget-column__list {
+  pointer-events: none;
+}
+
+.widget-column__widget {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.widget-column__more {
+  flex: none;
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-status);
+  font-weight: var(--text-status-weight);
+  line-height: var(--text-status-line-height);
+}
+
+.widget-column__more--end {
+  visibility: hidden;
+}
