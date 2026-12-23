@@ -98,6 +98,7 @@ class DevDataSeederTest {
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
                 .body("home.actionCards.title.de", contains("Gäste-WLAN", "Check-out"))
+                .body("home.widgets.collect { it.module + '/' + it.widget }", contains("transit/departures"))
                 .body("home.headline.de", equalTo("Willkommen im Airbnb von Anna & Tom!"))
                 .body("home.headline.en", equalTo("Welcome to Anna & Tom's Airbnb!"))
                 .body("home.subtitle.de", equalTo("Schön, dass ihr da seid"));
@@ -181,6 +182,7 @@ class DevDataSeederTest {
         long devices = scalar("select count(*) from device");
         long stays = scalar("select count(*) from stay");
         long cards = scalar("select count(*) from action_card_config");
+        long widgets = scalar("select count(*) from widget_config");
         long moduleContents = scalar("select count(*) from module_content");
         long enabledConfigs = scalar(PROPERTY_SCOPE_ENABLED);
 
@@ -201,6 +203,7 @@ class DevDataSeederTest {
             assertEquals(devices, scalar("select count(*) from device"), "device seed must be idempotent");
             assertEquals(stays, scalar("select count(*) from stay"), "stay seed must be idempotent");
             assertEquals(cards, scalar("select count(*) from action_card_config"), "card seed must be idempotent");
+            assertEquals(widgets, scalar("select count(*) from widget_config"), "widget seed must be idempotent");
             assertEquals(moduleContents, scalar("select count(*) from module_content"),
                     "module content seed must be idempotent");
             assertEquals(enabledConfigs - 1, scalar(PROPERTY_SCOPE_ENABLED),

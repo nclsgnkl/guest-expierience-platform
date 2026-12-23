@@ -214,6 +214,7 @@ public class DevDataSeeder {
         seedModuleContent("info", INFO_CONTENT);
         seedModuleContent("wlan", WLAN_CONTENT);
         seedModuleContent("transit", TRANSIT_CONTENT);
+        seedTransitWidget();
     }
 
     /** No config row: absence means enabled. */
@@ -265,6 +266,14 @@ public class DevDataSeeder {
                     .setParameter("card", CARDS.get(i).card())
                     .executeUpdate();
         }
+    }
+
+    /** At property scope, only when no widget is chosen there. */
+    private void seedTransitWidget() {
+        entityManager.createNativeQuery("insert into widget_config (room_id, sort_index, module_key, widget_key)"
+                + " select null, 0, 'transit', 'departures'"
+                + " where not exists (select 1 from widget_config where room_id is null)")
+                .executeUpdate();
     }
 
     /** Keeps content that is already there. */
