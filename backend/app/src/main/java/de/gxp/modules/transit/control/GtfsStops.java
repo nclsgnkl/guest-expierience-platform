@@ -1,0 +1,221 @@
+package de.gxp.modules.transit.control;
+
+import java.io.IOException;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * {@code stops.txt}: the stop search, and finding a stored stop again. A stop is
+ * stored by name and position only, because ids change from build to build.
+ * A station with its platforms, and equal names close together, are one stop.
+ */
+final class GtfsStops {
+
+    /** @param distance metres to the region, {@code null} without a known region */
+    record Hit(String name, double lat, double lon, Integer distance) {
+    }
+
+    private static final int MAX_HITS = 10;
+    private static final int MAX_NAME_LENGTH = 200;
+    private static final double SAME_STOP_METRES = 500;
+    private static final double METRES_PER_DEGREE = 111_195;
+
+    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+    private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
+
+    /** A stop or station; entrances and other nodes are never read. */
+    private record Row(String id, String name, double lat, double lon, boolean station, String parent,
+            String platform) {
+
+        boolean located() {
+            return !Double.isNaN(lat) && !Double.isNaN(lon);
+        }
+    }
+
+    private interface Visitor {
+        void visit(Row row) throws GtfsException;
+    }
+
+    private GtfsStops() {
+    }
+
+    /**
+     * At most 10 stops whose name holds every word of the query; nearest to the
+     * region first, else best name match first. The region lies at the median of
+     * the stops named after it.
+     */
+    static List<Hit> search(GtfsZip zip, String query, String region) throws IOException {
+        String wanted = normalise(query);
+        if (wanted.isEmpty()) {
+            return List.of();
+        }
+        String[] words = wanted.split(" ");
+        String place = region == null ? "" : normalise(region);
+        List<Row> matches = new ArrayList<>();
+        List<Double> lats = new ArrayList<>();
+        List<Double> lons = new ArrayList<>();
+        scan(zip, row -> {
+            String name = normalise(row.name());
+            if (containsAll(name, words)) {
+                matches.add(row);
+            }
+            if (!place.isEmpty() && row.located() && (" " + name + " ").contains(" " + place + " ")) {
+                lats.add(row.lat());
+                lons.add(row.lon());
+            }
+        });
+
+        Set<String> parentIds = new HashSet<>();
+        matches.stream().map(Row::parent).filter(parent -> !parent.isEmpty()).forEach(parentIds::add);
+        Map<String, Row> parents = new HashMap<>();
+        if (!parentIds.isEmpty()) {
+            scan(zip, row -> {
+                if (parentIds.contains(row.id())) {
+                    parents.put(row.id(), row);
+                }
+            });
+        }
+
+        Map<String, Row> stations = new LinkedHashMap<>();
+        for (Row match : matches) {
+            Row station = parents.getOrDefault(match.parent(), match);
+            stations.put(station.id(), station);
+        }
+        List<Row> ordered = new ArrayList<>(stations.values());
+        // the same anchor on every build: stations first
+        ordered.sort(Comparator.comparing((Row row) -> !row.station()).thenComparing(Row::id));
+
+        Map<String, List<Row>> anchors = new LinkedHashMap<>();
+        for (Row row : ordered) {
+            if (!row.located() || row.name().length() > MAX_NAME_LENGTH) {
+                continue;
+            }
+            List<Row> sameName = anchors.computeIfAbsent(normalise(row.name()), name -> new ArrayList<>());
+            if (sameName.stream().noneMatch(
+                    anchor -> metres(anchor.lat(), anchor.lon(), row.lat(), row.lon()) <= SAME_STOP_METRES)) {
+                sameName.add(row);
+            }
+        }
+
+        boolean near = !lats.isEmpty();
+        double lat = near ? median(lats) : 0;
+        double lon = near ? median(lons) : 0;
+        Comparator<Hit> byName = Comparator
+                .comparing((Hit hit) -> !normalise(hit.name()).equals(wanted))
+                .thenComparing(hit -> !normalise(hit.name()).startsWith(wanted))
+                .thenComparingInt(hit -> hit.name().length())
+                .thenComparing(Hit::name);
+        return anchors.values().stream()
+                .flatMap(List::stream)
+                .map(row -> new Hit(row.name(), row.lat(), row.lon(),
+                        near ? (int) Math.round(metres(lat, lon, row.lat(), row.lon())) : null))
+                .sorted(near ? Comparator.comparing(Hit::distance).thenComparing(byName) : byName)
+                .limit(MAX_HITS)
+                .toList();
+    }
+
+    /** The ids a stored stop has in this feed; empty when the feed no longer knows it. */
+    static Set<String> resolve(GtfsZip zip, String name, double lat, double lon) throws IOException {
+        String wanted = normalise(name);
+        Set<String> named = new HashSet<>();
+        Set<String> stations = new HashSet<>();
+        scan(zip, row -> {
+            if (row.located() && normalise(row.name()).equals(wanted)
+                    && metres(lat, lon, row.lat(), row.lon()) <= SAME_STOP_METRES) {
+                named.add(row.id());
+                stations.add(row.parent().isEmpty() ? row.id() : row.parent());
+            }
+        });
+        if (named.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> ids = new HashSet<>(named);
+        int max = zip.limits().stops();
+        scan(zip, row -> {
+            if (stations.contains(row.id()) || stations.contains(row.parent())) {
+                ids.add(row.id());
+            }
+            if (ids.size() > max) {
+                throw new GtfsException("too many platforms at the stop");
+            }
+        });
+        return ids;
+    }
+
+    /** Name and platform of the given stops. */
+    static Map<String, StopTimetable.Stop> describe(GtfsZip zip, Set<String> ids) throws IOException {
+        Map<String, StopTimetable.Stop> stops = new HashMap<>();
+        scan(zip, row -> {
+            if (ids.contains(row.id())) {
+                stops.put(row.id(), new StopTimetable.Stop(row.name(), row.platform()));
+            }
+        });
+        return stops;
+    }
+
+    private static void scan(GtfsZip zip, Visitor visitor) throws IOException {
+        try (Csv csv = zip.table("stops.txt")) {
+            int id = csv.require("stop_id");
+            int name = csv.require("stop_name");
+            int lat = csv.require("stop_lat");
+            int lon = csv.require("stop_lon");
+            int type = csv.column("location_type");
+            int parent = csv.column("parent_station");
+            int platform = csv.column("platform_code");
+            while (csv.next()) {
+                String kind = csv.get(type);
+                boolean station = "1".equals(kind);
+                if (!station && !kind.isEmpty() && !"0".equals(kind)) {
+                    continue;
+                }
+                visitor.visit(new Row(csv.get(id), csv.get(name), degrees(csv.get(lat)), degrees(csv.get(lon)),
+                        station, csv.get(parent), csv.get(platform)));
+            }
+        }
+    }
+
+    private static double degrees(String value) {
+        return value.isEmpty() ? Double.NaN : Double.parseDouble(value);
+    }
+
+    /** Lower case, umlauts spelled out, accents and punctuation dropped. */
+    static String normalise(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        // compose first, so that a decomposed umlaut is spelled out too
+        String spelled = Normalizer.normalize(lower, Normalizer.Form.NFC)
+                .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
+        String plain = MARKS.matcher(Normalizer.normalize(spelled, Normalizer.Form.NFD)).replaceAll("");
+        return SEPARATORS.matcher(plain).replaceAll(" ").strip();
+    }
+
+    private static boolean containsAll(String name, String[] words) {
+        for (String word : words) {
+            if (!name.contains(word)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Flat-earth distance, good enough within a country. */
+    private static double metres(double lat, double lon, double otherLat, double otherLon) {
+        double north = lat - otherLat;
+        double east = (lon - otherLon) * Math.cos(Math.toRadians((lat + otherLat) / 2));
+        return Math.hypot(north, east) * METRES_PER_DEGREE;
+    }
+
+    private static double median(List<Double> values) {
+        Collections.sort(values);
+        return values.get(values.size() / 2);
+    }
+}

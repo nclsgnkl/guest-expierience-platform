@@ -1,0 +1,148 @@
+package de.gxp.modules.transit.control;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+import de.gxp.api.model.TransitCallDto;
+import de.gxp.api.model.TransitDepartureDto;
+import de.gxp.api.model.TransitLiveDto;
+
+/** The coming departures of a {@link StopTimetable}, as the screen gets them. */
+final class Departures {
+
+    /** One trip on one service day. */
+    record RunId(String tripId, LocalDate serviceDay) {
+    }
+
+    /**
+     * What realtime says about a run.
+     *
+     * @param delays seconds late by stop sequence; a call without one is on schedule
+     */
+    record Run(boolean cancelled, Map<Integer, Integer> delays) {
+
+        static final Run AS_PLANNED = new Run(false, Map.of());
+    }
+
+    private record Boarding(StopTimetable.Trip trip, int index, Instant dayStart, Run run, Instant scheduled,
+            Instant expected) {
+    }
+
+    private static final Duration MAX_FEED_AGE = Duration.ofDays(30);
+    private static final Duration PAST_TOLERANCE = Duration.ofSeconds(30);
+    /** A trip that started the day before yesterday can still call after midnight twice over. */
+    private static final int DAYS_BACK = 2;
+    private static final int DAYS_AHEAD = 7;
+    private static final int MAX_DEPARTURES = 30;
+
+    private Departures() {
+    }
+
+    /**
+     * Without a timetable, or with one older than 30 days, the answer has no
+     * {@code asOf}: there is nothing to show.
+     */
+    static TransitLiveDto at(StopTimetable timetable, Map<RunId, Run> realtime, Instant now) {
+        OffsetDateTime serverTime = now.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
+        TransitLiveDto live = new TransitLiveDto().serverTime(serverTime);
+        if (timetable == null || !now.isBefore(Instant.ofEpochSecond(timetable.builtAt()).plus(MAX_FEED_AGE))) {
+            return live;
+        }
+        ZoneId zone = ZoneId.of(timetable.timeZone());
+        List<Boarding> boardings = boardings(timetable, realtime, zone, now);
+        boardings.sort(Comparator.comparing(Boarding::expected).thenComparing(Boarding::scheduled)
+                .thenComparing(boarding -> boarding.trip().id()));
+        return live
+                .asOf(serverTime)
+                .timeZone(timetable.timeZone())
+                .departures(new ArrayList<>(boardings.stream()
+                        .limit(MAX_DEPARTURES)
+                        .map(boarding -> departure(timetable, boarding, zone))
+                        .toList()));
+    }
+
+    private static List<Boarding> boardings(StopTimetable timetable, Map<RunId, Run> realtime, ZoneId zone,
+            Instant now) {
+        Instant gone = now.minus(PAST_TOLERANCE);
+        LocalDate today = LocalDate.ofInstant(now, zone);
+        List<Boarding> boardings = new ArrayList<>();
+        for (int offset = -DAYS_BACK; offset <= DAYS_AHEAD; offset++) {
+            LocalDate day = today.plusDays(offset);
+            // GTFS counts from noon minus 12 hours, which is not midnight when the clocks change
+            Instant dayStart = day.atTime(LocalTime.NOON).atZone(zone).toInstant().minus(Duration.ofHours(12));
+            boolean[] running = new boolean[timetable.services().size()];
+            for (int i = 0; i < running.length; i++) {
+                running[i] = timetable.services().get(i).runsOn(day);
+            }
+            for (StopTimetable.Trip trip : timetable.trips()) {
+                if (!running[trip.service()]) {
+                    continue;
+                }
+                Run run = realtime.getOrDefault(new RunId(trip.id(), day), Run.AS_PLANNED);
+                // never from the last call: nothing departs there
+                for (int i = 0; i < trip.calls().size() - 1; i++) {
+                    StopTimetable.Call call = trip.calls().get(i);
+                    // of calls at two platforms in a row, the one that leaves the stop counts
+                    if (!timetable.stopIds().contains(call.stopId()) || !call.pickup() || call.departure() < 0
+                            || timetable.stopIds().contains(trip.calls().get(i + 1).stopId())) {
+                        continue;
+                    }
+                    Instant scheduled = dayStart.plusSeconds(call.departure());
+                    Instant expected = expected(scheduled, run, call);
+                    if (!expected.isBefore(gone)) {
+                        boardings.add(new Boarding(trip, i, dayStart, run, scheduled, expected));
+                    }
+                }
+            }
+        }
+        return boardings;
+    }
+
+    private static TransitDepartureDto departure(StopTimetable timetable, Boarding boarding, ZoneId zone) {
+        StopTimetable.Trip trip = boarding.trip();
+        List<StopTimetable.Call> calls = trip.calls();
+        StopTimetable.Stop here = timetable.stops().get(calls.get(boarding.index()).stopId());
+        TransitDepartureDto departure = new TransitDepartureDto()
+                .id(trip.id() + "|" + boarding.scheduled())
+                .line(trip.line())
+                .mode(trip.mode())
+                .destination(name(timetable, calls.get(calls.size() - 1)))
+                .scheduled(time(boarding.scheduled(), zone))
+                .expected(time(boarding.expected(), zone))
+                .cancelled(boarding.run().cancelled())
+                .platform(here == null || here.platform().isEmpty() ? null : here.platform());
+        for (StopTimetable.Call call : calls.subList(boarding.index() + 1, calls.size())) {
+            int arrival = call.arrival() >= 0 ? call.arrival() : call.departure();
+            if (arrival >= 0) {
+                Instant expected = expected(boarding.dayStart().plusSeconds(arrival), boarding.run(), call);
+                departure.getStops().add(new TransitCallDto()
+                        .name(name(timetable, call))
+                        .time(time(expected, zone)));
+            }
+        }
+        return departure;
+    }
+
+    private static Instant expected(Instant scheduled, Run run, StopTimetable.Call call) {
+        return scheduled.plusSeconds(run.delays().getOrDefault(call.sequence(), 0));
+    }
+
+    private static String name(StopTimetable timetable, StopTimetable.Call call) {
+        StopTimetable.Stop stop = timetable.stops().get(call.stopId());
+        return stop == null ? "" : stop.name();
+    }
+
+    private static OffsetDateTime time(Instant instant, ZoneId zone) {
+        return instant.atZone(zone).toOffsetDateTime();
+    }
+}

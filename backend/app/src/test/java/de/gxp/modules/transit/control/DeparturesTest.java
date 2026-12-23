@@ -1,0 +1,199 @@
+package de.gxp.modules.transit.control;
+
+import static de.gxp.modules.transit.control.GtfsFixture.LAT;
+import static de.gxp.modules.transit.control.GtfsFixture.LON;
+import static de.gxp.modules.transit.control.GtfsFixture.STOP;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import de.gxp.api.model.TransitCallDto;
+import de.gxp.api.model.TransitDepartureDto;
+import de.gxp.api.model.TransitLiveDto;
+
+/** Line 1 leaves platform 1 at 08:00 every day; see {@link GtfsFixture}. */
+class DeparturesTest {
+
+    /** Wednesday, 07:00 in Berlin. */
+    private static final Instant NOW = Instant.parse("2026-12-23T06:00:00Z");
+
+    @TempDir
+    Path directory;
+
+    private StopTimetable timetable(GtfsFixture feed, Instant built) throws IOException {
+        return TimetableImport.read(feed.zip(directory), STOP, LAT, LON, built, GtfsZip.Limits.DEFAULT)
+                .orElseThrow();
+    }
+
+    private List<TransitDepartureDto> departures(GtfsFixture feed, Instant now) throws IOException {
+        return Departures.at(timetable(feed, now.minus(Duration.ofDays(1))), Map.of(), now).getDepartures();
+    }
+
+    private static List<Instant> times(List<TransitDepartureDto> departures) {
+        return departures.stream().map(departure -> departure.getScheduled().toInstant()).toList();
+    }
+
+    /** The fixture with these rows instead of line 1's times; all trips run daily. */
+    private static GtfsFixture trips(String... stopTimes) {
+        GtfsFixture feed = GtfsFixture.feed()
+                .table("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type")
+                .rows("stop_times.txt", stopTimes);
+        feed.table("trips.txt", "route_id,service_id,trip_id");
+        List<String> ids = new ArrayList<>();
+        for (String row : stopTimes) {
+            String id = row.substring(0, row.indexOf(','));
+            if (!ids.contains(id)) {
+                ids.add(id);
+                feed.rows("trips.txt", "r1,daily," + id);
+            }
+        }
+        return feed;
+    }
+
+    @Test
+    void showsLineDestinationPlatformAndTheFurtherWayInLocalTime() throws IOException {
+        TransitLiveDto live = Departures.at(timetable(GtfsFixture.feed(), NOW), Map.of(), NOW);
+
+        assertEquals("Europe/Berlin", live.getTimeZone());
+        assertEquals(NOW, live.getAsOf().toInstant());
+        TransitDepartureDto first = live.getDepartures().get(0);
+        assertEquals("t1|2026-12-23T07:00:00Z", first.getId());
+        assertEquals("1", first.getLine());
+        assertEquals("BUS", first.getMode());
+        assertEquals("Musterdorf Bahnhof", first.getDestination());
+        assertEquals("1", first.getPlatform());
+        assertEquals("2026-12-23T08:00+01:00", first.getScheduled().toString());
+        assertEquals(first.getScheduled(), first.getExpected());
+        assertEquals(List.of("Müllerstraße", "Musterdorf Bahnhof"),
+                first.getStops().stream().map(TransitCallDto::getName).toList());
+        assertEquals(Instant.parse("2026-12-23T07:05:00Z"), first.getStops().get(0).getTime().toInstant());
+    }
+
+    @Test
+    void atNightTheFirstTripOfTheMorningIsNext() throws IOException {
+        Instant night = Instant.parse("2026-12-23T22:00:00Z");
+
+        assertEquals(Instant.parse("2026-12-24T07:00:00Z"), times(departures(GtfsFixture.feed(), night)).get(0));
+    }
+
+    @Test
+    void aTripOfYesterdaysServiceDayStillLeavesAfterMidnight() throws IOException {
+        GtfsFixture feed = trips(
+                "late,25:30:00,25:30:00,p1,1,0", "late,25:40:00,25:40:00,end,2,0");
+        Instant oneAm = Instant.parse("2026-12-23T00:00:00Z");
+
+        assertEquals(List.of(Instant.parse("2026-12-23T00:30:00Z"), Instant.parse("2026-12-24T00:30:00Z")),
+                times(departures(feed, oneAm)).subList(0, 2));
+    }
+
+    @Test
+    void timesStayOnTheClockWhenItSpringsForward() throws IOException {
+        GtfsFixture feed = trips(
+                "day,08:00:00,08:00:00,p1,1,0", "day,08:10:00,08:10:00,end,2,0",
+                "night,26:00:00,26:00:00,p1,1,0", "night,26:10:00,26:10:00,end,2,0");
+        // 28 March 2027, 00:00 in Berlin
+        Instant now = Instant.parse("2027-03-27T23:00:00Z");
+
+        List<TransitDepartureDto> departures = departures(feed, now);
+
+        // the night trip of the 27th: two hours after midnight, which the clock calls 03:00
+        assertEquals("2027-03-28T03:00+02:00", departures.get(0).getScheduled().toString());
+        assertEquals("2027-03-28T08:00+02:00", departures.get(1).getScheduled().toString());
+    }
+
+    @Test
+    void timesStayOnTheClockWhenItFallsBack() throws IOException {
+        // 31 October 2027, 00:00 in Berlin
+        Instant now = Instant.parse("2027-10-30T22:00:00Z");
+
+        assertEquals("2027-10-31T08:00+01:00",
+                departures(GtfsFixture.feed(), now).get(0).getScheduled().toString());
+    }
+
+    @Test
+    void followsWeekdaysAndExceptions() throws IOException {
+        GtfsFixture feed = GtfsFixture.feed()
+                .table("calendar.txt",
+                        "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date",
+                        "daily,0,0,1,0,0,0,0,20260101,20261231")
+                .table("calendar_dates.txt", "service_id,date,exception_type",
+                        "daily,20261223,2", "daily,20261226,1");
+
+        // Saturday by exception, then Wednesday the 30th
+        assertEquals(List.of(Instant.parse("2026-12-26T07:00:00Z"), Instant.parse("2026-12-30T07:00:00Z")),
+                times(departures(feed, NOW)));
+    }
+
+    @Test
+    void runsByExceptionDatesAlone() throws IOException {
+        GtfsFixture feed = GtfsFixture.feed().without("calendar.txt")
+                .table("calendar_dates.txt", "service_id,date,exception_type", "daily,20261224,1");
+
+        assertEquals(List.of(Instant.parse("2026-12-24T07:00:00Z")), times(departures(feed, NOW)));
+    }
+
+    @Test
+    void nothingDepartsWhereATripEndsOrNobodyMayBoard() throws IOException {
+        GtfsFixture feed = trips(
+                "arriving,08:00:00,08:00:00,end,1,0", "arriving,08:10:00,08:10:00,p1,2,0",
+                "setDown,08:00:00,08:00:00,p1,1,1", "setDown,08:10:00,08:10:00,end,2,0");
+
+        assertTrue(departures(feed, NOW).isEmpty());
+    }
+
+    @Test
+    void aMoveBetweenPlatformsIsOneDeparture() throws IOException {
+        GtfsFixture feed = trips(
+                "t,08:00:00,08:00:00,p1,1,0", "t,08:02:00,08:03:00,p2,2,0", "t,08:10:00,08:10:00,end,3,0");
+
+        List<TransitDepartureDto> departures = departures(feed, NOW);
+
+        assertEquals(Instant.parse("2026-12-23T07:03:00Z"), times(departures).get(0));
+        assertEquals(Instant.parse("2026-12-24T07:03:00Z"), times(departures).get(1));
+    }
+
+    @Test
+    void appliesDelaysAndCancellationsToTheirServiceDayOnly() throws IOException {
+        StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
+        Map<Departures.RunId, Departures.Run> realtime = Map.of(
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
+                new Departures.Run(false, Map.of(1, 240, 2, 120)),
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
+                new Departures.Run(true, Map.of()));
+        // two minutes after the planned time: the delayed bus is still to come
+        Instant now = Instant.parse("2026-12-23T07:02:00Z");
+
+        List<TransitDepartureDto> departures = Departures.at(timetable, realtime, now).getDepartures();
+
+        TransitDepartureDto late = departures.get(0);
+        assertEquals(Instant.parse("2026-12-23T07:00:00Z"), late.getScheduled().toInstant());
+        assertEquals(Instant.parse("2026-12-23T07:04:00Z"), late.getExpected().toInstant());
+        assertEquals(Instant.parse("2026-12-23T07:07:00Z"), late.getStops().get(0).getTime().toInstant());
+        assertTrue(departures.get(1).getCancelled());
+        assertTrue(departures.subList(2, departures.size()).stream().noneMatch(TransitDepartureDto::getCancelled));
+    }
+
+    @Test
+    void aTimetableHoldsForThirtyDaysAfterItsBuild() throws IOException {
+        StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
+        Instant last = NOW.plus(Duration.ofDays(30)).minusSeconds(1);
+
+        assertTrue(!Departures.at(timetable, Map.of(), last).getDepartures().isEmpty());
+        TransitLiveDto expired = Departures.at(timetable, Map.of(), last.plusSeconds(1));
+        assertNull(expired.getAsOf());
+        assertTrue(expired.getDepartures().isEmpty());
+        assertNull(Departures.at(null, Map.of(), NOW).getAsOf());
+    }
+}

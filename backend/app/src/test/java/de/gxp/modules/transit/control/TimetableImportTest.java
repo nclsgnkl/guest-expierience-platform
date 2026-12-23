@@ -1,0 +1,126 @@
+package de.gxp.modules.transit.control;
+
+import static de.gxp.modules.transit.control.GtfsFixture.LAT;
+import static de.gxp.modules.transit.control.GtfsFixture.LON;
+import static de.gxp.modules.transit.control.GtfsFixture.STOP;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+class TimetableImportTest {
+
+    private static final Instant BUILT = Instant.parse("2026-12-20T00:00:00Z");
+
+    @TempDir
+    Path directory;
+
+    private Optional<StopTimetable> read(Path zip, GtfsZip.Limits limits) throws IOException {
+        return TimetableImport.read(zip, STOP, LAT, LON, BUILT, limits);
+    }
+
+    private Optional<StopTimetable> read(GtfsFixture feed) throws IOException {
+        return read(feed.zip(directory), GtfsZip.Limits.DEFAULT);
+    }
+
+    @Test
+    void keepsTheWholeWayOfTheTripsCallingAtAnyPlatform() throws IOException {
+        GtfsFixture feed = GtfsFixture.feed()
+                .rows("trips.txt", "r1,daily,t2")
+                // out of order, from the second platform
+                .rows("stop_times.txt", "t2,25:10:00,25:10:00,end,7,0", "t2,25:00:00,25:00:00,p2,3,0");
+
+        StopTimetable timetable = read(feed).orElseThrow();
+
+        assertEquals(Set.of("st", "p1", "p2"), timetable.stopIds());
+        assertEquals(List.of("t1", "t2"), timetable.trips().stream().map(StopTimetable.Trip::id).toList());
+        assertEquals(List.of(3, 7),
+                timetable.trips().get(1).calls().stream().map(StopTimetable.Call::sequence).toList());
+        assertEquals(25 * 3600, timetable.trips().get(1).calls().get(0).departure());
+        assertEquals(Set.of("p1", "p2", "mid", "end"), timetable.stops().keySet());
+    }
+
+    @Test
+    void comesBackUnchangedFromItsFile() throws IOException {
+        StopTimetable timetable = read(GtfsFixture.feed()
+                .table("calendar_dates.txt", "service_id,date,exception_type", "daily,20261224,2")).orElseThrow();
+        Path file = directory.resolve("stop.json.gz");
+        ObjectMapper mapper = new ObjectMapper();
+        Files.writeString(file, "previous content");
+
+        timetable.write(file, mapper);
+
+        assertEquals(timetable, StopTimetable.read(file, mapper));
+        assertFalse(Files.exists(directory.resolve("stop.json.gz.part")));
+    }
+
+    @Test
+    void isEmptyWhenTheFeedNoLongerKnowsTheStop() throws IOException {
+        Path zip = GtfsFixture.feed().zip(directory);
+
+        assertTrue(TimetableImport.read(zip, "Verschwunden", LAT, LON, BUILT, GtfsZip.Limits.DEFAULT).isEmpty());
+    }
+
+    @Test
+    void stopsAtEveryLimit() throws IOException {
+        Path zip = GtfsFixture.feed().rows("trips.txt", "r1,daily,t2")
+                .rows("stop_times.txt", "t2,09:00:00,09:00:00,p1,1,0")
+                .zip(directory);
+        long big = 1 << 20;
+
+        assertTrue(read(zip, new GtfsZip.Limits(big, big, 200, 3, 2, 4)).isPresent());
+        for (GtfsZip.Limits tight : List.of(
+                new GtfsZip.Limits(100, big, 200, 3, 2, 4),
+                new GtfsZip.Limits(big, 100, 200, 3, 2, 4),
+                new GtfsZip.Limits(big, big, 50, 3, 2, 4),
+                new GtfsZip.Limits(big, big, 200, 2, 2, 4),
+                new GtfsZip.Limits(big, big, 200, 3, 1, 4),
+                new GtfsZip.Limits(big, big, 200, 3, 2, 3))) {
+            assertThrows(GtfsException.class, () -> read(zip, tight), tight.toString());
+        }
+    }
+
+    @Test
+    void refusesABrokenArchive() throws IOException {
+        byte[] whole = Files.readAllBytes(GtfsFixture.feed().zip(directory));
+        Path cut = Files.write(directory.resolve("cut.zip"), Arrays.copyOf(whole, whole.length / 2));
+
+        assertThrows(IOException.class, () -> read(cut, GtfsZip.Limits.DEFAULT));
+    }
+
+    @Test
+    void refusesAFeedWithoutANeededTableOrWithUnreadableValues() {
+        assertThrows(GtfsException.class, () -> read(GtfsFixture.feed().without("trips.txt")));
+        assertThrows(GtfsException.class, () -> read(GtfsFixture.feed().without("calendar.txt")));
+        assertThrows(GtfsException.class,
+                () -> read(GtfsFixture.feed().rows("stop_times.txt", "t1,soon,soon,end,9,0")));
+        assertThrows(GtfsException.class,
+                () -> read(GtfsFixture.feed().rows("stop_times.txt", "t1,09:00:00,09:00:00,end,last,0")));
+    }
+
+    @Test
+    void namesTheModeOfTransport() {
+        assertEquals("BUS", TimetableImport.mode(3, "1"));
+        assertEquals("BUS", TimetableImport.mode(704, "S1"));
+        assertEquals("SUBURBAN", TimetableImport.mode(2, "S1"));
+        assertEquals("REGIONAL_RAIL", TimetableImport.mode(2, "RE 2"));
+        assertEquals("REGIONAL_RAIL", TimetableImport.mode(106, "ag"));
+        assertEquals("RAIL", TimetableImport.mode(2, "ag"));
+        assertEquals("TRAM", TimetableImport.mode(900, "4"));
+        assertEquals("OTHER", TimetableImport.mode(1700, ""));
+    }
+}
