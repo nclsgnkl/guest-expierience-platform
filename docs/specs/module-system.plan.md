@@ -7,8 +7,8 @@
 - Migrationen ab V13 (V12 gehört zu transit; nach dem Rebase prüfen). Vertragsänderung → `./mvnw verify`, Client mit committen. Jeder Block läuft für sich.
 
 ## 1. Mock-ups (sofort möglich, kein App-Code; Freigabe durch den Besitzer)
-- [ ] Hell/dunkel, 1024×768 und 1280×832: zwei Karten, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget (Höhe bleibt gleich), „Zurück“ im Bereich.
-- [ ] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen.
+- [ ] Hell/dunkel, 1024×768 und 1280×832: zwei Karten, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget, dazu das Widget ohne Inhalt, klar unterscheidbar und in gleicher Höhe, „Zurück“ im Bereich.
+- [ ] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen; Rückkehr nach oben als Bewegung, Dauer abstimmen (Vorschlag 400 ms, unabhängig vom Weg).
 - [ ] Rückseite nur mit „Fertig“, alle Feldarten, 3 und 40 Linien; gewachsen als oberes, mittleres, unteres Widget; Drehung als Bewegung; Hinweis auf der Vorderseite nach Fehler.
 - [ ] Spalte unter Offline-Pille und -Banner; 220 px (1280) bzw. 176 px (1024) Breite mit langen Zielnamen prüfen.
 - [ ] Ergebnis nach `docs/design/screens-inhouse/module-system.md`; Spaltenhinweise in `home.md` und `connection.md` ersetzen.
@@ -24,28 +24,30 @@
 - [ ] Tests: Import läuft → Laden → Inhalt; Import gescheitert; keine Antwort und Erholung; Fehler nach Daten behält sie; Filter ohne Antwort bleibt bedienbar.
 
 ## 4. Rückkehr zur Startseite
-- [ ] Dienst in der Shell, Berührung startet neu, `staysOpen` hält an; stellt auf der Startseite die Widget-Spalte nach oben (ab Block 6); setzt auch die nach Standby wiederhergestellte Adresse zurück. Tests: Einstellungen, Standby, Kopplung.
+- [ ] Dienst in der Shell, Berührung startet neu, `staysOpen` hält an; setzt auch die nach Standby wiederhergestellte Adresse zurück. Ein Signal für die schon sichtbare Startseite nutzt Block 6. Tests: Einstellungen, Standby, Kopplung.
 
 ## 5. Karten aus Modulen
-- [ ] SPI-Karten für info („Check-out“) und wlan, Texte mit Platzhaltern; `GET /api/manager/home-catalogue`; `ActionCardDto` wird `{module, card}`, Listenfolge = Reihenfolge; Gast-Vertrag bleibt gleich.
+- [ ] SPI-Karten für info („Check-out“) und wlan, Texte mit Platzhaltern; die Deklaration hängt nicht am Modul-Inhalt (der Host läuft heute nur über gespeicherte Inhalte), ausgeliefert wird nach Auswahl und aktivem Bereich; `GET /api/manager/home-catalogue`; `ActionCardDto` wird `{module, card}`, Listenfolge = Reihenfolge; Gast-Vertrag bleibt gleich.
 - [ ] V13: Karten mit Ziel wlan werden „Gäste-WLAN“ (je Ebene die erste), alle anderen gelöscht, auch die auf info; Texttabelle und Icon entfallen. „Check-out“ wählt die Migration nicht, das tut der Betreiber über die Manager-API. Ein Zimmer ohne verbleibende eigene Karte erbt die der Unterkunft. Dev-Seed wählt beide.
-- [ ] Tests: Migration mit Altdaten, unbekannt/doppelt → 400, Modul ohne Inhalt, werfendes Modul verliert nur seine Karten.
+- [ ] Tests: Migration mit Altdaten, unbekannt/doppelt → 400, Modul ohne oder mit unlesbarem Inhalt → Karte da und führt auf den Platzhalter, inaktiver Bereich, werfendes Modul verliert nur seine Karten.
 
 ## 6. Widgets anzeigen
 - [ ] V14 `widget_config` (Unterkunft/Zimmer, Reihenfolge, je Ebene jedes Widget einmal; keine Obergrenze in Vertrag oder DB, das Angebot begrenzt); Manager-GET/PUT für beide Ebenen mit Audit; Abschaltsperre erweitern; `home.widgets` im Gast-Inhalt; `GET /api/guest/widgets/{module}/{widget}/data`, gleicher 404 für alles nicht Gewählte. Menükonfiguration je Anfrage einmal laden.
 - [ ] Kiosk-Spalte: CSS `scroll-snap` (Start, zwingend), `max-height` = Spalte; Leerraum am Ende so berechnet, dass das erste Widget, ab dem der Rest ganz passt, oben einrasten kann; Auslauf am Rand als Hinweis. Innere Listen geben die Wischbewegung am Ende an die Spalte weiter.
+- [ ] Rückkehr nach oben: eigene Animation fester Dauer (natives `smooth` hat keine), Einrasten so lange aus, Berührung der Spalte ignoriert; bei `prefers-reduced-motion` Sprung; steht sie oben, passiert nichts; aus einem anderen Bereich kommend ohne Animation.
+- [ ] Leerzustand rendert der Kern, wenn der Menüeintrag keinen (lesbaren) Modul-Inhalt trägt: kein eigenes Feld im Vertrag, kein Abruf, kein Einstellungssymbol.
 - [ ] Rahmen, Sprung; Live-Cache je Widget, Schlüssel enthält Inhalt und Werte; fehlendes `home.widgets` = leer; Spalte beginnt unter Pille bzw. Banner.
 - [ ] transit-Widget: Board ohne Echtzeit in eigenem Cache; einige Fahrten Vorrat für kurze Ausfälle.
-- [ ] Tests: Widget löst keinen Echtzeit-Abruf aus; fremdes Zimmer; alter Cache; unbekanntes oder defektes Widget lässt den Rest stehen; im Browser: Einrasten und letztes Widget bei verschiedenen Höhen.
+- [ ] Tests: Widget ohne Inhalt → Leerzustand ohne Abruf, Rest der Startseite steht, nach dem Pflegen erscheint der Inhalt ohne Neuladen; Rückkehr nach oben auch bei offener Rückseite (ab Block 7); Widget löst keinen Echtzeit-Abruf aus; fremdes Zimmer; alter Cache; unbekanntes oder defektes Widget lässt den Rest stehen; im Browser: Einrasten und letztes Widget bei verschiedenen Höhen.
 
 ## 7. Widget-Einstellungen
-- [ ] V15 Startwerte und Gastwerte; `GET`/`PUT /api/guest/widgets/{module}/{widget}/settings` (nur Geräterolle, Zimmer aus Token, 409 ohne Aufenthalt). GET liefert Felder, Auswahl und geltende Werte. PUT prüft Widget gewählt, Feld bekannt, Werte ⊆ Auswahl, Anzahl und Länge. Nichts davon loggen. Gastwerte in den ETag-Stempel.
+- [ ] V15 Startwerte und Gastwerte; `GET`/`PUT /api/guest/widgets/{module}/{widget}/settings` (nur Geräterolle, Zimmer aus Token, 409 ohne Aufenthalt). GET liefert Felder, Auswahl und geltende Werte. Beide 404, wenn das Widget nicht gewählt ist oder der Inhalt fehlt. PUT prüft Feld bekannt, Werte ⊆ Auswahl, Anzahl und Länge. Nichts davon loggen. Gastwerte in den ETag-Stempel.
 - [ ] transit: Linien der Haltestelle als Auswahl, erst filtern, dann auf 3 kürzen; ohne Fahrplan keine Auswahl.
 - [ ] Kiosk: Felder erst laden, dann drehen; „Fertig“ ohne Änderung schreibt nicht; Fehler oder 4 s ohne Antwort → Vorderseite, alte Werte, Hinweis. CSS-3D-Drehung, `prefers-reduced-motion` → direkter Wechsel; abgewandte Seite und übrige Widgets `inert`. Höhe wächst bis Spaltenhöhe; währenddessen Einrasten und Scrollen aus, Spalte so gestellt, dass das Widget ganz sichtbar ist, danach wieder einrasten. Ein Abruf im Hintergrund setzt die Eingabe nicht zurück. `backdrop-filter` mit 3D auf dem Zielgerät prüfen.
-- [ ] Tests: neuer Aufenthalt, Umzug des Aufenthalts, abgewählte Linie, unzulässige/zu große Werte, zwei Geräte, Laden und Speichern offline, Rückkehr nach 3 min schließt ungespeichert, Fokus nie auf der Rückseite.
+- [ ] Tests: neuer Aufenthalt, Umzug des Aufenthalts, abgewählte Linie, unzulässige/zu große Werte, zwei Geräte, Laden und Speichern offline, Rückkehr nach 3 min dreht ungespeichert zurück, dann scrollt die Spalte, Fokus nie auf der Rückseite.
 
 ## 8. Sprünge
-- [ ] `core/modules/`: Typen je Ziel und `<app-module-link>`; Übergabe im Router-State, `parseParams` prüft im Ziel, Zurück über die Browser-Historie. Tests mit Testmodulen: Ziel inaktiv, ungültige Auswahl, Ziel lädt noch, Kette A→B→C.
+- [ ] `core/modules/`: Typen je Ziel und `<app-module-link>`; Übergabe im Router-State, `parseParams` prüft im Ziel, Zurück über die Browser-Historie. Sichtbar, sobald das Ziel im Menü des Zimmers steht. Tests mit Testmodulen: Ziel inaktiv, Ziel ohne Inhalt → Platzhalter, ungültige Auswahl, Ziel lädt noch, Kette A→B→C.
 
 ## 9. Abschluss
 - [ ] Im Browser messen (beide Größen, hell/dunkel); Modulvertrag in `frontend/CLAUDE.md` und `backend/CLAUDE.md`; in `backend/README.md` unter „Permanent stays“ ergänzen: Widget-Werte der Gäste bleiben dauerhaft und gehen späteren Startwerten vor; nur ein neu angelegter Aufenthalt beginnt wieder mit den Startwerten; „Check-out“ dort nicht wählen; Review; diese Datei löschen.

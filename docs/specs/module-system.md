@@ -26,8 +26,10 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
   letzte ist ganz zu sehen. Am unteren Rand ist erkennbar, dass weitere folgen.
 - Oben rechts haben Widgets Symbole für die Einstellungen (falls vorhanden) und den Sprung in den
   Bereich. Ein Tipp auf den Inhalt tut beides nie.
-- Karten, Widgets und Sprünge erscheinen nur, wenn der Bereich im Zimmer aktiv ist und Inhalt
-  hat. Freie Plätze bleiben leer. Ein fehlerhafter Eintrag fehlt allein.
+- Karten, Widgets und Sprünge erscheinen nur, wenn der Bereich im Zimmer aktiv ist. Hat er keinen
+  Inhalt, führen Karten und Sprünge auf seinen Platzhalter; das Widget zeigt seinen Rahmen ohne
+  Einstellungen und einheitlich, dass noch nichts eingerichtet ist, statt Laden oder „gerade
+  nicht verfügbar“. Freie Plätze bleiben leer. Ein fehlerhafter Eintrag fehlt allein.
 
 ### Widget-Einstellungen
 - Das Modul legt fest, was einstellbar ist: Schalter, Einfach- oder Mehrfachauswahl. Der
@@ -49,8 +51,10 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
   Kann das Ziel damit nichts anfangen, öffnet es normal. „Zurück“ führt ins Ausgangsmodul; nach
   Karten und Widgets gibt es kein „Zurück“.
 - Nach 3 Minuten ohne Berührung erscheint die Startseite, auch aus den Einstellungen, mit dem
-  ersten Widget oben; offene Widget-Einstellungen schließen ungespeichert. Ein Modul kann
-  verlangen, offen zu bleiben. Standby ist davon unabhängig.
+  ersten Widget oben. Ein Modul kann verlangen, offen zu bleiben. Standby ist davon unabhängig.
+- Ist die Startseite schon zu sehen, drehen sich offene Widget-Einstellungen ungespeichert zurück,
+  dann scrollt die Spalte in einer schnellen, erkennbaren Bewegung nach oben. So lange nimmt sie
+  keine Berührung an. Wer wenig Bewegung eingestellt hat, sieht beides ohne Animation.
 
 ## Nicht enthalten
 Karten- und POI-Modul, freie Texteingabe in Widget-Einstellungen, eigene Kartentexte des
