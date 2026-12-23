@@ -94,12 +94,18 @@ export class GuestLiveService {
         const data = source.parse(answer);
         if (data === null) {
           failure();
-        } else if (source.pending?.(data)) {
-          // not held: it brings nothing to show on reopening
-          state.set({ ...state(), failed: false, pending: true });
-          delay = LIVE_RETRY_MS;
         } else {
-          publish({ data, receivedAt: Date.now(), failed: false, ...narrowedTo(query) });
+          const pending = source.pending?.(data) === true;
+          publish({
+            data,
+            receivedAt: Date.now(),
+            failed: false,
+            ...(pending && { pending }),
+            ...narrowedTo(query),
+          });
+          if (pending) {
+            delay = LIVE_RETRY_MS;
+          }
         }
       } catch (error) {
         if (closed || mine !== asked) {

@@ -174,7 +174,7 @@ describe('GuestLiveService', () => {
     // far longer than the server takes for an ordinary answer
     for (let i = 0; i < 100; i++) {
       await answer({ value: '' });
-      expect(session.state()).toMatchObject({ data: null, receivedAt: null, pending: true });
+      expect(session.state()).toMatchObject({ data: { value: '' }, pending: true });
       await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
     }
     await answer({ value: 'one' });
@@ -186,13 +186,31 @@ describe('GuestLiveService', () => {
     session.close();
   });
 
+  it('passes on what already is there while the server gets the rest, for its query', async () => {
+    const source: LiveSource = { parse: (data) => data, pending: () => true };
+    const session = service.open('transit', source, 'stop-a');
+    await answer({ value: 'one' });
+
+    session.narrow({ to: 'b' });
+    http.expectOne(`${URL}?filter=to%3Ab`).flush({ value: 'part' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(session.state()).toMatchObject({
+      data: { value: 'part' },
+      query: { to: 'b' },
+      pending: true,
+    });
+    session.close();
+  });
+
   it('gives up the wait when a request fails, and takes it up again', async () => {
     const session = open();
     await answer({ value: '' });
 
     await vi.advanceTimersByTimeAsync(LIVE_RETRY_MS);
     await fail(503);
-    expect(session.state()).toEqual({ data: null, receivedAt: null, failed: true });
+    expect(session.state()).toMatchObject({ data: { value: '' }, failed: true });
+    expect(session.state().pending).toBeUndefined();
 
     await next();
     await answer({ value: '' });

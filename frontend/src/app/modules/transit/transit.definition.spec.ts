@@ -89,6 +89,22 @@ describe('TRANSIT_LIVE', () => {
     expect(TRANSIT_LIVE.pending!(TRANSIT_LIVE.parse({ ...answer, loading: false })!)).toBe(false);
   });
 
+  it.each([
+    ['with data', ANSWER, true],
+    ['while only another stop has data', { ...ANSWER, asOf: null, departures: [] }, true],
+    [
+      'without data for any stop',
+      { ...ANSWER, asOf: null, departures: [], stops: [{ key: 'ortsmitte', lines: [] }] },
+      false,
+    ],
+  ])('says whether the screen can be used %s, loading or not', (_, answer, usable) => {
+    for (const loading of [true, false]) {
+      const board = TRANSIT_LIVE.parse({ ...answer, loading })!;
+      expect(TRANSIT_LIVE.ready!(board)).toBe(usable);
+      expect(TRANSIT_LIVE.pending!(board)).toBe(loading);
+    }
+  });
+
   it('leaves an unknown time zone to the device', () => {
     expect(TRANSIT_LIVE.parse({ ...ANSWER, timeZone: 'Mars/Olympus' })!.timeZone).toBeNull();
   });

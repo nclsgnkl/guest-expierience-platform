@@ -1,0 +1,17 @@
+@if (view() === 'ready') {
+  <ng-container *ngComponentOutlet="definition().component; inputs: inputs()"></ng-container>
+} @else {
+  <div class="module-view">
+    @if (view() === 'loading') {
+      <app-loading-spinner class="module-view__message" role="status">
+        {{ t('module.loading') }}
+      </app-loading-spinner>
+    } @else {
+      <div class="module-view__message module-view__message--unavailable" role="status">
+        <ng-icon name="phosphorCloudSlash" size="var(--size-spinner)" aria-hidden="true" />
+        <p>{{ t('module.unavailable') }}</p>
+        <p class="module-view__hint">{{ t('module.unavailable.hint') }}</p>
+      </div>
+    }
+  </div>
+}

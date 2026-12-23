@@ -6,6 +6,7 @@ import {
   phosphorCheck,
   phosphorCircle,
   phosphorClock,
+  phosphorCloudSlash,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,
@@ -73,7 +74,8 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *   - `phosphorDotsThree` — the sidebar's overflow trigger, app chrome rather
  *     than wire content (02-design.md §7.1).
  *
- * `phosphorX` removes a filter on a module screen.
+ * `phosphorX` removes a filter on a module screen; `phosphorCloudSlash` stands
+ * where a module has nothing to show right now.
  *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
  * the connection screen's offline glyph, and a Wi-Fi page marked with a
@@ -87,6 +89,7 @@ export const REGISTERED_ICONS = {
   phosphorCheck,
   phosphorCircle,
   phosphorClock,
+  phosphorCloudSlash,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,

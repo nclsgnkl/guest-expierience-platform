@@ -1,9 +1,14 @@
-@if (module(); as active) {
+@for (view of views(); track view.definition.key) {
   <div class="section-host">
     <h1 class="section-host__title">{{ label() }}</h1>
-    <ng-container *ngComponentOutlet="active.component; inputs: active.inputs"></ng-container>
+    <app-module-view
+      [definition]="view.definition"
+      [content]="view.content"
+      [live]="view.live"
+      [narrow]="narrow"
+    />
   </div>
-} @else {
+} @empty {
   <!-- Nothing to show for this section, or a route the delivered menu does not
        claim. One consistent "nothing here yet", never a blank screen. -->
   <app-section-placeholder />

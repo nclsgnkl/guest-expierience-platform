@@ -23,6 +23,10 @@ export const de = {
   'nav.more.aria': 'Weitere Bereiche',
   'section.comingSoon': 'Bald verfügbar.',
   'section.unavailable': 'Dieser Bereich ist nicht verfügbar',
+  /* In place of a module's screen. */
+  'module.loading': 'Wird geladen …',
+  'module.unavailable': 'Gerade nicht verfügbar',
+  'module.unavailable.hint': 'Sobald es wieder geht, erscheint der Inhalt von selbst.',
   'statusBar.language.aria': 'Sprache wählen',
   'statusBar.appearance.aria': 'Darstellung wählen',
   'statusBar.time.aria': 'Aktuelle Uhrzeit',

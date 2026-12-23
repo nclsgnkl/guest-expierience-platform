@@ -99,6 +99,7 @@ class MockPropertyContentService {
 
 /** Records who is being polled: `open` counts up, `close` marks it ended. */
 class MockLiveService {
+  held = LIVE_WAITING as LiveState;
   readonly sessions: {
     key: string;
     closed: boolean;
@@ -106,7 +107,7 @@ class MockLiveService {
     query: LiveQuery;
   }[] = [];
   open(key: string, _source: unknown, _content: string, query: LiveQuery) {
-    const session = { key, closed: false, state: signal<LiveState>(LIVE_WAITING), query };
+    const session = { key, closed: false, state: signal(this.held), query };
     this.sessions.push(session);
     return {
       state: session.state.asReadonly(),
@@ -123,14 +124,20 @@ function segmentsOf(path: string): UrlSegment[] {
     .map((part) => new UrlSegment(part, {}));
 }
 
-function renderAtUrl(path: string) {
+const ANSWERED: LiveState = { data: 'bald', receivedAt: 1, failed: false };
+
+/** `held` is what the service still has when a live section opens. */
+function renderAtUrl(path: string, held: LiveState = LIVE_WAITING) {
   const url = new BehaviorSubject<UrlSegment[]>(segmentsOf(path));
 
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
       { provide: PropertyContentService, useClass: MockPropertyContentService },
-      { provide: GUEST_MODULES, useValue: [NOTE_MODULE, LIVE_MODULE] },
+      {
+        provide: GUEST_MODULES,
+        useValue: [NOTE_MODULE, LIVE_MODULE, { ...LIVE_MODULE, key: 'wetter' }],
+      },
       { provide: GuestLiveService, useClass: MockLiveService },
       {
         provide: PREFERENCE_GATEWAY,
@@ -144,6 +151,7 @@ function renderAtUrl(path: string) {
     ],
   });
 
+  (TestBed.inject(GuestLiveService) as unknown as MockLiveService).held = held;
   const fixture = TestBed.createComponent(SectionHostComponent);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
@@ -168,7 +176,7 @@ describe('SectionHostComponent', () => {
 
   it('passes a module’s query on until the section is left', async () => {
     property.set(withLive());
-    const { fixture, url, live } = renderAtUrl('/umgebung');
+    const { fixture, url, live } = renderAtUrl('/umgebung', ANSWERED);
     const narrow = fixture.debugElement
       .query(By.directive(LiveModuleComponent))
       .componentInstance.narrow() as LiveNarrow;
@@ -197,7 +205,7 @@ describe('SectionHostComponent', () => {
     url.next(segmentsOf('/umgebung'));
     await fixture.whenStable();
     expect(live.sessions.map((session) => session.key)).toEqual(['umgebung']);
-    expect(text()).toContain('Haltestelle: waiting');
+    expect(text()).toContain('Wird geladen …');
 
     live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
     await fixture.whenStable();
@@ -215,12 +223,32 @@ describe('SectionHostComponent', () => {
     expect(text()).toContain('Meeresrauschen-77');
   });
 
-  it('starts afresh when the module content changes', async () => {
+  it('shows what is held at once', () => {
     property.set(withLive());
-    const { fixture, live, text } = renderAtUrl('/umgebung');
+
+    expect(renderAtUrl('/umgebung', ANSWERED).text()).toContain('Haltestelle: bald');
+  });
+
+  it('starts another module with its own loading, whatever the last one had', async () => {
+    property.set({
+      ...withLive(),
+      menuItems: [...withLive().menuItems, item('wetter', '/wetter', { note: 'Wetter' })],
+    });
+    const { fixture, url, live, text } = renderAtUrl('/umgebung', ANSWERED);
+
+    live.held = LIVE_WAITING;
+    url.next(segmentsOf('/wetter'));
     await fixture.whenStable();
-    live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
+
+    expect(text()).toContain('wetter-Label');
+    expect(text()).toContain('Wird geladen …');
+  });
+
+  it('starts afresh when the module content changes, without leaving the screen', async () => {
+    property.set(withLive());
+    const { fixture, live, text } = renderAtUrl('/umgebung', ANSWERED);
     await fixture.whenStable();
+    live.held = LIVE_WAITING;
 
     property.set(withLive('Bahnhof'));
     await fixture.whenStable();

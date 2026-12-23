@@ -1,0 +1,49 @@
+:host {
+  display: contents;
+}
+
+/* Fills what the section frame leaves below the title. */
+.module-view {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  background: var(--color-surface-glass);
+  border: var(--border-glass);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: var(--blur-glass);
+}
+
+.module-view__message {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6);
+  text-align: center;
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+}
+
+.module-view__message--unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.module-view__message p {
+  margin: 0;
+}
+
+.module-view__message ng-icon {
+  color: var(--color-text-secondary);
+}
+
+.module-view__message .module-view__hint {
+  font-size: var(--text-body-lg);
+  font-weight: var(--text-body-lg-weight);
+  line-height: var(--text-body-lg-line-height);
+  color: var(--color-text-secondary);
+}

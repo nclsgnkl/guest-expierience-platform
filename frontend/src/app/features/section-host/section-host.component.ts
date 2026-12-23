@@ -8,7 +8,6 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NgComponentOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
@@ -23,6 +22,7 @@ import {
   type ModuleDefinition,
 } from '../../core/modules/module-api';
 import { itemForRoute } from '../../layout/sidebar/menu-split';
+import { ModuleViewComponent } from '../module-view/module-view.component';
 import { SectionPlaceholderComponent } from '../section-placeholder/section-placeholder.component';
 
 /**
@@ -30,16 +30,16 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * from the URL with `itemForRoute()`, like the sidebar does — reactively, since
  * the router reuses this instance when only `:sectionKey` changes.
  *
- * Two arms: a section with module content shows its title and the screen of the
- * module named like it; everything else (nothing to show, or a route the menu
- * does not claim) is the placeholder. The `<h1>` lives here because every
- * module shares it. A module with live data also gets `live`, fetched as long
+ * Two arms: a section with module content shows its title and the view of the
+ * module named like it (`ModuleViewComponent`); everything else (nothing to
+ * show, or a route the menu does not claim) is the placeholder. The `<h1>`
+ * lives here because every module shares it. A module with live data also gets `live`, fetched as long
  * as its screen is shown and afresh when its content changes, and `narrow`,
  * whose query lasts until the section is left.
  */
 @Component({
   selector: 'app-section-host',
-  imports: [NgComponentOutlet, SectionPlaceholderComponent],
+  imports: [ModuleViewComponent, SectionPlaceholderComponent],
   templateUrl: './section-host.component.html',
   styleUrl: './section-host.component.css',
 })
@@ -85,16 +85,13 @@ export class SectionHostComponent {
     computation: () => ({}),
     equal: sameQuery,
   });
-  private readonly narrow: LiveNarrow = (query) => this.query.set(query);
+  protected readonly narrow: LiveNarrow = (query) => this.query.set(query);
 
-  protected readonly module = computed(() => {
+  /** None or one: a list, so that every section gets a view of its own. */
+  protected readonly views = computed(() => {
     const definition = this.definition();
     if (!definition) {
-      return null;
-    }
-    const content = this.section()!.module;
-    if (!definition.live) {
-      return { component: definition.component, inputs: { content } };
+      return [];
     }
     const open = this.session();
     // the content names the module too: another one's data never matches
@@ -102,7 +99,7 @@ export class SectionHostComponent {
       open?.version === `${definition.key}:${this.contentVersion()}`
         ? open.session.state()
         : LIVE_WAITING;
-    return { component: definition.component, inputs: { content, live, narrow: this.narrow } };
+    return [{ definition, content: this.section()!.module!, live }];
   });
 
   constructor() {

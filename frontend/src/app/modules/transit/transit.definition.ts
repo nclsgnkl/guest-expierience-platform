@@ -195,7 +195,9 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
       destinations: destinations as Destination[],
     };
   },
-  pending: (board) => board.asOf === null && board.loading,
+  pending: (board) => board.loading,
+  // the chosen stop may have nothing yet while another one can be chosen
+  ready: (board) => board.asOf !== null || board.stops.some((stop) => stop.lines.length > 0),
 };
 
 export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {
