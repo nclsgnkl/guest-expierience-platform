@@ -33,7 +33,7 @@ const A = { key: 'a', name: 'Ortsmitte' };
 const B = { key: 'b', name: 'Arkaden' };
 
 /** An answer for `chosen`, where the stops in `served` have data. */
-function answerOf(chosen: string, served: string[], loading = false) {
+function answerOf(chosen: string, served: string[], loading = false, first = 5) {
   const now = Date.now();
   const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
   const known = served.includes(chosen);
@@ -51,8 +51,8 @@ function answerOf(chosen: string, served: string[], loading = false) {
           mode: 'BUS',
           destination,
           destinationStation: destination,
-          scheduled: at(5 + i),
-          expected: at(5 + i),
+          scheduled: at(first + i),
+          expected: at(first + i),
           realtime: false,
           cancelled: false,
           stops: [],
@@ -83,6 +83,8 @@ describe('the departures section while data is missing', () => {
   async function open(stored = [A, B]) {
     TestBed.resetTestingModule();
     const stops = signal(stored);
+    let boxUp = connection() === 'ONLINE';
+    const check = async () => connection.set(boxUp ? 'ONLINE' : 'STALE');
     const section = () => ({
       id: 'transit',
       label: 'Abfahrten',
@@ -98,7 +100,7 @@ describe('the departures section while data is missing', () => {
         provideIcons(REGISTERED_ICONS),
         { provide: HomeReturnService, useValue: {} },
         { provide: GUEST_MODULES, useValue: [TRANSIT_MODULE] },
-        { provide: GuestDataService, useValue: { connection, refresh: () => Promise.resolve() } },
+        { provide: GuestDataService, useValue: { connection, refresh: check } },
         {
           provide: PropertyContentService,
           useValue: {
@@ -152,6 +154,25 @@ describe('the departures section while data is missing', () => {
         admit();
         await pass(0);
       },
+      /** The box is gone: what was asked last gets no answer. */
+      async lose() {
+        boxUp = false;
+        for (const request of http.match((request) => request.url === URL)) {
+          request.error(new ProgressEvent('error'));
+        }
+        await check();
+        await pass(0);
+        await pass(0);
+      },
+      async back() {
+        boxUp = true;
+        await check();
+        await pass(0);
+      },
+      leave: () => fixture.destroy(),
+      element,
+      disabled: (selector: string) =>
+        [...document.querySelectorAll<HTMLButtonElement>(selector)].map((node) => node.disabled),
     };
   }
 
@@ -256,5 +277,167 @@ describe('the departures section while data is missing', () => {
 
     await screen.answer(answerOf('b', ['b']));
     expect(screen.lines()).toEqual(['b0', 'b1']);
+  });
+
+  describe('without the box', () => {
+    const TO_NORTH = '?filter=to%3ANordheim';
+    const toNorth = () => {
+      const answer = answerOf('a', ['a', 'b']);
+      return { ...answer, departures: answer.departures.slice(0, 1) };
+    };
+    async function towardsNorth(screen: Awaited<ReturnType<typeof open>>) {
+      await screen.tap('.filter__open--direction');
+      await screen.tap('.filter__option', 'Nordheim');
+    }
+
+    it('keeps the departures until the last has left, without a notice of its own', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b'], false, 4));
+      await screen.lose();
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+      expect(screen.element.querySelector('.transit')!.textContent).not.toContain('Stand');
+
+      await screen.pass(4.75 * 60_000);
+      expect(screen.lines()).toEqual(['a1']);
+
+      await screen.pass(2 * 60_000);
+      expect(screen.text()).toContain('Abfahrten gerade nicht verfügbar');
+      expect(screen.text()).not.toContain('Zurzeit keine Abfahrten');
+    });
+
+    it('locks what needs the box, and frees it again with everything in place', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await screen.tap('.transit__row', 'a1');
+      const list = screen.element.querySelector('.transit__list')!;
+      const controls = '.stops__switch, .filter__open';
+      expect(screen.disabled(controls)).toEqual([false, false, false]);
+
+      await screen.lose();
+      expect(screen.disabled(controls)).toEqual([true, true, true]);
+      expect(screen.disabled('.transit__row')).toEqual([false, false]);
+
+      await screen.back();
+      expect(screen.disabled(controls)).toEqual([false, false, false]);
+      expect(screen.text()).not.toContain(OWN_LOADING);
+      await screen.answer(answerOf('a', ['a', 'b']));
+      expect(screen.element.querySelector('.transit__list')).toBe(list);
+      expect(screen.element.querySelector('[aria-pressed="true"]')!.textContent).toContain('a1');
+    });
+
+    it('locks nothing when only the module fails', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await screen.pass(LIVE_INTERVAL_MS);
+      await screen.fail();
+
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+      expect(screen.disabled('.stops__switch, .filter__open')).toEqual([false, false, false]);
+    });
+
+    it('keeps a filter, and lets it go to the basic view', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await towardsNorth(screen);
+      await screen.answer(toNorth(), TO_NORTH);
+      await screen.lose();
+      expect(screen.lines()).toEqual(['a0']);
+      expect(screen.disabled('.filter__open, .filter__clear')).toEqual([true, false, true]);
+
+      await screen.tap('.filter__clear--direction');
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+      expect(screen.text()).not.toContain(OWN_LOADING);
+    });
+
+    it('keeps two filters: removing one would need the box', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await towardsNorth(screen);
+      await screen.answer(toNorth(), TO_NORTH);
+      await screen.tap('.filter__open--from');
+      await screen.tap('.picker__days .picker__day', 'Morgen');
+      await screen.tap('.picker__slot', '08:00');
+      http.expectOne((request) => request.url === URL).flush(toNorth());
+      await screen.pass(0);
+
+      await screen.lose();
+      expect(screen.disabled('.filter__clear')).toEqual([true, true]);
+    });
+
+    it('returns to the choice before when the new one stays without an answer', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await towardsNorth(screen);
+      expect(screen.text()).toContain(OWN_LOADING);
+
+      await screen.lose();
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+      expect(screen.element.querySelector('.filter__clear')).toBeNull();
+      expect(screen.text()).not.toContain('nicht verfügbar');
+    });
+
+    it('offers only the first stop while another one is chosen', async () => {
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await screen.tap('.stops__switch');
+      await screen.tap('.stops__only', 'Arkaden');
+      await screen.answer(answerOf('b', ['a', 'b']), '?filter=stops%3Ab');
+      await screen.lose();
+
+      await screen.tap('.stops__switch');
+      // all of them; per stop its box and its name: a added, only a, b removed, only b
+      expect(screen.disabled('.stops__all, .stops__option button')).toEqual([
+        true,
+        true,
+        false,
+        false,
+        false,
+      ]);
+      await screen.tap('.stops__only', 'Ortsmitte');
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+      expect(screen.disabled('.stops__switch')).toEqual([true]);
+    });
+
+    it('does not ask anew when the chosen start time is reached', async () => {
+      vi.setSystemTime(Date.parse('2026-12-23T12:20:00Z'));
+      const screen = await open();
+      await screen.answer(answerOf('a', ['a', 'b']));
+      await screen.tap('.filter__open--from');
+      await screen.tap('.picker__slot', '13:30');
+      http.expectOne((request) => request.url === URL).flush(answerOf('a', ['a', 'b'], false, 15));
+      await screen.pass(0);
+      await screen.lose();
+
+      await screen.pass(12 * 60_000);
+      http.match(() => true);
+      expect(screen.lines()).toEqual(['a0', 'a1']);
+      expect(screen.text()).toContain('Ab heute, 13:30');
+    });
+
+    it('shows them at once on returning and after a reload', async () => {
+      const first = await open();
+      await first.answer(answerOf('a', ['a', 'b']));
+      await first.lose();
+      first.leave();
+
+      const reloaded = await open();
+      expect(reloaded.lines()).toEqual(['a0', 'a1']);
+      expect(reloaded.disabled('.filter__open')).toEqual([true, true]);
+      await reloaded.back();
+      http
+        .match((request) => request.url === URL)
+        .at(-1)!
+        .flush(answerOf('a', ['a', 'b']));
+      await reloaded.pass(0);
+      expect(reloaded.text()).not.toContain(CORE_LOADING);
+      expect(reloaded.disabled('.filter__open')).toEqual([false, false]);
+    });
+
+    it('says "not available" when the section was never open before', async () => {
+      connection.set('STALE');
+      const screen = await open();
+      await screen.fail();
+      expect(screen.text()).toContain(CORE_UNAVAILABLE);
+    });
   });
 });

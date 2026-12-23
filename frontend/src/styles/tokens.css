@@ -313,6 +313,10 @@
 
   /* Borders, shadows, blur */
   --border-glass: 1px solid var(--color-surface-glass-border);
+  /* Outline of a locked control, and the fill of what is chosen in one
+     (global.css -> Locked controls). */
+  --border-disabled: 0.09375rem dashed var(--color-text-secondary);
+  --color-disabled-fill: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
   --shadow-panel: 0 10px 40px 0 rgb(44 31 74 / 0.1);
   --blur-glass: blur(8px);
 

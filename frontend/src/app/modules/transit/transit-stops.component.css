@@ -69,6 +69,16 @@ button:focus-visible {
   transform: rotate(180deg);
 }
 
+button:disabled {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+/* The name is content, not a control: it is not dimmed with its switch. */
+.stops__switch:disabled .stops__name {
+  color: var(--color-text-primary);
+}
+
 .stops__popover {
   width: 30rem;
   max-height: 75vh;
@@ -220,6 +230,12 @@ button:focus-visible {
   line-height: var(--text-body-lg-line-height);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+button:disabled .stops__line {
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--color-text-secondary);
 }
 
 .stops__foot {

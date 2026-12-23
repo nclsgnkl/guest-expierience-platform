@@ -23,6 +23,9 @@ export class TransitStopsComponent {
   readonly lines = input.required<readonly StopLines[]>();
   /** Keys of the chosen stops, at least one. */
   readonly selected = input.required<readonly string[]>();
+  /** Without the box: what is chosen stays, except for the first stop unless `firstLocked`. */
+  readonly locked = input(false);
+  readonly firstLocked = input(false);
   readonly selectedChange = output<readonly string[]>();
 
   protected readonly open = signal(false);
@@ -44,6 +47,13 @@ export class TransitStopsComponent {
 
   protected readonly linesByStop = computed(
     () => new Map(this.lines().map(({ key, lines }) => [key, lines])),
+  );
+
+  private readonly first = computed(() => this.stops()[0]!.key);
+
+  /** Nothing in the list would work. */
+  protected readonly switchLocked = computed(
+    () => this.locked() && (this.firstLocked() || this.same([this.first()])),
   );
 
   constructor() {
@@ -69,11 +79,32 @@ export class TransitStopsComponent {
     this.close();
   }
 
-  protected toggle(key: string): void {
+  private same(keys: readonly string[]): boolean {
     const chosen = this.selected();
-    const next = this.stops()
+    return keys.length === chosen.length && keys.every((key) => chosen.includes(key));
+  }
+
+  /** Whether choosing `keys` would need the box; none are the ones that stay. */
+  protected blocked(keys: readonly string[]): boolean {
+    const toFirst = keys.length === 1 && keys[0] === this.first();
+    return this.locked() && keys.length > 0 && !this.same(keys) && (this.firstLocked() || !toFirst);
+  }
+
+  /** What is chosen once `key` is added or taken away. */
+  protected toggled(key: string): readonly string[] {
+    const chosen = this.selected();
+    return this.stops()
       .map((stop) => stop.key)
       .filter((other) => (other === key) !== chosen.includes(other));
+  }
+
+  /** All of them; with all chosen already, back to the default. */
+  protected readonly toggledAll = computed(() =>
+    this.all() ? [this.first()] : this.stops().map((stop) => stop.key),
+  );
+
+  protected toggle(key: string): void {
+    const next = this.toggled(key);
     if (next.length === 0) {
       this.nudged.update((taps) => taps + 1);
     } else {
@@ -81,10 +112,8 @@ export class TransitStopsComponent {
     }
   }
 
-  /** All of them; with all chosen already, back to the default. */
   protected toggleAll(): void {
-    const keys = this.stops().map((stop) => stop.key);
-    this.choose(this.all() ? keys.slice(0, 1) : keys);
+    this.choose(this.toggledAll());
   }
 
   private choose(keys: readonly string[]): void {

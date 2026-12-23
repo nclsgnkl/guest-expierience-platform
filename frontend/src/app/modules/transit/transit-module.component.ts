@@ -9,19 +9,19 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { NgIcon } from '@ng-icons/core';
 
 import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
 import {
   LIVE_WAITING,
+  locked,
   sameQuery,
   type LiveNarrow,
   type LiveQuery,
   type LiveState,
 } from '../../core/modules/module-api';
 import {
-  MAX_AGE_MS,
-  STALE_AFTER_MS,
+  REALTIME_MAX_AGE_MS,
+  asPlanned,
   clockTime,
   findAgain,
   hasLeft,
@@ -40,6 +40,21 @@ import type { Board, StopLines, TransitScreen, TransitStop } from './transit.def
 
 /** How often countdowns move on between two answers. */
 const TICK_MS = 10_000;
+
+/** What the guest can choose; everything `null` is the basic view. */
+interface Choice {
+  readonly stops: readonly string[] | null;
+  readonly from: string | null;
+  readonly picked: Target | null;
+}
+
+function queryOf({ stops, from, picked }: Choice): LiveQuery {
+  return {
+    ...(stops !== null && { stops: stops.join(',') }),
+    ...(from !== null && { from }),
+    ...(picked !== null && { to: picked.station }),
+  };
+}
 
 /** The wanted keys that are still stored, in list order; `null` for the default. */
 function choiceOf(
@@ -60,7 +75,6 @@ function choiceOf(
   selector: 'app-transit-module',
   imports: [
     LoadingSpinnerComponent,
-    NgIcon,
     TransitFilterComponent,
     TransitRouteComponent,
     TransitStopsComponent,
@@ -131,29 +145,42 @@ export class TransitModuleComponent {
     },
   });
 
-  /** The chosen start time; `null` is now, where it returns once reached. */
-  protected readonly from = linkedSignal<number, string | null>({
-    source: this.now,
-    computation: (now, previous) => {
+  /**
+   * The chosen start time; `null` is now, where it returns once reached. Without
+   * the box it stays: its departures are the ones there are.
+   */
+  protected readonly from = linkedSignal<{ now: number; offline: boolean }, string | null>({
+    source: () => ({ now: this.now(), offline: this.offline() }),
+    computation: ({ now, offline }, previous) => {
       const from = previous?.value ?? null;
       const zone = untracked(this.timeZone);
+      if (offline) {
+        return from;
+      }
       return from !== null && zone !== null && !reached(from, now, zone) ? from : null;
     },
   });
 
-  private readonly query = computed<LiveQuery>(
-    () => {
-      const stops = this.choice();
-      const from = this.from();
-      const to = this.picked()?.station;
-      return {
-        ...(stops !== null && { stops: stops.join(',') }),
-        ...(from !== null && { from }),
-        ...(to !== undefined && { to }),
-      };
-    },
-    { equal: sameQuery },
-  );
+  private readonly chosen = computed<Choice>(() => ({
+    stops: this.choice(),
+    from: this.from(),
+    picked: this.picked(),
+  }));
+
+  private readonly query = computed(() => queryOf(this.chosen()), { equal: sameQuery });
+
+  protected readonly offline = computed(() => this.live().offline === true);
+
+  /** Which single step back leads to the basic view: only that works without the box. */
+  protected readonly locks = computed(() => {
+    const lockedAfter = (change: Partial<Choice>) =>
+      locked(this.live(), queryOf({ ...this.chosen(), ...change }));
+    return {
+      firstStop: lockedAfter({ stops: null }),
+      allDirections: lockedAfter({ picked: null }),
+      now: lockedAfter({ from: null }),
+    };
+  });
 
   /** Whether a filter is set; the choice of stops is none. */
   protected readonly filtered = computed(() => this.from() !== null || this.picked() !== null);
@@ -167,11 +194,10 @@ export class TransitModuleComponent {
     if (another || !sameQuery(query, this.query())) {
       return failed ? 'unavailable' : 'loading';
     }
-    const asOf = this.board()?.asOf;
-    if (asOf !== undefined && asOf !== null && this.now() - asOf <= MAX_AGE_MS) {
-      // old data with nothing left to catch says nothing about what is still coming
+    if (this.age() !== null) {
+      // an old answer with nothing left to catch says nothing about what is still coming
       const nothing = this.departures().every((departure) => hasLeft(departure, this.now()));
-      return nothing && this.outdated(asOf) ? 'unavailable' : 'ready';
+      return nothing && (failed || this.offline() || this.old()) ? 'unavailable' : 'ready';
     }
     return pending || (receivedAt === null && !failed) ? 'loading' : 'unavailable';
   });
@@ -185,24 +211,21 @@ export class TransitModuleComponent {
     stopTime(this.content().texts.locale, this.board()?.timeZone ?? null),
   );
 
-  /** The line that warns of old data, or `null`. */
-  protected readonly stale = computed(() => {
-    const asOf = this.board()?.asOf;
-    if (this.view() !== 'ready' || asOf === undefined || asOf === null) {
-      return null;
-    }
-    return this.outdated(asOf)
-      ? this.content().texts.stale.replace('{time}', this.format().clock(asOf))
-      : null;
+  /** How old the departures are; `null` without any answer about them. */
+  private readonly age = computed(() => {
+    const asOf = this.board()?.asOf ?? null;
+    return asOf === null ? null : this.now() - asOf;
   });
 
-  private readonly departures = computed(() =>
-    upcoming(this.board()?.departures ?? [], this.now()),
-  );
+  private readonly old = computed(() => (this.age() ?? 0) > REALTIME_MAX_AGE_MS);
+
+  private readonly departures = computed(() => {
+    const departures = this.board()?.departures ?? [];
+    return upcoming(this.old() ? departures.map(asPlanned) : departures, this.now());
+  });
 
   protected readonly rows = computed(() => {
     const texts = this.content().texts;
-    const stale = this.stale() !== null;
     const sought = this.picked()?.station ?? null;
     // with several stops chosen, each row says where it leaves
     const several = this.selectedStops().length > 1;
@@ -213,7 +236,6 @@ export class TransitModuleComponent {
         this.format(),
         texts,
         sought,
-        stale,
         several ? this.stopName(departure.stop) : null,
       ),
     );
@@ -273,11 +295,27 @@ export class TransitModuleComponent {
   constructor() {
     const timer = setInterval(() => this.tick.update((ticks) => ticks + 1), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    this.returnToAnswered();
     effect(() => this.narrow()(this.query()));
   }
 
-  private outdated(asOf: number): boolean {
-    return this.live().failed || this.now() - asOf > STALE_AFTER_MS;
+  /** A choice the box no longer answers gives way to the one that is on the kiosk. */
+  private returnToAnswered(): void {
+    let answered: { chosen: Choice; tapped: string | null } | null = null;
+    effect(() => {
+      const { data, query } = this.live();
+      const chosen = this.chosen();
+      const tapped = this.tapped();
+      if (data !== null && sameQuery(query, this.query())) {
+        answered = { chosen, tapped };
+      } else if (answered !== null && locked(this.live(), this.query())) {
+        // the basic view is not given up: it is about to arrive from what is kept
+        this.choice.set(answered.chosen.stops);
+        this.from.set(answered.chosen.from);
+        this.picked.set(answered.chosen.picked);
+        this.tapped.set(answered.tapped);
+      }
+    });
   }
 
   private stopName(key: string): string | null {

@@ -34,6 +34,10 @@ export class TransitFilterComponent {
   readonly from = model<string | null>(null);
   readonly now = input.required<number>();
   readonly timeZone = input.required<string>();
+  /** Without the box: nothing can be chosen, and removed only what does not stay. */
+  readonly locked = input(false);
+  readonly directionStays = input(false);
+  readonly fromStays = input(false);
 
   protected readonly open = signal<'direction' | 'from' | null>(null);
 

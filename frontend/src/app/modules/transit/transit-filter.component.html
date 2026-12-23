@@ -1,7 +1,8 @@
 <div class="filter">
   @if (targets().length > 1 || picked()) {
     <div
-      class="filter__control"
+      class="filter__control lock-surface lock-surface--glass"
+      [attr.data-locked]="locked() || null"
       [class.filter__control--set]="picked()"
       [appEasedWidth]="picked()?.label ?? texts().direction"
     >
@@ -12,9 +13,12 @@
         class="filter__open filter__open--direction"
         aria-haspopup="dialog"
         [attr.aria-expanded]="open() === 'direction'"
+        [disabled]="locked()"
         (click)="toggle('direction')"
       >
-        <ng-icon name="phosphorMapPin" aria-hidden="true" />
+        <span class="filter__symbol lock-symbol" aria-hidden="true">
+          <ng-icon name="phosphorMapPin" />
+        </span>
         <!-- a new label is a new element, which fades in -->
         @for (label of [picked()?.label ?? texts().direction]; track label) {
           @if (picked()) {
@@ -33,9 +37,12 @@
           type="button"
           class="filter__clear filter__clear--direction"
           [attr.aria-label]="texts().removeDirection"
+          [disabled]="directionStays()"
           (click)="pick(null)"
         >
-          <ng-icon name="phosphorX" aria-hidden="true" />
+          <span class="filter__cross lock-surface" aria-hidden="true">
+            <ng-icon name="phosphorX" />
+          </span>
         </button>
       }
     </div>
@@ -65,8 +72,9 @@
           @for (target of targets(); track target.station) {
             <button
               type="button"
-              class="filter__option"
+              class="filter__option lock-surface"
               [attr.aria-pressed]="picked()?.station === target.station"
+              [disabled]="locked() && picked()?.station !== target.station"
               (click)="pick(target)"
             >
               <span class="filter__option-label">{{ target.label }}</span>
@@ -80,7 +88,12 @@
     </ng-template>
   }
 
-  <div class="filter__control" [class.filter__control--set]="from()" [appEasedWidth]="fromText()">
+  <div
+    class="filter__control lock-surface lock-surface--glass"
+    [attr.data-locked]="locked() || null"
+    [class.filter__control--set]="from()"
+    [appEasedWidth]="fromText()"
+  >
     <button
       #fromButton="cdkOverlayOrigin"
       cdkOverlayOrigin
@@ -88,9 +101,12 @@
       class="filter__open filter__open--from"
       aria-haspopup="dialog"
       [attr.aria-expanded]="open() === 'from'"
+      [disabled]="locked()"
       (click)="toggle('from')"
     >
-      <ng-icon name="phosphorClock" aria-hidden="true" />
+      <span class="filter__symbol lock-symbol" aria-hidden="true">
+        <ng-icon name="phosphorClock" />
+      </span>
       @for (label of [fromText()]; track label) {
         <span class="filter__value" animate.enter="filter__value--in">{{ label }}</span>
       }
@@ -101,9 +117,12 @@
         type="button"
         class="filter__clear filter__clear--from"
         [attr.aria-label]="texts().backToNow"
+        [disabled]="fromStays()"
         (click)="start(null)"
       >
-        <ng-icon name="phosphorX" aria-hidden="true" />
+        <span class="filter__cross lock-surface" aria-hidden="true">
+          <ng-icon name="phosphorX" />
+        </span>
       </button>
     }
   </div>
@@ -130,6 +149,7 @@
       [from]="from()"
       [now]="now()"
       [timeZone]="timeZone()"
+      [locked]="locked()"
       (chosen)="start($event)"
     />
   </ng-template>

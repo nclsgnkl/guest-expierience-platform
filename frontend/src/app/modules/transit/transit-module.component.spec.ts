@@ -182,13 +182,15 @@ describe('TransitModuleComponent', () => {
     expect(route()).toEqual(['Klinikum', 'Südwest']);
   });
 
-  it('says "pünktlich" only with realtime, and not from an old answer', () => {
+  it('says "pünktlich" only with realtime, and not from an answer older than 5 minutes', () => {
     const trips = [{ ...TRIPS[0]!, realtime: true }, TRIPS[1]!];
     const screen = render(live(trips));
     expect(screen.all('.transit__on-time')).toEqual(['pünktlich']);
     expect(screen.rows()[0]!.textContent).toContain('pünktlich');
 
     screen.update(live(trips, { failed: true }));
+    expect(screen.text()).toContain('pünktlich');
+    screen.update(live(trips, { asOfMinutes: -6 }));
     expect(screen.text()).not.toContain('pünktlich');
   });
 
@@ -217,11 +219,11 @@ describe('TransitModuleComponent', () => {
     );
 
     screen.tap('.filter__clear--direction');
-    screen.update(live([early, TRIPS[0]!, TRIPS[2]!]));
+    screen.update(live([early, TRIPS[0]!, TRIPS[2]!], { asOfMinutes: 0 }));
     expect(screen.element.querySelector('.transit__row--gone')).toBeNull();
 
     // past 13:04, when it left, before 13:08, when it should have
-    screen.pass(5);
+    screen.pass(4.75);
     expect(screen.lines()).toEqual(['B', 'C']);
     expect(row()!.classList).toContain('transit__row--gone');
     expect(screen.all('.transit__time')).toEqual(['13:04', 'in 15 min']);
@@ -469,19 +471,17 @@ describe('TransitModuleComponent', () => {
     expect(screen.text()).toContain('Verlauf nicht bekannt');
   });
 
-  it('warns of data older than 5 minutes, with its time at the stop', () => {
-    const screen = render(live(TRIPS, { asOfMinutes: -4 }));
-    expect(screen.text()).not.toContain('möglicherweise');
+  it('silently goes back to the timetable after 5 minutes, but a cancelled trip stays so', () => {
+    const late = { ...TRIPS[1]!, realtime: true, expected: at(12) };
+    const cancelled = { ...TRIPS[2]!, cancelled: true };
+    const screen = render(live([late, cancelled], { asOfMinutes: -4 }));
+    expect(screen.all('.transit__planned')).toEqual(['13:08', '13:20']);
 
     screen.pass(1.5);
 
-    expect(screen.text()).toContain('Stand 12:56 – möglicherweise nicht aktuell');
-    expect(screen.rows()).toHaveLength(3);
-  });
-
-  it('warns at once when the last request failed', () => {
-    const screen = render(live(TRIPS, { failed: true }));
-    expect(screen.text()).toContain('Stand 12:59 – möglicherweise nicht aktuell');
+    expect(screen.all('.transit__time')).toEqual(['in 6 min', 'Fällt aus']);
+    expect(screen.element.querySelector('.transit__row--late')).toBeNull();
+    expect(screen.text()).not.toContain('Stand');
   });
 
   it('says loading before the first answer, and never "not available" then', () => {
@@ -512,11 +512,8 @@ describe('TransitModuleComponent', () => {
     expect(render(state).text()).toContain('gerade nicht verfügbar');
   });
 
-  it.each([
-    ['without asOf', { asOf: null }],
-    ['with data older than 12 hours', { asOfMinutes: -12 * 60 - 1 }],
-  ])('says departures are not available %s', (_, options) => {
-    const screen = render(live(TRIPS, options));
+  it('says departures are not available without asOf', () => {
+    const screen = render(live(TRIPS, { asOf: null }));
     expect(screen.text()).toContain('gerade nicht verfügbar');
     expect(screen.rows()).toHaveLength(0);
   });
