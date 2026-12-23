@@ -47,16 +47,21 @@ fährt und wohin.
 - Antippen einer Fahrt zeigt ihren weiteren Weg mit Zeiten; anfangs ist die nächste gewählt.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 
+### Widget
+- Zeigt die nächsten 3 Abfahrten mit Linie, Ziel und Uhrzeit, als „Planzeit“ gekennzeichnet:
+  ohne Echtzeit, also auch ohne Verspätungen und Ausfälle.
+- Einstellbar sind die Linien der Haltestelle (mehrere möglich, keine gewählt heißt alle).
+
 ### Fahrplan und Echtzeit
 - Die Box lädt den ganzen Fahrplan und behält daraus die Haltestellen für die Suche und die
   Fahrten ihrer Haltestelle: nach dem Speichern, auch bei jedem Wechsel, und sobald nachts ein
   neuer Stand vorliegt. Die geladene Datei bewahrt sie nicht auf. Fehlt der Fahrplan oder wurde
-  die Prüfung versäumt, holt sie das nach, sobald jemand die Abfahrten ansieht.
+  die Prüfung versäumt, holt sie das nach, sobald jemand die Abfahrten oder das Widget ansieht.
 - Scheitert das Laden oder fehlt die Haltestelle im neuen Stand, gilt der bisherige weiter.
-- Ein Fahrplan gilt höchstens 30 Tage. Ohne gültigen Fahrplan, auch kurz nach einem Wechsel der
-  Haltestelle, heißt es „Abfahrten gerade nicht verfügbar“.
-- Verspätungen und Ausfälle werden höchstens alle 2 Minuten geholt, nur während jemand die
-  Abfahrten ansieht und demnächst eine Fahrt ansteht. Sie erscheinen also kurz nach dem Öffnen.
+- Ein Fahrplan gilt höchstens 30 Tage. Ohne gültigen Fahrplan erscheint der Ladebildschirm,
+  solange die Box einen lädt, sonst „gerade nicht verfügbar“.
+- Verspätungen und Ausfälle werden höchstens alle 2 Minuten geholt, nur während jemand den
+  Bereich geöffnet hat und demnächst eine Fahrt ansteht. Sie erscheinen also kurz nach dem Öffnen.
 - Ohne Echtzeit (kein Internet, älter als 5 Minuten, unpassend zum Fahrplan, unglaubwürdig) gilt
   ohne Hinweis die Planzeit. Der Fahrplan funktioniert so auch offline.
 - Erreicht der Kiosk die Box nicht, steht nach 5 Minuten „Stand HH:mm – möglicherweise nicht
@@ -77,8 +82,8 @@ Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
 ## Entscheidungen
 - Offene Daten selbst auswerten statt einen Auskunftsdienst fragen: Dessen Bedingungen passen
   nicht zu einem verkauften Produkt, und die Box bleibt schlank.
-- Gefiltert wird nach Ziel und Startzeit, nicht nach Liniennummern: Gäste fragen „wohin“ und
-  „wann“.
+- Im Bereich wird nach Ziel und Startzeit gefiltert, nicht nach Liniennummern: Gäste fragen
+  „wohin“ und „wann“. Das Widget filtert nach Linien, um die gewohnte im Blick zu behalten.
 - „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit.
 - Verfrühungen erscheinen so, wie die Quelle sie meldet, auch große und schon vor Fahrtbeginn:
   Die Box beurteilt nicht, was ein Datenfehler ist. Nur Verspätungen über 12 Stunden gelten
