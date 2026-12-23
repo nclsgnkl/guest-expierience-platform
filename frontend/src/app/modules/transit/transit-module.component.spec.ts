@@ -19,6 +19,7 @@ const trip = (id: string, minutes: number, destination: string, ...stops: string
   expected: at(minutes),
   realtime: false,
   cancelled: false,
+  endsEarly: false,
   stops: stops.map((name) => ({ name, time: at(minutes + 10) })),
 });
 

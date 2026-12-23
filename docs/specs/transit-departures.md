@@ -21,8 +21,9 @@ fährt und wohin.
 - Zeit: unter 60 Minuten „in X min“ (oder „jetzt“), sonst die Uhrzeit, an einem anderen Tag mit
   „morgen“ bzw. Wochentag. Es gilt die Ortszeit der Haltestelle.
 - Verspätungen erscheinen mit geplanter und neuer Zeit, Ausfälle als „Fällt aus“. Entfällt nur
-  ein Teil des Wegs, fehlen diese Halte im weiteren Weg; trifft es die eigene Haltestelle, heißt
-  es ebenfalls „Fällt aus“.
+  ein Teil des Wegs, fehlen diese Halte im weiteren Weg; entfällt das Ende, ist Ziel der letzte
+  bediente Halt, mit „endet früher“. Trifft es die eigene Haltestelle oder jeden Halt danach,
+  heißt es ebenfalls „Fällt aus“.
 - Farbe der Abfahrtszeit: neutral ohne Echtzeit für die Fahrt; grün mit „pünktlich“, wenn die
   Echtzeit keine Verspätung meldet (auch vor Fahrtbeginn); Warngelb bei abweichender Zeit, die
   Planzeit durchgestrichen; rot bei Ausfall. Ein veralteter Stand zeigt nichts mehr grün.

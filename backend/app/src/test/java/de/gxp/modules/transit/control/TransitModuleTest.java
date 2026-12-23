@@ -12,6 +12,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -44,6 +45,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.gxp.api.model.TransitLiveDto;
+import de.gxp.api.model.TransitModuleContentDto;
 import de.gxp.api.model.TransitStopDto;
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
@@ -98,6 +101,9 @@ class TransitModuleTest {
 
     @Inject
     ModuleHostControl host;
+
+    @Inject
+    TransitModuleControl control;
 
     @ConfigProperty(name = "gxp.transit.static-url")
     String url;
@@ -471,6 +477,75 @@ class TransitModuleTest {
         // stored again, the trips come back although the source has nothing newer
         loaded();
         showsLine("1");
+    }
+
+    /** A run that has asked the source has read the stop it loads. */
+    private void awaitRequests(int count) {
+        Instant giveUp = Instant.now().plusSeconds(10);
+        while (server.requests.size() < count && Instant.now().isBefore(giveUp)) {
+            Thread.onSpinWait();
+        }
+        assertEquals(count, server.requests.size());
+    }
+
+    @Test
+    void theStopChangedBackDuringALoadIsTheOneLoaded() {
+        loaded();
+        server.hold();
+        put(Map.of("stop", stop("Müllerstraße", 49.01))).statusCode(200);
+        awaitRequests(2);
+
+        put(Map.of("stop", stop(STOP, LAT))).statusCode(200);
+        server.release();
+        TransitTables.awaitIdle(loader);
+
+        status().body("builtAt", notNullValue());
+        showsLine("1").body("departures[0].stops.name", equalTo(List.of("Müllerstraße", "Musterdorf Bahnhof")));
+    }
+
+    @Test
+    void aStopRemovedDuringALoadLeavesNoTrips() {
+        loaded();
+        server.hold();
+        put(Map.of("stop", stop("Müllerstraße", 49.01))).statusCode(200);
+        awaitRequests(2);
+
+        put(Map.of()).statusCode(200);
+        server.release();
+        TransitTables.awaitIdle(loader);
+
+        assertEquals(0, count("transit_trip"));
+        assertEquals(0, count("transit_stop_time"));
+    }
+
+    @Test
+    void aSearchAcrossTheWholeCountryShowsTheNearestAndTheBestNamed() {
+        loaded();
+        // more stations than one statement can take parameters, all better named than the local one
+        sql("insert into transit_stop_index (stop_id, name, search, lat, lon, station, parent)"
+                + " select 'x' || g, 'Bahnhof ' || g, 'bahnhof ' || g, 52, 13, false, 'px' || g"
+                + " from generate_series(1, 70000) g");
+        sql("insert into transit_stop_index (stop_id, name, search, lat, lon, station, parent)"
+                + " values ('zz', 'Zentraler Omnibus Bahnhof', 'zentraler omnibus bahnhof', 52, 13, false, ''),"
+                + " ('exact', 'Bahnhof', 'bahnhof', 52, 13, false, '')");
+
+        search("bahnhof").statusCode(200).body("$", hasSize(10)).body("[0].name", equalTo("Bahnhof"));
+
+        put(Map.of("region", "Musterdorf")).statusCode(200);
+        search("bahnhof").statusCode(200).body("$", hasSize(10)).body("[0].name", equalTo("Musterdorf Bahnhof"));
+    }
+
+    @Test
+    void manyViewersWithinSecondsShareOneAnswer() {
+        loaded();
+        TransitModuleContentDto content = control.get();
+
+        TransitLiveDto first = (TransitLiveDto) control.liveData(content);
+        TransitLiveDto second = (TransitLiveDto) control.liveData(content);
+
+        assertSame(first.getDepartures(), second.getDepartures());
+        // the kiosk sets its clock by this: never the time the answer was computed
+        assertFalse(second.getServerTime().isBefore(first.getServerTime()));
     }
 
     @Test

@@ -87,6 +87,7 @@ function departure(value: unknown): Departure | null {
     expected,
     realtime,
     cancelled,
+    endsEarly: entry['endsEarly'] === true,
     platform: typeof platform === 'string' ? platform : null,
     stops: stops as Call[],
   };

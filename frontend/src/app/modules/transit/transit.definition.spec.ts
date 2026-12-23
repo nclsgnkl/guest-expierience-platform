@@ -11,6 +11,7 @@ const DEPARTURE = {
   expected: '2026-12-23T12:02:00Z',
   realtime: false,
   cancelled: false,
+  endsEarly: false,
   stops: [{ name: 'Hauptbahnhof', time: '2026-12-23T12:20:00Z' }],
 };
 const ANSWER = {

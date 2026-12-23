@@ -84,8 +84,8 @@ class TimetableStore implements GtfsStops.StopIndex {
     }
 
     @Override
-    public List<GtfsStops.Row> containing(List<String> words) {
-        return QuarkusTransaction.requiringNew().call(() -> rows(repository.indexContaining(words)));
+    public List<GtfsStops.Row> containing(List<String> parts, GtfsStops.Position near, int max) {
+        return QuarkusTransaction.requiringNew().call(() -> rows(repository.indexContaining(parts, near, max)));
     }
 
     @Override

@@ -112,7 +112,9 @@ final class Departures {
                         continue;
                     }
                     Instant scheduled = dayStart.plusSeconds(call.departure());
-                    boolean cancelled = run.cancelled() || run.skipped().contains(call.sequence());
+                    // a trip that serves nothing further on does not leave from here either
+                    boolean cancelled = run.cancelled() || run.skipped().contains(call.sequence())
+                            || lastServed(trip, i, run) == i;
                     Instant expected = cancelled ? scheduled : expected(scheduled, run, call);
                     if (!expected.isBefore(earliest)) {
                         boardings.add(new Boarding(trip, i, dayStart, run, cancelled, scheduled, expected));
@@ -127,15 +129,20 @@ final class Departures {
         StopTimetable.Trip trip = boarding.trip();
         List<StopTimetable.Call> calls = trip.calls();
         StopTimetable.Stop here = timetable.stops().get(calls.get(boarding.index()).stopId());
+        int planned = calls.size() - 1;
+        int served = lastServed(trip, boarding.index(), boarding.run());
+        // with nothing left the departure is cancelled, and says where it would have gone
+        int last = served == boarding.index() ? planned : served;
         TransitDepartureDto departure = new TransitDepartureDto()
                 .id(trip.id() + "|" + boarding.scheduled())
                 .line(trip.line())
                 .mode(trip.mode())
-                .destination(name(timetable, calls.get(calls.size() - 1)))
+                .destination(name(timetable, calls.get(last)))
                 .scheduled(time(boarding.scheduled(), zone))
                 .expected(time(boarding.expected(), zone))
                 .realtime(boarding.run().delays().containsKey(calls.get(boarding.index()).sequence()))
                 .cancelled(boarding.cancelled())
+                .endsEarly(!boarding.cancelled() && last < planned)
                 .platform(here == null || here.platform().isEmpty() ? null : here.platform());
         for (StopTimetable.Call call : calls.subList(boarding.index() + 1, calls.size())) {
             int arrival = call.arrival() >= 0 ? call.arrival() : call.departure();
@@ -147,6 +154,15 @@ final class Departures {
             }
         }
         return departure;
+    }
+
+    /** The last call after {@code from} the run does not skip, else {@code from}. */
+    private static int lastServed(StopTimetable.Trip trip, int from, Run run) {
+        int last = trip.calls().size() - 1;
+        while (last > from && run.skipped().contains(trip.calls().get(last).sequence())) {
+            last--;
+        }
+        return last;
     }
 
     private static Instant expected(Instant scheduled, Run run, StopTimetable.Call call) {

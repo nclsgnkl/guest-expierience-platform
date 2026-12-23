@@ -193,6 +193,31 @@ class DeparturesTest {
     }
 
     @Test
+    void aTripThatLosesItsEndGoesToTheLastStopItStillServes() throws IOException {
+        StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
+        Map<Departures.RunId, Departures.Run> realtime = Map.of(
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
+                new Departures.Run(false, Map.of(), Set.of(3)),
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
+                new Departures.Run(false, Map.of(), Set.of(2, 3)));
+
+        List<TransitDepartureDto> departures = Departures.at(timetable, realtime, NOW).getDepartures();
+
+        TransitDepartureDto shortened = departures.get(0);
+        assertEquals("Müllerstraße", shortened.getDestination());
+        assertTrue(shortened.getEndsEarly());
+        assertTrue(!shortened.getCancelled());
+        assertEquals(List.of("Müllerstraße"),
+                shortened.getStops().stream().map(TransitCallDto::getName).toList());
+        // nothing left after the guests' stop: there is no such departure
+        TransitDepartureDto gone = departures.get(1);
+        assertTrue(gone.getCancelled());
+        assertTrue(!gone.getEndsEarly());
+        assertEquals("Musterdorf Bahnhof", gone.getDestination());
+        assertTrue(!departures.get(2).getEndsEarly());
+    }
+
+    @Test
     void aTimetableHoldsForThirtyDaysAfterItsBuild() throws IOException {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         Instant last = NOW.plus(Duration.ofDays(30)).minusSeconds(1);

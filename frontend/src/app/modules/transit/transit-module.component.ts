@@ -17,7 +17,6 @@ import {
   STALE_AFTER_MS,
   destinations,
   stopTime,
-  targetStops,
   toRow,
   towards,
   upcoming,
@@ -94,12 +93,6 @@ export class TransitModuleComponent {
       previous?.value && targets.includes(previous.value) ? previous.value : null,
   });
 
-  /** The stop names that mean the filter's destination. */
-  private readonly sought = computed(() => {
-    const picked = this.picked();
-    return picked === null ? null : targetStops(this.departures(), picked);
-  });
-
   private readonly shown = computed(() => {
     const picked = this.picked();
     return picked === null ? this.departures() : towards(this.departures(), picked);
@@ -109,7 +102,7 @@ export class TransitModuleComponent {
     const texts = this.content().texts;
     const stale = this.stale() !== null;
     return this.shown().map((departure) =>
-      toRow(departure, this.now(), this.format(), texts, this.sought(), stale),
+      toRow(departure, this.now(), this.format(), texts, this.picked(), stale),
     );
   });
 
@@ -133,7 +126,7 @@ export class TransitModuleComponent {
     if (!trip || !this.shown().some((departure) => departure.stops.length > 0)) {
       return null;
     }
-    const sought = this.sought();
+    const sought = this.picked();
     const format = this.format();
     return {
       line: trip.line,
@@ -141,7 +134,7 @@ export class TransitModuleComponent {
       calls: trip.stops.map((stop) => ({
         name: stop.name,
         time: format.clock(stop.time),
-        sought: sought?.has(stop.name) ?? false,
+        sought: stop.name === sought,
       })),
     };
   });

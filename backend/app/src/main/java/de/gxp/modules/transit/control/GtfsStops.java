@@ -27,6 +27,8 @@ final class GtfsStops {
     }
 
     private static final int MAX_HITS = 10;
+    /** Far more rows than the hits can come from, and few enough to hold. */
+    private static final int MAX_ROWS = 2_000;
     private static final int MAX_NAME_LENGTH = 200;
     private static final double SAME_STOP_METRES = 500;
     private static final double METRES_PER_DEGREE = 111_195;
@@ -43,6 +45,9 @@ final class GtfsStops {
         }
     }
 
+    record Position(double lat, double lon) {
+    }
+
     interface Visitor {
         void visit(Row row) throws GtfsException;
     }
@@ -55,8 +60,12 @@ final class GtfsStops {
     /** The stops the search looks in. */
     interface StopIndex {
 
-        /** Those whose normalised name holds every word. */
-        List<Row> containing(List<String> words);
+        /**
+         * At most {@code max} of those whose normalised name, with a space at
+         * either end, holds every part: the nearest to {@code near}, without it
+         * the best name matches.
+         */
+        List<Row> containing(List<String> parts, Position near, int max);
 
         List<Row> byIds(Set<String> ids);
     }
@@ -74,18 +83,8 @@ final class GtfsStops {
         if (wanted.isEmpty()) {
             return List.of();
         }
-        String place = region == null ? "" : normalise(region);
-        List<Row> matches = index.containing(List.of(wanted.split(" ")));
-        List<Double> lats = new ArrayList<>();
-        List<Double> lons = new ArrayList<>();
-        if (!place.isEmpty()) {
-            for (Row row : index.containing(List.of(place.split(" ")))) {
-                if (row.located() && (" " + normalise(row.name()) + " ").contains(" " + place + " ")) {
-                    lats.add(row.lat());
-                    lons.add(row.lon());
-                }
-            }
-        }
+        Position centre = region == null ? null : centre(index, normalise(region));
+        List<Row> matches = index.containing(List.of(wanted.split(" ")), centre, MAX_ROWS);
 
         Set<String> parentIds = new HashSet<>();
         matches.stream().map(Row::parent).filter(parent -> !parent.isEmpty()).forEach(parentIds::add);
@@ -113,9 +112,6 @@ final class GtfsStops {
             }
         }
 
-        boolean near = !lats.isEmpty();
-        double lat = near ? median(lats) : 0;
-        double lon = near ? median(lons) : 0;
         Comparator<Hit> byName = Comparator
                 .comparing((Hit hit) -> !normalise(hit.name()).equals(wanted))
                 .thenComparing(hit -> !normalise(hit.name()).startsWith(wanted))
@@ -124,10 +120,27 @@ final class GtfsStops {
         return anchors.values().stream()
                 .flatMap(List::stream)
                 .map(row -> new Hit(row.name(), row.lat(), row.lon(),
-                        near ? (int) Math.round(metres(lat, lon, row.lat(), row.lon())) : null))
-                .sorted(near ? Comparator.comparing(Hit::distance).thenComparing(byName) : byName)
+                        centre == null ? null
+                                : (int) Math.round(metres(centre.lat(), centre.lon(), row.lat(), row.lon()))))
+                .sorted(centre == null ? byName : Comparator.comparing(Hit::distance).thenComparing(byName))
                 .limit(MAX_HITS)
                 .toList();
+    }
+
+    /** The median position of the stops named after the place; {@code null} without one. */
+    private static Position centre(StopIndex index, String place) {
+        if (place.isEmpty()) {
+            return null;
+        }
+        List<Double> lats = new ArrayList<>();
+        List<Double> lons = new ArrayList<>();
+        for (Row row : index.containing(List.of(" " + place + " "), null, MAX_ROWS)) {
+            if (row.located()) {
+                lats.add(row.lat());
+                lons.add(row.lon());
+            }
+        }
+        return lats.isEmpty() ? null : new Position(median(lats), median(lons));
     }
 
     /** The ids a stored stop has in this feed; empty when the feed no longer knows it. */
@@ -206,15 +219,6 @@ final class GtfsStops {
                 .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
         String plain = MARKS.matcher(Normalizer.normalize(spelled, Normalizer.Form.NFD)).replaceAll("");
         return SEPARATORS.matcher(plain).replaceAll(" ").strip();
-    }
-
-    private static boolean containsAll(String name, String[] words) {
-        for (String word : words) {
-            if (!name.contains(word)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** Flat-earth distance, good enough within a country. */

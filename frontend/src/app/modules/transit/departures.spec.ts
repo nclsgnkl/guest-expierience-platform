@@ -23,6 +23,7 @@ function departure(change: Partial<Departure> & { in?: number } = {}): Departure
     expected: time,
     realtime: false,
     cancelled: false,
+    endsEarly: false,
     platform: null,
     stops: [],
     ...change,
@@ -98,13 +99,17 @@ describe('toRow', () => {
 
   it('says when a running trip reaches the sought stop', () => {
     const stops = [{ name: 'Arkaden', time: NOW + 25 * MINUTE }];
-    const sought = new Set(['Arkaden']);
+    const sought = 'Arkaden';
     const meta = (change: Partial<Departure>) =>
       toRow(departure(change), NOW, FORMAT, TEXTS, sought).meta;
 
     expect(meta({ stops })).toBe('Bus · Ankunft 13:25');
     expect(meta({ stops, cancelled: true })).toBe('Bus');
     expect(meta({ stops: [] })).toBe('Bus');
+  });
+
+  it('says that a trip ends early', () => {
+    expect(row({ endsEarly: true, platform: 'B' }).meta).toBe('Bus · Steig B · endet früher');
   });
 
   it('names mode and platform, a "Steig" for buses and a "Gleis" on rails', () => {
@@ -144,7 +149,7 @@ describe('the board', () => {
     expect(towards(TRIPS, 'Hbf').map((d) => d.id)).toEqual(['sign', 'ends-hbf', 'blind']);
   });
 
-  it('matches a destination signed differently from its last stop', () => {
-    expect(towards(TRIPS, VIA).map((d) => d.id)).toEqual(['sign', 'passing']);
+  it('lists no trip that only calls at the last stop of another destination', () => {
+    expect(towards(TRIPS, VIA).map((d) => d.id)).toEqual(['sign']);
   });
 });

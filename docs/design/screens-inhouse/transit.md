@@ -21,9 +21,9 @@ rest of the content area, blocks `--space-4` apart:
    itself.
    - **List** (`flex: 1`): one button per departure, at least `5.25rem` high, `--color-divider`
      between them. Line badge (`5.5rem`, solid) · destination (`--text-board`, two lines) over mode,
-     platform and, under a filter, arrival at the destination (`--text-body-lg`, secondary) · time,
+     platform, „endet früher“ and, under a filter, arrival at the destination (`--text-body-lg`, secondary) · time,
      right-aligned (`--text-h1`) over day, struck-through timetable time and departure time. The
-     chosen row has a 2px `--color-text-primary` border on `--gradient-menu-active`.
+     chosen row has a 2px `--color-text-primary` border on `--fill-row-selected`.
    - **Route** (`21rem`): "Weiterer Weg", line and destination, then time and stop name per call.
      The sought destination is a solid bar.
 4. **Sources** line, `--text-label` secondary: data basis, source, licence, "filtered".

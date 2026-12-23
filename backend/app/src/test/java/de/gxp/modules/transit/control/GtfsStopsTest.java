@@ -31,9 +31,10 @@ class GtfsStopsTest {
         GtfsStops.scan(zip, rows::add);
         return new GtfsStops.StopIndex() {
             @Override
-            public List<GtfsStops.Row> containing(List<String> words) {
+            public List<GtfsStops.Row> containing(List<String> parts, GtfsStops.Position near, int max) {
+                // unordered and unlimited: the order under a limit is the database's, see TransitModuleTest
                 return rows.stream()
-                        .filter(row -> words.stream().allMatch(GtfsStops.normalise(row.name())::contains))
+                        .filter(row -> parts.stream().allMatch((" " + GtfsStops.normalise(row.name()) + " ")::contains))
                         .toList();
             }
 

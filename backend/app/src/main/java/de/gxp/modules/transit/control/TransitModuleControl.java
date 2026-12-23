@@ -36,6 +36,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     private final TimetableStore timetables;
     private final TimetableLoader loader;
     private final RealtimeLoader realtime;
+    private final AnswerCache answers = new AnswerCache();
 
     TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader,
             RealtimeLoader realtime) {
@@ -93,9 +94,12 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         }
         contents.write(this, content);
         if (content.getStop() == null) {
+            // first: a run that ends in between is then removed as well
+            loader.stopChanged(this::storedStop, () -> false);
             timetables.removeTimetable();
-        } else if (!TimetableStore.key(content.getStop()).equals(timetables.state().appliedStop())) {
-            loader.request(this::storedStop, true);
+        } else {
+            String stop = TimetableStore.key(content.getStop());
+            loader.stopChanged(this::storedStop, () -> !stop.equals(timetables.state().appliedStop()));
         }
         return content;
     }
@@ -159,8 +163,10 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
             loader.request(this::storedStop, false);
         }
         StopTimetable timetable = timetables.timetable(state, stop);
-        Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
-        return Departures.at(timetable, runs, Instant.now());
+        return answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
+            Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
+            return Departures.at(timetable, runs, Instant.now());
+        });
     }
 
     private TransitStopDto storedStop() {

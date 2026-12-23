@@ -115,6 +115,11 @@ class RealtimeLoader {
         snapshot = null;
     }
 
+    /** Another object whenever the source was heard anew; {@code null} before. */
+    Object heard() {
+        return snapshot;
+    }
+
     @PreDestroy
     void close() {
         executor.shutdownNow();

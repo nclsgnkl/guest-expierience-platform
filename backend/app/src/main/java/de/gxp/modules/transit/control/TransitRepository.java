@@ -30,6 +30,8 @@ class TransitRepository {
         }
     }
 
+    private static final String INDEX = "select stop_id, name, lat, lon, station, parent from transit_stop_index";
+
     private static final String CALLING = "select trip_id from transit_stop_time where stop_id in (:ids)";
 
     private final EntityManager entityManager;
@@ -70,25 +72,43 @@ class TransitRepository {
                 .executeUpdate();
     }
 
-    /** {@code stop_id, name, lat, lon, station, parent} of the index stops whose name holds every word. */
-    List<?> indexContaining(List<String> words) {
-        StringBuilder sql = new StringBuilder(
-                "select stop_id, name, lat, lon, station, parent from transit_stop_index where true");
-        for (int i = 0; i < words.size(); i++) {
-            sql.append(" and search like :w").append(i);
+    /**
+     * {@code stop_id, name, lat, lon, station, parent} of the index stops whose
+     * name, with a space at either end, holds every part.
+     *
+     * @param near the nearest to here come first; {@code null}: the best name matches
+     * @param max  rows at the most
+     */
+    List<?> indexContaining(List<String> parts, GtfsStops.Position near, int max) {
+        StringBuilder sql = new StringBuilder(INDEX).append(" where true");
+        for (int i = 0; i < parts.size(); i++) {
+            sql.append(" and ' ' || search || ' ' like :w").append(i);
         }
-        Query query = entityManager.createNativeQuery(sql.toString());
-        for (int i = 0; i < words.size(); i++) {
-            // the words are letters and digits only: nothing to escape
-            query.setParameter("w" + i, "%" + words.get(i) + "%");
+        sql.append(" order by ");
+        if (near != null) {
+            // flat-earth, as the search measures; stops without a position come last
+            sql.append("power(lat - :lat, 2) + power((lon - :lon) * :shrink, 2), ");
+        }
+        sql.append("search = :phrase desc, search like :start desc, length(name), name, stop_id");
+        Query query = entityManager.createNativeQuery(sql.toString()).setMaxResults(max);
+        for (int i = 0; i < parts.size(); i++) {
+            // the parts are letters, digits and spaces only: nothing to escape
+            query.setParameter("w" + i, "%" + parts.get(i) + "%");
+        }
+        String phrase = String.join(" ", parts).strip();
+        query.setParameter("phrase", phrase).setParameter("start", phrase + "%");
+        if (near != null) {
+            query.setParameter("lat", near.lat())
+                    .setParameter("lon", near.lon())
+                    .setParameter("shrink", Math.cos(Math.toRadians(near.lat())));
         }
         return query.getResultList();
     }
 
     List<?> indexByIds(Collection<String> ids) {
-        return entityManager.createNativeQuery(
-                "select stop_id, name, lat, lon, station, parent from transit_stop_index where stop_id in (:ids)")
-                .setParameter("ids", ids)
+        // one array, not a parameter per id: a statement takes only 65535 of those
+        return entityManager.createNativeQuery(INDEX + " where stop_id = any(:ids)")
+                .setParameter("ids", ids.toArray(String[]::new))
                 .getResultList();
     }
 

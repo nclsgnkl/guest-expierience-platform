@@ -20,6 +20,9 @@ export interface TransitDepartureDto {
      * Mode of transport, e.g. BUS or REGIONAL_RAIL.
      */
     mode: string;
+    /**
+     * The last stop of the trip that it still serves.
+     */
     destination: string;
     scheduled: string;
     /**
@@ -31,6 +34,10 @@ export interface TransitDepartureDto {
      */
     realtime: boolean;
     cancelled: boolean;
+    /**
+     * Realtime says the trip ends before its planned last stop.
+     */
+    endsEarly: boolean;
     platform?: string | null;
     /**
      * The further way of this trip; empty when unknown.

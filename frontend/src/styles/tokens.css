@@ -90,6 +90,7 @@
   --surface-glass-dark-raw: rgb(246 240 255 / 0.14);
   --surface-glass-border-dark-raw: rgb(255 255 255 / 0.14);
   --surface-menu-dark-raw: rgb(246 240 255 / 0.09);
+  --surface-selected-dark-raw: rgb(6 3 14 / 0.4);
 
   /* Status palette (design-sheet.md 📋, first value realised 2026-08-20 —
      docs/design/tokens.md -> In-house tokens). Warning follows it 2026-08-27
@@ -228,6 +229,10 @@
     rgb(255 243 250 / 0.9) 7.717%,
     rgb(255 243 250 / 0.5) 92.116%
   );
+
+  /* The chosen row of a list that carries coloured text. In the dark theme the
+     menu pill lightens too much for it (3.4:1), so there the row darkens. */
+  --fill-row-selected: var(--gradient-menu-active);
 
   /* Typography */
   --font-family-base: 'Plus Jakarta Sans', sans-serif;
@@ -415,6 +420,8 @@
     rgb(255 243 250 / 0.18) 7.717%,
     rgb(255 243 250 / 0.1) 92.116%
   );
+
+  --fill-row-selected: var(--surface-selected-dark-raw);
 
   /* The active nav glyph (REQ-023). The light brand stops measure 2.23 and
      1.60 against the dark pill -- the violet half all but disappears. The

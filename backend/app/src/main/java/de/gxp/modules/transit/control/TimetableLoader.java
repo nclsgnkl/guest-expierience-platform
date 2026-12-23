@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -98,6 +99,17 @@ class TimetableLoader {
         executor.execute(() -> drain(stop));
     }
 
+    /**
+     * The stored stop was written. A current run may have read the one before,
+     * so another follows it; without a run, one starts if {@code behind} says so.
+     * That is asked while no run can switch over.
+     */
+    synchronized void stopChanged(Supplier<TransitStopDto> stop, BooleanSupplier behind) {
+        if (running || behind.getAsBoolean()) {
+            request(stop, true);
+        }
+    }
+
     private void drain(Supplier<TransitStopDto> stop) {
         boolean more = true;
         try {
@@ -130,7 +142,8 @@ class TimetableLoader {
             fail("feed-invalid", e.getMessage());
         } catch (IOException e) {
             fail("feed-invalid", e.getClass().getSimpleName());
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // an Error too, above all out of memory: without a failure it would be tried again at once
             // the class only: a message may quote the feed or the stored content
             fail("import-failed", e.getClass().getSimpleName());
         }
@@ -174,7 +187,7 @@ class TimetableLoader {
         LOG.warnf("Timetable load failed: %s (%s)", code, reason);
         try {
             store.failed(code);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             LOG.warnf("Timetable state not stored: %s", e.getClass().getSimpleName());
         }
     }

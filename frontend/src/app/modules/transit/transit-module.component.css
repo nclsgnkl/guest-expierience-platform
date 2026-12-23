@@ -175,7 +175,7 @@
 
 .transit__row[aria-pressed='true'] {
   border-color: var(--color-text-primary);
-  background: var(--gradient-menu-active);
+  background: var(--fill-row-selected);
 }
 
 .transit__line {
