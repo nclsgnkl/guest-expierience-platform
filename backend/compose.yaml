@@ -68,6 +68,11 @@ services:
       # Optional: Swagger UI (/q/swagger-ui) and the API document (/q/openapi),
       # on by default; "false" turns both off (see README, "API documentation").
       GXP_API_DOCS_ENABLED: ${GXP_API_DOCS_ENABLED:-true}
+      # Optional: the departure screen (see README, "Departures"). Without the
+      # contact the timetable service is never called; an empty base URL means
+      # the public one.
+      GXP_TRANSIT_CONTACT: ${GXP_TRANSIT_CONTACT:-}
+      GXP_TRANSIT_BASE_URL: ${GXP_TRANSIT_BASE_URL:-}
     volumes:
       - gxp-tls:/tls
     ports:

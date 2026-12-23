@@ -60,6 +60,8 @@ Result older than 12 h is dropped. Drop past departures (`expected` < now - 30 s
 - [x] Tests: countdown/day labels, pass-through filter, past removal, cancel, states
 ### 5 Verify and finish
 - [x] Real browser 1024x768, light/dark, de/en, long names, no page scroll (`tools/measure.mjs`)
-- [ ] With a contact set: end to end for the test case in daytime (realtime delays visible?)
-- [ ] `backend/README.md` + `compose.yaml`: the two env vars; in `module-content.md` update the
-      list of existing modules; delete this plan
+- [ ] With a contact set: end to end for the test case in daytime (realtime delays visible?);
+      end to end checked at night, delays still unverified
+- [x] `backend/README.md` + `compose.yaml`: the two env vars; in `module-content.md` update the
+      list of existing modules; dev seed with the test case stop
+- [ ] After review: delete this plan

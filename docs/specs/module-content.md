@@ -9,7 +9,8 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 
 ### Module allgemein
 - Ein Modul gehört zu genau einem Menüeintrag und ein Menüeintrag zu höchstens einem Modul.
-  Es gibt `info` und `wlan`; Home ist Teil des Kerns und kein Modul.
+  Es gibt `info`, `wlan` und `transit` (`transit-departures.md`); Home ist Teil des Kerns und kein
+  Modul.
 - Jedes Modul bestimmt Inhaltsstruktur, Verhalten und Design selbst.
 - Ob ein Bereich sichtbar ist und wo er steht, bestimmt allein die Menükonfiguration.
 - Ein fehlerhaftes Modul wird weggelassen, der Rest der App läuft weiter. Ein Bereich ohne

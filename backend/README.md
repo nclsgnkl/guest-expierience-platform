@@ -92,6 +92,7 @@ names the variable and the ≥ 8 rule.
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
 - `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
+- `GXP_TRANSIT_CONTACT` / `GXP_TRANSIT_BASE_URL` — optional; see "Departures".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -163,6 +164,33 @@ Revocation is **immediate**: the token is dead on the device's very next
 request (verification reads the row every time — no grace window, no cache).
 Deleting a room with active devices is a `409` naming them; revoke or
 re-pair first. No device operation ever returns token material.
+
+## Departures (`transit`)
+
+The departure screen asks a public timetable service,
+[Transitous](https://transitous.org/api/), from the box — kiosks never do.
+
+- `GXP_TRANSIT_CONTACT` — how the service's operators can reach **you** (your
+  own URL or address, not the project's). It is sent in the `User-Agent` of
+  every request. Unset, nothing is ever sent: stop search and preview answer
+  `409 transit-contact-missing` and an enabled screen says the departures are
+  unavailable.
+- `GXP_TRANSIT_BASE_URL` — default `https://api.transitous.org`; set it for
+  another (own) server with the same API.
+
+Transitous accepts only non-commercial, open-source use with little load; check
+that this fits your property before switching it on.
+
+To set it up, put the contact into `.env`, run `docker compose up -d`, then as
+a manager:
+
+1. `PUT /api/manager/modules/transit` with `{"region":"Regensburg"}` (optional,
+   ranks nearby hits first).
+2. `GET /api/manager/modules/transit/stops?query=…` and send the chosen hit back
+   unchanged: `PUT` with `{"region":"…","stop":{…}}`.
+3. Check `GET /api/manager/modules/transit/preview`.
+4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
+   the `transit` entry and `PUT` the whole list back (it replaces all entries).
 
 ## API documentation
 
@@ -409,9 +437,10 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 ### The dev seed (`%dev` only)
 
-A fresh `quarkus:dev` database is seeded by `de.gxp.devseed.DevDataSeeder`
+A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), an active stay on room `1` and one paired device whose bearer token is the
+overflows), the departure screen for the stop "Pentling Ortsmitte", an active
+stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
 ```
@@ -434,6 +463,24 @@ The Angular dev server picks the same literal up from
 `quarkus:dev` render a paired, occupied kiosk with zero manual pairing.
 Re-seeding is idempotent (keyed on the dev device row), so nothing you edit
 via the manager API is ever overwritten by a restart.
+
+### Departures in development
+
+The seed stores the stop and enables the screen but no contact, so nothing
+leaves the machine. For live departures start the two processes like this (in
+two terminals, from the repository root), with `MY_CONTACT` set to a URL or
+address that reaches you:
+
+```bash
+cd backend/app && GXP_TRANSIT_CONTACT="$MY_CONTACT" ./mvnw quarkus:dev
+```
+
+```bash
+cd frontend && npx ng serve   # first time on a checkout: npm ci before it
+```
+
+Then open `http://localhost:4200/transit`. Production needs the operator's own
+contact ("Departures", above).
 
 ## Changing the API contract
 
