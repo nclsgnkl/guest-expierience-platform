@@ -20,6 +20,11 @@
   box-shadow: var(--shadow-panel);
   backdrop-filter: var(--blur-glass);
 
+  /* More rows than fit scroll in here; the page never does. */
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+
   display: flex;
   flex-direction: column;
   /* No divider between rows — `--color-divider`'s documented role is the
@@ -41,6 +46,7 @@
   font-weight: var(--text-body-weight);
   line-height: var(--text-body-line-height);
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .info-module__value {

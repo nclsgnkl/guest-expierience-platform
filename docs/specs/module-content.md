@@ -25,6 +25,7 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
   fallen darauf zurück. Wird die Hauptsprache später geändert, erscheint die vorhandene Fassung.
   `info` fasst höchstens 10 Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen
   gelten für die Eingabe; mit ausgefüllten Platzhaltern darf ein Text länger werden.
+  Passen die Zeilen nicht auf den Bildschirm, wischt der Gast innerhalb der Liste.
 - Die API-Dokumentation (Swagger UI) ist standardmäßig erreichbar, auch produktiv, und lässt
   sich vom Betreiber abschalten. Die Aufrufe selbst bleiben geschützt.
 
