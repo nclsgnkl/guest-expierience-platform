@@ -138,6 +138,19 @@ describe('WidgetSettingsComponent', () => {
     expect(side.chosen()).toEqual(['Ortsmitte', '7', '19']);
   });
 
+  it('takes a line along that only the other stop has at the moment', () => {
+    // the timetable does not know Kirche, where line 7 was chosen
+    const side = open([STOP, LINES], { stop: ['Kirche'], lines: ['7'] });
+    expect(side.group('Linien')).toBeNull();
+    side.tap('Fertig');
+    expect(done).toHaveBeenLastCalledWith(null);
+
+    side.tap('Arkaden');
+    expect(side.chosen()).toEqual(['Arkaden', '7']);
+    side.tap('Fertig');
+    expect(done).toHaveBeenLastCalledWith({ stop: ['Arkaden'], lines: ['7'] });
+  });
+
   it('hands over nothing of what the new stop does not have', () => {
     const side = open([STOP, LINES], { stop: ['Ortsmitte'], lines: ['7', '19'] });
     side.tap('Arkaden');

@@ -243,6 +243,24 @@ class TransitWidgetSettingsTest {
         applies(MARKT, "10");
     }
 
+    @Test
+    void theLinesOfAStopWithoutDataCanBeTakenToAnotherOne() throws IOException {
+        stops(MARKT, APART);
+        chooseWidget(Map.of()).statusCode(200);
+        put(values(MARKT, "2")).statusCode(204);
+
+        // the new build does not know Markt
+        newBuild(feed(true).table("stops.txt", "stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station",
+                "p1,Umbenannt,48.0,11.0,0,", "far,Weit weg,50.0,12.0,0,", "mid,Müllerstraße,49.01,12.0,0,",
+                "end,Musterdorf Bahnhof,49.02,12.0,0,", "other,Anderswo,49.5,12.5,0,"), "\"v2\"");
+        get("/data").body("stop", equalTo(STOP)).body("departures", nullValue());
+        get("/settings").body("fields[1].choices.availableFor", everyItem(equalTo(List.of(TimetableStore.key(APART)))))
+                .body("values", equalTo(values(MARKT, "2")));
+
+        put(values(APART, "2")).statusCode(204);
+        applies(APART, "2");
+    }
+
     private void newBuild(GtfsFixture feed, String etag) throws IOException {
         server.serve(feed, directory, etag);
         sql("update transit_feed set checked_at = checked_at - interval '1 day'");

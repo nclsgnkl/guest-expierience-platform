@@ -182,7 +182,7 @@ public class ModuleHostControl {
             Map<String, List<String>> guest) {
         return settings(key, widget).map(settings -> new GuestWidgetSettings()
                 .fields(settings.toDtos())
-                .values(settings.effective(start, guest)));
+                .values(settings.toChooseFrom(start, guest)));
     }
 
     /** What can be set in the widget right now; nothing when the module is not configured or fails. */

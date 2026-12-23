@@ -82,10 +82,26 @@ final class WidgetSettings {
      * another. What is no longer offered does not count.
      */
     Map<String, List<String>> effective(Map<String, List<String>> start, Map<String, List<String>> guest) {
+        return values(start, guest, false);
+    }
+
+    /**
+     * The same for the guest to change, with what was chosen in a multiple choice but is
+     * only offered with another value of the field it depends on: the lines of a stop without
+     * data are not known, and would be lost with the change to another one.
+     */
+    Map<String, List<String>> toChooseFrom(Map<String, List<String>> start, Map<String, List<String>> guest) {
+        return values(start, guest, true);
+    }
+
+    private Map<String, List<String>> values(Map<String, List<String>> start, Map<String, List<String>> guest,
+            boolean withDormant) {
         Map<String, List<String>> values = new LinkedHashMap<>();
         Map<String, Map<String, List<String>>> takenFrom = new HashMap<>();
         for (WidgetField field : fields) {
-            List<String> offered = offered(field, values);
+            List<String> offered = withDormant && field.kind() == Kind.MULTIPLE && field.choices() != null
+                    ? field.choices().stream().map(Choice::value).toList()
+                    : offered(field, values);
             List<String> value = field.kind() == Kind.SINGLE ? offered.stream().limit(1).toList() : List.of();
             Map<String, List<String>> source = Map.of();
             for (Map<String, List<String>> candidate : field.dependsOn() == null

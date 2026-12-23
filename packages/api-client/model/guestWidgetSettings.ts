@@ -13,7 +13,7 @@ import { WidgetFieldDto } from './widgetFieldDto';
 export interface GuestWidgetSettings { 
     fields: Array<WidgetFieldDto>;
     /**
-     * The values that apply, for every field: the guest\'s, else the start value, else the first of a single choice or nothing. Values no longer offered are missing.
+     * The values that apply, for every field: the guest\'s, else the start value, else the first of a single choice or nothing. Values no longer offered are missing. A multiple choice that depends on another field also lists what was chosen but is only offered with another value of that field; it counts once that value is chosen.
      */
     values: { [key: string]: Array<string>; };
 }

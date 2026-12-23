@@ -74,6 +74,17 @@ class WidgetSettingsTest {
     }
 
     @Test
+    void theGuestCanTakeAlongWhatIsOnlyOfferedWithAnotherChoice() {
+        WidgetSettings settings = settings(STOP, LINES);
+        Map<String, List<String>> stored = values("a", "3", "1", "9");
+
+        assertEquals(values("a", "1", "3"), settings.toChooseFrom(Map.of(), stored));
+        assertEquals(values("a", "1"), settings.effective(Map.of(), stored));
+        // not what was meant for a stop that is gone
+        assertEquals(values("a"), settings.toChooseFrom(Map.of(), values("gone", "1")));
+    }
+
+    @Test
     void aFieldOfItsOwnKeepsItsSourceWhateverTheOthersDo() {
         WidgetSettings settings = settings(TOGGLE, STOP);
 
