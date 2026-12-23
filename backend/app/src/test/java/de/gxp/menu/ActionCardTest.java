@@ -166,6 +166,30 @@ class ActionCardTest {
     }
 
     @Test
+    void aRoomKeepsItsOwnCardsWhenItWouldInheritOneOfADisabledSection() {
+        int roomId = createRoom("T20-own3");
+        String path = "/api/manager/rooms/" + roomId + "/action-cards";
+        try {
+            put(path, List.of(GUEST_WIFI)).statusCode(200);
+            put("/api/manager/rooms/" + roomId + "/menu-config",
+                    List.of(Map.of("menuItemKey", "info", "enabled", false))).statusCode(200);
+            put(PROPERTY_CARDS, List.of(CHECK_OUT)).statusCode(200);
+
+            put(path, List.of()).statusCode(409)
+                    .body("code", equalTo("target-disabled"))
+                    .body("details", hasSize(1))
+                    .body("details[0].scope", equalTo("room:" + roomId))
+                    .body("details[0].reference", equalTo("info/check-out"));
+
+            get(path).body("$", equalTo(List.of(GUEST_WIFI)));
+            put("/api/manager/menu-config", List.of(Map.of("menuItemKey", "wlan", "enabled", true))).statusCode(200);
+        } finally {
+            put(PROPERTY_CARDS, List.of()).statusCode(200);
+            deleteRoom(roomId);
+        }
+    }
+
+    @Test
     void aRoomsOwnSetIsStoredBesideThePropertysAndCanBeCleared() {
         int roomId = createRoom("T20-own");
         String path = "/api/manager/rooms/" + roomId + "/action-cards";

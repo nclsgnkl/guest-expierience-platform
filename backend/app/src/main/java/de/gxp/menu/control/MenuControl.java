@@ -228,9 +228,7 @@ public class MenuControl {
             repository.persistCard(MenuMapper.toEntity(cards.get(i), roomId, i));
         }
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_ACTION_CARDS, scopeId(roomId), null);
-        if (roomId == null) {
-            requireActiveWhereInherited(CARD, this::cards);
-        }
+        requireActiveWhereInherited(roomId, CARD, this::cards);
         return cardDtos(roomId);
     }
 
@@ -260,9 +258,7 @@ public class MenuControl {
             repository.persistWidget(MenuMapper.toEntity(widgets.get(i), roomId, i));
         }
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_WIDGETS, scopeId(roomId), null);
-        if (roomId == null) {
-            requireActiveWhereInherited(WIDGET, this::widgets);
-        }
+        requireActiveWhereInherited(roomId, WIDGET, this::widgets);
         return widgetDtos(roomId);
     }
 
@@ -521,14 +517,15 @@ public class MenuControl {
     }
 
     /**
-     * A property set just stored also has to hold in every room that inherits it:
-     * a room's opt-out of a section would strand what leads there.
+     * The property's set also has to hold in every room that inherits it: a room's
+     * opt-out of a section would strand what leads there. Asked for every room once the
+     * property's set is stored, and for one room that may have given up its own.
      */
-    private void requireActiveWhereInherited(String kind, Function<Long, List<Chosen>> chosenIn) {
+    private void requireActiveWhereInherited(Long roomId, String kind, Function<Long, List<Chosen>> chosenIn) {
         List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         List<ApiErrorDetail> stranded = new ArrayList<>();
         Set<Chosen> reported = new HashSet<>();
-        for (Long room : roomControl.allRoomIds()) {
+        for (Long room : roomId == null ? roomControl.allRoomIds() : List.of(roomId)) {
             if (chosenIn.apply(room).isEmpty()) {
                 collectStranded(room, chosenIn, propertyConfigs, roomConfigs(room), stranded, reported);
             }

@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
@@ -132,6 +133,24 @@ class WidgetConfigTest {
                 .body("details[0].reference", equalTo("transit/departures"));
 
         get(PROPERTY).statusCode(200).body("$", hasSize(0));
+    }
+
+    @Test
+    void aRoomKeepsItsOwnWidgetsWhenItWouldInheritOneOfADisabledSection() {
+        // the modules offer a single widget: this one is from a version that had another
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                "insert into widget_config (room_id, sort_index, module_key, widget_key) values (" + roomId
+                        + ", 0, 'info', 'former')").executeUpdate());
+        put(room + "/menu-config", TRANSIT_OFF).statusCode(200);
+        put(PROPERTY, List.of(DEPARTURES)).statusCode(200);
+
+        put(room + "/widgets", List.of()).statusCode(409)
+                .body("code", equalTo("target-disabled"))
+                .body("details", hasSize(1))
+                .body("details[0].scope", equalTo("room:" + roomId))
+                .body("details[0].reference", equalTo("transit/departures"));
+
+        get(room + "/widgets").statusCode(200).body("widget", equalTo(List.of("former")));
     }
 
     @Test

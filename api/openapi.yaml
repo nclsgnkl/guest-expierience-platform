@@ -1045,7 +1045,9 @@ paths:
         "401":
           description: Missing, unknown or expired token.
         "409":
-          description: A target is disabled in this scope (invariant 2).
+          description: >-
+            A card's section is disabled in this scope or in a room that
+            inherits the set (target-disabled).
           content:
             application/json:
               schema:
@@ -1122,7 +1124,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: A target is disabled in this scope (invariant 2).
+          description: >-
+            A card's section is disabled in this room, or with an empty set that
+            of one it then inherits (target-disabled).
           content:
             application/json:
               schema:
@@ -1258,8 +1262,8 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: >-
-            A widget's section is disabled in this scope
-            (target-disabled).
+            A widget's section is disabled in this room, or with an empty set
+            that of one it then inherits (target-disabled).
           content:
             application/json:
               schema:
