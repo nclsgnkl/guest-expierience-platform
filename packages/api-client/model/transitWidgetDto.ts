@@ -11,7 +11,7 @@ import { TransitWidgetDepartureDto } from './transitWidgetDepartureDto';
 
 
 /**
- * The `departures` widget: the next ones at one stop, by the timetable only.
+ * The `departures` widget: the next ones at one stop, by the timetable only. Its fields: `stop`, a single choice of the stored stops by their `key`, and `lines`, a multiple choice of the lines leaving there, where nothing chosen means all of them.
  */
 export interface TransitWidgetDto { 
     /**
@@ -27,11 +27,15 @@ export interface TransitWidgetDto {
      */
     stop: string;
     /**
+     * The stop\'s `key`, as in the guest content.
+     */
+    stopKey: string;
+    /**
      * IANA time zone of the stop; absent or null without data.
      */
     timeZone?: string | null;
     /**
-     * The next 3 in order; empty when none are planned in the coming days, absent or null when the stop has no data.
+     * The next 3 of the chosen lines in order; empty when none are planned in the coming days, absent or null when the stop has no data.
      */
     departures?: Array<TransitWidgetDepartureDto> | null;
 }

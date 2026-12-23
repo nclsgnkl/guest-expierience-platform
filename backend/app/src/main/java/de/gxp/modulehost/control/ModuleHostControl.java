@@ -16,6 +16,8 @@ import org.jboss.logging.Logger;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import de.gxp.api.model.GuestWidgetSettings;
+import de.gxp.api.model.WidgetFieldDto;
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulehost.entity.ModuleContent;
 import de.gxp.modulespi.HomeCard;
@@ -25,6 +27,7 @@ import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.NightlyModule;
 import de.gxp.modulespi.SectionModule;
+import de.gxp.modulespi.WidgetField;
 import de.gxp.modulespi.WidgetModule;
 import de.gxp.text.control.TemplateControl;
 import io.quarkus.arc.All;
@@ -160,9 +163,59 @@ public class ModuleHostControl {
     /**
      * The data of one of the widgets in {@link #homeWidgets}; otherwise like
      * {@link #liveData}.
+     *
+     * @param start the manager's values
+     * @param guest the guest's, going first
      */
-    public Optional<Map<String, Object>> widgetData(String key, String widget) {
-        return modules.get(key) instanceof WidgetModule<?> module ? widget(module, widget) : Optional.empty();
+    public Optional<Map<String, Object>> widgetData(String key, String widget, Map<String, List<String>> start,
+            Map<String, List<String>> guest) {
+        return modules.get(key) instanceof WidgetModule<?> module
+                ? widget(module, widget, start, guest)
+                : Optional.empty();
+    }
+
+    /**
+     * What can be set in the widget and what applies; empty when the module is not
+     * configured. A failing module answers {@code 503}.
+     */
+    public Optional<GuestWidgetSettings> widgetSettings(String key, String widget, Map<String, List<String>> start,
+            Map<String, List<String>> guest) {
+        return settings(key, widget).map(settings -> new GuestWidgetSettings()
+                .fields(settings.toDtos())
+                .values(settings.effective(start, guest)));
+    }
+
+    /** What can be set in the widget right now; nothing when the module is not configured or fails. */
+    public List<WidgetFieldDto> widgetFields(String key, String widget) {
+        try {
+            return settings(key, widget).map(WidgetSettings::toDtos).orElse(List.of());
+        } catch (WebApplicationException failed) {
+            return List.of(); // logged where it happened
+        }
+    }
+
+    /**
+     * Answers {@code 400} unless the values can be set in the widget.
+     *
+     * @return {@code false}, with nothing checked, when the module is not configured
+     */
+    public boolean requireValidSettings(String key, String widget, Map<String, List<String>> values) {
+        Optional<WidgetSettings> settings = settings(key, widget);
+        settings.ifPresent(present -> present.requireValid(values));
+        return settings.isPresent();
+    }
+
+    private Optional<WidgetSettings> settings(String key, String widget) {
+        return modules.get(key) instanceof WidgetModule<?> module ? settings(module, widget) : Optional.empty();
+    }
+
+    private <C> Optional<WidgetSettings> settings(WidgetModule<C> module, String widget) {
+        return current(module, content -> settings(module, content, widget));
+    }
+
+    private <C> WidgetSettings settings(WidgetModule<C> module, C content, String widget) {
+        List<WidgetField> fields = module.widgetFields(content, widget);
+        return fields == null ? null : new WidgetSettings(module.key(), fields, texts::complete);
     }
 
     /** The contract bounds number, length and shape of the {@code name:value} entries. */
@@ -178,14 +231,20 @@ public class ModuleHostControl {
     }
 
     private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter) {
-        return current(module, content -> module.liveData(content, filter));
+        return current(module, content -> wire(module.liveData(content, filter)));
     }
 
-    private <C> Optional<Map<String, Object>> widget(WidgetModule<C> module, String widget) {
-        return current(module, content -> module.widgetData(content, widget));
+    private <C> Optional<Map<String, Object>> widget(WidgetModule<C> module, String widget,
+            Map<String, List<String>> start, Map<String, List<String>> guest) {
+        return current(module, content -> {
+            WidgetSettings settings = settings(module, content, widget);
+            return settings == null ? null
+                    : wire(module.widgetData(content, widget, settings.effective(start, guest)));
+        });
     }
 
-    private <C> Optional<Map<String, Object>> current(SectionModule<C> module, Function<C, Object> data) {
+    /** @param data {@code null} when the content is not configured */
+    private <C, T> Optional<T> current(SectionModule<C> module, Function<C, T> data) {
         try {
             Optional<C> content;
             try {
@@ -195,7 +254,7 @@ public class ModuleHostControl {
                 LOG.warnf("Module '%s' has no live data: its content cannot be read", module.key());
                 return Optional.empty();
             }
-            return content.map(data).map(this::wire);
+            return content.map(data);
         } catch (Exception e) {
             // what the module refuses of the guest's filter; it quotes nothing
             if (e instanceof WebApplicationException refused && refused.getResponse().getStatus() == 400) {
@@ -210,12 +269,11 @@ public class ModuleHostControl {
     /** Converted here so that a view that cannot be serialized fails alone, not the whole response. */
     private <C> Map<String, Object> view(SectionModule<C> module, ModuleContent row, ModuleContext context)
             throws Exception {
-        Object view = module.guestView(codec.parse(module, row), context);
-        return view == null ? null : wire(view);
+        return wire(module.guestView(codec.parse(module, row), context));
     }
 
     private Map<String, Object> wire(Object view) {
-        return mapper.convertValue(view, new TypeReference<Map<String, Object>>() {
+        return view == null ? null : mapper.convertValue(view, new TypeReference<Map<String, Object>>() {
         });
     }
 }

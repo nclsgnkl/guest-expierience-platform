@@ -83,6 +83,11 @@ final class Departures {
     private static final Comparator<String> COMPLETEST = Comparator.comparingInt(String::length).reversed()
             .thenComparing(Comparator.naturalOrder());
     private static final Pattern NUMBER = Pattern.compile("\\d+");
+    /** Lines: 2 before 10. */
+    private static final Comparator<String> NATURAL = Comparator.<String, String>comparing(line -> NUMBER.matcher(line)
+            // numbers of equal width compare as text
+            .replaceAll(number -> "0".repeat(Math.max(0, 10 - number.group().length())) + number.group()))
+            .thenComparing(Comparator.naturalOrder());
 
     private Departures() {
     }
@@ -141,12 +146,14 @@ final class Departures {
      * What the widget shows of one stop; without data it has no departures.
      *
      * @param planned a board without realtime
+     * @param lines   only these, all when empty
      */
-    static TransitWidgetDto widget(Board planned, TransitStopDto stop, Instant now) {
+    static TransitWidgetDto widget(Board planned, TransitStopDto stop, Set<String> lines, Instant now) {
         String key = TimetableStore.key(stop);
         TransitWidgetDto widget = new TransitWidgetDto()
                 .serverTime(now.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC))
-                .stop(stop.getName());
+                .stop(stop.getName())
+                .stopKey(key);
         if (lacksData(planned, List.of(key))) {
             return widget;
         }
@@ -155,6 +162,7 @@ final class Departures {
                 .timeZone(planned.timetable().timeZone())
                 .departures(planned.departing().stream()
                         .filter(boarding -> boarding.stop().equals(key))
+                        .filter(boarding -> lines.isEmpty() || lines.contains(boarding.trip().line()))
                         // the board may be some seconds old
                         .filter(boarding -> !boarding.scheduled().isBefore(gone))
                         .limit(WIDGET_DEPARTURES)
@@ -163,6 +171,16 @@ final class Departures {
                                 .destination(name(planned.timetable(), end(boarding)))
                                 .scheduled(time(boarding.scheduled(), planned.zone())))
                         .toList());
+    }
+
+    /** The lines in natural order, each with those of the stops it leaves from. */
+    static Map<String, List<String>> stopsByLine(Board board, List<String> stops) {
+        Map<String, List<String>> byLine = new TreeMap<>(NATURAL);
+        for (String stop : stops) {
+            board.lines().getOrDefault(stop, List.of())
+                    .forEach(line -> byLine.computeIfAbsent(line, key -> new ArrayList<>()).add(stop));
+        }
+        return byLine;
     }
 
     /** Whether one of the stops has no data, so that a load could still bring it some. */
@@ -292,16 +310,11 @@ final class Departures {
                 .toList();
     }
 
-    /** Naturally sorted: 2 before 10. */
     private static Map<String, List<String>> lines(List<Boarding> boardings) {
-        Comparator<String> natural = Comparator.<String, String>comparing(line -> NUMBER.matcher(line)
-                // numbers of equal width compare as text
-                .replaceAll(number -> "0".repeat(Math.max(0, 10 - number.group().length())) + number.group()))
-                .thenComparing(Comparator.naturalOrder());
         Map<String, Set<String>> lines = new HashMap<>();
         for (Boarding boarding : boardings) {
             if (!boarding.trip().line().isEmpty()) {
-                lines.computeIfAbsent(boarding.stop(), key -> new TreeSet<>(natural)).add(boarding.trip().line());
+                lines.computeIfAbsent(boarding.stop(), key -> new TreeSet<>(NATURAL)).add(boarding.trip().line());
             }
         }
         return lines.entrySet().stream()

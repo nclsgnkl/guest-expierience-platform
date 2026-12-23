@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
@@ -29,8 +30,6 @@ import jakarta.persistence.EntityManager;
 class GuestWidgetTest {
 
     private static final Map<String, String> DEPARTURES = Map.of("module", "transit", "widget", "departures");
-    private static final Map<String, Object> SHOWN = Map.of("module", "transit", "widget", "departures",
-            "title", Map.of("de", "Abfahrten", "en", "Departures"));
 
     @Inject
     EntityManager entityManager;
@@ -88,6 +87,15 @@ class GuestWidgetTest {
                 .then().statusCode(200);
     }
 
+    /** The content has the departures as its only widget. */
+    private static ValidatableResponse showsDepartures(String token) {
+        return content(token).body("home.widgets", hasSize(1))
+                .body("home.widgets[0].module", equalTo("transit"))
+                .body("home.widgets[0].widget", equalTo("departures"))
+                .body("home.widgets[0].title", equalTo(Map.of("de", "Abfahrten", "en", "Departures")))
+                .body("home.widgets[0].settingsVersion", notNullValue());
+    }
+
     private static ValidatableResponse data(String token, String widget) {
         return given().header("Authorization", "Bearer " + token)
                 .when().get("/api/guest/widgets/" + widget + "/data")
@@ -108,11 +116,11 @@ class GuestWidgetTest {
     void aChosenWidgetIsDeliveredAlsoWithoutReadableContentButHasNoData() {
         choose("/api/manager/widgets", List.of(DEPARTURES));
 
-        content(device).body("home.widgets", equalTo(List.of(SHOWN)));
+        showsDepartures(device);
         data(device, "transit/departures").statusCode(404).body("code", equalTo("widget-data-not-found"));
         for (String unusable : new String[] { "{\"stops\": \"unreadable\"}", "{\"stops\": []}" }) {
             configureTransit(unusable);
-            content(device).body("home.widgets", equalTo(List.of(SHOWN)))
+            showsDepartures(device)
                     .body("menu.items.find { it.key == 'transit' }.module", nullValue());
             data(device, "transit/departures").statusCode(404).body("code", equalTo("widget-data-not-found"));
         }
@@ -124,7 +132,7 @@ class GuestWidgetTest {
         configureTransit("{\"stops\": [{\"name\": \"Markt\", \"lat\": 49, \"lon\": 12}]}");
         choose("/api/manager/rooms/" + otherRoomId + "/widgets", List.of(DEPARTURES));
 
-        content(otherDevice).body("home.widgets", equalTo(List.of(SHOWN)));
+        showsDepartures(otherDevice);
         data(otherDevice, "transit/departures").statusCode(200).body("stop", equalTo("Markt"));
         content(device).body("home.widgets", hasSize(0));
         data(device, "transit/departures").statusCode(404).body("code", equalTo("widget-data-not-found"));
@@ -137,7 +145,7 @@ class GuestWidgetTest {
         // past the manager API: a release no longer offers it
         sql("insert into widget_config (sort_index, module_key, widget_key) values (1, 'transit', 'retired')");
 
-        content(device).body("home.widgets", equalTo(List.of(SHOWN)));
+        showsDepartures(device);
         String expected = data(device, "transit/retired").statusCode(404).extract().asString();
         for (String widget : List.of("transit/unknown", "info/departures", "spa/departures")) {
             data(device, widget).statusCode(404).body(equalTo(expected));

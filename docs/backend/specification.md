@@ -201,7 +201,9 @@ Resolution order: room row → property row → catalogue default.
 per scope. Icon and texts are the module's.
 
 **`WidgetConfig`** — the same for the home screen's widgets, with `widget_key` and
-without a limit.
+without a limit, plus the start values of the widget's fields (`JSONB`).
+
+**`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
 language and theme override, status. At most one *active* stay per room at any
@@ -271,6 +273,7 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 |---|---|---|
 | `GET` | `/api/guest/content` | Room, property, brand primitives, logo asset id, resolved settings config, the stay's raw preference override, **occupancy state**, guest display name when occupied, the resolved menu and the standby texts — and, for an occupied room, the nested `home` (headline, subtitle, paragraph, artwork asset id, 0–4 resolved action cards, the chosen widgets). Merged from the retired `/api/guest/session` + `/api/guest/screens/home` by `guest-payload-consolidation`, 2026-08-27 |
 | `GET` | `/api/guest/widgets/{module}/{widget}/data` | Live data of one chosen widget |
+| `GET`, `PUT` | `/api/guest/widgets/{module}/{widget}/settings` | What the guest can set in it and the values that apply; stored on the active stay |
 | `GET` | `/api/guest/assets/{id}` | Binary, strong ETag, long `Cache-Control` |
 
 Every guest response carries an `ETag`; the kiosk polls with `If-None-Match` and

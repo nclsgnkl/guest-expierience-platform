@@ -48,6 +48,8 @@ model/guestSettings.ts
 model/guestSettingsEntry.ts
 model/guestStandby.ts
 model/guestWidget.ts
+model/guestWidgetSettings.ts
+model/guestWidgetSettingsUpdate.ts
 model/homeCardDto.ts
 model/homeCatalogueDto.ts
 model/homeWidgetDto.ts
@@ -90,7 +92,9 @@ model/transitWidgetDepartureDto.ts
 model/transitWidgetDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
+model/widgetChoiceDto.ts
 model/widgetConfigDto.ts
+model/widgetFieldDto.ts
 model/wlanModuleContentDto.ts
 param.ts
 provide-api.ts

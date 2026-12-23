@@ -25,6 +25,7 @@ import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
 import de.gxp.modulespi.HomeWidget;
+import de.gxp.modulespi.WidgetField;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -117,14 +118,20 @@ class TransitLiveHostingTest {
             }
 
             @Override
-            public Object widgetData(TransitModuleContentDto content, String widget) {
+            public List<WidgetField> widgetFields(TransitModuleContentDto content, String widget) {
+                return List.of();
+            }
+
+            @Override
+            public Object widgetData(TransitModuleContentDto content, String widget,
+                    Map<String, List<String>> values) {
                 return data.apply(content);
             }
         }, TransitModuleControl.class);
     }
 
     private static List<HomeWidget> departures() {
-        return List.of(new HomeWidget("departures", Map.of("de", "Abfahrten", "en", "Departures")));
+        return List.of(new HomeWidget("departures", Map.of("de", "Abfahrten", "en", "Departures"), true));
     }
 
     @Test

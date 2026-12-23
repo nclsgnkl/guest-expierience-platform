@@ -1,5 +1,11 @@
 package de.gxp.menu.entity;
 
+import java.util.List;
+import java.util.Map;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -30,4 +36,9 @@ public class WidgetConfig {
 
     @Column(name = "widget_key", nullable = false)
     public String widgetKey;
+
+    /** Start values by field, empty without any. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    Map<String, List<String>> settings;
 }

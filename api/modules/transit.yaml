@@ -336,8 +336,10 @@ components:
       type: object
       description: >-
         The `departures` widget: the next ones at one stop, by the timetable
-        only.
-      required: [serverTime, loading, stop]
+        only. Its fields: `stop`, a single choice of the stored stops by their
+        `key`, and `lines`, a multiple choice of the lines leaving there, where
+        nothing chosen means all of them.
+      required: [serverTime, loading, stop, stopKey]
       properties:
         serverTime:
           type: string
@@ -351,13 +353,16 @@ components:
         stop:
           type: string
           description: The stop's name.
+        stopKey:
+          type: string
+          description: The stop's `key`, as in the guest content.
         timeZone:
           type: [string, "null"]
           description: IANA time zone of the stop; absent or null without data.
         departures:
           type: [array, "null"]
           description: >-
-            The next 3 in order; empty when none are planned in the coming days,
+            The next 3 of the chosen lines in order; empty when none are planned in the coming days,
             absent or null when the stop has no data.
           items:
             $ref: "#/components/schemas/TransitWidgetDepartureDto"

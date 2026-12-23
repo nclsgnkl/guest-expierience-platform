@@ -2,6 +2,8 @@ package de.gxp.stay.control;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ApiErrorDetail;
@@ -9,6 +11,7 @@ import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
+import de.gxp.stay.entity.GuestWidgetSettings;
 import de.gxp.stay.entity.Stay;
 import de.gxp.stay.entity.StayMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -120,6 +123,38 @@ public class StayControl {
         }
         stay.language = language;
         stay.appearance = appearance;
+    }
+
+    /** What the guests of a stay set in their widgets, by {@code module/widget}; guest data, never logged. */
+    @Transactional
+    public Map<String, Map<String, List<String>>> widgetSettingsOf(long stayId) {
+        Map<String, Map<String, List<String>>> settings = new TreeMap<>();
+        for (GuestWidgetSettings row : repository.widgetSettingsOf(stayId)) {
+            settings.put(row.moduleKey + "/" + row.widgetKey, new TreeMap<>(row.settings));
+        }
+        return settings;
+    }
+
+    /** Replaces what is set in one widget for the ACTIVE stay; the values arrive validated. */
+    @Transactional
+    public void writeWidgetSettings(long roomId, String module, String widget, Map<String, List<String>> values) {
+        Stay stay = repository.lockActiveOf(roomId, Instant.now());
+        if (stay == null) {
+            throw ApiErrors.conflict("room-vacant", "The room has no active stay");
+        }
+        GuestWidgetSettings row = repository.widgetSettingsOf(stay.id).stream()
+                .filter(stored -> stored.moduleKey.equals(module) && stored.widgetKey.equals(widget))
+                .findFirst().orElse(null);
+        if (row == null) {
+            row = new GuestWidgetSettings();
+            row.stayId = stay.id;
+            row.moduleKey = module;
+            row.widgetKey = widget;
+            row.settings = values;
+            repository.persistWidgetSettings(row);
+        } else if (!row.settings.equals(values)) {
+            row.settings = values;
+        }
     }
 
     private Stay require(Long stayId) {

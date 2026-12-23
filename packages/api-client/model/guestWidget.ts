@@ -22,5 +22,9 @@ export interface GuestWidget {
      * RESOLVED per offered language — never a raw template.
      */
     title: { [key: string]: string; };
+    /**
+     * Changes whenever the guest\'s values or the start values do, so that every device in the room asks for the data again. Absent or null for a widget without settings.
+     */
+    settingsVersion?: string | null;
 }
 

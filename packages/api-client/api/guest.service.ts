@@ -22,6 +22,10 @@ import { ApiError } from '../model/apiError';
 import { GuestContent } from '../model/guestContent';
 // @ts-ignore
 import { GuestPreferencesUpdate } from '../model/guestPreferencesUpdate';
+// @ts-ignore
+import { GuestWidgetSettings } from '../model/guestWidgetSettings';
+// @ts-ignore
+import { GuestWidgetSettingsUpdate } from '../model/guestWidgetSettingsUpdate';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -292,6 +296,69 @@ export class GuestService extends BaseService {
     }
 
     /**
+     * What the guest can set in one widget, and the values that apply
+     * @endpoint get /api/guest/widgets/{module}/{widget}/settings
+     * @param module 
+     * @param widget 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getGuestWidgetSettings(module: string, widget: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<GuestWidgetSettings>;
+    public getGuestWidgetSettings(module: string, widget: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<GuestWidgetSettings>>;
+    public getGuestWidgetSettings(module: string, widget: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<GuestWidgetSettings>>;
+    public getGuestWidgetSettings(module: string, widget: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (module === null || module === undefined) {
+            throw new Error('Required parameter module was null or undefined when calling getGuestWidgetSettings.');
+        }
+        if (widget === null || widget === undefined) {
+            throw new Error('Required parameter widget was null or undefined when calling getGuestWidgetSettings.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/guest/widgets/${this.configuration.encodeParam({name: "module", value: module, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/${this.configuration.encodeParam({name: "widget", value: widget, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/settings`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<GuestWidgetSettings>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Write the guest\&#39;s preference override (whole record, stay-anchored)
      * Mirrors the kiosk\&#39;s StoredPreferences gateway record — a whole-record write, both fields nullable (null &#x3D; follow the defaults). Lands on the ACTIVE stay, so it clears at stay change by construction. The kiosk treats failure as normal (fire-and-forget).
      * @endpoint put /api/guest/preferences
@@ -351,6 +418,84 @@ export class GuestService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: guestPreferencesUpdate,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Replace what the guest set in one widget
+     * Replaces all of it for the active stay; of two devices in the room the later one wins. Send every field that &#x60;GET&#x60; lists, also one the screen hides because it offers a single choice: a field left out follows the manager\&#39;s start value again, and one that depends on it then takes no value.
+     * @endpoint put /api/guest/widgets/{module}/{widget}/settings
+     * @param module 
+     * @param widget 
+     * @param guestWidgetSettingsUpdate 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public putGuestWidgetSettings(module: string, widget: string, guestWidgetSettingsUpdate: GuestWidgetSettingsUpdate, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public putGuestWidgetSettings(module: string, widget: string, guestWidgetSettingsUpdate: GuestWidgetSettingsUpdate, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public putGuestWidgetSettings(module: string, widget: string, guestWidgetSettingsUpdate: GuestWidgetSettingsUpdate, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public putGuestWidgetSettings(module: string, widget: string, guestWidgetSettingsUpdate: GuestWidgetSettingsUpdate, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (module === null || module === undefined) {
+            throw new Error('Required parameter module was null or undefined when calling putGuestWidgetSettings.');
+        }
+        if (widget === null || widget === undefined) {
+            throw new Error('Required parameter widget was null or undefined when calling putGuestWidgetSettings.');
+        }
+        if (guestWidgetSettingsUpdate === null || guestWidgetSettingsUpdate === undefined) {
+            throw new Error('Required parameter guestWidgetSettingsUpdate was null or undefined when calling putGuestWidgetSettings.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/guest/widgets/${this.configuration.encodeParam({name: "module", value: module, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/${this.configuration.encodeParam({name: "widget", value: widget, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/settings`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<any>('put', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: guestWidgetSettingsUpdate,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

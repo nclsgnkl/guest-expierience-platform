@@ -50,7 +50,7 @@ class HomeWidgetOffersTest {
         }
 
         @Override
-        public Object widgetData(Object content, String widget) {
+        public Object widgetData(Object content, String widget, Map<String, List<String>> values) {
             return content;
         }
     }
@@ -62,7 +62,7 @@ class HomeWidgetOffersTest {
 
     @Test
     void aFailingModuleLosesOnlyItsOwnWidgetsAndKeepsItsCards() {
-        HomeWidget good = new HomeWidget("good", TEXT);
+        HomeWidget good = new HomeWidget("good", TEXT, false);
 
         ModuleHostControl host = host(
                 new Module("throws", () -> {
@@ -77,17 +77,17 @@ class HomeWidgetOffersTest {
 
     @Test
     void anUnusableWidgetIsLeftOutAlone() {
-        HomeWidget first = new HomeWidget("first", TEXT);
-        HomeWidget last = new HomeWidget("last", TEXT);
+        HomeWidget first = new HomeWidget("first", TEXT, false);
+        HomeWidget last = new HomeWidget("last", TEXT, false);
 
         assertEquals(Map.of("module", List.of(first, last)), host(new Module("module", () -> Arrays.asList(
                 first,
                 null,
-                new HomeWidget(" ", TEXT),
-                new HomeWidget("no-title", null),
-                new HomeWidget("one-language", Map.of("de", "Nur Deutsch")),
-                new HomeWidget("placeholder", Map.of("de", "{stay.unknown}", "en", "Title")),
-                new HomeWidget("first", TEXT),
+                new HomeWidget(" ", TEXT, false),
+                new HomeWidget("no-title", null, false),
+                new HomeWidget("one-language", Map.of("de", "Nur Deutsch"), false),
+                new HomeWidget("placeholder", Map.of("de", "{stay.unknown}", "en", "Title"), false),
+                new HomeWidget("first", TEXT, false),
                 last))).homeWidgets());
     }
 }

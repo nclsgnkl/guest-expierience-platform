@@ -48,7 +48,7 @@ class MigrationTest {
     }
 
     @Test
-    void flywayHeadIsV14WidgetConfig() {
+    void flywayHeadIsV15WidgetSettings() {
         // The head is pinned as a LITERAL on purpose: a migration cannot be
         // added silently, and updating this line is the conscious step.
         // What V8 and V9 do is asserted in de.gxp.menu, not here: this class
@@ -58,7 +58,7 @@ class MigrationTest {
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
                         + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
                 .getSingleResult();
-        assertEquals("14", head, "Flyway head must be V14 (widget config)");
+        assertEquals("15", head, "Flyway head must be V15 (widget settings)");
         java.util.List<?> contentTables = entityManager
                 .createNativeQuery("SELECT table_name FROM information_schema.tables"
                         + " WHERE table_name IN ('module_content', 'info_module_row',"

@@ -11,6 +11,7 @@ import de.gxp.api.model.HomeWidgetDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
 import de.gxp.api.model.WidgetConfigDto;
+import de.gxp.api.model.WidgetFieldDto;
 import de.gxp.modulespi.HomeCard;
 import de.gxp.modulespi.HomeWidget;
 
@@ -102,7 +103,10 @@ public final class MenuMapper {
     }
 
     public static WidgetConfigDto toDto(WidgetConfig widget) {
-        return new WidgetConfigDto().module(widget.moduleKey).widget(widget.widgetKey);
+        return new WidgetConfigDto()
+                .module(widget.moduleKey)
+                .widget(widget.widgetKey)
+                .settings(widget.settings);
     }
 
     public static WidgetConfig toEntity(WidgetConfigDto dto, Long roomId, int sortIndex) {
@@ -111,10 +115,11 @@ public final class MenuMapper {
         widget.sortIndex = sortIndex;
         widget.moduleKey = dto.getModule();
         widget.widgetKey = dto.getWidget();
+        widget.settings = dto.getSettings() == null ? Map.of() : dto.getSettings();
         return widget;
     }
 
-    public static HomeWidgetDto toDto(String module, HomeWidget widget) {
-        return new HomeWidgetDto().module(module).widget(widget.key()).title(widget.title());
+    public static HomeWidgetDto toDto(String module, HomeWidget widget, List<WidgetFieldDto> fields) {
+        return new HomeWidgetDto().module(module).widget(widget.key()).title(widget.title()).fields(fields);
     }
 }

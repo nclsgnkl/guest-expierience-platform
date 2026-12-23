@@ -609,6 +609,11 @@ five-digit year that still formats but is not what this convention intends.
   starts clean by construction. A permanent stay removes that reset — a
   kiosk's language/appearance choice persists indefinitely, which is
   probably what a single, stable household wants anyway.
+- **What guests set in a widget is never reset either**, and goes before start
+  values the manager sets later (`PUT /api/manager/widgets` and the room's
+  own). Only a newly created stay begins with the start values again.
+- **Don't choose the "Check-out" card in such a deployment**: it would name
+  the time of a check-out that never comes.
 - **Property text interpolating `{stay.checkOut|date}` or
   `{stay.checkOut|time}` renders the far-future date** (e.g.
   *"31.12.9999, 01:00"*) under this convention. This is a consequence to be
