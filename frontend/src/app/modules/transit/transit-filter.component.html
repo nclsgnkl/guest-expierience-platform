@@ -1,6 +1,10 @@
 <div class="filter">
   @if (targets().length > 1 || picked()) {
-    <div class="filter__control" [class.filter__control--set]="picked()">
+    <div
+      class="filter__control"
+      [class.filter__control--set]="picked()"
+      [appEasedWidth]="picked()?.label ?? texts().direction"
+    >
       <button
         #directionButton="cdkOverlayOrigin"
         cdkOverlayOrigin
@@ -11,13 +15,16 @@
         (click)="toggle('direction')"
       >
         <ng-icon name="phosphorMapPin" aria-hidden="true" />
-        @if (picked(); as target) {
-          <span class="filter__value filter__value--named">
-            <span class="filter__name">{{ texts().direction }}</span>
-            <span class="filter__chosen">{{ target.label }}</span>
-          </span>
-        } @else {
-          <span class="filter__value">{{ texts().direction }}</span>
+        <!-- a new label is a new element, which fades in -->
+        @for (label of [picked()?.label ?? texts().direction]; track label) {
+          @if (picked()) {
+            <span class="filter__value filter__value--named" animate.enter="filter__value--in">
+              <span class="filter__name">{{ texts().direction }}</span>
+              <span class="filter__chosen">{{ label }}</span>
+            </span>
+          } @else {
+            <span class="filter__value" animate.enter="filter__value--in">{{ label }}</span>
+          }
         }
         <ng-icon class="filter__caret" name="phosphorCaretDown" aria-hidden="true" />
       </button>
@@ -73,7 +80,7 @@
     </ng-template>
   }
 
-  <div class="filter__control" [class.filter__control--set]="from()">
+  <div class="filter__control" [class.filter__control--set]="from()" [appEasedWidth]="fromText()">
     <button
       #fromButton="cdkOverlayOrigin"
       cdkOverlayOrigin
@@ -84,7 +91,9 @@
       (click)="toggle('from')"
     >
       <ng-icon name="phosphorClock" aria-hidden="true" />
-      <span class="filter__value">{{ fromText() }}</span>
+      @for (label of [fromText()]; track label) {
+        <span class="filter__value" animate.enter="filter__value--in">{{ label }}</span>
+      }
       <ng-icon class="filter__caret" name="phosphorCaretDown" aria-hidden="true" />
     </button>
     @if (from()) {

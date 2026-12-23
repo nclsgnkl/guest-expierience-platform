@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
+import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import {
   LIVE_WAITING,
   sameQuery,
@@ -46,7 +47,7 @@ const TICK_MS = 10_000;
  */
 @Component({
   selector: 'app-transit-module',
-  imports: [NgIcon, TransitFilterComponent],
+  imports: [LoadingSpinnerComponent, NgIcon, TransitFilterComponent],
   templateUrl: './transit-module.component.html',
   styleUrl: './transit-module.component.css',
 })
@@ -186,6 +187,19 @@ export class TransitModuleComponent {
         sought: stop.station === sought,
       })),
     };
+  });
+
+  /** Whether the last listed answer had a way, for the panels while loading. */
+  private readonly hadRoute = linkedSignal<boolean | null, boolean>({
+    source: () =>
+      this.state() === 'ready' && this.rows().length > 0 ? this.route() !== null : null,
+    computation: (has, previous) => has ?? previous?.value ?? true,
+  });
+
+  protected readonly routePanel = computed(() => {
+    // read in every state, so that it is remembered
+    const before = this.hadRoute();
+    return this.state() === 'loading' ? before : this.state() === 'ready' && this.route() !== null;
   });
 
   constructor() {

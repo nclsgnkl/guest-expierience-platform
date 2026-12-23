@@ -22,121 +22,147 @@
         (fromChange)="startAt($event)"
       />
     }
+  } @else if (state() === 'loading') {
+    <!-- the first answer brings the filters: their place is kept -->
+    <div class="transit__filter-space"></div>
   }
 
-  @if (state() !== 'ready') {
-    <p class="transit__panel transit__message" role="status">
-      {{ state() === 'loading' ? content().texts.loading : content().texts.unavailable }}
-    </p>
-  } @else {
-    @if (rows().length === 0) {
-      <p class="transit__panel transit__message" role="status">
-        {{ narrowed() ? content().texts.noneSelected : content().texts.none }}
-      </p>
-    } @else {
-      <div class="transit__board">
-        <ul class="transit__panel transit__list">
-          @for (row of rows(); track row.id) {
-            <li class="transit__item">
-              <button
-                type="button"
-                class="transit__row"
-                [class.transit__row--cancelled]="row.cancelled"
-                [class.transit__row--early]="row.change === 'early'"
-                [class.transit__row--gone]="row.gone"
-                [class.transit__row--late]="row.change === 'late'"
-                [class.transit__row--on-time]="row.onTime"
-                [attr.aria-pressed]="row.id === selectedId()"
-                (click)="select(row.id)"
-              >
-                <span class="transit__line">{{ row.line }}</span>
-                <span class="transit__trip">
-                  <span class="transit__destination">{{ row.destination }}</span>
-                  <span class="transit__meta">
-                    {{ row.meta }}
-                    @if (row.arrival; as arrival) {
-                      @if (row.meta) {
-                        ·
-                      }
-                      <span
-                        class="transit__arrival"
-                        [class.transit__arrival--early]="arrival.change === 'early'"
-                        [class.transit__arrival--late]="arrival.change === 'late'"
-                        >{{ arrival.text }}</span
-                      >
-                      @if (arrival.planned) {
-                        &ngsp;<s class="transit__planned">{{ arrival.planned }}</s>
-                      }
-                      @if (arrival.change === 'early') {
-                        &ngsp;<span class="transit__early">{{ content().texts.early }}</span>
-                      }
-                    }
-                  </span>
-                </span>
-                <span class="transit__when">
-                  <span class="transit__time">{{ row.time }}</span>
-                  <span class="transit__detail">
-                    @if (row.day) {
-                      <span>{{ row.day }}</span>
-                    }
-                    @if (row.onTime) {
-                      <span class="transit__on-time">{{ content().texts.onTime }}</span>
-                    }
-                    @if (row.change === 'early') {
-                      <span class="transit__early">{{ content().texts.early }}</span>
-                    }
-                    @if (row.planned) {
-                      <s class="transit__planned">{{ row.planned }}</s>
-                    }
-                    @if (row.clock) {
-                      <span class="transit__clock">{{ row.clock }}</span>
-                    }
-                  </span>
-                </span>
-              </button>
-            </li>
-          }
-        </ul>
-
-        @if (route(); as way) {
-          <section class="transit__panel transit__route">
-            <h2 class="transit__route-title">{{ content().texts.route }}</h2>
-            <p class="transit__route-trip">
-              <span class="transit__line">{{ way.line }}</span>
-              <span class="transit__route-destination">{{ way.destination }}</span>
-            </p>
-            @if (way.calls.length === 0) {
-              <p class="transit__no-route">{{ content().texts.noRoute }}</p>
+  <!-- What animates sits inside its layer: Angular drops a leaving element at once
+       when the same one comes back beside it, as after a fast answer. -->
+  <div class="transit__board">
+    <div class="transit__panel transit__main">
+      @if (state() === 'loading') {
+        <app-loading-spinner class="transit__layer transit__message" role="status">
+          {{ content().texts.loading }}
+        </app-loading-spinner>
+      } @else if (state() === 'unavailable' || rows().length === 0) {
+        <div class="transit__layer">
+          <p
+            class="transit__message"
+            role="status"
+            animate.enter="transit__in"
+            animate.leave="transit__out"
+          >
+            @if (state() === 'unavailable') {
+              {{ content().texts.unavailable }}
             } @else {
-              <ol #calls class="transit__calls">
-                @for (stop of way.calls; track $index) {
-                  <li
-                    class="transit__call"
-                    [class.transit__call--sought]="stop.sought"
-                    [class.transit__call--early]="stop.change === 'early'"
-                    [class.transit__call--late]="stop.change === 'late'"
-                  >
-                    <span class="transit__call-times">
-                      <span class="transit__call-time">{{ stop.time }}</span>
-                      @if (stop.planned) {
-                        <s class="transit__call-planned">{{ stop.planned }}</s>
-                      }
-                    </span>
-                    <span class="transit__call-stop">
-                      <span class="transit__call-name">{{ stop.name }}</span>
-                      @if (stop.change === 'early') {
-                        <span class="transit__call-early">{{ content().texts.early }}</span>
-                      }
-                    </span>
-                  </li>
-                }
-              </ol>
+              {{ narrowed() ? content().texts.noneSelected : content().texts.none }}
             }
-          </section>
+          </p>
+        </div>
+      } @else {
+        <div class="transit__layer">
+          <ul class="transit__list" animate.enter="transit__in" animate.leave="transit__out">
+            @for (row of rows(); track row.id) {
+              <li class="transit__item">
+                <button
+                  type="button"
+                  class="transit__row"
+                  [class.transit__row--cancelled]="row.cancelled"
+                  [class.transit__row--early]="row.change === 'early'"
+                  [class.transit__row--gone]="row.gone"
+                  [class.transit__row--late]="row.change === 'late'"
+                  [class.transit__row--on-time]="row.onTime"
+                  [attr.aria-pressed]="row.id === selectedId()"
+                  (click)="select(row.id)"
+                >
+                  <span class="transit__line">{{ row.line }}</span>
+                  <span class="transit__trip">
+                    <span class="transit__destination">{{ row.destination }}</span>
+                    <span class="transit__meta">
+                      {{ row.meta }}
+                      @if (row.arrival; as arrival) {
+                        @if (row.meta) {
+                          ·
+                        }
+                        <span
+                          class="transit__arrival"
+                          [class.transit__arrival--early]="arrival.change === 'early'"
+                          [class.transit__arrival--late]="arrival.change === 'late'"
+                          >{{ arrival.text }}</span
+                        >
+                        @if (arrival.planned) {
+                          &ngsp;<s class="transit__planned">{{ arrival.planned }}</s>
+                        }
+                        @if (arrival.change === 'early') {
+                          &ngsp;<span class="transit__early">{{ content().texts.early }}</span>
+                        }
+                      }
+                    </span>
+                  </span>
+                  <span class="transit__when">
+                    <span class="transit__time">{{ row.time }}</span>
+                    <span class="transit__detail">
+                      @if (row.day) {
+                        <span>{{ row.day }}</span>
+                      }
+                      @if (row.onTime) {
+                        <span class="transit__on-time">{{ content().texts.onTime }}</span>
+                      }
+                      @if (row.change === 'early') {
+                        <span class="transit__early">{{ content().texts.early }}</span>
+                      }
+                      @if (row.planned) {
+                        <s class="transit__planned">{{ row.planned }}</s>
+                      }
+                      @if (row.clock) {
+                        <span class="transit__clock">{{ row.clock }}</span>
+                      }
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+
+    @if (routePanel()) {
+      <section class="transit__panel transit__route">
+        @if (state() === 'loading') {
+          <app-loading-spinner class="transit__layer" aria-hidden="true" />
+        } @else if (route(); as way) {
+          <div class="transit__layer">
+            <div class="transit__way" animate.enter="transit__in" animate.leave="transit__out">
+              <h2 class="transit__route-title">{{ content().texts.route }}</h2>
+              <p class="transit__route-trip">
+                <span class="transit__line">{{ way.line }}</span>
+                <span class="transit__route-destination">{{ way.destination }}</span>
+              </p>
+              @if (way.calls.length === 0) {
+                <p class="transit__no-route">{{ content().texts.noRoute }}</p>
+              } @else {
+                <ol #calls class="transit__calls">
+                  @for (stop of way.calls; track $index) {
+                    <li
+                      class="transit__call"
+                      [class.transit__call--sought]="stop.sought"
+                      [class.transit__call--early]="stop.change === 'early'"
+                      [class.transit__call--late]="stop.change === 'late'"
+                    >
+                      <span class="transit__call-times">
+                        <span class="transit__call-time">{{ stop.time }}</span>
+                        @if (stop.planned) {
+                          <s class="transit__call-planned">{{ stop.planned }}</s>
+                        }
+                      </span>
+                      <span class="transit__call-stop">
+                        <span class="transit__call-name">{{ stop.name }}</span>
+                        @if (stop.change === 'early') {
+                          <span class="transit__call-early">{{ content().texts.early }}</span>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ol>
+              }
+            </div>
+          </div>
         }
-      </div>
+      </section>
     }
-  }
+  </div>
 
   <p class="transit__sources">{{ content().texts.sources }}</p>
 </div>

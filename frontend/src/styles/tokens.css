@@ -377,6 +377,23 @@
      aspect-[24/24] glyph-size bug above -- a Figma value mis-derived in the
      spec, not an implementation mistake. */
   --size-heading: 24.375rem;
+  --size-spinner: 2.75rem;
+
+  /* Motion (docs/design/tokens.md -> In-house tokens). */
+  --motion-duration-short: 150ms;
+  --motion-duration-medium: 250ms;
+  --motion-duration-spin: 900ms;
+  --motion-delay-loading: 200ms;
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Changes apply at once; the delay before a spinner stays. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-short: 0ms;
+    --motion-duration-medium: 0ms;
+  }
 }
 
 /* Theme axis (docs/design/tokens.md -> Implementation): a `data-theme`

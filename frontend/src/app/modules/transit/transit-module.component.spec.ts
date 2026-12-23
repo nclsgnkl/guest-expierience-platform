@@ -302,6 +302,32 @@ describe('TransitModuleComponent', () => {
     expect(screen.element.querySelector('.filter__open--from')).not.toBeNull();
   });
 
+  it.each([
+    ['both panels', TRIPS, 1],
+    ['the list alone, as before', TRIPS.map((t) => ({ ...t, stops: [] })), 0],
+  ])('waits for an answer in %s', (_, trips, routePanels) => {
+    const screen = render(live(trips));
+    screen.towards('Südwest');
+
+    expect(screen.element.querySelector('.transit__main app-loading-spinner')).not.toBeNull();
+    expect(screen.element.querySelectorAll('.transit__route app-loading-spinner')).toHaveLength(
+      routePanels,
+    );
+    expect(screen.rows()).toHaveLength(0);
+  });
+
+  it('keeps one list and one way after quick filter changes', () => {
+    const screen = render(live(TRIPS));
+    screen.towards('Südwest');
+    screen.tap('.filter__clear--direction');
+    screen.towards('Nordheim');
+    screen.update(live([TRIPS[0]!], { query: screen.asked(), destinations: ends(TRIPS) }));
+
+    expect(screen.element.querySelectorAll('.transit__list')).toHaveLength(1);
+    expect(screen.element.querySelectorAll('.transit__way')).toHaveLength(1);
+    expect(screen.element.querySelector('app-loading-spinner')).toBeNull();
+  });
+
   it('keeps the filters when the chosen start time is reached', () => {
     const screen = render(live(TRIPS));
     screen.tap('.filter__open--from');

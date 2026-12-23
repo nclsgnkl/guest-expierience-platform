@@ -618,6 +618,21 @@ The rest of the older rows are colourless and identical in both themes, and
 > `--status-warning-dark-raw` is a new value, added, never an override of the
 > light primitive (`frontend/CLAUDE.md` → Appearance & language).
 
+### Motion — designed in-house (2026-12-23)
+
+| Token | Value | Used for |
+|---|---|---|
+| `--motion-duration-short` | `150ms` | Content leaving |
+| `--motion-duration-medium` | `250ms` | Content coming in, changes of width and colour (`design-sheet.md` → *Card Transition*) |
+| `--motion-duration-spin` | `900ms` | One turn of the loading spinner |
+| `--motion-delay-loading` | `200ms` | Before a loading spinner shows |
+| `--motion-ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
+| `--motion-ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Coming in and changing (`design-sheet.md` → *Easing*) |
+| `--size-spinner` | `2.75rem` (44px) | The loading spinner |
+
+Under `prefers-reduced-motion` the short and medium durations are `0ms` and the spinner does not
+turn; the delay stays.
+
 ## Breakpoints
 
 **None — deliberately.** Decided 2026-08-17. Still none after the 2026-08-18

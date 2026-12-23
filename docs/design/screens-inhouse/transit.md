@@ -64,12 +64,20 @@ Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, 
 | departures | filters, list, route |
 | no trip with a known way | list alone, full width |
 | chosen trip without a known way | route panel says so (no layout jump) |
-| no departures | one panel: "Zurzeit keine Abfahrten.", under a filter "Keine Abfahrten für diese Auswahl." |
-| filter just changed | filters; "Abfahrten werden geladen …" until its answer |
+| no departures | one panel, filling the height: "Zurzeit keine Abfahrten.", under a filter "Keine Abfahrten für diese Auswahl." |
+| filter just changed | filters; both panels stay at full size, each with the spinner, the list's saying "Abfahrten werden geladen …"; the list stands alone if it did before |
 | filter set, loading or not available | the filters stay above the panel |
 | older than 5 min or request failed | warning in the head, list stays |
-| before the first answer | "Abfahrten werden geladen …" |
+| before the first answer | as "filter just changed", the filters' place still empty |
 | no data, older than 12 h, or stale with nothing left | "Abfahrten gerade nicht verfügbar" |
 | no stop stored | the existing section placeholder |
 
-Texts (de/en) are in `frontend/src/app/modules/transit/transit.texts.ts`. No motion.
+Texts (de/en) are in `frontend/src/app/modules/transit/transit.texts.ts`.
+
+## Motion
+
+Durations and easings: the `--motion-*` tokens. The panels stand still; what was in them slides
+down and fades, then the new content settles in from above. The spinner
+(`core/modules/loading-spinner.component.ts`) shows only after `--motion-delay-loading`, so a
+fast answer has none. A filter pill eases to its new width and colours, its label fading in.
+Under reduced motion everything changes at once and the spinner stands still.
