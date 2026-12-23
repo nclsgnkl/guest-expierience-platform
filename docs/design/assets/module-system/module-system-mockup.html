@@ -17,7 +17,7 @@
   --size-widget-col: 18.75rem;                       /* 300 px bei 1280, 240 px bei 1024 */
   --size-home-card: 11.25rem;                        /* 180 px bei 1280, damit vier Karten daneben passen */
   --size-widget-head: max(3rem, 44px);
-  --color-surface-widget: var(--color-surface-glass);  /* hell wie die Karten */
+  --color-surface-widget: color-mix(in srgb, var(--color-surface-glass) 80%, white);  /* etwas dichter als die Karten: Dahinter liegt das Hausbild */
   --shadow-widget: 0 4px 20px 0 rgb(44 31 74 / 0.1); /* kürzer als bei den Karten, die Spalte beschneidet ihn oben */
   --size-more: 1.75rem;                              /* Streifen "n weitere" unter der Spalte */
   --motion-flip: 450ms;
@@ -27,6 +27,9 @@
   --motion-duration-spin: 900ms;
   --motion-duration-medium: 250ms;
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Gesperrt, solange die Box nicht erreichbar ist: gestrichelter Umriss statt Fläche, Symbol durchgestrichen. */
+  --border-disabled: .09375rem dashed var(--color-text-secondary);
+  --color-disabled-fill: color-mix(in srgb, var(--color-text-primary) 10%, transparent); /* nur, was gewählt ist */
   --loading-delay: 400ms;                            /* LOADING_DELAY_MS */
 }
 /* Dunkel ist das Glas der Karten zu dünn: Hinter der Spalte liegt das helle Hausbild. */
@@ -165,6 +168,21 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .body { flex: 1; min-height: 0; padding: 0 var(--space-5) var(--space-4); display: flex; flex-direction: column; font-size: var(--text-body); line-height: 1.4; }
 .quiet { color: var(--color-text-secondary); }
 
+/* ---------- Gesperrte Bedienelemente: überall gleich, ohne Maß zu ändern (Umriss statt Rahmen) ---------- */
+.kiosk button:disabled { color: var(--color-text-secondary); cursor: default; }
+.kiosk .opt:disabled, .tr__filter.is-off, .tr__clear:disabled i, .tr__stop--switch:disabled i, .kiosk .stops__box:is(:disabled *) { border-color: transparent; outline: var(--border-disabled); outline-offset: -.09375rem; background: none; }
+/* Direkt auf dem Hintergrundbild bleibt das Glas, sonst ist die Schrift in Hell nicht lesbar. */
+.kiosk .tr__filter.is-off, .kiosk .tr__stop--switch:disabled i { background: var(--color-surface-glass); }
+.kiosk .opt.is-on:disabled, .kiosk .tr__filter.is-off { color: var(--color-text-secondary); }
+.kiosk .opt.is-on:disabled, .kiosk [aria-checked='true']:disabled .stops__box { background: var(--color-disabled-fill); }
+/* Das Symbol, das die Funktion benennt, ist durchgestrichen wie phosphorWifiSlash im Hinweis. */
+.sym { flex: none; position: relative; display: block; width: 1em; height: 1em; } .kiosk .sym > .icon.icon { font-size: 1em; }
+:disabled > .sym > .icon { mask: linear-gradient(45deg, #000 calc(50% - .13em), transparent calc(50% - .11em) calc(50% + .11em), #000 calc(50% + .13em)); }
+:disabled > .sym::after { content: ''; position: absolute; left: -.15em; top: .46em; width: 1.3em; height: .08em; border-radius: 1em; background: currentColor; transform: rotate(45deg); }
+.kiosk .toggle:disabled i { border-color: transparent; outline: var(--border-disabled); outline-offset: -.09375rem; background: none; }
+.kiosk .toggle.is-on:disabled i { background: var(--color-disabled-fill); }
+.kiosk .toggle:disabled i::after { background: var(--color-text-secondary); }
+
 /* Einheitliche Zustände des Kerns */
 .msg { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); text-align: center; font-size: var(--text-body); font-weight: 700; line-height: 1.3; }
 .msg .icon { font-size: 1.75rem; color: var(--color-text-secondary); }
@@ -238,21 +256,46 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .ph { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); text-align: center; } .ph h1 { font-size: var(--text-display); font-weight: 800; line-height: 1.1; } .ph p { font-size: var(--text-body-lg); color: var(--color-text-secondary); }
 .tr { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); }
 .tr__stop { font-size: var(--text-board); font-weight: 800; line-height: 1.2; }
+.tr__head { position: relative; z-index: 3; display: flex; flex-direction: column; }
+.kiosk .tr__stop--switch, .kiosk .tr__stop--switch:disabled { border: 0; background: none; color: inherit; font-size: var(--text-board); font-weight: 800; line-height: 1.2; text-align: left; padding-inline: 0; padding-bottom: 0; }
+.tr__stop--switch:disabled i { color: var(--color-text-secondary); } .tr__stop--switch[aria-expanded='true'] i { transform: rotate(180deg); }
 .tr__stop--switch { align-self: flex-start; max-width: 100%; height: var(--size-touch-board); display: flex; align-items: flex-start; gap: var(--space-4); margin: -.95rem 0 -.7rem; padding-top: .95rem; }
 .tr__stop--switch b { min-width: 0; font-weight: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr__stop--switch i { flex: none; width: 2.25rem; height: 2.25rem; margin-top: -.3rem; display: grid; place-items: center; border: var(--border-glass); border-radius: 50%; background: var(--color-surface-glass); font-size: var(--size-icon-xs); }
 .tr__filters { display: flex; gap: var(--space-5); }
-.tr__filter { height: var(--size-touch-board); width: 13.125rem; border-radius: 999px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-5); font-size: var(--text-body-lg); font-weight: 700; box-shadow: none; } .tr__filter span { flex: 1; } .tr__filter .icon { font-size: var(--size-icon-sm); } .tr__filter .icon:last-child { font-size: var(--size-icon-caret); }
-.tr__filter.is-set { width: auto; background: var(--color-badge-background); color: var(--color-badge-text); } .tr__filter.is-set small { display: block; font-size: var(--text-label); font-weight: 400; } .tr__filter.is-set .icon:last-child { font-size: var(--size-icon-xs); margin-left: var(--space-4); }
+.tr__filter { height: var(--size-touch-board); width: 13.125rem; border-radius: 999px; display: flex; align-items: stretch; font-size: var(--text-body-lg); font-weight: 700; box-shadow: none; } .tr__filter span { flex: 1; } .tr__filter .icon { font-size: var(--size-icon-sm); } .tr__filter .icon:last-child { font-size: var(--size-icon-caret); }
+.tr__filter.is-set { width: auto; background: var(--color-badge-background); color: var(--color-badge-text); } .tr__filter.is-set small { display: block; font-size: var(--text-label); font-weight: 400; }
+.kiosk .tr__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-5); border: 0; background: none; border-radius: inherit; text-align: left; } .tr__filter.is-set .tr__open { padding-right: 0; }
+.kiosk .tr__clear { flex: none; width: var(--size-touch-board); display: grid; place-items: center; padding: 0; border: 0; background: none; border-radius: inherit; } .tr__clear i { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; }
+.tr__filter .sym { font-size: var(--size-icon-sm); } .tr__filter .tr__clear .icon { font-size: var(--size-icon-xs); } .is-off .tr__clear:not(:disabled) i { background: var(--color-badge-background); color: var(--color-badge-text); }
 .tr__board { flex: 1; min-height: 0; display: flex; gap: var(--space-4); }
-.tr__list { flex: 1; border-radius: var(--radius-2xl); padding: var(--space-3) !important; overflow: hidden; }
-.tr__list li { height: 5.25rem; display: flex; align-items: center; gap: var(--space-5); padding: 0 var(--space-4); border: 2px solid transparent; box-shadow: 0 -1px 0 var(--color-divider); }
-.tr__list li:first-child { border-color: var(--color-text-primary); background: var(--fill-row-selected); border-radius: var(--radius-md); box-shadow: none; }
+.tr__list { flex: 1; border-radius: var(--radius-2xl); padding: var(--space-3) !important; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-text-secondary) transparent; }
+.kiosk .tr__row { width: 100%; background: none; text-align: left; min-height: 5.25rem; display: flex; align-items: center; gap: var(--space-5); padding: var(--space-3) var(--space-4); border: 2px solid transparent; box-shadow: 0 -1px 0 var(--color-divider); }
+li:first-child > .tr__row { box-shadow: none; }
+.kiosk .tr__row.is-picked { border-color: var(--color-text-primary); background: var(--fill-row-selected); border-radius: var(--radius-md); box-shadow: none; }
 .tr__line { flex: none; width: 5.5rem; height: 2.5rem; border-radius: var(--radius-md); background: var(--color-badge-background); color: var(--color-badge-text); display: grid; place-items: center; font-size: var(--text-board); font-weight: 800; }
-.tr__trip { flex: 1; } .tr__trip b { display: block; font-size: var(--text-board); font-weight: 800; line-height: 1.2; } .tr__trip span, .tr__when span { font-size: var(--text-body-lg); color: var(--color-text-secondary); line-height: 1.4; }
+.tr__trip { flex: 1; min-width: 0; overflow-wrap: anywhere; } .tr__trip b { display: block; font-size: var(--text-board); font-weight: 800; line-height: 1.2; } .tr__trip span, .tr__when span { font-size: var(--text-body-lg); color: var(--color-text-secondary); line-height: 1.4; }
 .tr__when { text-align: right; } .tr__when b { display: block; font-size: var(--text-h1); font-weight: 800; line-height: 1.1; }
-.tr__route { width: 21rem; border-radius: var(--radius-2xl); padding: var(--space-5); font-size: var(--text-body-lg); } .tr__route li { display: flex; gap: var(--space-5); padding: var(--space-3) 0; } .tr__route li b { min-width: 3.25rem; font-variant-numeric: tabular-nums; } .tr__route h2 { font-size: var(--text-body); font-weight: 700; line-height: 1.5; color: var(--color-text-secondary); } .tr__to { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) 0 var(--space-2); font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); } .tr__to b { display: block; font-size: var(--text-title); font-weight: 800; line-height: 1.3; color: var(--color-text-primary); }
+.tr__route { width: 21rem; border-radius: var(--radius-2xl); padding: var(--space-5); font-size: var(--text-body-lg); } .tr__route li { display: flex; gap: var(--space-5); padding: var(--space-3) 0; } .tr__route li b { min-width: 3.25rem; font-variant-numeric: tabular-nums; } .tr__route h2 { font-size: var(--text-body); font-weight: 700; line-height: 1.5; color: var(--color-text-secondary); } .tr__to { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) 0 var(--space-2); font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); } .tr__to > span:last-child { min-width: 0; overflow-wrap: anywhere; } .tr__to b { display: block; font-size: var(--text-title); font-weight: 800; line-height: 1.3; color: var(--color-text-primary); }
 .kiosk .tr__from { font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); padding-bottom: var(--space-4); margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-divider); } .tr__from b { font-weight: 800; color: var(--color-text-primary); }
+.tr__when span { display: flex; justify-content: flex-end; gap: var(--space-3); } .tr__when span b { display: inline; font-size: inherit; line-height: inherit; }
+.is-ontime .tr__when b { color: var(--color-status-success); } .is-late .tr__when b { color: var(--color-status-warning); }
+.is-out .tr__when > b { color: var(--color-status-danger); } .is-out .tr__trip b { text-decoration: line-through; } .is-out .tr__line { opacity: .55; }
+.kiosk .stops__veil { position: absolute; inset: -100rem; border: 0; background: none; cursor: default; }
+.stops { position: absolute; top: calc(100% + var(--space-3)); left: 0; width: 30rem; max-height: 34rem; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: var(--border-glass); border-radius: var(--radius-lg); background: var(--color-surface-popover); box-shadow: var(--shadow-panel); backdrop-filter: var(--blur-glass); }
+.kiosk .stops__title { padding: var(--space-1) var(--space-3) 0; font-size: var(--text-body); font-weight: 700; color: var(--color-text-secondary); }
+.kiosk .stops__all, .kiosk .stops__check, .kiosk .stops__only { display: flex; align-items: center; padding: 0; border: 0; background: none; border-radius: var(--radius-md); text-align: left; }
+.kiosk .stops__all { flex: none; min-height: var(--size-touch-board); gap: var(--space-2); border-bottom: 1px solid var(--color-divider); border-radius: 0; font-size: var(--text-title); font-weight: 800; }
+.stops__list { min-height: 0; display: flex; flex-direction: column; gap: var(--space-1); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-text-secondary) transparent; }
+.stops__list li { flex: none; display: flex; align-items: stretch; gap: var(--space-2); border-radius: var(--radius-md); } .stops__list li.is-on { background: var(--fill-row-selected); }
+.stops__cell { flex: none; width: var(--size-touch-board); display: grid; place-items: center; align-self: stretch; }
+.stops__box { width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border: 2px solid var(--color-text-secondary); border-radius: .4rem; font-size: var(--size-icon-xs); } .stops__box .icon { visibility: hidden; }
+[aria-checked='true'] .stops__box { border-color: transparent; background: var(--color-badge-background); color: var(--color-badge-text); } [aria-checked='true'] .stops__box .icon { visibility: visible; } .kiosk [aria-checked='true']:disabled .stops__box { color: var(--color-text-secondary); }
+.kiosk .stops__only { flex: 1; min-width: 0; min-height: 4rem; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-1); padding: var(--space-2) var(--space-3); font-size: var(--text-title); font-weight: 700; line-height: 1.3; }
+.stops__lines { display: flex; flex-wrap: wrap; gap: var(--space-2); } .stops__lines span { min-width: 2rem; padding: 0 var(--space-2); border-radius: .5rem; background: var(--color-badge-background); color: var(--color-badge-text); font-size: var(--text-label); font-weight: 800; line-height: 1.5; text-align: center; }
+:disabled .stops__lines span { background: none; color: inherit; box-shadow: inset 0 0 0 1px var(--color-text-secondary); }
+.stops__foot { display: flex; align-items: center; gap: var(--space-5); padding-left: var(--space-3); font-size: var(--text-body); color: var(--color-text-secondary); } .stops__foot p { flex: 1; }
+.kiosk .stops__done { min-width: 8rem; min-height: var(--size-touch-board); border: 0; border-radius: var(--radius-md); background: var(--color-badge-background); color: var(--color-badge-text); font-size: var(--text-title); font-weight: 800; }
 .tr__src { font-size: var(--text-label); color: var(--color-text-secondary); }
 </style>
 </head>
@@ -264,6 +307,7 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 <symbol id="i-ArrowRight" viewBox="0 0 256 256"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"></path></symbol>
 <symbol id="i-Bus" viewBox="0 0 256 256"><path d="M184,32H72A32,32,0,0,0,40,64V208a16,16,0,0,0,16,16H80a16,16,0,0,0,16-16V192h64v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V64A32,32,0,0,0,184,32ZM56,176V120H200v56Zm0-96H200v24H56ZM72,48H184a16,16,0,0,1,16,16H56A16,16,0,0,1,72,48Zm8,160H56V192H80Zm96,0V192h24v16Zm-72-60a12,12,0,1,1-12-12A12,12,0,0,1,104,148Zm72,0a12,12,0,1,1-12-12A12,12,0,0,1,176,148Zm72-68v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM24,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0Z"></path></symbol>
 <symbol id="i-CaretDown" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></symbol>
+<symbol id="i-Check" viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></symbol>
 <symbol id="i-CheckSquare" viewBox="0 0 256 256"><path d="M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM208,208V48H48V208H208Z"></path></symbol>
 <symbol id="i-Circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Z"></path></symbol>
 <symbol id="i-CircleDashed" viewBox="0 0 256 256"><path d="M96.26,37.05A8,8,0,0,1,102,27.29a104.11,104.11,0,0,1,52,0,8,8,0,0,1-2,15.75,8.15,8.15,0,0,1-2-.26,88.09,88.09,0,0,0-44,0A8,8,0,0,1,96.26,37.05ZM53.79,55.14a104.05,104.05,0,0,0-26,45,8,8,0,0,0,15.42,4.27,88,88,0,0,1,22-38.09A8,8,0,0,0,53.79,55.14ZM43.21,151.55a8,8,0,1,0-15.42,4.28,104.12,104.12,0,0,0,26,45,8,8,0,0,0,11.41-11.22A88.14,88.14,0,0,1,43.21,151.55ZM150,213.22a88,88,0,0,1-44,0,8,8,0,1,0-4,15.49,104.11,104.11,0,0,0,52,0,8,8,0,0,0-4-15.49ZM222.65,146a8,8,0,0,0-9.85,5.58,87.91,87.91,0,0,1-22,38.08,8,8,0,1,0,11.42,11.21,104,104,0,0,0,26-45A8,8,0,0,0,222.65,146Zm-9.86-41.54a8,8,0,0,0,15.42-4.28,104,104,0,0,0-26-45,8,8,0,1,0-11.41,11.22A88,88,0,0,1,212.79,104.45Z"></path></symbol>
@@ -298,7 +342,7 @@ const icon = (n, c = '') => `<svg class="icon ${c}" viewBox="0 0 256 256" aria-h
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- Zustand, in der Adresse hinter # nachlesbar ---------- */
-const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', stops: '2', reload: 'no', cards: '2', art: 'yes', exact: 'no',
+const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', stops: '2', filter: 'no', reload: 'no', cards: '2', art: 'yes', exact: 'no',
   motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', bar: '1' };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S) S[k] = v;
 
@@ -311,6 +355,7 @@ const CONTROLS = [
   ['offline', 'Offline', { no: 'Nein', pill: 'Pille', banner: 'Banner' }],
   ['stops', 'Haltestellen', { 1: '1', 2: '2', 8: '8' }],
   ['lines', 'Linien der ersten', { 3: '3', 40: '40' }],
+  ['filter', 'Filter im Bereich', { no: 'Keiner', dir: 'Richtung', both: 'Beide' }],
   ['reload', 'Neue Abfahrten nach „Fertig“', { no: 'Sofort', slow: 'Nach 1,5 s', hold: 'Laden dauernd' }],
   ['cards', 'Karten', { 2: '2', 4: '4 (Beispiel)' }],
   ['art', 'Hausbild', { yes: 'Ja', no: 'Nein' }],
@@ -320,7 +365,7 @@ const CONTROLS = [
 function drawBar() {
   $('#bar').innerHTML = `<b>Steuerung des Entwurfs <small>· gehört nicht zum Bildschirm · Echtes Widget: Abfahrten. Wetter, Musik, Ausflüge, Müll und Licht sind nur Beispiele für verschiedene Höhen und Felder. <span id="scale"></span></small></b>` +
     CONTROLS.map(([k, l, o]) => `<fieldset><legend>${l}</legend>${Object.entries(o).map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</fieldset>`).join('') +
-    `<fieldset class="do"><legend>Auslösen</legend><button data-do="idle">3 Minuten ohne Berührung</button><button data-do="saveError">Speicherfehler</button><button data-do="loadError">Einstellungen nicht ladbar</button></fieldset>`;
+    `<fieldset class="do"><legend>Auslösen</legend><button data-do="later">10 Minuten später</button><button data-do="idle">3 Minuten ohne Berührung</button><button data-do="saveError">Speicherfehler</button><button data-do="loadError">Einstellungen nicht ladbar</button></fieldset>`;
 }
 $('#bar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -330,6 +375,9 @@ $('#bar').addEventListener('click', (e) => {
   if (['count', 'exact', 'cards'].includes(b.dataset.k)) S.view = 'home';
   if (b.dataset.k === 'exact' && b.dataset.v === 'yes') S.count = '6';
   if (b.dataset.k === 'state' && b.dataset.v === 'mixed') { S.view = 'home'; S.count = '3'; }
+  if (b.dataset.k === 'offline') return void refresh(true);
+  if (['view', 'stops', 'lines', 'filter'].includes(b.dataset.k)) sec = null;
+  if (b.dataset.k === 'filter') S.view = S.view === 'jumped' && b.dataset.v !== 'no' ? 'jumped' : 'section';
   if (b.dataset.k === 'stops') VALUES.transit = { stop: [], lines: [] };
   // Auch das erste Laden bleibt mindestens LOADING_MIN_MS stehen, wenn es einmal zu sehen war.
   if (old === 'loading' && b.dataset.k === 'state' && seen > LOADING_DELAY_MS) return void setTimeout(render, LOADING_DELAY_MS + LOADING_MIN_MS - seen);
@@ -338,24 +386,41 @@ $('#bar').addEventListener('click', (e) => {
 
 /* ---------- Beispieldaten ---------- */
 const LINES40 = '1 2 3 4 5 6 7 8 9 10 11 12 16 17 19 21 23 24 26 27 28 30 31 33 34 36 41 42 43 C1 C2 X4 N1 N2 N3 N4 N5 RB51 RE50 SEV5'.split(' ');
-const TRIPS = [['19', 'Regensburg Hauptbahnhof/Albertstraße', '16:47'], ['7', 'Hermann-Höcherl-Straße', '16:52'], ['16', 'Großberg Ort', '16:58'], ['7', 'Pentling', '17:07'], ['19', 'Lengfeld Deutenhof', '17:17'], ['RB51', 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', '17:19'], ['16', 'Burgweinting Kirchfeldallee', '17:28'], ['7', 'Hermann-Höcherl-Straße', '17:32'], ['19', 'Regensburg Hauptbahnhof/Albertstraße', '17:47'], ['16', 'Großberg Ort', '17:58'], ['N1', 'Regensburg Dachauplatz', '23:40'], ['SEV5', 'Undorf Bahnhof', '18:05']];
+/* Uhr des Entwurfs und letzter Kontakt zur Box, in Minuten seit Mitternacht. */
+let now = 16 * 60 + 42, contact = null;
+const off = () => S.offline !== 'no', asOf = () => (off() ? contact : now);
+const lost = () => { contact = off() ? now - (S.offline === 'pill' ? 6 : 97) : null; };
+const two = (n) => String(n).padStart(2, '0'), clock = (m) => `${two(Math.floor(m / 60) % 24)}:${two(m % 60)}`;
+/* Stündliche Fahrten der ersten Haltestelle: Minute, Linie, Ziel, Minuten bis Regensburg Hauptbahnhof. */
+const HOURLY = [[7, '7', 'Pentling', 0], [17, '19', 'Lengfeld Deutenhof', 17], [19, 'RB51', 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', 9], [28, '16', 'Burgweinting Kirchfeldallee', 21], [32, '7', 'Hermann-Höcherl-Straße', 0], [47, '19', 'Regensburg Hauptbahnhof/Albertstraße', 17], [52, '7', 'Hermann-Höcherl-Straße', 0], [58, '16', 'Großberg Ort', 0]];
+/* Gemeldete Minuten Verspätung, "x" fällt aus. */
+const REAL = { '19@47': 0, '7@52': 3, '16@58': 0, '7@7': 'x' };
 const TIPS = [['Strandbad Guggenberger See', '12 min mit dem Rad'], ['Steinerne Brücke', '18 min mit dem Bus'], ['Wochenmarkt', 'Samstag, 7–13 Uhr'], ['Walhalla', '25 min mit dem Auto'], ['Naturpark-Runde', '6 km, leicht'], ['Dom St. Peter', '20 min mit dem Bus'], ['Biergarten am Fluss', '9 min zu Fuß'], ['Befreiungshalle Kelheim', '30 min mit dem Auto'], ['Kletterwald', '15 min mit dem Auto'], ['Historisches Museum', '22 min mit dem Bus'], ['Donauschifffahrt', 'ab 10 Uhr stündlich'], ['Spielplatz am Ort', '4 min zu Fuß'], ['Aussichtspunkt Keilberg', '16 min mit dem Auto']];
 /* Haltestellen mit ihren Linien; die letzte ist ohne Daten. */
 const STOPS = () => [['Pentling Ortsmitte', S.lines === '40' ? LINES40 : ['7', '16', '19']], ['Regensburg Hauptbahnhof/Albertstraße', ['1', '2', '6', '7', '11', '16', '19', '21', 'C1', 'RB51', 'RE50']], ['Großberg Ort', ['16']], ['Regensburg Universität', ['2', '6', '11']], ['Pentling Ahornstraße', ['7']],
   ['Regensburg Theodor-Heuss-Platz/Kumpfmühler Brücke (Ersatzhaltestelle)', ['4', '7', '10']], ['Regensburg Ziegetsdorf', ['7', '19']], ['Undorf Bahnhof', []]].slice(0, +S.stops);
 const DEST = { 1: 'Regensburg Konradsiedlung', 2: 'Regensburg Graß', 4: 'Burgweinting Kirchfeldallee', 6: 'Regensburg Klinikum', 7: 'Hermann-Höcherl-Straße', 10: 'Regensburg Keilberg', 11: 'Regensburg Burgweinting', 16: 'Regensburg Dachauplatz', 19: 'Lengfeld Deutenhof', 21: 'Regensburg Wutzlhofen', C1: 'Regensburg Universität', RB51: 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', RE50: 'Nürnberg Hauptbahnhof' };
 const linesAt = (stop) => STOPS().find(([n]) => n === stop)?.[1] ?? [];
-function nextTrips(stop, pick) {
-  const at = linesAt(stop), pool = pick.length ? pick : at;
-  return stop === STOPS()[0][0] ? TRIPS.filter((x) => pool.includes(x[0])).slice(0, 3) : pool.length ? [0, 1, 2].map((k) => { const l = pool[k % pool.length]; return [l, DEST[l], `16:${45 + 5 * k}`]; }) : [];
+/* Was die Box um t0 lieferte: die nächsten n Fahrten. */
+function runs(stop, lines, t0, n) {
+  const out = [], first = stop === STOPS()[0][0], add = (at, line, dest, hbf, rt) => { if (at >= t0) out.push({ id: `${stop}|${line}|${at}`, stop, line, dest, at, hbf, rt }); };
+  if (!lines.length) return out;
+  for (let h = Math.floor(t0 / 60) * 60, end = h + 720; out.length < n && h < end; h += 60) {
+    if (first) HOURLY.forEach(([m, l, d, x]) => lines.includes(l) && add(h + m, l, d, x, h + m - t0 <= 60 ? REAL[`${l}@${m}`] : undefined));
+    else for (let m = h; m < h + 60; m += 5) { const l = lines[(((m / 5 - 201) % lines.length) + lines.length) % lines.length]; add(m, l, DEST[l], l === '7' || l === '16' ? 0 : 12); }
+  }
+  return out.slice(0, n);
 }
+/* Echtzeit gilt ohne neue Antwort nur 5 Minuten, ein gemeldeter Ausfall bleibt. */
+const real = (x) => (x.rt === 'x' || (x.rt !== undefined && now - asOf() <= 5) ? x.rt : undefined);
+const left = (list) => list.filter((x) => x.at + (+real(x) || 0) >= now);
 /* Felder: Art toggle | one | many (none: Hinweis des Moduls, wenn nichts gewählt ist). Höhe in rem, "col" = spaltenhoch. */
 const WIDGETS = [
   { id: 'transit', title: 'Abfahrten', h: 21.75, to: 'Abfahrten', fields: (v) => [{ id: 'stop', type: 'one', label: 'Haltestelle', options: STOPS().map(([n]) => n) }, { id: 'lines', type: 'many', label: 'Linien', none: 'Keine gewählt: alle', options: linesAt(v.stop[0]) }],
-    front: (v, loading) => { const stop = v.stop[0], t = nextTrips(stop, v.lines), cols = '<div class="dep__cols"><span>Linie, Ziel</span><span>Planzeit</span></div>';
+    front: (v, loading) => { const stop = v.stop[0], t = left(runs(stop, v.lines.length ? v.lines : linesAt(stop), asOf(), 3)), cols = '<div class="dep__cols"><span>Linie, Ziel</span><span>Planzeit</span></div>';
       return `<p class="dep__stop">${stop}</p>` + (loading ? `${cols}<div class="dep dep--wait" role="status" aria-label="Wird geladen …"><span class="spin"></span></div>`
-        : t.length ? `${cols}<ul class="dep">${t.map(([l, d, z]) => `<li><span class="dep__line">${l}</span><span class="dep__time">${z}</span><span class="dep__dest">${d}</span></li>`).join('')}</ul>`
-        : `<p class="msg">${linesAt(stop).length ? 'Keine Abfahrten für diese Auswahl.' : 'Gerade nicht verfügbar'}</p>`); } },
+        : t.length ? `${cols}<ul class="dep">${t.map((x) => `<li><span class="dep__line">${x.line}</span><span class="dep__time">${clock(x.at)}</span><span class="dep__dest">${x.dest}</span></li>`).join('')}</ul>`
+        : `<p class="msg">${linesAt(stop).length && !off() ? 'Keine Abfahrten für diese Auswahl.' : 'Gerade nicht verfügbar'}</p>`); } },
   { id: 'weather', title: 'Wetter', h: 9.5, to: 'Wetter', fields: () => [{ id: 'unit', type: 'one', label: 'Einheit', options: ['Celsius', 'Fahrenheit'] }, { id: 'wind', type: 'toggle', label: 'Wind anzeigen' }],
     front: (v) => `<div class="wx"><b>${v.unit[0] === 'Fahrenheit' ? '73' : '23'}°</b>${icon('CloudSun')}</div><p>Leicht bewölkt</p><p class="quiet">${v.wind.length ? 'Wind 12 km/h' : v.unit[0] === 'Fahrenheit' ? 'H 77° · T 59°' : 'H 25° · T 15°'}</p>` },
   { id: 'music', title: 'Musik', h: 8, to: 'Musik', fields: () => [{ id: 'room', type: 'one', label: 'Lautsprecher', options: ['Wohnzimmer', 'Küche', 'Terrasse'] }, { id: 'genre', type: 'many', label: 'Musikrichtung', none: 'Keine gewählt: alle', options: ['Jazz und Soul', 'Klassik', 'Elektronisch'] }, { id: 'cover', type: 'toggle', label: 'Titelbild zeigen' }],
@@ -382,7 +447,7 @@ const shown = (w, v) => w.fields(v).filter((f) => f.type === 'toggle' || f.optio
 /* ---------- Bildschirm ---------- */
 const LOADING_DELAY_MS = 400, LOADING_MIN_MS = 400; // wie core/modules/loading-spinner.component.ts
 let reloading = null, answerMs = 1500;
-let from = null, section = 'Abfahrten', open = null, busy = false, slots = [];
+let sec = null, from = null, section = 'Abfahrten', open = null, busy = false, slots = [];
 const rem = () => parseFloat(document.documentElement.style.fontSize);
 const LOADING = `<div class="msg msg--wait" role="status"><span class="spin"></span>Wird geladen …</div>`;
 const OFF = (long) => `<div class="msg" role="status">${icon('CloudSlash')}<span>Gerade nicht verfügbar</span>${long ? '<small>Sobald es wieder geht, erscheint der Inhalt von selbst.</small>' : ''}</div>`;
@@ -396,6 +461,7 @@ function render() {
   root.classList.toggle('reduced', S.motion === 'reduced');
   root.classList.toggle('nobar', S.bar === '0');
   const k = $('#kiosk'); k.style.width = w + 'px'; k.style.height = h + 'px';
+  if (off()) { if (contact === null) lost(); } else contact = null;
   if (S.view === 'section' && !from) section = 'Abfahrten';
   if (S.view === 'jumped') section = 'Abfahrten';
   const act = S.view === 'home' ? 'Home' : section;
@@ -403,12 +469,26 @@ function render() {
     <div class="side__items">${[['House', 'Home'], ['Info', 'Info'], ['WifiHigh', 'WLAN'], ['Bus', 'Abfahrten'], ['DotsThree', 'Mehr']].map((i) => navItem(i, act)).join('')}</div>
     <div class="side__items">${navItem(['GearSix', 'Einstellungen'], act)}</div></nav>
     <main class="main">${S.view === 'home' ? homeHtml() : sectionHtml()}</main>
-    <div class="status"><span class="status__menu">${icon('Globe')}<span>DE</span>${icon('CaretDown')}</span><span class="status__menu">${icon(S.theme === 'dark' ? 'Moon' : 'Sun')}${icon('CaretDown')}</span><span class="status__line"></span><span class="status__clock">16:42</span></div>
-    ${S.offline === 'pill' ? `<div class="pill" role="status">${icon('WifiSlash')}Stand 16:20</div>` : ''}
-    ${S.offline === 'banner' ? `<div class="banner" role="status">${icon('WifiSlash')}<div><p class="banner__row"><strong>Diese Anzeige ist nicht aktuell</strong><span class="banner__asof">Stand 15:05</span></p><p class="banner__body">Seit über einer Stunde besteht keine Verbindung zum Server. Bitte den Gastgeber informieren.</p></div></div>` : ''}`;
+    <div class="status"><span class="status__menu">${icon('Globe')}<span>DE</span>${icon('CaretDown')}</span><span class="status__menu">${icon(S.theme === 'dark' ? 'Moon' : 'Sun')}${icon('CaretDown')}</span><span class="status__line"></span><span class="status__clock">${clock(now)}</span></div>${noteHtml()}`;
   drawBar(); fit();
   if (S.view === 'home') layout();
   const p = new URLSearchParams(S); p.delete('bar'); if (S.bar === '1') try { history.replaceState(null, '', '#' + p); } catch { /* egal */ }
+}
+const noteHtml = () => (S.offline === 'pill' ? `<div class="pill" role="status">${icon('WifiSlash')}Stand ${clock(contact)}</div>`
+  : off() ? `<div class="banner" role="status">${icon('WifiSlash')}<div><p class="banner__row"><strong>Diese Anzeige ist nicht aktuell</strong><span class="banner__asof">Stand ${clock(contact)}</span></p><p class="banner__body">Seit über einer Stunde besteht keine Verbindung zum Server. Bitte den Gastgeber informieren.</p></div></div>` : '');
+/* Verbindung weg oder wieder da, oder die Uhr läuft weiter: alles bleibt stehen, nur Sperren, Hinweis und Abfahrten wechseln. */
+async function refresh(link) {
+  while (busy) await wait(20);
+  if (link) { lost(); if (reloading && S.reload !== 'hold') { if (off()) VALUES[reloading] = reload.prev; reload.n++; reloading = null; } }
+  $('.pill, .banner')?.remove(); $('.status').insertAdjacentHTML('afterend', noteHtml()); $('.status__clock').textContent = clock(now);
+  if (S.view === 'home') {
+    const col = $('.col'), was = parseFloat(col.style.paddingTop);
+    slots.forEach((s, i) => { const b = $('[data-set]', s); if (b) b.disabled = off(); if (WIDGETS[i].id === 'transit') $('.front .body', s).innerHTML = bodyHtml(WIDGETS[i], stateOf(i)); });
+    if (open) drawBack(true); layout();
+    // Der Anfang der Spalte hängt am Hinweis: Sie gleitet dorthin, statt zu springen.
+    const d = was - parseFloat(col.style.paddingTop); if (Math.abs(d) > 1 && S.motion !== 'reduced') view().animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  } else { const at = ['.tr__list', '.tr__route', '.stops__list'].map((q) => $(q)?.scrollTop); $('.main').innerHTML = sectionHtml(); ['.tr__list', '.tr__route', '.stops__list'].forEach((q, i) => { if ($(q)) $(q).scrollTop = at[i]; }); }
+  drawBar(); fit(); if (S.bar === '1') try { const p = new URLSearchParams(S); p.delete('bar'); history.replaceState(null, '', '#' + p); } catch { /* egal */ }
 }
 const navItem = ([i, l], act) => `<button class="side__item ${l === act ? 'is-active' : ''}" data-nav="${l}">${icon(i, l === act ? 'grad' : '')}<span>${l}</span></button>`;
 const homeHtml = () => `<div class="home">${S.art === 'yes' ? '<img class="home__art" src="hero-artwork.webp" alt="">' : ''}
@@ -419,7 +499,7 @@ const stateOf = (i) => (S.state === 'mixed' ? ['loading', 'unavailable', 'empty'
 function slotHtml(w, i) {
   const st = stateOf(i);
   return `<section class="slot ${w.h < 11 ? 'slot--low' : ''}" data-i="${i}" aria-label="${w.title}"><div class="flip"><div class="face front glass"><div class="head"><h2>${w.title}</h2>
-    ${w.fields && st !== 'empty' ? `<button data-set aria-label="${w.title}: Einstellungen">${icon('GearSix')}</button>` : ''}<button data-jump aria-label="${w.title} öffnen">${icon('ArrowRight')}</button></div>
+    ${w.fields && st !== 'empty' ? `<button data-set ${off() ? 'disabled' : ''} aria-label="${w.title}: Einstellungen"><i class="sym">${icon('GearSix')}</i></button>` : ''}<button data-jump aria-label="${w.title} öffnen">${icon('ArrowRight')}</button></div>
     <div class="body">${bodyHtml(w, st)}</div></div><div class="face back" inert></div></div></section>`;
 }
 const bodyHtml = (w, st) => ({ loading: LOADING, unavailable: OFF(false), empty: EMPTY })[st] ?? w.front(valid(w, VALUES[w.id] ?? {}), reloading === w.id);
@@ -428,21 +508,44 @@ function sectionHtml() {
   const st = S.state === 'mixed' ? 'normal' : S.state;
   if (st === 'empty' || section !== 'Abfahrten') return `${back}<div class="ph"><h1>${section}</h1><p>${st === 'empty' ? 'Bald verfügbar.' : 'In diesem Entwurf nicht ausgearbeitet.'}</p></div>`;
   if (st !== 'normal') return `${back}<div class="sec"><h1>${section}</h1><div class="panel glass">${st === 'loading' ? LOADING : OFF(true)}</div></div>`;
-  const jumped = S.view === 'jumped';
-  const rows = jumped ? [['19', 'Regensburg Hauptbahnhof', 'in 5 min', '16:47'], ['19', 'Regensburg Hauptbahnhof', 'in 35 min', '17:17'], ['RB51', 'Neumarkt (Oberpfalz)', 'in 37 min', '17:19'], ['19', 'Regensburg Hauptbahnhof', '17:47', ''], ['19', 'Regensburg Hauptbahnhof', '18:17', ''], ['19', 'Regensburg Hauptbahnhof', '18:47', '']]
-    : TRIPS.slice(0, 6).map(([l, d, z]) => { const m = (+z.slice(0, 2) - 16) * 60 + +z.slice(3) - 42; return [l, d, `in ${m} min`, z]; });
-  return `${back}<div class="sec"><h1>Abfahrten</h1><div class="tr">${S.stops === '1' ? '<p class="tr__stop">Pentling Ortsmitte</p>' : `<span class="tr__stop tr__stop--switch"><b>Pentling Ortsmitte</b><i>${icon('CaretDown')}</i></span>`}<div class="tr__filters">
-    ${jumped ? `<span class="tr__filter glass is-set">${icon('MapPin')}<span><small>Richtung</small>Regensburg Hauptbahnhof</span>${icon('X')}</span>` : `<span class="tr__filter glass">${icon('MapPin')}<span>Richtung</span>${icon('CaretDown')}</span>`}
-    <span class="tr__filter glass">${icon('Clock')}<span>Ab jetzt</span>${icon('CaretDown')}</span></div>
-    <div class="tr__board"><ul class="tr__list glass">${rows.map(([l, d, t, z]) => `<li><span class="tr__line">${l}</span><span class="tr__trip"><b>${d}</b><span>${l[0] === 'R' ? 'Zug · Gleis 2' : 'Bus · Steig 1'}</span></span><span class="tr__when"><b>${t}</b><span>${z}</span></span></li>`).join('')}</ul>
-    <div class="tr__route glass"><h2>Weiterer Weg</h2><div class="tr__to"><span class="tr__line">${rows[0][0]}</span><span><b>${rows[0][1]}</b>Bus</span></div><p class="tr__from">ab <b>Pentling Ortsmitte</b> · Steig 1, <b>16:47</b></p><ul>${[['16:48', 'Pentling Ahornstraße'], ['16:50', 'Pentling Rotsäulenweg'], ['16:51', 'Regensburg Ziegetsdorf'], ['16:54', 'Otto-Wels-Straße'], ['17:04', 'Regensburg Hauptbahnhof']].map(([z, n]) => `<li><b>${z}</b><span>${n}</span></li>`).join('')}</ul></div></div>
+  sec ??= newSec();
+  const rows = secRows(), x = rows.find((y) => y.id === sec.pick) ?? rows[0], many = sec.stops.length > 1, all = sec.stops.length === STOPS().length;
+  const name = many ? (all ? 'Alle Haltestellen' : sec.stops.join(', ')) : sec.stops[0];
+  // Gesperrt, wenn die Box fehlt und keine andere Auswahl möglich ist, deren Ergebnis auf dem Kiosk liegt.
+  const stuck = off() && !(sec.stops.join() !== FIRST() && allowed({ stops: [FIRST()] }));
+  const mode = (y) => (y.line[0] === 'R' ? 'Zug' : 'Bus'), bay = (y) => (y.line[0] === 'R' ? 'Gleis 2' : 'Steig 1');
+  const row = (y) => { const s = real(y), out = s === 'x', at = y.at + (out ? 0 : s || 0), m = at - now;
+    return `<li><button class="tr__row ${y === x ? 'is-picked' : ''} ${out ? 'is-out' : s === 0 ? 'is-ontime' : s ? 'is-late' : ''}" data-trip="${y.id}" aria-pressed="${y === x}"><span class="tr__line">${y.line}</span><span class="tr__trip"><b>${y.dest}</b><span>${many ? `ab ${y.stop}` : mode(y)} · ${bay(y)}${sec.dir ? ` · an ${clock(at + y.hbf)}` : ''}</span></span>
+      <span class="tr__when"><b>${out ? 'Fällt aus' : m < 1 ? 'jetzt' : m < 60 ? `in ${m} min` : clock(at)}</b><span>${out ? `<s>${clock(y.at)}</s>` : m >= 60 ? '' : s === 0 ? `<b>pünktlich</b><b>${clock(at)}</b>` : s ? `<s>${clock(y.at)}</s><b>${clock(at)}</b>` : clock(at)}</span></span></button></li>`; };
+  const filter = (key, ic, label, value) => `<span class="tr__filter glass ${value ? 'is-set' : ''} ${off() ? 'is-off' : ''}"><button class="tr__open" ${off() ? 'disabled' : ''}><i class="sym">${icon(ic)}</i><span>${value ?? label}</span>${value ? '' : icon('CaretDown')}</button>${value ? `<button class="tr__clear" data-clear="${key}" aria-label="${label} entfernen" ${allowed({ [key]: null }) ? '' : 'disabled'}><i>${icon('X')}</i></button>` : ''}</span>`;
+  const way = x && [[1, 'Pentling Ahornstraße'], [3, 'Pentling Rotsäulenweg'], [4, 'Regensburg Ziegetsdorf'], [7, 'Otto-Wels-Straße'], [17, 'Regensburg Hauptbahnhof']].map(([m, n]) => `<li><b>${clock(x.at + (+real(x) || 0) + m)}</b><span>${n}</span></li>`).join('');
+  return `${back}<div class="sec"><h1>Abfahrten</h1><div class="tr"><div class="tr__head">${S.stops === '1' ? `<p class="tr__stop">${name}</p>` : `<button class="tr__stop tr__stop--switch" data-pop aria-haspopup="dialog" aria-expanded="${sec.pop}" ${stuck ? 'disabled' : ''}><b>${name}</b><i>${icon('CaretDown')}</i></button>${sec.pop ? stopsHtml(all) : ''}`}</div><div class="tr__filters">
+    ${filter('dir', 'MapPin', 'Richtung', sec.dir && `<small>Richtung</small>${sec.dir}`)}${filter('from', 'Clock', 'Ab jetzt', sec.from && `Ab heute, ${clock(sec.from)}`)}</div>
+    <div class="tr__board">${x ? `<ul class="tr__list glass">${rows.map(row).join('')}</ul>
+    <div class="tr__route glass"><h2>Weiterer Weg</h2><div class="tr__to"><span class="tr__line">${x.line}</span><span><b>${x.dest}</b>${mode(x)}</span></div><p class="tr__from">ab <b>${x.stop}</b> · ${bay(x)}, <b>${real(x) === 'x' ? 'fällt aus' : clock(x.at + (real(x) || 0))}</b></p><ul>${way}</ul></div>`
+    : `<div class="panel glass"><p class="msg" role="status">${off() || !sec.stops.some((s) => linesAt(s).length) ? 'Abfahrten gerade nicht verfügbar' : 'Keine Abfahrten für diese Auswahl.'}</p></div>`}</div>
     <p class="tr__src">Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert · Echtzeit: gtfs.de (CC BY-SA 4.0)</p></div></div>`;
 }
+/* Auswahl im Bereich. Grundansicht: erste Haltestelle, kein Filter; nur sie liegt sicher auf dem Kiosk. */
+const FIRST = () => STOPS()[0][0], HBF = 'Regensburg Hauptbahnhof';
+const newSec = (stop) => ({ stops: [stop ?? FIRST()], dir: S.view === 'jumped' || S.filter !== 'no' ? HBF : null, from: S.filter === 'both' ? 18 * 60 : null, pick: null, pop: false });
+const choice = (s) => JSON.stringify([s.stops, s.dir, s.from]);
+const allowed = (change) => { const next = { ...sec, ...change }; return !off() || choice(next) === choice(sec) || choice(next) === choice({ stops: [FIRST()], dir: null, from: null }); };
+function secRows() {
+  const list = sec.stops.flatMap((s) => runs(s, linesAt(s), Math.max(asOf(), sec.from ?? 0), 90)).filter((x) => !sec.dir || x.hbf).sort((a, b) => a.at - b.at);
+  return left(list.slice(0, 30));
+}
+const toggled = (n) => { const s = STOPS().map(([m]) => m).filter((m) => (m === n) !== sec.stops.includes(m)); return s.length ? s : sec.stops; };
+const stopsHtml = (all) => { const box = `<span class="stops__cell"><span class="stops__box">${icon('Check')}</span></span>`, dis = (stops) => (allowed({ stops }) ? '' : 'disabled');
+  return `<button class="stops__veil" data-pop aria-label="Schließen"></button><div class="stops" role="dialog" aria-label="Haltestellen"><p class="stops__title">Haltestellen</p>
+    <button class="stops__all" data-all role="checkbox" aria-checked="${all}" ${dis(all ? [FIRST()] : STOPS().map(([n]) => n))}>${box}Alle Haltestellen</button>
+    <ul class="stops__list">${STOPS().map(([n, l]) => { const on = sec.stops.includes(n); return `<li class="${on ? 'is-on' : ''}"><button class="stops__check" data-box="${n}" role="checkbox" aria-checked="${on}" aria-label="${n}" ${dis(toggled(n))}>${box}</button><button class="stops__only" data-only="${n}" ${dis([n])}>${n}<span class="stops__lines">${l.slice(0, 12).map((q) => `<span>${q}</span>`).join('')}</span></button></li>`; }).join('')}</ul>
+    <div class="stops__foot"><p>Mindestens eine Haltestelle bleibt gewählt.</p><button class="stops__done" data-pop>Fertig</button></div></div>`; };
 /* Wie lange die Ladeanzeige schon läuft, samt der Wartezeit davor. */
 const spinTime = (q) => { const a = $(q)?.getAnimations()[0]; return a ? document.timeline.currentTime - (a.startTime ?? document.timeline.currentTime) : 0; };
 /* Neue Abfahrten nach geänderter Auswahl: Der Kreis kommt erst nach 400 ms und bleibt dann mindestens 400 ms. */
-async function reload(w, ms) {
-  const mine = (reload.n = (reload.n ?? 0) + 1); reloading = w.id;
+async function reload(w, ms, prev) {
+  const mine = (reload.n = (reload.n ?? 0) + 1); reloading = w.id; reload.prev = prev;
   if (S.reload === 'hold') return;
   await wait(ms);
   if (ms > LOADING_DELAY_MS) await wait(LOADING_DELAY_MS + LOADING_MIN_MS - spinTime('.dep--wait .spin'));
@@ -473,11 +576,14 @@ function layout() {
     if (S.exact === 'yes' && hs.length > 3) hs[2] = H - hs[0] - hs[1] - 2 * gap; return [H, hs, hs.reduce((a, b) => a + b, 0) + gap * (hs.length - 1)]; };
   more.hidden = true; let [H, hs, total] = measure();
   if (total > H + 1) { more.hidden = false; [H, hs, total] = measure(); }
-  slots.forEach((s, i) => (s.style.height = hs[i] + 'px'));
+  slots.forEach((s, i) => { if (s !== open?.slot) s.style.height = hs[i] + 'px'; });
   // Leerraum am Ende: das erste Widget, ab dem der Rest ganz passt, kann noch oben einrasten.
   let off = 0, rest = 0; if (total > H + 1) for (const x of hs) { if (total - off <= H + 1) { rest = H - (total - off); break; } off += x + gap; }
   $('.col__rest').style.height = Math.max(0, rest) + 'px';
-  v.addEventListener('scroll', hint, { passive: true }); hint(); $$('.tips').forEach(fade);
+  v.addEventListener('scroll', hint, { passive: true }); $$('.tips').forEach(fade);
+  if (!open) return hint();
+  // Der Hinweis kam oder ging bei offenen Einstellungen: neue Spaltenhöhe, das Widget bleibt ganz sichtbar.
+  Object.assign(open, { h: hs[slots.indexOf(open.slot)], H, at: open.slot.offsetTop - slots[0].offsetTop - v.scrollTop }); refit();
 }
 function hint() {
   const v = view(); if (!v) return;
@@ -498,9 +604,9 @@ document.addEventListener('scroll', (e) => { if (e.target.matches?.('.tips, .fie
 function drawBack(keep) {
   const { w, slot, draft } = open, back = $('.back', slot), top = keep ? $('.fields', back).scrollTop : 0;
   const opt = (f, o) => { const on = picked(f, draft).includes(o), short = f.options.every((x) => x.length <= 4);
-    return `<button class="opt ${on ? 'is-on' : ''}" data-f="${f.id}" data-o="${o}" role="${f.type === 'one' ? 'radio' : 'checkbox'}" aria-checked="${on}">${short ? '' : icon(f.type === 'one' ? (on ? 'RadioButton' : 'Circle') : on ? 'CheckSquare' : 'Square')}${o}</button>`; };
+    return `<button ${off() ? 'disabled' : ''} class="opt ${on ? 'is-on' : ''}" data-f="${f.id}" data-o="${o}" role="${f.type === 'one' ? 'radio' : 'checkbox'}" aria-checked="${on}">${short ? '' : icon(f.type === 'one' ? (on ? 'RadioButton' : 'Circle') : on ? 'CheckSquare' : 'Square')}${o}</button>`; };
   back.innerHTML = `<div class="head"><h2>${w.title}</h2></div><div class="fields"><div class="fields__in">${shown(w, draft).map((f) => f.type === 'toggle'
-    ? `<button class="toggle ${draft[f.id].length ? 'is-on' : ''}" data-f="${f.id}" role="switch" aria-checked="${!!draft[f.id].length}">${f.label}<i></i></button>`
+    ? `<button ${off() ? 'disabled' : ''} class="toggle ${draft[f.id].length ? 'is-on' : ''}" data-f="${f.id}" role="switch" aria-checked="${!!draft[f.id].length}">${f.label}<i></i></button>`
     : `<div role="${f.type === 'one' ? 'radiogroup' : 'group'}" aria-label="${f.label}"><p class="field__label">${f.label}</p>${f.type === 'many' ? `<p class="field__hint">${picked(f, draft).length || !f.none ? `${picked(f, draft).length} gewählt` : f.none}</p>` : ''}<div class="opts ${f.options.every((x) => x.length <= 4) ? 'opts--short' : ''}">${f.options.map((o) => opt(f, o)).join('')}</div></div>`).join('')}</div></div>
     <div class="foot"><button class="done" data-done>Fertig</button></div>`;
   $('.fields', back).scrollTop = top; if (keep) fade($('.fields', back));
@@ -511,9 +617,9 @@ const needed = (back) => $('.head', back).offsetHeight + $('.fields__in', back).
 /* Wechselt die Auswahl eines Feldes, passt sich die Höhe sofort an. Die Oberkante bleibt, damit das Angetippte nicht wegrutscht;
    nur wenn unten kein Platz mehr ist, rückt das Widget nach oben. */
 async function refit() {
-  const { slot } = open, back = $('.back', slot), need = needed(back), h = Math.min(Math.max(open.h, need), open.H);
-  $('.fields', back).classList.toggle('is-long', need > h + 1); if (Math.abs(h - open.now) < 1) return;
-  open.now = h; open.up = Math.min(Math.max(open.up, open.at + h - open.H), open.at);
+  const { slot } = open, back = $('.back', slot), need = needed(back), up = open.up, h = Math.min(Math.max(open.h, need), open.H);
+  $('.fields', back).classList.toggle('is-long', need > h + 1); open.up = Math.min(Math.max(up, open.at + h - open.H), open.at);
+  if (Math.abs(h - open.now) < 1 && Math.abs(up - open.up) < 1) return; open.now = h;
   view().classList.add('is-fitting'); slot.style.height = h + 'px'; $('.col__list').style.transform = `translateY(${-open.up}px)`;
   if (need <= h + 1) $('.fields', back).classList.remove('has-more');
   await wait(S.motion === 'reduced' ? 0 : 250); if (open?.slot === slot) fade($('.fields', back));
@@ -558,15 +664,18 @@ async function done() {
   if (!open || busy) return; const { slot, w, draft } = open; busy = true;
   if (failNext) { failNext = false; const b = $('.done', slot); b.innerHTML = '<span class="spin"></span>'; b.setAttribute('aria-label', 'Wird gespeichert'); await wait(900); if (open?.slot === slot) await closeSettings('Nicht gespeichert'); return; }
   // Nur, was es bei der gewählten Haltestelle gibt, wird gespeichert; ohne Änderung lädt nichts nach.
-  const was = JSON.stringify(valid(w, VALUES[w.id])); VALUES[w.id] = valid(w, draft);
-  if (w.id === 'transit' && S.reload !== 'no' && JSON.stringify(VALUES[w.id]) !== was) reload(w, answerMs);
+  const prev = valid(w, VALUES[w.id]), was = JSON.stringify(prev);
+  if (off()) return void (await closeSettings(JSON.stringify(valid(w, draft)) !== was ? 'Nicht gespeichert' : undefined));
+  VALUES[w.id] = valid(w, draft);
+  if (w.id === 'transit' && S.reload !== 'no' && JSON.stringify(VALUES[w.id]) !== was) reload(w, answerMs, prev);
   await closeSettings();
 }
 
 /* ---------- Auslöser ---------- */
 const ACT = {
+  later() { now += 10; refresh(); },
   async idle() {
-    if (S.view !== 'home') { S.view = 'home'; from = null; return render(); }
+    if (S.view !== 'home') { S.view = 'home'; from = sec = null; return render(); }
     if (busy) return; if (open) await closeSettings();
     const v = view(), start = v.scrollTop, ms = S.motion === 'reduced' ? 0 : RETURN_MS; const inner = () => $$('.tips').forEach((t) => (t.scrollTop = 0));
     if (start < 1) return inner();
@@ -577,17 +686,21 @@ const ACT = {
   },
   async saveError() {
     if (S.view !== 'home' || busy) return;
-    if (!open) { const i = slots.findIndex((s) => $('[data-set]', s) && s.offsetTop - slots[0].offsetTop >= view().scrollTop - 1); if (i < 0) return; await openSettings(i); await wait(500); }
+    if (!open) { const i = slots.findIndex((s) => $('[data-set]:enabled', s) && s.offsetTop - slots[0].offsetTop >= view().scrollTop - 1); if (i < 0) return; await openSettings(i); await wait(500); }
     if (!open) return; const f = $('.back [data-f]:not(.is-on)', open.slot); f?.click(); await wait(400); failNext = true; done();
   },
-  loadError() { if (S.view !== 'home' || open || busy) return; const s = slots.find((s) => $('[data-set]', s) && s.offsetTop - slots[0].offsetTop >= view().scrollTop - 1); if (s) showNotice(s, 'Einstellungen gerade nicht verfügbar'); },
+  loadError() { if (S.view !== 'home' || open || busy) return; const s = slots.find((s) => $('[data-set]:enabled', s) && s.offsetTop - slots[0].offsetTop >= view().scrollTop - 1); if (s) showNotice(s, 'Einstellungen gerade nicht verfügbar'); },
 };
 
 $('#kiosk').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.nav) { if (b.dataset.nav === 'Mehr') return; S.view = b.dataset.nav === 'Home' ? 'home' : 'section'; section = from = b.dataset.nav; return render(); }
-  if ('back' in b.dataset) { S.view = 'section'; section = from = 'Info'; return render(); }
-  if ('jump' in b.dataset) { section = from = WIDGETS[+b.closest('.slot').dataset.i].to; S.view = 'section'; return render(); }
+  if (b.dataset.nav) { if (b.dataset.nav === 'Mehr') return; S.view = b.dataset.nav === 'Home' ? 'home' : 'section'; section = from = b.dataset.nav; sec = null; return render(); }
+  if ('back' in b.dataset) { S.view = 'section'; section = from = 'Info'; sec = null; return render(); }
+  // Der Sprung öffnet den Bereich mit der Haltestelle des Widgets, ohne Box die gespeicherte Grundansicht.
+  if ('jump' in b.dataset) { const w = WIDGETS[+b.closest('.slot').dataset.i]; section = from = w.to; S.view = 'section'; S.filter = 'no'; sec = w.id === 'transit' && !off() ? newSec(valid(w, VALUES.transit).stop[0]) : null; return render(); }
+  if (sec && S.view !== 'home') { const d = b.dataset, all = STOPS().map(([n]) => n);
+    if (d.trip) sec.pick = d.trip; else if (d.clear) sec[d.clear] = null; else if ('pop' in d) sec.pop = !sec.pop; else if (d.only) Object.assign(sec, { stops: [d.only], pop: false }); else if (d.box) sec.stops = toggled(d.box); else if ('all' in d) sec.stops = sec.stops.length === all.length ? [FIRST()] : all; else return;
+    return void refresh(); }
   if ('set' in b.dataset) return void openSettings(+b.closest('.slot').dataset.i);
   if ('done' in b.dataset) return void done();
   if (b.dataset.f && open && !busy) { const f = shown(open.w, open.draft).find((x) => x.id === b.dataset.f), d = open.draft, o = b.dataset.o;
