@@ -2,16 +2,16 @@
 
 ## Ansatz
 - **Eine Quelle:** Das Backend-Modul deklariert Karten, Widgets und Einstellfelder (optionales SPI-Interface neben `LiveDataModule`). Der Host validiert, der Kiosk rendert, was er bekommt. Die `ModuleDefinition` im Frontend erhält nur optionale Zusätze: `widgets` (Schlüssel → Komponente, Höhe in rem, `LiveSource`), `parseParams`, `staysOpen`; `LiveSource.pending` wird zu `readiness(data, now)`.
-- **Felder:** Name, Art (Schalter/eine/mehrere), Beschriftung de/en, feste Auswahl oder vom Modul zur Laufzeit geliefert. Werte sind immer Listen von Zeichenketten (Schalter: `["true"]` oder leer).
+- **Felder:** Name, Art (Schalter/eine/mehrere), Beschriftung de/en, bei „mehrere“ ein Hinweis de/en für „nichts gewählt“ (z. B. „Keine gewählt: alle“; kommt vom Modul, nicht vom Kern), feste Auswahl oder vom Modul zur Laufzeit geliefert. Werte sind immer Listen von Zeichenketten (Schalter: `["true"]` oder leer).
 - **Speicher:** Karten und Widgets bleiben im Menü-Feature, weil die Abschaltsperre beide sehen muss. Gastwerte: eigene Tabelle je Aufenthalt und Widget (FK, Kaskade); „aktiver Aufenthalt“ kommt wie bei Sprache/Darstellung aus Token-Zimmer und Uhr. Kein Aufräumjob.
 - Migrationen ab V13 (V12 gehört zu transit; nach dem Rebase prüfen). Vertragsänderung → `./mvnw verify`, Client mit committen. Jeder Block läuft für sich.
 
-## 1. Mock-ups (sofort möglich, kein App-Code; Freigabe durch den Besitzer)
+## 1. Mock-ups (freigegeben; gilt für alle Blöcke: `docs/design/screens-inhouse/module-system.md`)
 - [x] Hell/dunkel, 1024×768 und 1280×832: zwei Karten, Rahmen mit beiden Symbolen, Laden und „nicht verfügbar“ in Bereich und Widget, dazu das Widget ohne Inhalt, klar unterscheidbar und in gleicher Höhe, „Zurück“ im Bereich.
-- [x] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen; Rückkehr nach oben als Bewegung, Dauer abstimmen (Vorschlag 400 ms, unabhängig vom Weg).
+- [x] Spalte mit 1, 3 und 6 Widgets verschiedener Höhe, eines spaltenhoch mit eigener Liste: Scrollen, Einrasten, letztes Widget, Hinweis auf weitere, auch wenn die Höhen genau aufgehen; Rückkehr nach oben als Bewegung, 250 ms unabhängig vom Weg.
 - [x] Rückseite nur mit „Fertig“, alle Feldarten, 3 und 40 Linien; gewachsen als oberes, mittleres, unteres Widget; Drehung als Bewegung; Hinweis auf der Vorderseite nach Fehler.
-- [x] Spalte unter Offline-Pille und -Banner; 220 px (1280) bzw. 176 px (1024) Breite mit langen Zielnamen prüfen.
-- [ ] Ergebnis nach `docs/design/screens-inhouse/module-system.md`; Spaltenhinweise in `home.md` und `connection.md` ersetzen.
+- [x] Spalte unter Offline-Pille und -Banner; 300 px (1280) bzw. 240 px (1024) Breite mit langen Zielnamen.
+- [x] Ergebnis nach `docs/design/screens-inhouse/module-system.md`; Spaltenhinweise in `home.md` und `connection.md` ersetzen.
 
 ## 2. Rebase und Fehlerbehebung (Code ab hier erst nach Abschluss des transit-Zweigs)
 - [ ] Rebase; Konflikte in `transit-departures.md` erwartet.
@@ -33,8 +33,9 @@
 
 ## 6. Widgets anzeigen
 - [ ] V14 `widget_config` (Unterkunft/Zimmer, Reihenfolge, je Ebene jedes Widget einmal; keine Obergrenze in Vertrag oder DB, das Angebot begrenzt); Manager-GET/PUT für beide Ebenen mit Audit; Abschaltsperre erweitern; `home.widgets` im Gast-Inhalt; `GET /api/guest/widgets/{module}/{widget}/data`, gleicher 404 für alles nicht Gewählte. Menükonfiguration je Anfrage einmal laden.
-- [ ] Kiosk-Spalte: CSS `scroll-snap` (Start, zwingend), `max-height` = Spalte; Leerraum am Ende so berechnet, dass das erste Widget, ab dem der Rest ganz passt, oben einrasten kann; Auslauf am Rand als Hinweis. Innere Listen geben die Wischbewegung am Ende an die Spalte weiter.
-- [ ] Rückkehr nach oben: eigene Animation fester Dauer (natives `smooth` hat keine), Einrasten so lange aus, Berührung der Spalte ignoriert; bei `prefers-reduced-motion` Sprung; steht sie oben, passiert nichts; aus einem anderen Bereich kommend ohne Animation.
+- [ ] Neue Tokens aus `tokens.md` anlegen; Karten `--size-home-card` breit (`--size-panel` bleibt, andere Bereiche leiten davon ab), Spalte fest `--size-widget-col`, Abstand `--space-5`.
+- [ ] Kiosk-Spalte: CSS `scroll-snap` (Start, zwingend), `max-height` = Spalte; Leerraum am Ende so berechnet, dass das erste Widget, ab dem der Rest ganz passt, oben einrasten kann; Streifen „n weitere“ und Auslauf als Hinweis (Maske auf dem Widget, nicht auf der Spalte: sonst fehlt der Weichzeichner). Innere Listen scrollen nur, wenn ihr Widget ganz sichtbar ist, und geben die Wischbewegung am Ende an die Spalte weiter.
+- [ ] Rückkehr nach oben: eigene Animation von 250 ms (natives `smooth` hat keine), Einrasten so lange aus, Berührung der Spalte ignoriert; bei `prefers-reduced-motion` Sprung; steht sie oben, passiert nichts; aus einem anderen Bereich kommend ohne Animation.
 - [ ] Leerzustand rendert der Kern, wenn der Menüeintrag keinen (lesbaren) Modul-Inhalt trägt: kein eigenes Feld im Vertrag, kein Abruf, kein Einstellungssymbol.
 - [ ] Rahmen, Sprung; Live-Cache je Widget, Schlüssel enthält Inhalt und Werte; fehlendes `home.widgets` = leer; Spalte beginnt unter Pille bzw. Banner.
 - [ ] transit-Widget: Board ohne Echtzeit in eigenem Cache; einige Fahrten Vorrat für kurze Ausfälle.
@@ -43,8 +44,10 @@
 ## 7. Widget-Einstellungen
 - [ ] V15 Startwerte und Gastwerte; `GET`/`PUT /api/guest/widgets/{module}/{widget}/settings` (nur Geräterolle, Zimmer aus Token, 409 ohne Aufenthalt). GET liefert Felder, Auswahl und geltende Werte. Beide 404, wenn das Widget nicht gewählt ist oder der Inhalt fehlt. PUT prüft Feld bekannt, Werte ⊆ Auswahl, Anzahl und Länge. Nichts davon loggen. Gastwerte in den ETag-Stempel.
 - [ ] transit: Linien der Haltestelle als Auswahl, erst filtern, dann auf 3 kürzen; ohne Fahrplan keine Auswahl.
-- [ ] Kiosk: Felder erst laden, dann drehen; „Fertig“ ohne Änderung schreibt nicht; Fehler oder 4 s ohne Antwort → Vorderseite, alte Werte, Hinweis. CSS-3D-Drehung, `prefers-reduced-motion` → direkter Wechsel; abgewandte Seite und übrige Widgets `inert`. Höhe wächst bis Spaltenhöhe; währenddessen Einrasten und Scrollen aus, Spalte so gestellt, dass das Widget ganz sichtbar ist, danach wieder einrasten. Ein Abruf im Hintergrund setzt die Eingabe nicht zurück. `backdrop-filter` mit 3D auf dem Zielgerät prüfen.
-- [ ] Tests: neuer Aufenthalt, Umzug des Aufenthalts, abgewählte Linie, unzulässige/zu große Werte, zwei Geräte, Laden und Speichern offline, Rückkehr nach 3 min dreht ungespeichert zurück, dann scrollt die Spalte, Fokus nie auf der Rückseite.
+- [ ] Kiosk: Felder erst laden, dann drehen; „Fertig“ ohne Änderung schreibt nicht; Fehler oder 4 s ohne Antwort → Vorderseite, alte Werte, Hinweis. CSS-3D-Drehung (450 ms), `prefers-reduced-motion` → direkter Wechsel; abgewandte Seite und übrige Widgets `inert`. Höhe wächst bis Spaltenhöhe; währenddessen Einrasten und Scrollen aus, Spalte so gestellt, dass das Widget ganz sichtbar ist, danach wieder einrasten.
+- [ ] Schließen läuft als genaue Umkehrung: dreht von 180° auf 0°, während das Widget schrumpft und die anderen zurückkehren; nach „Fertig“, nach Speicherfehler und nach 3 Minuten. Liegt die Rückseite in Ruhe ohne `transform`, erst ohne Übergang auf 180° stellen, sonst dreht nichts.
+- [ ] Ein Abruf im Hintergrund setzt die Eingabe nicht zurück. `backdrop-filter` mit 3D auf dem Zielgerät prüfen.
+- [ ] Tests: neuer Aufenthalt, Umzug des Aufenthalts, abgewählte Linie, unzulässige/zu große Werte, zwei Geräte, Laden und Speichern offline, Rückkehr nach 3 min dreht ungespeichert zurück, dann scrollt die Spalte, Fokus nie auf der Rückseite. Im Browser je Bild Winkel und Höhe aufzeichnen, beim Öffnen und bei allen drei Arten des Schließens: Zwischenwinkel zwischen 180° und 0° und Zwischenhöhen kommen vor, der Endzustand allein genügt nicht; bei wenig Bewegung keine.
 
 ## 8. Sprünge
 - [ ] `core/modules/`: Typen je Ziel und `<app-module-link>`; Übergabe im Router-State, `parseParams` prüft im Ziel, Zurück über die Browser-Historie. Sichtbar, sobald das Ziel im Menü des Zimmers steht. Tests mit Testmodulen: Ziel inaktiv, Ziel ohne Inhalt → Platzhalter, ungültige Auswahl, Ziel lädt noch, Kette A→B→C.

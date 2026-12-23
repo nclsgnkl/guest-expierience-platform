@@ -23,7 +23,8 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 - Widgets stehen rechts untereinander, jedes in der festen Höhe, die sein Modul vorgibt, höchstens
   so hoch wie die Spalte. Längerer Inhalt scrollt im Widget.
 - Passen nicht alle, scrollt die Spalte und rastet ein: Oben beginnt immer ein Widget, auch das
-  letzte ist ganz zu sehen. Am unteren Rand ist erkennbar, dass weitere folgen.
+  letzte ist ganz zu sehen; darunter darf Platz leer bleiben. Am unteren Rand steht, wie viele
+  weitere folgen.
 - Oben rechts haben Widgets Symbole für die Einstellungen (falls vorhanden) und den Sprung in den
   Bereich. Ein Tipp auf den Inhalt tut beides nie.
 - Karten, Widgets und Sprünge erscheinen nur, wenn der Bereich im Zimmer aktiv ist. Hat er keinen
@@ -35,11 +36,13 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 - Das Modul legt fest, was einstellbar ist: Schalter, Einfach- oder Mehrfachauswahl. Der
   Betreiber gibt die Startwerte vor, der Gast ändert nur Werte.
 - Das Symbol dreht das Widget an Ort und Stelle um; die Rückseite sieht für alle gleich aus.
-  „Fertig“ speichert und dreht zurück. Lassen sich die Einstellungen nicht laden oder speichern,
-  bleibt oder erscheint die Vorderseite mit den bisherigen Werten und einem kurzen Hinweis.
-- Braucht die Rückseite mehr Platz, wächst das Widget nach oben und unten, nie in der Breite,
-  höchstens auf die ganze Spalte, und schiebt andere hinaus. Es selbst ist immer ganz zu sehen;
-  reicht das nicht, scrollt die Rückseite in sich.
+  „Fertig“ speichert und dreht sichtbar zurück, wobei das Widget wieder schrumpft. Lassen sich die
+  Einstellungen nicht laden oder speichern, bleibt oder erscheint (ebenso gedreht) die Vorderseite
+  mit den bisherigen Werten und einem kurzen Hinweis.
+- Was es heißt, bei einer Mehrfachauswahl nichts zu wählen, sagt das Modul in einem Hinweis am Feld.
+- Braucht die Rückseite mehr Platz, wächst das Widget nach oben und unten (freier Platz unten
+  zuerst), nie in der Breite, höchstens auf die ganze Spalte, und schiebt andere hinaus. Es selbst
+  ist immer ganz zu sehen; reicht das nicht, scrollt die Rückseite in sich.
 - Nur ein Widget zeigt Einstellungen; so lange scrollt die Spalte nicht und die anderen sind nicht
   bedienbar. Danach rastet sie wieder ein.
 - Gastwerte gelten für den laufenden Aufenthalt und fehlen beim nächsten; bei einem

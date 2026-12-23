@@ -117,12 +117,9 @@ staleness hint" — is the requirement:
     that column at all: the horizontal separation is **562px at 1280**
     (heading ~~x172…562~~ **x176…566** since 2026-08-29, pill x1124…1248) and
     **447px at 1024** (heading ~~x137.6…449.6~~ **x140.78…452.78**, pill
-    x896.4…998.4). The pill hangs over the **widget
-    column**, which the banner section below records as *empty by design in
-    both directions*, and the nearest content underneath is Home's card row at
-    y548…744 / y541…698 — ~644px from the pill's bottom edge to that row's
-    bottom at 1280. So: **it collides with nothing because the region under
-    the anchor is empty**, not because it fits in a 20px band.
+    x896.4…998.4). **It collides with nothing
+    because Home's widget column starts below it**
+    ([module-system.md](module-system.md)), not because it fits in a 20px band.
     > **Heading extents re-measured 2026-08-29** (`tools/measure.mjs` /
     > `tools/measure-states.mjs` against a live dev backend), because
     > `--size-sidebar` went 6.25rem → 6.5rem and Home's content column slid
@@ -281,25 +278,21 @@ before and after. Re-measured to confirm rather than assumed.
 | bar, longest English cell (standby) | `x446 y58 w553 h60` | `x554 y72 w694 h74` |
 | chrome (glyph + gap + padding + border) | 51.6 px | 64.0 px |
 | `.heading-block` — the headline's own column, `--size-heading` wide ⚠️ | x140.78…**452.78** | x176…**566** |
-| `.home-content__screen` — Home's whole left flex item, sized by the card row at its bottom ⚠️ | x140.78…**796.75** | x176…**996** |
-| `.home-content__widgets` — the empty widget column ⚠️ | **x822.34**…998 (176.06 px) | **x1028**…1248 (220 px) |
+| `.home-content__screen` — Home's whole left flex item, sized for four cards at its bottom | x140.78…**745.58** | x176…**932** |
+| `.home-content__widgets` — the widget column, starting below the bar ([module-system.md](module-system.md)) | **x758.38**…998 (240 px) | **x948**…1248 (300 px) |
 | Home's card row | y541…698 | y548…744 |
 | body / title / timestamp lines | 1 / 1 / 1 in every cell | 1 / 1 / 1 in every cell |
 | **the bar's worst text-to-arc clearance** — body's bottom-right corner, perpendicular | **4.4 → 6.4 px** | **5.1 → 7.7 px** |
 | timestamp's top-right corner → the same arc | 6.4 → 12.4 px | 7.8 → 15.5 px |
 | glyph → the left edge (straight there; 0.3–0.5 px lost to the arc) | 9.4 → 6.4 px | 11.5 → 7.7 px |
 
-> ⚠️ **The three marked rows were re-measured 2026-08-29** (`tools/measure.mjs`
-> and `tools/measure-states.mjs` against a live dev backend) and are **not**
+> ⚠️ **The marked row was re-measured 2026-08-29** (`tools/measure.mjs`
+> and `tools/measure-states.mjs` against a live dev backend) and is **not**
 > what this table carried before. `--size-sidebar` went 6.25rem → 6.5rem, an
 > owner decision recorded in [`../tokens.md`](../tokens.md) → Sizing, so Home's
 > content column starts 4px further right at 1280 × 832 and 3.19px at
-> 1024 × 768. Previous values, for the record: heading block x138…450 /
-> x172…562, screen column x138…794 / x172…992, widget column x819…998 (179 px)
-> / x1024…1248 (224 px). **The rail took its 4px entirely out of the widget
-> column** — the screen column keeps its width to the pixel (655.97 / 820) and
-> only the empty column shrinks. Every other row of this table is unchanged and
-> was re-confirmed in the same run: the bar's boxes came back `x459 y58 w540
+> 1024 × 768. The bar's rows are unchanged and
+> were re-confirmed in the same run: the bar's boxes came back `x459 y58 w540
 > h60` / `x569 y72 w679 h74` (German, shell) and `x446 y58 w553 h60` /
 > `x554 y72 w694 h74` (English, standby), exactly as recorded.
 
@@ -311,33 +304,18 @@ regression — a glyph beside a straight edge and a line of text pinched into a
 curve do not read alike — but it is the reason more right-hand padding buys
 nothing further without also widening the left.
 
-> **Correction, 2026-08-27.** Earlier revisions of this table gave the widget
-> column as x475…998 / x594…1248 and named x450 / x562 as
-> `.home-content__screen`. Both were wrong: x475 is x449.6 + `--space-7`, i.e.
-> the gap was measured from the *heading block* as though that were the flex
-> item, which is true only for a Home with no cards. The widget column is a
-> third of the width the old figure claimed.
-
 Two consequences worth writing down rather than re-deriving:
 
 - **The bar lies over the empty band between Home's heading and its card row.**
-  Home's left item runs to x796.75 / x996 and lays its two children out with
+  Home's left item runs to x745.58 / x932 and lays its two children out with
   `space-between` — heading at the top, cards at the bottom — so the band
   beside the heading is deliberately empty. Of the bar's 540 px at 1024:
-  **338 px** sit over that band (x458.83…796.75), 25.6 px over the gutter and
-  176.06 px over the widget column; at 1280, **427 px** of 679 over the band,
-  32 px gutter, 220 px widget column. *(Updated 2026-08-29 from ~~335 / 25 /
-  179~~ and ~~423 / 32 / 224~~ — the three parts are **arithmetic on the
-  re-measured edges above**, not separate measurements, and they still sum to
-  the bar's measured width: 539.6 of 540, 679 of 679.)* *(The 1024 figure read 360 px until the third
-  review round re-measured it: 360 is the distance from the bar's left edge to
-  the widget column's left edge — 819.2 − 458.8 — which already contains the
-  25 px gutter, so the three parts summed to 564 of a 540 px bar.)* The old claim — "the bar overlaps the empty
-  widget column and, for the longest strings, the gutter beside it" — had the
-  proportions backwards. What matters is unchanged and is what the anchor rests
-  on: the region is **empty by design in both directions**, and the bar reaches
-  neither the heading block nor the card row (clearance to the card row:
-  424 px / 402 px vertically).
+  **287 px** sit over that band (x458.83…745.58), 12.8 px over the gutter and
+  240 px above the widget column; at 1280, **363 px** of 679 over the band,
+  16 px gutter, 300 px widget column (arithmetic on the edges above). What the
+  anchor rests on: the band is empty, the widget column starts below the bar,
+  and the bar reaches neither the heading block nor the card row (clearance to
+  the card row: 424 px / 402 px vertically).
 - **Clearance to Home's hero headline is structural, for any name.** The
   headline is manager-authored with `{stay.displayName}` interpolated, and the
   first build cleared it by 4–5 px — a margin that depended on one guest's
@@ -354,9 +332,8 @@ Two consequences worth writing down rather than re-deriving:
   8 findings in exactly those 4 cells).
 
 The anchor is free on both hosts: on Home the top-right is the empty band
-above the card row and beside the heading — the widget column
-(`../screens/home.md`, "open by design") and the gutter and the heading's own
-empty right-hand side — and standby has no sidebar and a centred block
+above the card row and beside the heading, and the widget column makes room
+by starting below the bar; and standby has no sidebar and a centred block
 (measured clearance to it: 230 px / 224 px vertically). Verified by measurement
 at 1024×768 and 1280×832, both themes, both languages — the bar collides with
 neither the status-bar cluster, Home's heading block, Home's headline lines,

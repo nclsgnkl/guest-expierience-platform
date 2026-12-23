@@ -14,7 +14,8 @@
 /* Werte, die dieser Entwurf neu vorschlägt. */
 :root {
   --size-hit: max(var(--size-touch-min), 44px);      /* 44 px auch bei 1024 × 768 */
-  --size-widget-col: 13.75rem;                       /* 220 px bei 1280, 176 px bei 1024 */
+  --size-widget-col: 18.75rem;                       /* 300 px bei 1280, 240 px bei 1024 */
+  --size-home-card: 11.25rem;                        /* 180 px bei 1280, damit vier Karten daneben passen */
   --size-widget-head: max(3rem, 44px);
   --color-surface-widget: var(--color-surface-glass);  /* hell wie die Karten */
   --shadow-widget: 0 4px 20px 0 rgb(44 31 74 / 0.1); /* kürzer als bei den Karten, die Spalte beschneidet ihn oben */
@@ -108,25 +109,20 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .banner__body { font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); }
 
 .main { flex: 1; min-width: 0; }
-.home { position: relative; z-index: 0; display: flex; height: 100%; gap: var(--space-7); }
+.home { position: relative; z-index: 0; display: flex; height: 100%; gap: var(--space-5); }
 .home__art { position: absolute; z-index: -1; left: calc(24.78125rem - var(--space-7) - var(--size-sidebar) - var(--space-8)); top: calc(4.84375rem - var(--space-6)); width: 48.4375rem; height: 31.21875rem; object-fit: contain; pointer-events: none; }
-.home__screen { flex: none; width: calc(4 * var(--card) + 3 * var(--space-4)); display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-9) 0; }
-.home { --card: var(--size-panel); }
+.home__screen { flex: none; width: calc(4 * var(--size-home-card) + 3 * var(--space-4)); display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-9) 0; }
 .home__cards { display: flex; gap: var(--space-4); }
 .hero { width: var(--size-heading); display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-body-lg); line-height: var(--text-body-lg-line-height); }
 .hero__sub { display: flex; align-items: center; gap: var(--space-3); } .hero__sub .icon { font-size: var(--size-icon-sm); }
 .hero h1 { font-size: var(--text-display); font-weight: 800; line-height: 1.1; margin-bottom: 1.375rem; }
-.card { width: var(--card); height: var(--size-panel); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-6) var(--space-5); border-radius: var(--radius-2xl); text-align: left; }
+.card { width: var(--size-home-card); height: var(--size-panel); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-6) var(--space-5); border-radius: var(--radius-2xl); text-align: left; }
 .card__icon { flex: 1; padding: var(--space-3) var(--space-1); }
 .card__tile { width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-xl); background: var(--gradient-icon); opacity: .9; color: var(--color-text-on-dark); display: grid; place-items: center; font-size: var(--size-icon-lg); }
 .card__text { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-1); }
 .card__title { font-size: var(--text-title); font-weight: 800; line-height: 1.3; white-space: nowrap; }
 .card__row { display: flex; align-items: flex-end; gap: var(--space-1); font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); }
 .card__row span { flex: 1; } .card__row .icon { font-size: var(--size-icon-sm); color: var(--color-text-primary); }
-
-/* Alternative Breite: 300 px bei 1280, 240 px bei 1024. Vier Karten passen mit 180 statt 196 px. */
-.wide { --size-widget-col: 18.75rem; }
-.wide .home { --card: 11.25rem; gap: var(--space-5); }
 
 /* ---------- Widget-Spalte ---------- */
 .col { position: relative; width: var(--size-widget-col); flex: none; display: flex; flex-direction: column; }
@@ -187,7 +183,7 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .dep__line { grid-area: line; justify-self: start; min-width: 2.5rem; padding: .125rem var(--space-3); border-radius: var(--space-3); background: var(--color-badge-background); color: var(--color-badge-text); font-weight: 800; text-align: center; line-height: 1.3; }
 .dep__dest { grid-area: dest; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .dep__time { grid-area: time; font-size: var(--text-title); font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.wide .dep__dest, .wide .dep__line { font-size: 1rem; } .wide .dep__time { font-size: 1.25rem; }
+.dep__dest, .dep__line { font-size: 1rem; } .dep__time { font-size: 1.25rem; }
 
 /* Beispiel-Widgets */
 .wx { display: flex; align-items: center; justify-content: space-between; } .wx b { font-size: 2.5rem; font-weight: 800; line-height: 1.1; } .wx .icon { font-size: 3rem; }
@@ -207,8 +203,7 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .field__label { font-size: var(--text-body); font-weight: 800; line-height: 1.3; }
 .field__hint { font-size: var(--text-body); line-height: 1.3; color: var(--color-text-secondary); margin-top: var(--space-1) !important; }
 .opts { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
-.opts--short { display: grid; grid-template-columns: repeat(3, 1fr); }
-.wide .opts--short { grid-template-columns: repeat(4, 1fr); }
+.opts--short { display: grid; grid-template-columns: repeat(4, 1fr); }
 .kiosk .opt { min-height: var(--size-hit); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: none; text-align: left; font-size: var(--text-body); font-weight: 700; line-height: 1.2; }
 .opts--short .opt { justify-content: center; padding: 0; font-size: 1rem; font-weight: 800; }
 .kiosk .opt.is-on { background: var(--color-badge-background); color: var(--color-badge-text); border-color: transparent; }
@@ -288,8 +283,8 @@ const icon = (n, c = '') => `<svg class="icon ${c}" viewBox="0 0 256 256" aria-h
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- Zustand, in der Adresse hinter # nachlesbar ---------- */
-const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', col: 'narrow', cards: '2', art: 'yes', exact: 'no',
-  motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', dur: '400', bar: '1' };
+const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', cards: '2', art: 'yes', exact: 'no',
+  motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', bar: '1' };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S) S[k] = v;
 
 const CONTROLS = [
@@ -300,12 +295,10 @@ const CONTROLS = [
   ['state', 'Zustand', { normal: 'Normal', loading: 'Laden', unavailable: 'Nicht verfügbar', empty: 'Ohne Inhalt', mixed: 'Gemischt (3 Widgets)' }],
   ['offline', 'Offline', { no: 'Nein', pill: 'Pille', banner: 'Banner' }],
   ['lines', 'Linien', { 3: '3', 40: '40' }],
-  ['col', 'Spaltenbreite', { narrow: '220 / 176 px (heute)', wide: '300 / 240 px (Vorschlag)' }],
   ['cards', 'Karten', { 2: '2', 4: '4 (Beispiel)' }],
   ['art', 'Hausbild', { yes: 'Ja', no: 'Nein' }],
   ['exact', 'Höhen gehen genau auf', { no: 'Nein', yes: 'Ja (6 Widgets)' }],
   ['motion', 'Bewegung', { full: 'Normal', reduced: 'Wenig' }],
-  ['dur', 'Rückkehr nach oben', { 250: '250 ms', 400: '400 ms', 600: '600 ms', 800: '800 ms' }],
 ];
 function drawBar() {
   $('#bar').innerHTML = `<b>Steuerung des Entwurfs <small>· gehört nicht zum Bildschirm · Echtes Widget: Abfahrten. Wetter, Musik, Ausflüge, Müll und Licht sind nur Beispiele für verschiedene Höhen und Felder. <span id="scale"></span></small></b>` +
@@ -326,16 +319,16 @@ $('#bar').addEventListener('click', (e) => {
 const LINES40 = '1 2 3 4 5 6 7 8 9 10 11 12 16 17 19 21 23 24 26 27 28 30 31 33 34 36 41 42 43 C1 C2 X4 N1 N2 N3 N4 N5 RB51 RE50 SEV5'.split(' ');
 const TRIPS = [['19', 'Regensburg Hauptbahnhof/Albertstraße', '16:47'], ['7', 'Hermann-Höcherl-Straße', '16:52'], ['16', 'Großberg Ort', '16:58'], ['7', 'Pentling', '17:07'], ['19', 'Lengfeld Deutenhof', '17:17'], ['RB51', 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', '17:19'], ['16', 'Burgweinting Kirchfeldallee', '17:28'], ['7', 'Hermann-Höcherl-Straße', '17:32'], ['19', 'Regensburg Hauptbahnhof/Albertstraße', '17:47'], ['16', 'Großberg Ort', '17:58'], ['N1', 'Regensburg Dachauplatz', '23:40'], ['SEV5', 'Undorf Bahnhof', '18:05']];
 const TIPS = [['Strandbad Guggenberger See', '12 min mit dem Rad'], ['Steinerne Brücke', '18 min mit dem Bus'], ['Wochenmarkt', 'Samstag, 7–13 Uhr'], ['Walhalla', '25 min mit dem Auto'], ['Naturpark-Runde', '6 km, leicht'], ['Dom St. Peter', '20 min mit dem Bus'], ['Biergarten am Fluss', '9 min zu Fuß'], ['Befreiungshalle Kelheim', '30 min mit dem Auto'], ['Kletterwald', '15 min mit dem Auto'], ['Historisches Museum', '22 min mit dem Bus'], ['Donauschifffahrt', 'ab 10 Uhr stündlich'], ['Spielplatz am Ort', '4 min zu Fuß'], ['Aussichtspunkt Keilberg', '16 min mit dem Auto']];
-/* Felder: Art toggle | one | many. Höhe in rem, "col" = spaltenhoch. */
+/* Felder: Art toggle | one | many (none: Hinweis des Moduls, wenn nichts gewählt ist). Höhe in rem, "col" = spaltenhoch. */
 const WIDGETS = [
-  { id: 'transit', title: 'Abfahrten', h: 19.5, wide: 20.5, to: 'Abfahrten', fields: () => [{ id: 'lines', type: 'many', label: 'Linien', options: S.lines === '40' ? LINES40 : ['7', '16', '19'] }],
+  { id: 'transit', title: 'Abfahrten', h: 20.5, to: 'Abfahrten', fields: () => [{ id: 'lines', type: 'many', label: 'Linien', none: 'Keine gewählt: alle', options: S.lines === '40' ? LINES40 : ['7', '16', '19'] }],
     front: (v) => { const pick = v.lines, t = TRIPS.filter((x) => (S.lines === '40' || ['7', '16', '19'].includes(x[0])) && (!pick.length || pick.includes(x[0]))).slice(0, 3);
       return t.length ? `<div class="dep__cols"><span>Linie, Ziel</span><span>Planzeit</span></div><ul class="dep">${t.map(([l, d, z]) => `<li><span class="dep__line">${l}</span><span class="dep__time">${z}</span><span class="dep__dest">${d}</span></li>`).join('')}</ul>` : `<p class="msg">Keine Abfahrten für diese Auswahl.</p>`; } },
   { id: 'weather', title: 'Wetter', h: 9.5, to: 'Wetter', fields: () => [{ id: 'unit', type: 'one', label: 'Einheit', options: ['Celsius', 'Fahrenheit'] }, { id: 'wind', type: 'toggle', label: 'Wind anzeigen' }],
     front: (v) => `<div class="wx"><b>${v.unit[0] === 'Fahrenheit' ? '73' : '23'}°</b>${icon('CloudSun')}</div><p>Leicht bewölkt</p><p class="quiet">${v.wind.length ? 'Wind 12 km/h' : v.unit[0] === 'Fahrenheit' ? 'H 77° · T 59°' : 'H 25° · T 15°'}</p>` },
-  { id: 'music', title: 'Musik', h: 8, to: 'Musik', fields: () => [{ id: 'room', type: 'one', label: 'Lautsprecher', options: ['Wohnzimmer', 'Küche', 'Terrasse'] }, { id: 'genre', type: 'many', label: 'Musikrichtung', options: ['Jazz und Soul', 'Klassik', 'Elektronisch'] }, { id: 'cover', type: 'toggle', label: 'Titelbild zeigen' }],
+  { id: 'music', title: 'Musik', h: 8, to: 'Musik', fields: () => [{ id: 'room', type: 'one', label: 'Lautsprecher', options: ['Wohnzimmer', 'Küche', 'Terrasse'] }, { id: 'genre', type: 'many', label: 'Musikrichtung', none: 'Keine gewählt: alle', options: ['Jazz und Soul', 'Klassik', 'Elektronisch'] }, { id: 'cover', type: 'toggle', label: 'Titelbild zeigen' }],
     front: (v) => `<div class="mus">${v.cover.length ? `<div class="mus__art">${icon('MusicNotes')}</div>` : ''}<div><p class="big">Abendlicht</p><p class="quiet">${v.room[0]}</p></div></div>` },
-  { id: 'tips', title: 'Ausflüge', h: 'col', to: 'Ausflüge', fields: () => [{ id: 'what', type: 'many', label: 'Was anzeigen?', options: ['Natur und Seen', 'Kultur und Geschichte', 'Essen und Trinken', 'Für Kinder'] }],
+  { id: 'tips', title: 'Ausflüge', h: 'col', to: 'Ausflüge', fields: () => [{ id: 'what', type: 'many', label: 'Was anzeigen?', none: 'Nichts gewählt: alles', options: ['Natur und Seen', 'Kultur und Geschichte', 'Essen und Trinken', 'Für Kinder'] }],
     front: () => `<ul class="tips">${TIPS.map(([a, b]) => `<li><b>${a}</b><span class="quiet">${b}</span></li>`).join('')}</ul>` },
   { id: 'waste', title: 'Müll', h: 7, to: 'Müll', front: () => `<p class="big">Morgen</p><p class="quiet">Restmüll und Biotonne</p>` },
   { id: 'light', title: 'Licht', h: 7, to: 'Smart Home', fields: () => [{ id: 'all', type: 'toggle', label: 'Auch ausgeschaltete zeigen' }],
@@ -358,7 +351,7 @@ function render() {
   root.style.fontSize = Math.min(w * 0.0125, h * 0.019231) + 'px';
   root.classList.toggle('reduced', S.motion === 'reduced');
   root.classList.toggle('nobar', S.bar === '0');
-  const k = $('#kiosk'); k.style.width = w + 'px'; k.style.height = h + 'px'; k.classList.toggle('wide', S.col === 'wide');
+  const k = $('#kiosk'); k.style.width = w + 'px'; k.style.height = h + 'px';
   if (S.view === 'section' && !from) section = 'Abfahrten';
   if (S.view === 'jumped') section = 'Abfahrten';
   const act = S.view === 'home' ? 'Home' : section;
@@ -420,7 +413,7 @@ function layout() {
   const top = over ? over.offsetTop + over.offsetHeight : (1.5 + 2.75) * r;
   col.style.paddingTop = top - 1.5 * r + 0.5 * r + 'px';
   slots = $$('.slot');
-  const measure = () => { const H = v.clientHeight; const hs = slots.map((_, i) => { const w = WIDGETS[i], x = (S.col === 'wide' && w.wide) || w.h; return x === 'col' ? H : Math.min(x * r, H); });
+  const measure = () => { const H = v.clientHeight; const hs = slots.map((_, i) => { const x = WIDGETS[i].h; return x === 'col' ? H : Math.min(x * r, H); });
     if (S.exact === 'yes' && hs.length > 3) hs[2] = H - hs[0] - hs[1] - 2 * gap; return [H, hs, hs.reduce((a, b) => a + b, 0) + gap * (hs.length - 1)]; };
   more.hidden = true; let [H, hs, total] = measure();
   if (total > H + 1) { more.hidden = false; [H, hs, total] = measure(); }
@@ -452,10 +445,11 @@ function drawBack(keep) {
     return `<button class="opt ${on ? 'is-on' : ''}" data-f="${f.id}" data-o="${o}" role="${f.type === 'one' ? 'radio' : 'checkbox'}" aria-checked="${on}">${short ? '' : icon(f.type === 'one' ? (on ? 'RadioButton' : 'Circle') : on ? 'CheckSquare' : 'Square')}${o}</button>`; };
   back.innerHTML = `<div class="head"><h2>${w.title}</h2></div><div class="fields"><div class="fields__in">${w.fields().map((f) => f.type === 'toggle'
     ? `<button class="toggle ${draft[f.id].length ? 'is-on' : ''}" data-f="${f.id}" role="switch" aria-checked="${!!draft[f.id].length}">${f.label}<i></i></button>`
-    : `<div role="${f.type === 'one' ? 'radiogroup' : 'group'}" aria-label="${f.label}"><p class="field__label">${f.label}</p>${f.type === 'many' ? `<p class="field__hint">${draft[f.id].length ? `${draft[f.id].length} gewählt` : 'Keine gewählt: alle'}</p>` : ''}<div class="opts ${f.options.every((x) => x.length <= 4) ? 'opts--short' : ''}">${f.options.map((o) => opt(f, o)).join('')}</div></div>`).join('')}</div></div>
+    : `<div role="${f.type === 'one' ? 'radiogroup' : 'group'}" aria-label="${f.label}"><p class="field__label">${f.label}</p>${f.type === 'many' ? `<p class="field__hint">${draft[f.id].length || !f.none ? `${draft[f.id].length} gewählt` : f.none}</p>` : ''}<div class="opts ${f.options.every((x) => x.length <= 4) ? 'opts--short' : ''}">${f.options.map((o) => opt(f, o)).join('')}</div></div>`).join('')}</div></div>
     <div class="foot"><button class="done" data-done>Fertig</button></div>`;
   $('.fields', back).scrollTop = top; if (keep) fade($('.fields', back));
 }
+const RETURN_MS = 250; // Rückkehr nach oben, unabhängig vom Weg
 let flipMs = () => (S.motion === 'reduced' ? 0 : 450);
 async function openSettings(i) {
   if (open || busy) return; busy = true;
@@ -478,7 +472,9 @@ async function openSettings(i) {
 async function closeSettings(note) {
   const { slot, w, h } = open, i = +slot.dataset.i, v = view(), list = $('.col__list'), flip = $('.flip', slot), back = $('.back', slot); busy = true;
   back.inert = true; $('.body', slot).innerHTML = bodyHtml(w, stateOf(i)); if (note) showNotice(slot, note);
-  flip.classList.remove('is-settled'); flip.classList.add('is-turning'); void slot.offsetHeight;
+  // Erst ohne Übergang auf 180° stellen (in Ruhe steht die Drehung auf 0), sonst liefe die Rückdrehung von 0 nach 0.
+  flip.classList.remove('is-settled'); void flip.offsetHeight; getComputedStyle(flip).transform;
+  flip.classList.add('is-turning'); void slot.offsetHeight;
   slot.style.height = h + 'px'; list.style.transform = 'translateY(0px)'; flip.classList.remove('is-back');
   await wait(flipMs()); if (!open || open.slot !== slot) return;
   flip.classList.remove('is-turning'); back.innerHTML = ''; slot.style.zIndex = ''; list.style.transform = ''; $('.front', slot).inert = false;
@@ -501,7 +497,7 @@ const ACT = {
   async idle() {
     if (S.view !== 'home') { S.view = 'home'; from = null; return render(); }
     if (busy) return; if (open) await closeSettings();
-    const v = view(), start = v.scrollTop, ms = S.motion === 'reduced' ? 0 : +S.dur; const inner = () => $$('.tips').forEach((t) => (t.scrollTop = 0));
+    const v = view(), start = v.scrollTop, ms = S.motion === 'reduced' ? 0 : RETURN_MS; const inner = () => $$('.tips').forEach((t) => (t.scrollTop = 0));
     if (start < 1) return inner();
     busy = true; v.classList.add('is-free');
     await new Promise((ok) => { const t0 = performance.now(), ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);

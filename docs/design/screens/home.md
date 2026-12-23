@@ -24,21 +24,19 @@ interchangeable, and the rule is:
 > The PNG is a concept render — useful for intent, never for values.
 
 The one intentional exception is the right-hand **widget column**: it is empty in
-Figma because the widget set is genuinely undecided, *not* because it was
-forgotten. Widgets are still wanted there.
+Figma and designed in-repo, together with the width of the action cards, in
+[`../screens-inhouse/module-system.md`](../screens-inhouse/module-system.md).
 
 | # | PNG shows | Figma contains | Status |
 |---|-----------|----------------|--------|
-| 1 | Weather / Host / Recommendations cards | `18:296` "Widgets" — empty, 443px (221.5 CSS px) | **Open by design** — content TBD, see below |
+| 1 | Weather / Host / Recommendations cards | `18:296` "Widgets" — empty, 443px (221.5 CSS px) | **Designed in-repo** — [`module-system.md`](../screens-inhouse/module-system.md) |
 | 2 | 7 menu items (Infos, Haus, Tipps, Nachrichten …) | 6 items (Home, Info, Umgebung, Smart Home, Services, Einstellungen) | **Figma wins** — implement the 6 |
 | 3 | 4 distinct card texts | Only card 1 overridden; 2–4 show component defaults | **Figma incomplete** — needs 3 text overrides |
 | 4 | "von Anna", plus a "Tipp des Tages" bar | "von Lisa", no tip bar | **Figma wins** — no tip bar |
 
-Two follow-ups fall out of this:
+One follow-up falls out of this:
 
 `[NEEDS CLARIFICATION: cards 2–4 need their text overrides set in Figma. The glyphs already imply the intent (LightbulbFilament / MapPin / FileText). Suggested, from the PNG: "Haus & Funktionen" · "Alles im Haus auf einen Blick"; "Entdecken" · "Tipps, Restaurants & Aktivitäten"; "Wichtige Infos" · "Hausregeln, WLAN, Parken & mehr".]`
-
-`[NEEDS CLARIFICATION: which widgets go in the right column? Until this is decided the column is dead space at 221.5 CSS px — roughly 17% of the viewport width. Worth deciding before layout work starts, because the answer may change the column's width or remove it on narrow screens entirely.]`
 
 ---
 
@@ -76,7 +74,7 @@ is not a correction.
 - Outer `Layout` is a flex row, `align: center`, gap `68px`, padding `65px` horizontal / `48px` vertical.
 - `Welcome` group is `align: end` — sidebar and content column are bottom-aligned.
 - `Screen` column distributes `Heading` and the card row with `space-between` and `128px` vertical padding.
-- `Widgets` column is `flex: 1` — it absorbs all remaining horizontal space.
+- `Widgets` column is `flex: 1` in Figma; what ships is a fixed width ([`module-system.md`](../screens-inhouse/module-system.md)).
 
 > ⚠️ **Read the two middle bullets together, not separately (note added
 > 2026-08-18, after they were misimplemented).**
@@ -122,7 +120,7 @@ is not a correction.
 > | Sidebar w | 100 | **104** |
 > | Active nav pill | 84 × 84 | **88 × 88** |
 > | Heading block / card row x | 172 | **176** |
-> | Card row right edge | 992 | **996** |
+> | Card row right edge | 992 | **932** — cards 180 wide, see [`module-system.md`](../screens-inhouse/module-system.md) |
 > | Heading block ink top y | **88** | 88 — unchanged |
 > | Card row bottom edge y | **744** | 744 — unchanged |
 > | Hero artwork x | **396.5** | 396.5 — unchanged *(since 2026-08-29 late; see below)* |
@@ -141,20 +139,9 @@ is not a correction.
 > w:775, h:500}` at 1280 × 832 and `{x:317, y:62, w:620, h:400}` at
 > 1024 × 768, which is this file's spec box and its 0.8×.
 >
-> **The loss is horizontal only, and the empty widget column pays all of it.**
-> Home's signed-off vertical baseline is untouched and the card row keeps its
-> 820px width. `.shell__content` is 4px narrower at 1280 × 832 (3.19px at
-> 1024 × 768) — but measured against the two `--size-sidebar` values in one
-> live render (2026-08-29, after review), `.home-content__screen` stays **820**
-> and `--size-heading` stays **390**, while `.home-content__widgets` goes
-> **224 → 220** (179.25 → 176.06 at 1024 × 768). The widget column is `flex: 1`
-> and is *empty by design*, so nothing a guest can see gives up a pixel. Worth
-> knowing because the rejected `+0.5rem` was rejected as "too expensive for the
-> content area" — its real price would have been 8px of that empty column. The
-> sidebar's own x (32), y (24) and h (784) do not move — it grows to the right,
-> into the `--space-8` gap's neighbour, not out of the shell's padding. The
-> status bar and the staleness pill are right-anchored and did not move at all;
-> the status bar's clearance to the card row is 52 → **48px**.
+> The loss is horizontal only: Home's signed-off vertical baseline is untouched.
+> The sidebar's own x (32), y (24) and h (784) do not move, it grows to the
+> right. The status bar and the staleness pill are right-anchored.
 
 ## Components
 
@@ -306,7 +293,9 @@ value, derived from the surrounding Figma box; see the warning under
 ### Glass Panel (`11:62`, 4 instances)
 
 Square `392px` (min-width and min-height both `392px`), flex column, gap `8px`,
-centered, padding `32px` horizontal / `48px` vertical.
+centered, padding `32px` horizontal / `48px` vertical. On Home the cards ship
+narrower, `--size-home-card` wide at the same height
+([`module-system.md`](../screens-inhouse/module-system.md)).
 
 - Fill `--color-surface-glass`, border `--border-glass`, radius `--radius-2xl`
 - `--blur-glass` (`backdrop-filter: blur(16px)`), shadow `--shadow-panel`
@@ -347,8 +336,8 @@ design file catches up.
 
 **Amended 2026-08-18 (user decision, second pass):** card 2's header is
 **"Smart Home"**, not "Haus & Funktionen". The original copy needs 167px of
-advance width in the card's real 162px title box (196 − 2 × 1px glass border −
-2 × 16px padding) and was rendered ellipsized; the user chose to rename the
+advance width in a title box of 162px (146px since the cards are 180px wide)
+and was rendered ellipsized; the user chose to rename the
 copy rather than widen the box, so the card's padding is unchanged. Like card
 3, it now reads the same as the section it navigates to — that repetition of
 the sidebar's "Smart Home" label is deliberate, not a duplication to
@@ -491,10 +480,7 @@ Two requirements follow:
    rather than broken, so this is a judgement call, not a defect — but the
    heading block still occupies only its original 390px (780 raw) and the card
    row still stops well short of the right edge.
-   **Deferred to the planning phase (2026-08-17).** The right region is not
-   meant to stay empty — widgets are wanted there, and their selection and
-   layout will be worked out during `/plan` rather than settled here. Until
-   then the current composition stands.
+   The right region belongs to the widget column.
 
    `[NEEDS CLARIFICATION: this variant has not been extracted — its node id and layout values are unknown. Fold into the next design-import run rather than spending a call on it alone.]`
 2. **Tint the gradient with the property's brand colors.** The branding
@@ -512,22 +498,11 @@ variant do double duty.
 
 ---
 
-## The widget column (`18:296`) — undesigned, still wanted
+## The widget column (`18:296`) and the top bar
 
-Empty in Figma by decision, not oversight. The PNG's concept version suggested
-weather, host contact and nearby recommendations; the top bar suggested a
-language selector and a clock. **The widgets are still not committed** — treat
-them as prior art, not requirements. **The top bar is the one exception: it was
-committed on 2026-08-18 and is built** (see below).
-
-Whatever lands here needs designing in Figma first; nothing below has
-token-accurate values, because a concept render cannot supply them.
-
-- **Weather** — "Wetter heute", current temp, condition, H/L, four-slot forecast — *not committed*
-- **Host** — avatar, name, tagline, phone + WhatsApp actions (the only place the PNG uses `--color-brand-secondary`) — *not committed*
-- **Recommendations** — list rows with thumbnail, pin icon, title, travel time — *not committed*
-- **Tip bar** — "Tipp des Tages" (spans the content column, not the widget column) — *not committed*
-- ~~**Top bar** — language selector, clock~~ → ✅ **committed and built, see below**
+Empty in Figma. Column, widgets and cards are designed in
+[`../screens-inhouse/module-system.md`](../screens-inhouse/module-system.md). The widgets and the tip
+bar of the concept PNG are ideas, not requirements; its top bar is built:
 
 > ✅ **Top bar — committed 2026-08-18, no longer a hypothesis.**
 >
@@ -546,10 +521,9 @@ token-accurate values, because a concept render cannot supply them.
 >   content area's top-right corner, deliberately, because a header row would
 >   push Home's heading down ~40px and silently regress the measured,
 >   signed-off geometry recorded in this document (heading ink at y = 88, card
->   row bottom at y = 744 at 1280 × 832). **That corner is now reserved** —
->   anything added to the widget column has to clear it. At the 1280 × 832
->   design size the clearance to the card row is 48px horizontally and 20px
->   vertically to the heading; at the 1024 × 768 floor it is ~38px and 16px.
+>   row bottom at y = 744 at 1280 × 832). **That corner is reserved** —
+>   the widget column starts below it. The clearance to the heading is 20px
+>   vertically at the 1280 × 832 design size, 16px at the 1024 × 768 floor.
 >
 > It has **no Figma design either** — the composition was read off the AI
 > concept render, so its tokens are in-house (`tokens.md` → "In-house

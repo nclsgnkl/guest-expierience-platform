@@ -12,7 +12,7 @@ glass panel (same glass recipe, `--space-6` padding) with two columns, top-align
 
 | Element | Value |
 |---|---|
-| panel width | `4 × --size-panel + 3 × --space-4` (Home's card row) |
+| panel width | `4 × --size-panel + 3 × --space-4` |
 | left column | `flex: 1; min-width: 0`, blocks `--space-6` apart |
 | right column | QR code and caption, width `1.5 × --size-panel`, `--space-4` apart, centred |
 
