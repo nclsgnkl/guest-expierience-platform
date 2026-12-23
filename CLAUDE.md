@@ -19,7 +19,8 @@ signals, plain CSS), Java/Quarkus backend in `backend/`. Stack rules live in
 - **Property content and branding are configuration, never code.**
 - **Ask before** adding a dependency, changing infrastructure, or deciding
   business behaviour nobody specified. Don't ask about wording of docs.
-- Work on a feature branch, not on `main`.
+- Work on a feature branch, not on `main`. On a feature branch, commit and push
+  without asking, up to the pull request; merging is the owner's.
 
 ## Tests and docs
 
