@@ -189,8 +189,13 @@ final class Departures {
     }
 
     private static boolean reaches(StopTimetable timetable, Boarding boarding, String station) {
+        List<StopTimetable.Call> calls = boarding.trip().calls();
+        // a cancelled one is listed wherever it was planned to go
+        Stream<StopTimetable.Call> served = boarding.cancelled()
+                ? calls.subList(boarding.index() + 1, calls.size()).stream()
+                : way(boarding);
         return station(timetable, end(boarding)).equals(station)
-                || way(boarding).anyMatch(call -> station(timetable, call).equals(station));
+                || served.anyMatch(call -> station(timetable, call).equals(station));
     }
 
     private static List<TransitDestinationDto> destinations(StopTimetable timetable, List<Boarding> boardings) {
@@ -257,9 +262,13 @@ final class Departures {
         return stop == null ? "" : stop.name();
     }
 
+    /** Without a station of the feed, equally named stops are one place. */
     private static String station(StopTimetable timetable, StopTimetable.Call call) {
         StopTimetable.Stop stop = timetable.stops().get(call.stopId());
-        return stop == null || stop.parent().isEmpty() ? call.stopId() : stop.parent();
+        if (stop != null && !stop.parent().isEmpty()) {
+            return stop.parent();
+        }
+        return stop == null || stop.name().isEmpty() ? call.stopId() : "name:" + stop.name();
     }
 
     private static OffsetDateTime time(Instant instant, ZoneId zone) {

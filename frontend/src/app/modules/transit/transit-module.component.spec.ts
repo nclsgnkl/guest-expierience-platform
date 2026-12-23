@@ -291,6 +291,32 @@ describe('TransitModuleComponent', () => {
     expect(screen.asked()).toEqual({});
   });
 
+  it('keeps the filters while the answer without them is on its way', () => {
+    const screen = render(live(TRIPS));
+    screen.towards('Südwest');
+    screen.update(live([TRIPS[1]!], { query: { to: 'Südwest' }, destinations: ends(TRIPS) }));
+
+    screen.tap('.filter__clear--direction');
+
+    expect(screen.text()).toContain('werden geladen');
+    expect(screen.element.querySelector('.filter__open--from')).not.toBeNull();
+  });
+
+  it('keeps the filters when the chosen start time is reached', () => {
+    const screen = render(live(TRIPS));
+    screen.tap('.filter__open--from');
+    [...document.querySelectorAll<HTMLButtonElement>('.picker__slot')]
+      .find((button) => button.textContent!.trim() === '13:30')!
+      .click();
+    screen.fixture.detectChanges();
+    screen.update(live(TRIPS, { query: { from: '2026-12-23T13:30' } }));
+
+    screen.pass(30);
+
+    expect(screen.text()).toContain('werden geladen');
+    expect(screen.element.querySelector('.filter__open--from')).not.toBeNull();
+  });
+
   it('keeps the filters when a choice cannot be answered', () => {
     const screen = render(live(TRIPS));
     screen.towards('Südwest');

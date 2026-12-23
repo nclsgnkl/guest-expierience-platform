@@ -36,7 +36,8 @@ fährt und wohin.
   am Morgen.
 - Ein Filter „Richtung“ wählt eine der Endstationen der kommenden sieben Tage (erst ab zwei).
   Halte, die der Fahrplan zu einer Station zusammenfasst, sind ein Ziel, auch unter verschiedenen
-  Namen; es heißt wie der vollständigste davon. Ein Ziel zeigt auch Fahrten, die dort nur
+  Namen; es heißt wie der vollständigste davon. Halte ohne Station sind eines, wenn sie gleich
+  heißen. Ein Ziel zeigt auch Fahrten, die dort nur
   unterwegs halten, und nennt bei jeder die Ankunft dort.
 - Ein Filter „Ab jetzt“ wählt eine Startzeit: heute, morgen oder ein Tag bis sieben Tage voraus,
   zur vollen oder halben Stunde; ein Tipp auf die Uhrzeit übernimmt sie. Ist sie erreicht, gilt

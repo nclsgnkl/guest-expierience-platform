@@ -253,7 +253,7 @@ class TransitModuleTest {
                 .body("timeZone", equalTo("Europe/Berlin"))
                 .body("departures[0].destination", equalTo("Musterdorf Bahnhof"))
                 .body("departures[0].platform", equalTo("1"))
-                .body("departures[0].destinationStation", equalTo("end"))
+                .body("departures[0].destinationStation", equalTo("name:Musterdorf Bahnhof"))
                 .body("departures[0].stops.name", equalTo(List.of("Müllerstraße", "Musterdorf Bahnhof")));
         admin().when().get(PATH + "/preview").then().statusCode(200).body("departures[0].line", equalTo("1"));
         status().body("builtAt", notNullValue()).body("validUntil", notNullValue());
@@ -541,7 +541,7 @@ class TransitModuleTest {
         loaded();
 
         data().statusCode(200).body("destinations.names", equalTo(List.of(List.of("Musterdorf Bahnhof"))));
-        narrowed("to:mid").statusCode(200).body("departures[0].line", equalTo("1"));
+        narrowed("to:name:Müllerstraße").statusCode(200).body("departures[0].line", equalTo("1"));
         narrowed("to:elsewhere").statusCode(200)
                 .body("departures", hasSize(0))
                 .body("destinations", hasSize(1))

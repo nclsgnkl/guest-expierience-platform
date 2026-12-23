@@ -9,8 +9,8 @@
   </div>
 
   @if (timeZone(); as zone) {
-    <!-- with a filter set, also without departures: it has to be removable -->
-    @if (state() === 'ready' || narrowed()) {
+    <!-- while loading it stays put; unavailable, a set filter has to be removable -->
+    @if (state() !== 'unavailable' || narrowed()) {
       <app-transit-filter
         [texts]="content().texts"
         [targets]="targets()"
