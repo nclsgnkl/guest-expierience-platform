@@ -31,9 +31,9 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 - Das Symbol dreht das Widget an Ort und Stelle um; die Rückseite sieht für alle gleich aus.
   „Fertig“ speichert und dreht zurück, „Abbrechen“ verwirft, „Zurücksetzen“ trägt die Startwerte
   ein. Lässt sich nicht speichern, bleibt die Rückseite offen und sagt das.
-- Braucht die Rückseite mehr Platz, wächst das Widget in der Höhe, höchstens auf die ganze
-  Spalte, und schiebt andere hinaus. Es selbst ist immer ganz zu sehen; reicht das nicht, scrollt
-  die Rückseite in sich. Beim Schließen kehren alle an ihren Platz zurück.
+- Braucht die Rückseite mehr Platz, wächst das Widget nach oben und unten, nie in der Breite,
+  höchstens auf die ganze Spalte, und schiebt andere hinaus. Es selbst ist immer ganz zu sehen;
+  reicht das nicht, scrollt die Rückseite in sich. Beim Schließen kehren alle an ihren Platz zurück.
 - Nur ein Widget zeigt Einstellungen; so lange sind die anderen nicht bedienbar.
 - Gastwerte gelten für den laufenden Aufenthalt und fehlen beim nächsten. Die Box nimmt nur
   angebotene Werte für Widgets dieses Zimmers an. Entfällt eine gewählte Möglichkeit später,
