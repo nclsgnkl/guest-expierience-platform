@@ -157,6 +157,7 @@ export function resolveProperty(
               header: text(card.header),
               description: text(card.description),
             })),
+            widgets: home.widgets.map((widget) => ({ ...widget, title: text(widget.title) })),
           },
   };
 }

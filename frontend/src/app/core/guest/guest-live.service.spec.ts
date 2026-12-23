@@ -98,6 +98,22 @@ describe('GuestLiveService', () => {
     http.expectNone(URL);
   });
 
+  it('asks for a widget at its own address and never for the section', async () => {
+    const url = '/api/guest/widgets/transit/next/data';
+    store.admit('anna', new Map([['transit/next', 'stop-a']]));
+    const session = service.openWidget('transit', 'next', SOURCE, 'stop-a');
+    http.expectOne(url).flush({ value: 'one' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state().data).toEqual({ value: 'one' });
+
+    await next();
+    http.expectOne(url).flush({}, { status: 404, statusText: 'x' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state().data).toBeNull();
+    http.verify();
+    session.close();
+  });
+
   it('keeps the last answer through a 503, a lost network, a timeout and nonsense', async () => {
     const session = open();
     await answer({ value: 'one' });

@@ -32,6 +32,20 @@ export interface ModuleDefinition<
   readonly live?: LiveSource;
   /** The section stays open without a touch, instead of giving way to Home. */
   readonly staysOpen?: boolean;
+  /** What the module offers for Home's widget column, by the key the server names it with. */
+  readonly widgets?: Readonly<Record<string, WidgetDefinition>>;
+}
+
+/**
+ * The inside of a widget; the app draws its frame. It gets the module's resolved
+ * content as `content` and, with live data of its own, `live` (`LiveState`). A
+ * list in it that scrolls carries `appWidgetList`.
+ */
+export interface WidgetDefinition {
+  readonly component: Type<unknown>;
+  /** Of the whole widget, in rem; the column cuts it to its own. */
+  readonly height: number;
+  readonly live?: LiveSource;
 }
 
 export interface LiveSource<TData = unknown> {

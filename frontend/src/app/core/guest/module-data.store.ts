@@ -16,6 +16,11 @@ export function contentKey(content: object | null): string {
   return JSON.stringify(content);
 }
 
+/** The entry of a widget; a section's is its module key. */
+export function widgetKey(module: string, widget: string): string {
+  return `${module}/${widget}`;
+}
+
 interface Held {
   readonly content: string;
   readonly data: unknown;

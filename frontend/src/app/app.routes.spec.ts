@@ -62,6 +62,7 @@ const CONFIG: PropertyConfig = {
     paragraph: { de: 'Absatz.' },
     artworkAssetId: null,
     cards: [],
+    widgets: [],
   },
 };
 

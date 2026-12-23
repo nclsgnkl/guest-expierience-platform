@@ -80,6 +80,7 @@ const CONFIG: PropertyConfig = {
         route: '/info',
       },
     ],
+    widgets: [{ module: 'info', widget: 'note', title: { de: 'Notiz', en: 'Note' } }],
   },
 };
 
@@ -197,6 +198,7 @@ describe('resolveProperty (pure)', () => {
   it('resolves a null home to null and a present home per field', () => {
     expect(resolveProperty({ ...CONFIG, home: null }, 'de', [MODULE]).home).toBeNull();
     expect(resolveProperty(CONFIG, 'en', [MODULE]).home?.paragraph).toBe('Relax.');
+    expect(resolveProperty(CONFIG, 'en', [MODULE]).home?.widgets[0]?.title).toBe('Note');
   });
 
   it('shows a text in the language it is there in, and nothing without any', () => {

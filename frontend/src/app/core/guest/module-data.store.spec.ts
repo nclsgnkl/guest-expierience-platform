@@ -28,6 +28,8 @@ import { PreferencesService } from '../preferences/preferences.service';
 const CONTENT_URL = '/api/guest/content';
 const DATA_URL = '/api/guest/modules/transit/data';
 const ENTRY = MODULE_DATA_PREFIX + 'transit';
+const WIDGET_URL = '/api/guest/widgets/transit/next/data';
+const WIDGET_ENTRY = MODULE_DATA_PREFIX + 'transit/next';
 const HOUR = 60 * 60_000;
 const NOW = Date.parse('2026-12-23T09:00:00Z');
 const CHECK_OUT = '2026-12-23T10:00:00Z';
@@ -42,6 +44,7 @@ const MODULE: ModuleDefinition = {
   resolve: (content) => content,
   component: class {},
   live: SOURCE,
+  widgets: { next: { component: class {}, height: 9, live: SOURCE } },
 };
 
 const BRAND = { primary: '#f45aa8', primaryDeep: '#cc49af', secondary: '#8a5cf6' };
@@ -49,7 +52,7 @@ const BRAND = { primary: '#f45aa8', primaryDeep: '#cc49af', secondary: '#8a5cf6'
 /** The content for the guest `name`, or for the vacant room. */
 function contentOf(
   name: string | null,
-  { stayEndsAt = CHECK_OUT as string | null, stop = 'a' as string | null } = {},
+  { stayEndsAt = CHECK_OUT as string | null, stop = 'a' as string | null, widget = true } = {},
 ): GuestContent {
   return {
     property: { name: 'Haus', brand: BRAND },
@@ -95,6 +98,9 @@ function contentOf(
             subtitle: { de: '' },
             paragraph: { de: '' },
             actionCards: [],
+            widgets: widget
+              ? [{ module: 'transit', widget: 'next', title: { de: 'Abfahrten' } }]
+              : [],
           },
         }),
   } as GuestContent;
@@ -193,6 +199,56 @@ describe('data kept without the box', () => {
 
     expect(guest.connection()).toBe('STALE');
     expect(kept()).toEqual({ note: 'for Anna' });
+  });
+
+  describe('of a widget', () => {
+    const openWidget = (stop = 'a') =>
+      TestBed.inject(GuestLiveService).openWidget('transit', 'next', SOURCE, contentKey({ stop }));
+
+    function keptByWidget(stop = 'a'): unknown {
+      const session = openWidget(stop);
+      const { data } = session.state();
+      session.close();
+      http.match(WIDGET_URL);
+      return data;
+    }
+
+    beforeEach(async () => {
+      await boot(contentOf('Anna'));
+      const session = openWidget();
+      http.expectOne(WIDGET_URL).flush({ note: 'three departures' });
+      await settle();
+      session.close();
+      await visit({ note: 'the board' });
+    });
+
+    it('is kept beside the one of its section, also after a restart', async () => {
+      start();
+      await boot();
+
+      expect(keptByWidget()).toEqual({ note: 'three departures' });
+      expect(kept()).toEqual({ note: 'the board' });
+    });
+
+    it('goes when the widget does, and leaves the section its own', async () => {
+      await poll(contentOf('Anna', { widget: false }));
+
+      expect(localStorage.getItem(WIDGET_ENTRY)).toBeNull();
+      expect(keptByWidget()).toBeNull();
+      expect(kept()).toEqual({ note: 'the board' });
+    });
+
+    it.each([
+      ['when its content changed', contentOf('Anna', { stop: 'b' })],
+      ['with the next guest', contentOf('Ben')],
+      ['when the room is vacant', contentOf(null)],
+    ])('goes %s', async (_, content) => {
+      await poll(content);
+
+      expect(localStorage.getItem(WIDGET_ENTRY)).toBeNull();
+      expect(keptByWidget()).toBeNull();
+      expect(keptByWidget('b')).toBeNull();
+    });
   });
 
   it('writes the first answer, then at most every five minutes', async () => {

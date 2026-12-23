@@ -62,6 +62,7 @@ function config(cards: ResolvedActionCard[]): ResolvedPropertyConfig {
       paragraph: 'Test-Absatz.',
       artworkAssetId: null,
       cards,
+      widgets: [],
     },
   };
 }

@@ -5,6 +5,7 @@ import {
   type GuestHome,
   type GuestMenuItem,
   type GuestSettingsEntry,
+  type GuestWidget,
 } from '@gxp/api-client';
 
 import { TRANSLATION_CATALOGS } from '../i18n/catalog';
@@ -18,8 +19,10 @@ import type {
   PropertyBranding,
   PropertyConfig,
   PropertySettingsConfig,
+  Widget,
 } from '../content/property.model';
 import type { StoredPreferences } from '../preferences/preference-gateway';
+import { widgetKey } from './module-data.store';
 
 /**
  * Pure mapping + boundary validation for the guest wire payloads. This is the one
@@ -40,7 +43,7 @@ import type { StoredPreferences } from '../preferences/preference-gateway';
  *     are already the registered Phosphor names;
  *   - a missing or empty text costs only itself: `resolveProperty` picks
  *     another language, or shows nothing in its place;
- *   - a card that cannot be shown is left out alone.
+ *   - a card or widget that cannot be shown is left out alone.
  *
  * Nothing here logs — a payload could carry property content, and no log may.
  */
@@ -89,6 +92,8 @@ export function mapGuestContent(
     throw new GuestContentMappingError('menu.settingsEntry is missing');
   }
 
+  const menuItems = items.map((item) => mapMenuItem(item, modules, defaultLanguage));
+
   return {
     propertyName: content.property?.name ?? '',
     logoAssetId: content.property?.logoAssetId ?? null,
@@ -97,12 +102,12 @@ export function mapGuestContent(
     // items only, ordered by resolved sort index." The delivered order IS the
     // order, and `MenuItemShape` carries no `sortIndex` to re-derive
     // it from — a client re-sort was a second, silent opinion about ordering.
-    menuItems: items.map((item) => mapMenuItem(item, modules, defaultLanguage)),
+    menuItems,
     settings: mapSettingsEntry(settingsEntry),
     settingsConfig,
     standbyHeadline: texts(content.standby?.headline),
     standbyMessage: texts(content.standby?.message),
-    home: home === null ? null : mapHome(home),
+    home: home === null ? null : mapHome(home, offeredWidgets(menuItems, modules)),
   };
 }
 
@@ -225,7 +230,7 @@ function mapSettingsEntry(entry: GuestSettingsEntry): MenuItem {
   };
 }
 
-function mapHome(home: GuestHome): HomeContent {
+function mapHome(home: GuestHome, offered: ReadonlySet<string>): HomeContent {
   const cards = Array.isArray(home.actionCards) ? home.actionCards : [];
   return {
     heroSubtitle: texts(home.subtitle),
@@ -236,7 +241,40 @@ function mapHome(home: GuestHome): HomeContent {
       .map(mapCard)
       .filter((card) => card !== null)
       .slice(0, MAX_CARDS),
+    widgets: mapWidgets(home.widgets, offered),
   };
+}
+
+/** The widgets of the sections in the menu that this build can draw. */
+function offeredWidgets(
+  menuItems: readonly MenuItem[],
+  modules: readonly ModuleDefinition[],
+): ReadonlySet<string> {
+  const keys = new Set(menuItems.map((item) => item.id));
+  return new Set(
+    modules
+      .filter((module) => keys.has(module.key))
+      .flatMap((module) =>
+        Object.keys(module.widgets ?? {}).map((widget) => widgetKey(module.key, widget)),
+      ),
+  );
+}
+
+/** Absent in a cache from before there were widgets. */
+function mapWidgets(
+  widgets: readonly (GuestWidget | null)[] | undefined,
+  offered: ReadonlySet<string>,
+): Widget[] {
+  const left = new Set(offered);
+  return (Array.isArray(widgets) ? widgets : []).flatMap((entry: GuestWidget | null) => {
+    const title = texts(entry?.title);
+    // `delete` is true once: each widget is there at most once
+    return entry &&
+      Object.keys(title).length > 0 &&
+      left.delete(widgetKey(entry.module, entry.widget))
+      ? [{ module: entry.module, widget: entry.widget, title }]
+      : [];
+  });
 }
 
 /** `null` for a card without a title in any language or without a target. */

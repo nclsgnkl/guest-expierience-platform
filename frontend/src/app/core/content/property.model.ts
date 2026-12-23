@@ -100,6 +100,13 @@ interface HomeContentShape<TText> {
   paragraph: TText;
   artworkAssetId: number | null; // absent → the existing no-artwork fallback
   cards: ActionCardShape<TText>[]; // 0–4, server-ordered
+  widgets: WidgetShape<TText>[]; // server-ordered, each at most once, all known to this build
+}
+
+interface WidgetShape<TText> {
+  module: string; // the `id` of the menu item it belongs to: its content and its section
+  widget: string; // its key within the module
+  title: TText;
 }
 
 interface PropertyConfigShape<TText> {
@@ -119,11 +126,13 @@ interface PropertyConfigShape<TText> {
 /** As delivered by the wire: every guest-facing string per offered language. */
 export type MenuItem = MenuItemShape<Localized<string>>;
 export type ActionCard = ActionCardShape<Localized<string>>;
+export type Widget = WidgetShape<Localized<string>>;
 export type HomeContent = HomeContentShape<Localized<string>>;
 export type PropertyConfig = PropertyConfigShape<Localized<string>>;
 
 /** As components see it: one language already chosen. */
 export type ResolvedMenuItem = MenuItemShape<string>;
 export type ResolvedActionCard = ActionCardShape<string>;
+export type ResolvedWidget = WidgetShape<string>;
 export type ResolvedHomeContent = HomeContentShape<string>;
 export type ResolvedPropertyConfig = PropertyConfigShape<string>;

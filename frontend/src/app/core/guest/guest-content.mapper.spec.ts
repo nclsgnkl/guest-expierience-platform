@@ -1,4 +1,4 @@
-import type { GuestActionCard, GuestContent, GuestHome } from '@gxp/api-client';
+import type { GuestActionCard, GuestContent, GuestHome, GuestWidget } from '@gxp/api-client';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CONTENT_FALLBACK_ICON } from '../icons/registered-icons';
@@ -21,6 +21,7 @@ const MODULE: ModuleDefinition = {
   },
   resolve: (content) => content,
   component: class {},
+  widgets: { note: { component: class {}, height: 9 }, more: { component: class {}, height: 9 } },
 };
 
 const map = (content: GuestContent) => mapGuestContent(content, [MODULE]);
@@ -215,6 +216,43 @@ describe('mapGuestContent', () => {
 
     it('keeps a card that only lacks its description', () => {
       expect(titles([titled('1', { description: { de: '' } })])).toEqual(['1']);
+    });
+  });
+
+  describe('widgets', () => {
+    const widget = (widget: string, rest: object = {}) =>
+      ({ module: 'info', widget, title: { de: 'Notiz' }, ...rest }) as GuestWidget;
+    const mapped = (widgets: unknown) =>
+      map(contentFixture({ home: homeFixture({ widgets: widgets as GuestWidget[] }) })).home!
+        .widgets;
+
+    it('keeps their order', () => {
+      expect(mapped([widget('more'), widget('note')])).toEqual([
+        { module: 'info', widget: 'more', title: { de: 'Notiz' } },
+        { module: 'info', widget: 'note', title: { de: 'Notiz' } },
+      ]);
+    });
+
+    it.each([undefined, null, 'x'])('has none when the content says %s (an old cache)', (widgets) => {
+      expect(mapped(widgets)).toEqual([]);
+    });
+
+    it.each([
+      ['null', null],
+      ['one this build does not know', widget('other')],
+      ['one named like something every object has', widget('constructor')],
+      ['one of an unknown module', widget('note', { module: 'other' })],
+      ['one without a title', widget('note', { title: {} })],
+      ['one that is there already', widget('more')],
+    ])('leaves out %s alone', (_, broken) => {
+      expect(mapped([widget('more'), broken]).map((entry) => entry.widget)).toEqual(['more']);
+    });
+
+    it('leaves out those of a section that is not in the menu', () => {
+      const content = contentFixture({ home: homeFixture({ widgets: [widget('note')] }) });
+      content.menu.items = content.menu.items.filter((item) => item.key !== 'info');
+
+      expect(map(content).home!.widgets).toEqual([]);
     });
   });
 

@@ -9,7 +9,7 @@ import {
   type Signal,
 } from '@angular/core';
 import { GuestService } from '@gxp/api-client';
-import { firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, timeout, type Observable } from 'rxjs';
 
 import { DeviceTokenStore } from '../api/device-token.store';
 import {
@@ -20,7 +20,7 @@ import {
   type LiveState,
 } from '../modules/module-api';
 import { GuestDataService } from './guest-data.service';
-import { ModuleDataStore } from './module-data.store';
+import { ModuleDataStore, widgetKey } from './module-data.store';
 
 export const LIVE_INTERVAL_MS = 30_000;
 /** While the server is still getting the data. */
@@ -37,10 +37,10 @@ export interface LiveSession {
 }
 
 /**
- * The live data of the section on screen: fetched on opening, then every 30 s.
- * `ModuleDataStore` keeps the last answer to the basic view (no query), so that
- * a section shows it at once; it also stands in while the box cannot be
- * reached. Once it can be again, open sessions ask at once. Nothing here logs.
+ * The live data of the section or widgets on screen: fetched on opening, then
+ * every 30 s. `ModuleDataStore` keeps the last answer to the basic view (no
+ * query), so that they show it at once; it also stands in while the box cannot
+ * be reached. Once it can be again, open sessions ask at once. Nothing here logs.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestLiveService {
@@ -49,7 +49,8 @@ export class GuestLiveService {
   private readonly guestData = inject(GuestDataService);
   private readonly store = inject(ModuleDataStore);
 
-  private readonly offline = computed(() => this.guestData.connection() !== 'ONLINE');
+  /** The box cannot be reached. */
+  readonly offline = computed(() => this.guestData.connection() !== 'ONLINE');
   /** Changes with the stay: what a guest chose belongs to it as well. */
   readonly epoch = this.store.epoch;
 
@@ -66,6 +67,26 @@ export class GuestLiveService {
 
   /** `content` stands for what the data was asked for: what is held for another is not used. */
   open(key: string, source: LiveSource, content: string, query: LiveQuery = {}): LiveSession {
+    return this.start(key, source, content, query, (query) => {
+      const filter = Object.entries(query).map(([name, value]) => `${name}:${value}`);
+      return this.api.getGuestModuleData(key, filter.length ? filter : undefined);
+    });
+  }
+
+  /** The same for a widget of the module `key`; it has only the basic view. */
+  openWidget(key: string, widget: string, source: LiveSource, content: string): LiveSession {
+    return this.start(widgetKey(key, widget), source, content, {}, () =>
+      this.api.getGuestWidgetData(key, widget),
+    );
+  }
+
+  private start(
+    key: string,
+    source: LiveSource,
+    content: string,
+    query: LiveQuery,
+    request: (query: LiveQuery) => Observable<unknown>,
+  ): LiveSession {
     const held = (): LiveState | null => {
       const kept = this.store.get(key, content, source);
       return kept && { ...kept, failed: false };
@@ -143,12 +164,7 @@ export class GuestLiveService {
       }
       let delay = LIVE_INTERVAL_MS;
       try {
-        const filter = Object.entries(query).map(([name, value]) => `${name}:${value}`);
-        const raw = await firstValueFrom(
-          this.api
-            .getGuestModuleData(key, filter.length ? filter : undefined)
-            .pipe(timeout(LIVE_TIMEOUT_MS)),
-        );
+        const raw = await firstValueFrom(request(query).pipe(timeout(LIVE_TIMEOUT_MS)));
         if (late()) {
           return;
         }

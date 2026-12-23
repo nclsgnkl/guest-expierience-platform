@@ -10,7 +10,7 @@ import { GUEST_MODULES } from '../modules/module-api';
 import { storage } from './browser-storage';
 import { GuestAssetService } from './guest-asset.service';
 import { mapGuestContent, mapStoredPreferences } from './guest-content.mapper';
-import { ModuleDataStore, contentKey } from './module-data.store';
+import { ModuleDataStore, contentKey, widgetKey } from './module-data.store';
 
 /**
  * Owns ALL wire I/O for guest content: the bootstrap fetch, the ETag
@@ -252,18 +252,31 @@ export class GuestDataService {
   /** Puts mapped content on screen; first goes the module data it does not vouch for. */
   private show(content: GuestContent): void {
     const config = mapGuestContent(content, this.modules);
-    const live = new Set(this.modules.filter((module) => module.live).map(({ key }) => key));
-    this.moduleData.admit(
-      stayOf(content),
-      new Map(
-        config.menuItems
-          .filter((item) => item.module !== null && live.has(item.id))
-          .map((item) => [item.id, contentKey(item.module)]),
-      ),
-    );
+    this.moduleData.admit(stayOf(content), this.liveEntries(config));
     this._config.set(config);
     this._payload.set(content);
     this._occupancy.set(content.occupancy);
+  }
+
+  /** The sections and chosen widgets that have live data, with the content it belongs to. */
+  private liveEntries({ menuItems, home }: PropertyConfig): ReadonlyMap<string, string> {
+    const entries = new Map<string, string>();
+    for (const item of menuItems) {
+      const definition = this.modules.find((module) => module.key === item.id);
+      if (item.module === null || definition === undefined) {
+        continue;
+      }
+      const content = contentKey(item.module);
+      if (definition.live) {
+        entries.set(item.id, content);
+      }
+      for (const { module, widget } of home?.widgets ?? []) {
+        if (module === item.id && definition.widgets?.[widget]?.live) {
+          entries.set(widgetKey(module, widget), content);
+        }
+      }
+    }
+    return entries;
   }
 
   /** Last-known-good: render the cache, or report there is none. */
