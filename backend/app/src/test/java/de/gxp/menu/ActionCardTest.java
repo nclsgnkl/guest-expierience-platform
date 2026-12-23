@@ -125,6 +125,17 @@ class ActionCardTest {
     }
 
     @Test
+    void aCardTextWithoutTheMainLanguageIs400() {
+        given().header("Authorization", "Bearer " + token())
+                .contentType("application/json")
+                .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorKey", "targetMenuItemKey", "info",
+                        "title", Map.of("de", "Abreise"), "description", Map.of("en", "By 11"))))
+                .when().put("/api/manager/action-cards")
+                .then().statusCode(400)
+                .body("code", equalTo("missing-main-language"));
+    }
+
+    @Test
     void cardTargetingAnItemDisabledInItsScopeIs409() {
         String token = token();
         try {

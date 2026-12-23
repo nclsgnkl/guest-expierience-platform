@@ -653,6 +653,8 @@ paths:
         Validates the IANA timezone, hex brand colors, defaults contained in
         their offered sets, language codes (de/en in v1), referenced asset
         kinds and every template field against its allowed placeholder set.
+        Every text needs a version in the main language; another language left
+        empty falls back to it.
       security:
         - bearerAuth: []
       requestBody:
@@ -877,8 +879,9 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, or an entry that disables
-            or re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, a label without the main
+            language (missing-main-language), or an entry that disables or
+            re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -945,8 +948,9 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, or an entry that disables
-            or re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, a label without the main
+            language (missing-main-language), or an entry that disables or
+            re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:

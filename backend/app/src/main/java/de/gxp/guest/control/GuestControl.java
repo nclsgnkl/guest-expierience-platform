@@ -8,10 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
@@ -360,7 +360,7 @@ public class GuestControl {
      * Resolves one raw template map into a localized map over EXACTLY the
      * offered languages (REQ-420/426): checkout time/date in the property
      * timezone, each language's configured locale. A language the manager
-     * has not filled in falls back to the main language's template, and to
+     * has not filled in, or left empty, falls back to the main language's template, and to
      * any authored one if the main language changed after saving — the
      * kiosk must always find every offered key (REQ-426), and honest
      * untranslated text beats a hole.
@@ -378,13 +378,11 @@ public class GuestControl {
         }
         ZoneId timezone = ZoneId.of(property.getTimezone());
         for (String language : languages) {
-            String template = templates.get(language);
-            if (template == null) {
-                template = templates.get(property.getMainLanguage().toString());
-            }
-            if (template == null) {
-                template = templates.values().stream().filter(Objects::nonNull).findFirst().orElse(null);
-            }
+            String template = Stream.concat(
+                    Stream.of(language, property.getMainLanguage().toString()).map(templates::get),
+                    templates.values().stream())
+                    .filter(text -> !TemplateControl.missing(text))
+                    .findFirst().orElse(null);
             if (template == null) {
                 continue;
             }
