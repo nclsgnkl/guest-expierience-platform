@@ -329,7 +329,8 @@ The auth model, as built:
   login without a code is answered `401 second-factor-required` *before* the
   password is verified and is not counted; with a code, password and factor
   are verified together. On the LAN the code fields are ignored. TOTP depends
-  on the box's clock (no RTC on a Pi) — remote login requires NTP.
+  on the box's clock: a Pi 5 with a backup battery on its RTC keeps it through a
+  power cut; without the battery, or on an older Pi, remote login requires NTP.
 - **Append-only audit trail** (`de.gxp.audit`, `audit_entry`): when, actor,
   attributed address, via-proxy, action, entity, entity id, field — **no value
   column exists**. Every manager mutation records explicitly in its own

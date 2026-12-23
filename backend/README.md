@@ -340,11 +340,13 @@ curl -s -X POST https://<host>/api/manager/login -H 'Content-Type: application/j
   re-enrol — or, with none left, have another admin reset your factor
   (`DELETE /api/manager/users/<id>/second-factor`) and enrol again on the
   LAN.
-- **The box's clock must be right.** TOTP is a function of time, and a
-  Raspberry Pi has **no battery-backed RTC**: remote login requires the box's
-  clock to be **NTP-synchronised**. A clock that regressed after a reboot
-  refuses every code (fail-closed; LAN logins are unaffected) until it
-  catches up.
+- **The box's clock must be right.** TOTP is a function of time. A Raspberry
+  Pi 5 has an RTC with a connector for a backup battery: with the battery
+  fitted the clock survives a power cut, and NTP only has to correct its
+  drift. **Without the battery, and on older Pis,** the clock is wrong after a
+  power cut until it is **NTP-synchronised**, which remote login then
+  requires. A clock that regressed after a reboot refuses every code
+  (fail-closed; LAN logins are unaffected) until it catches up.
 
 ### Trusted proxy (`GXP_TRUSTED_PROXY_ENABLED`, `GXP_TRUSTED_PROXY`)
 
