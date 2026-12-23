@@ -387,10 +387,10 @@ hostnames, stack traces, retry counters — or the word "error".
 
 Token roles only; every piece of information rides a standard text role. The
 bar's one status colour is **`--color-status-warning`**, and unlike
-`--color-status-offline` it *is* mapped by the theme axis: `#895806` light,
+`--color-status-offline` it *is* mapped by the theme axis: `#7c4f05` light,
 `#f9b84e` dark — the design sheet's own v1 `Warning #F8B84E` is the dark value
 and the light one is that hue darkened to a working lightness. Both were
-measured **above 4.5 : 1 on glass** (light 4.64 over `--mesh-6`, 5.17 over
+measured **above 4.5 : 1 on glass** (light 5.39 over `--mesh-6`, 6.02 over
 `--mesh-8`; dark 5.63 over `--night-6`, 4.86 over `--night-8`), which a
 decorative glyph does not need — it is deliberate, so the role can later move
 onto a title or a border with no re-measurement. See

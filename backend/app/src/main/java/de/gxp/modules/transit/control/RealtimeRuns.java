@@ -15,12 +15,7 @@ import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 /** What GTFS-realtime trip updates say about the trips of a timetable. */
 final class RealtimeRuns {
 
-    /**
-     * A delay outside these bounds (seconds, negative is early) is a fault of
-     * the source: it reports trips as far too early, mostly before they start,
-     * while vehicles really do leave a few minutes ahead of time.
-     */
-    private static final int EARLIEST = -5 * 60;
+    /** In seconds; a longer delay is left out. Early is taken as reported, however early. */
     private static final int LATEST = 12 * 60 * 60;
 
     private RealtimeRuns() {
@@ -110,7 +105,7 @@ final class RealtimeRuns {
             StopTimeEvent first = departure ? last.getDeparture() : last.getArrival();
             StopTimeEvent second = departure ? last.getArrival() : last.getDeparture();
             StopTimeEvent event = first.hasDelay() ? first : second;
-            if (event.hasDelay() && event.getDelay() >= EARLIEST && event.getDelay() <= LATEST) {
+            if (event.hasDelay() && event.getDelay() <= LATEST) {
                 delays.put(call.sequence(), event.getDelay());
             }
         }

@@ -285,6 +285,23 @@
   font-weight: var(--text-title-weight);
 }
 
+/*
+ * Left early: listed until the planned time, all of it grey. A colour and an
+ * outlined badge, not opacity, so that it stays readable.
+ */
+.transit__row--gone .transit__destination,
+.transit__row--gone .transit__time,
+.transit__row--gone .transit__early,
+.transit__row--gone .transit__arrival {
+  color: var(--color-text-secondary);
+}
+
+.transit__row--gone .transit__line {
+  background: transparent;
+  color: var(--color-text-secondary);
+  box-shadow: inset 0 0 0 2px var(--color-text-secondary);
+}
+
 .transit__row--cancelled .transit__destination {
   text-decoration: line-through;
 }

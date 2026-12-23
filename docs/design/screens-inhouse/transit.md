@@ -13,8 +13,9 @@ rest of the content area, blocks `--space-4` apart:
 
 1. **Head:** stop name (`--text-board`); beside it, only when stale, `phosphorWifiSlash` and the
    warning in `--color-status-warning`.
-2. **Filter** (only with two or more destinations): "Wohin?", the chip "Alle" (fixed), then the
-   destinations in one row that swipes sideways, alphabetical. Chips are pills at least
+2. **Filter** (only with two or more destination stations): "Wohin?", the chip "Alle" (fixed),
+   then one chip per station, under the longest of its destination names, in one row that swipes
+   sideways, alphabetical. Chips are pills at least
    `--size-touch-min + --space-3` high, labels at most two lines. The chosen one is solid
    (`--color-badge-*`).
 3. **Board:** two glass panels side by side, `--space-4` apart, filling the height; each scrolls in
@@ -38,6 +39,7 @@ rest of the content area, blocks `--space-4` apart:
 | realtime, as planned | as above, in success colour | plus `pünktlich`, success colour |
 | delayed | as above, in warning colour | plus timetable time struck through |
 | early | as above, in early colour | plus `früher` and timetable time struck through |
+| early and left | reported time of day | as early; the whole row secondary colour, badge outlined; never preselected |
 | cancelled | `Fällt aus`, danger colour | timetable time struck through; destination struck, badge faded |
 
 Without realtime for the departure the time stays in the text colour. The colour is on the large

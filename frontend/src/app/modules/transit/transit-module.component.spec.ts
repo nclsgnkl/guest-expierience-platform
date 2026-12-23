@@ -15,12 +15,18 @@ const trip = (id: string, minutes: number, destination: string, ...stops: string
   line: id.toUpperCase(),
   mode: 'BUS',
   destination,
+  destinationStation: destination,
   scheduled: at(minutes),
   expected: at(minutes),
   realtime: false,
   cancelled: false,
   endsEarly: false,
-  stops: stops.map((name) => ({ name, scheduled: at(minutes + 10), time: at(minutes + 10) })),
+  stops: stops.map((name) => ({
+    name,
+    station: name,
+    scheduled: at(minutes + 10),
+    time: at(minutes + 10),
+  })),
 });
 
 const TRIPS = [
@@ -116,15 +122,15 @@ describe('TransitModuleComponent', () => {
     expect(screen.text()).not.toContain('pünktlich');
   });
 
-  it('says "früher" in list, way and arrival, and lets the bus go at its expected time', () => {
+  it('says "früher" in list, way and arrival, and greys the bus until its planned time', () => {
     const early = {
       ...TRIPS[1]!,
       realtime: true,
       scheduled: at(8),
       expected: at(4),
       stops: [
-        { name: 'Klinikum', scheduled: at(12), time: at(9) },
-        { name: 'Südwest', scheduled: at(18), time: at(14) },
+        { name: 'Klinikum', station: 'Klinikum', scheduled: at(12), time: at(9) },
+        { name: 'Südwest', station: 'Südwest', scheduled: at(18), time: at(14) },
       ],
     };
     const screen = render(live([early, TRIPS[0]!, TRIPS[2]!]));
@@ -140,8 +146,41 @@ describe('TransitModuleComponent', () => {
       /Bus\s*·\s*Ankunft 13:14\s*13:18\s*früher/,
     );
 
+    expect(screen.element.querySelector('.transit__row--gone')).toBeNull();
+
+    // past 13:04, when it left, before 13:08, when it should have
     screen.pass(5);
+    expect(screen.lines()).toEqual(['B']);
+    expect(row()!.classList).toContain('transit__row--gone');
+    expect(screen.all('.transit__time')).toEqual(['13:04']);
+
+    screen.pass(4);
     expect(screen.lines()).toEqual(['C']);
+  });
+
+  it('never preselects a bus that has left, but shows its way when tapped', () => {
+    const left = { ...TRIPS[1]!, scheduled: at(8), expected: at(-2) };
+    const screen = render(live([left, TRIPS[0]!]));
+    const pressed = () => screen.rows().map((row) => row.getAttribute('aria-pressed'));
+    expect(pressed()).toEqual(['false', 'true']);
+
+    screen.rows()[0]!.click();
+    screen.fixture.detectChanges();
+    expect(pressed()).toEqual(['true', 'false']);
+    expect(screen.all('.transit__call-name')).toEqual(['Klinikum', 'Südwest']);
+
+    // alone under its filter: listed, with nothing chosen for the guest
+    screen.chips()[2]!.click();
+    screen.fixture.detectChanges();
+    expect(screen.lines()).toEqual(['B']);
+    expect(pressed()).toEqual(['false']);
+    expect(screen.element.querySelector('.transit__route')).toBeNull();
+  });
+
+  it('does not show only departed buses from an old answer', () => {
+    const left = { ...TRIPS[1]!, scheduled: at(8), expected: at(-2) };
+
+    expect(render(live([left], { failed: true })).text()).toContain('gerade nicht verfügbar');
   });
 
   it('filters by destination and marks where the guest wants to go', () => {
@@ -173,6 +212,29 @@ describe('TransitModuleComponent', () => {
 
     expect(screen.chips()).toHaveLength(3);
     expect(screen.chips()[0]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps the choice when a station loses a name or gets a new key', () => {
+    const to = (id: string, minutes: number, name: string, key: string) => ({
+      ...trip(id, minutes, name),
+      destinationStation: key,
+    });
+    const north = trip('n', 30, 'Nordheim');
+    const screen = render(
+      live([to('a', 2, 'Musterstadt Bahnhof', '1'), to('b', 8, 'Bahnhof', '1'), north]),
+    );
+    const chosen = () =>
+      screen.chips().find((chip) => chip.getAttribute('aria-pressed') === 'true')!.textContent!;
+    screen.chips()[1]!.click();
+    screen.fixture.detectChanges();
+    expect(chosen().trim()).toBe('Musterstadt Bahnhof');
+
+    screen.pass(3);
+    expect(chosen().trim()).toBe('Bahnhof');
+
+    screen.update(live([to('c', 20, 'Bahnhof', '7'), to('d', 30, 'Nordheim', '1')]));
+    expect(chosen().trim()).toBe('Bahnhof');
+    expect(screen.lines()).toEqual(['C']);
   });
 
   it('offers no filter for a single destination', () => {

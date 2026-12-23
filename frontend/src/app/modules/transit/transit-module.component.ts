@@ -17,10 +17,13 @@ import {
   STALE_AFTER_MS,
   clockTime,
   destinations,
+  findAgain,
+  hasLeft,
   stopTime,
   toRow,
   towards,
   upcoming,
+  type Target,
 } from './departures';
 import type { Board, TransitScreen } from './transit.definition';
 
@@ -59,8 +62,9 @@ export class TransitModuleComponent {
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
     const asOf = this.board()?.asOf;
     if (asOf !== undefined && asOf !== null && this.now() - asOf <= MAX_AGE_MS) {
-      // old data with nothing left says nothing about what is still coming
-      return this.departures().length === 0 && this.outdated(asOf) ? 'unavailable' : 'ready';
+      // old data with nothing left to catch says nothing about what is still coming
+      const nothing = this.departures().every((departure) => hasLeft(departure, this.now()));
+      return nothing && this.outdated(asOf) ? 'unavailable' : 'ready';
     }
     const { receivedAt, failed } = this.live();
     return receivedAt === null && !failed ? 'loading' : 'unavailable';
@@ -87,11 +91,13 @@ export class TransitModuleComponent {
 
   protected readonly targets = computed(() => destinations(this.departures()));
 
-  /** The filter; `null` is "all". It drops back there when its target is gone. */
-  protected readonly picked = linkedSignal<readonly string[], string | null>({
+  /** The chosen station's key; `null` is "all", where it drops when the station is gone. */
+  protected readonly picked = linkedSignal<readonly Target[], string | null>({
     source: this.targets,
-    computation: (targets, previous) =>
-      previous?.value && targets.includes(previous.value) ? previous.value : null,
+    computation: (targets, previous) => {
+      const chosen = previous?.source.find((target) => target.station === previous.value);
+      return chosen ? findAgain(targets, chosen) : null;
+    },
   });
 
   private readonly shown = computed(() => {
@@ -111,10 +117,11 @@ export class TransitModuleComponent {
 
   private readonly selected = computed(() => {
     const shown = this.shown();
+    const toCatch = shown.filter((departure) => !hasLeft(departure, this.now()));
     return (
       shown.find((departure) => departure.id === this.tapped()) ??
-      shown.find((departure) => !departure.cancelled) ??
-      shown[0] ??
+      toCatch.find((departure) => !departure.cancelled) ??
+      toCatch[0] ??
       null
     );
   });
@@ -135,7 +142,7 @@ export class TransitModuleComponent {
       calls: trip.stops.map((stop) => ({
         name: stop.name,
         ...clockTime(stop.scheduled, stop.time, format),
-        sought: stop.name === sought,
+        sought: stop.station === sought,
       })),
     };
   });
@@ -149,8 +156,8 @@ export class TransitModuleComponent {
     return this.live().failed || this.now() - asOf > STALE_AFTER_MS;
   }
 
-  protected pick(target: string | null): void {
-    this.picked.set(target);
+  protected pick(station: string | null): void {
+    this.picked.set(station);
     this.tapped.set(null);
     this.toTop(this.list());
     this.toTop(this.calls());

@@ -7,13 +7,19 @@ const DEPARTURE = {
   line: '19',
   mode: 'BUS',
   destination: 'Hauptbahnhof',
+  destinationStation: 'hbf',
   scheduled: '2026-12-23T12:00:00Z',
   expected: '2026-12-23T12:02:00Z',
   realtime: false,
   cancelled: false,
   endsEarly: false,
   stops: [
-    { name: 'Hauptbahnhof', scheduled: '2026-12-23T12:21:00Z', time: '2026-12-23T12:20:00Z' },
+    {
+      name: 'Hauptbahnhof',
+      station: 'hbf',
+      scheduled: '2026-12-23T12:21:00Z',
+      time: '2026-12-23T12:20:00Z',
+    },
   ],
 };
 const ANSWER = {
@@ -45,6 +51,7 @@ describe('TRANSIT_LIVE', () => {
       stops: [
         {
           name: 'Hauptbahnhof',
+          station: 'hbf',
           scheduled: Date.parse('2026-12-23T12:21:00Z'),
           time: Date.parse('2026-12-23T12:20:00Z'),
         },
@@ -72,6 +79,7 @@ describe('TRANSIT_LIVE', () => {
     ['a departure without a time', { ...ANSWER, departures: [{ ...DEPARTURE, expected: '' }] }],
     ['no word on realtime', { ...ANSWER, departures: [{ ...DEPARTURE, realtime: undefined }] }],
     ['a departure without stops', { ...ANSWER, departures: [{ ...DEPARTURE, stops: null }] }],
+    ['no station key', { ...ANSWER, departures: [{ ...DEPARTURE, destinationStation: null }] }],
     ['a broken stop', { ...ANSWER, departures: [{ ...DEPARTURE, stops: [null] }] }],
   ])('rejects %s', (_, broken) => {
     expect(TRANSIT_LIVE.parse(broken)).toBeNull();

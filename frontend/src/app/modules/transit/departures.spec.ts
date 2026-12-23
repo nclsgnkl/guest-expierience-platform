@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Departure, destinations, stopTime, toRow, towards, upcoming } from './departures';
+import {
+  type Departure,
+  destinations,
+  findAgain,
+  stopTime,
+  toRow,
+  towards,
+  upcoming,
+} from './departures';
 import { TRANSIT_TEXTS, type TransitTexts } from './transit.texts';
 
 const TEXTS = Object.fromEntries(
@@ -19,6 +27,7 @@ function departure(change: Partial<Departure> & { in?: number } = {}): Departure
     line: '19',
     mode: 'BUS',
     destination: 'Hauptbahnhof',
+    destinationStation: change.destination ?? 'Hauptbahnhof',
     scheduled: time,
     expected: time,
     realtime: false,
@@ -100,6 +109,23 @@ describe('toRow', () => {
     });
   });
 
+  it('gives a bus that left early its time of day, no countdown', () => {
+    const left = { realtime: true, scheduled: NOW + 3 * MINUTE };
+
+    expect(row({ ...left, expected: NOW - 2 * MINUTE })).toMatchObject({
+      gone: true,
+      time: '12:58',
+      planned: '13:03',
+      clock: null,
+      change: 'early',
+      onTime: false,
+    });
+    expect(row({ ...left, expected: NOW - 0.4 * MINUTE })).toMatchObject({
+      gone: false,
+      time: 'jetzt',
+    });
+  });
+
   it('says a cancelled trip is cancelled, not when it would have left', () => {
     expect(row({ cancelled: true })).toMatchObject({
       time: 'Fällt aus',
@@ -111,7 +137,12 @@ describe('toRow', () => {
 
   it('says when a running trip reaches the sought stop, and how that differs', () => {
     const stops = (scheduled: number, expected: number) => [
-      { name: 'Arkaden', scheduled: NOW + scheduled * MINUTE, time: NOW + expected * MINUTE },
+      {
+        name: 'Arkaden',
+        station: 'Arkaden',
+        scheduled: NOW + scheduled * MINUTE,
+        time: NOW + expected * MINUTE,
+      },
     ];
     const arrival = (change: Partial<Departure>) =>
       toRow(departure(change), NOW, FORMAT, TEXTS, 'Arkaden').arrival;
@@ -153,13 +184,16 @@ describe('the board', () => {
     expect(upcoming(list, NOW).map((d) => d.id)).toEqual(['just', 'late']);
   });
 
-  it('drops an early departure before its planned time', () => {
+  it('keeps an early departure until its planned time, then drops it', () => {
     const early = departure({ scheduled: NOW + 3 * MINUTE, expected: NOW - MINUTE });
 
-    expect(upcoming([early], NOW)).toEqual([]);
+    expect(upcoming([early], NOW)).toEqual([early]);
+    expect(upcoming([early], NOW + 3.4 * MINUTE)).toEqual([early]);
+    expect(upcoming([early], NOW + 4 * MINUTE)).toEqual([]);
   });
 
-  const calls = (...names: string[]) => names.map((name) => ({ name, scheduled: NOW, time: NOW }));
+  const calls = (...names: string[]) =>
+    names.map((name) => ({ name, station: name, scheduled: NOW, time: NOW }));
   const VIA = 'Goethestraße via Hbf';
   const TRIPS = [
     departure({ id: 'sign', destination: VIA, stops: calls('Hbf', 'Goethestraße') }),
@@ -171,7 +205,12 @@ describe('the board', () => {
   ];
 
   it('offers every destination once, in a stable order', () => {
-    expect(destinations(TRIPS)).toEqual([VIA, 'Hbf', 'Nordheim', 'Südwest']);
+    expect(destinations(TRIPS).map((target) => target.label)).toEqual([
+      VIA,
+      'Hbf',
+      'Nordheim',
+      'Südwest',
+    ]);
   });
 
   it('includes trips that only call at the chosen destination', () => {
@@ -180,5 +219,39 @@ describe('the board', () => {
 
   it('lists no trip that only calls at the last stop of another destination', () => {
     expect(towards(TRIPS, VIA).map((d) => d.id)).toEqual(['sign']);
+  });
+
+  const ending = (destination: string, destinationStation: string) =>
+    departure({ destination, destinationStation });
+
+  it('offers a station once, under the most complete of its names', () => {
+    const trips = [ending('Bahnhof', 'bf'), ending('Musterstadt Bahnhof', 'bf')];
+
+    expect(destinations(trips)).toMatchObject([{ station: 'bf', label: 'Musterstadt Bahnhof' }]);
+  });
+
+  it('keeps stations apart that only share a name', () => {
+    const trips = [ending('Markt', 'here'), ending('Markt', 'there')];
+
+    expect(destinations(trips).map((target) => target.station)).toEqual(['here', 'there']);
+    expect(towards(trips, 'there')).toEqual([trips[1]]);
+  });
+
+  it('matches by station where the names differ', () => {
+    const passing = departure({
+      destination: 'Nordheim',
+      stops: [{ name: 'Bahnhof', station: 'bf', scheduled: NOW, time: NOW }],
+    });
+
+    expect(towards([passing], 'bf')).toEqual([passing]);
+    expect(towards([passing], 'Bahnhof')).toEqual([]);
+  });
+
+  it('finds the chosen station again when a new timetable renumbers the keys', () => {
+    const chosen = destinations([ending('Bahnhof', '1')])[0]!;
+    const renumbered = destinations([ending('Nordheim', '1'), ending('Bahnhof', '2')]);
+
+    expect(findAgain(renumbered, chosen)).toBe('2');
+    expect(findAgain(destinations([ending('Nordheim', '1')]), chosen)).toBeNull();
   });
 });

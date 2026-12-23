@@ -24,6 +24,10 @@ export interface TransitDepartureDto {
      * The last stop of the trip that it still serves.
      */
     destination: string;
+    /**
+     * The `station` of the destination, see TransitCallDto.
+     */
+    destinationStation: string;
     scheduled: string;
     /**
      * The realtime departure, else the scheduled one.

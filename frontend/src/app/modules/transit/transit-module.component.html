@@ -26,14 +26,14 @@
           {{ content().texts.all }}
         </button>
         <div class="transit__chips">
-          @for (target of targets(); track target) {
+          @for (target of targets(); track target.station) {
             <button
               type="button"
               class="transit__chip"
-              [attr.aria-pressed]="picked() === target"
-              (click)="pick(target)"
+              [attr.aria-pressed]="picked() === target.station"
+              (click)="pick(target.station)"
             >
-              <span class="transit__chip-label">{{ target }}</span>
+              <span class="transit__chip-label">{{ target.label }}</span>
             </button>
           }
         </div>
@@ -52,6 +52,7 @@
                 class="transit__row"
                 [class.transit__row--cancelled]="row.cancelled"
                 [class.transit__row--early]="row.change === 'early'"
+                [class.transit__row--gone]="row.gone"
                 [class.transit__row--late]="row.change === 'late'"
                 [class.transit__row--on-time]="row.onTime"
                 [attr.aria-pressed]="row.id === selectedId()"

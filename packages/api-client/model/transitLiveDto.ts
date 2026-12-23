@@ -24,7 +24,7 @@ export interface TransitLiveDto {
      */
     timeZone?: string | null;
     /**
-     * Coming departures, ordered by expected time.
+     * Departures until the later of their scheduled and expected time, ordered by expected time: those that left early come first.
      */
     departures: Array<TransitDepartureDto>;
 }

@@ -46,6 +46,7 @@ final class Departures {
     /** A trip that started the day before yesterday can still call after midnight twice over. */
     private static final int DAYS_BACK = 2;
     private static final int DAYS_AHEAD = 7;
+    /** Of those still to come; the ones that left early are listed on top. */
     private static final int MAX_DEPARTURES = 30;
 
     private Departures() {
@@ -62,14 +63,16 @@ final class Departures {
             return live;
         }
         ZoneId zone = ZoneId.of(timetable.timeZone());
-        List<Boarding> boardings = boardings(timetable, realtime, zone, now, now.minus(PAST_TOLERANCE));
+        Instant earliest = now.minus(PAST_TOLERANCE);
+        List<Boarding> boardings = boardings(timetable, realtime, zone, now, earliest);
         boardings.sort(Comparator.comparing(Boarding::expected).thenComparing(Boarding::scheduled)
                 .thenComparing(boarding -> boarding.trip().id()));
+        long left = boardings.stream().filter(boarding -> boarding.expected().isBefore(earliest)).count();
         return live
                 .asOf(serverTime)
                 .timeZone(timetable.timeZone())
                 .departures(new ArrayList<>(boardings.stream()
-                        .limit(MAX_DEPARTURES)
+                        .limit(left + MAX_DEPARTURES)
                         .map(boarding -> departure(timetable, boarding, zone))
                         .toList()));
     }
@@ -85,7 +88,7 @@ final class Departures {
         return timetable != null && now.isBefore(Instant.ofEpochSecond(timetable.builtAt()).plus(MAX_FEED_AGE));
     }
 
-    /** Those expected to leave no earlier than {@code earliest}. */
+    /** Those whose planned or expected time, whichever is later, is not before {@code earliest}. */
     private static List<Boarding> boardings(StopTimetable timetable, Map<RunId, Run> realtime, ZoneId zone,
             Instant now, Instant earliest) {
         LocalDate today = LocalDate.ofInstant(now, zone);
@@ -116,7 +119,8 @@ final class Departures {
                     boolean cancelled = run.cancelled() || run.skipped().contains(call.sequence())
                             || lastServed(trip, i, run) == i;
                     Instant expected = cancelled ? scheduled : expected(scheduled, run, call);
-                    if (!expected.isBefore(earliest)) {
+                    // an early one stays until the time it was planned for
+                    if (!expected.isBefore(earliest) || !scheduled.isBefore(earliest)) {
                         boardings.add(new Boarding(trip, i, dayStart, run, cancelled, scheduled, expected));
                     }
                 }
@@ -138,6 +142,7 @@ final class Departures {
                 .line(trip.line())
                 .mode(trip.mode())
                 .destination(name(timetable, calls.get(last)))
+                .destinationStation(station(timetable, calls.get(last)))
                 .scheduled(time(boarding.scheduled(), zone))
                 .expected(time(boarding.expected(), zone))
                 .realtime(boarding.run().delays().containsKey(calls.get(boarding.index()).sequence()))
@@ -150,6 +155,7 @@ final class Departures {
                 Instant scheduled = boarding.dayStart().plusSeconds(arrival);
                 departure.getStops().add(new TransitCallDto()
                         .name(name(timetable, call))
+                        .station(station(timetable, call))
                         .scheduled(time(scheduled, zone))
                         .time(time(expected(scheduled, boarding.run(), call), zone)));
             }
@@ -173,6 +179,11 @@ final class Departures {
     private static String name(StopTimetable timetable, StopTimetable.Call call) {
         StopTimetable.Stop stop = timetable.stops().get(call.stopId());
         return stop == null ? "" : stop.name();
+    }
+
+    private static String station(StopTimetable timetable, StopTimetable.Call call) {
+        StopTimetable.Stop stop = timetable.stops().get(call.stopId());
+        return stop == null || stop.parent().isEmpty() ? call.stopId() : stop.parent();
     }
 
     private static OffsetDateTime time(Instant instant, ZoneId zone) {

@@ -100,7 +100,7 @@
      is that hue darkened to a working lightness. Dark raw values are new
      primitives, never overrides (frontend/CLAUDE.md -> Appearance & language). */
   --status-offline-raw: #a79dba;
-  --status-warning-raw: #895806;
+  --status-warning-raw: #7c4f05;
   --status-warning-dark-raw: #f9b84e;
   /* Success and danger: the hues of the same palette's Success #46D38A and
      Danger #F26666, darkened for light and, for danger, lightened for dark. */
@@ -142,10 +142,10 @@
   --color-status-offline: var(--status-offline-raw);
 
   /* Warning status — a FOREGROUND role: text, glyph or border. NEVER a
-     surface fill: #895806 as a background would fail any dark text placed on
+     surface fill: #7c4f05 as a background would fail any dark text placed on
      it, and a tinted warning surface, if it is ever needed, is a second
      token. Unlike --color-status-offline it IS text-capable, deliberately and
-     from the start — measured on glass at 4.64 over --mesh-6 and 5.17 over
+     from the start — measured on glass at 5.39 over --mesh-6 and 6.02 over
      --mesh-8 (light), 5.63 over --night-6 and 4.86 over --night-8 (dark), all
      above 4.5:1 — so the role can later move onto a title or a border with no
      re-measurement. That is the lesson of the offline role's permanent "never

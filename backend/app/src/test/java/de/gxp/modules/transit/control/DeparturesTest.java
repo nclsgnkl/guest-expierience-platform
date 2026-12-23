@@ -83,6 +83,48 @@ class DeparturesTest {
     }
 
     @Test
+    void stopsOfOneStationShareItsKeyWhateverTheirNames() throws IOException {
+        GtfsFixture feed = trips(
+                "long,08:00:00,08:00:00,p1,1,0", "long,08:10:00,08:10:00,a,2,0",
+                "short,09:00:00,09:00:00,p1,1,0", "short,09:05:00,09:05:00,mid,2,0", "short,09:10:00,09:10:00,b,3,0")
+                .rows("stops.txt",
+                        "hbf,Hauptbahnhof,49.03,12.0,1,,",
+                        "a,Musterstadt Hauptbahnhof,49.03,12.0,0,hbf,A",
+                        "b,Hauptbahnhof,49.03,12.0,0,hbf,B");
+
+        List<TransitDepartureDto> departures = departures(feed, NOW);
+
+        assertEquals("Musterstadt Hauptbahnhof", departures.get(0).getDestination());
+        assertEquals("hbf", departures.get(0).getDestinationStation());
+        assertEquals("Hauptbahnhof", departures.get(1).getDestination());
+        assertEquals("hbf", departures.get(1).getDestinationStation());
+        // a stop without a station is its own
+        assertEquals(List.of("mid", "hbf"),
+                departures.get(1).getStops().stream().map(TransitCallDto::getStation).toList());
+    }
+
+    @Test
+    void aBusThatLeftEarlyTakesNoPlaceFromThoseStillToCome() throws IOException {
+        List<String> rows = new ArrayList<>();
+        for (int minute = 10; minute <= 40; minute++) {
+            rows.add("t" + minute + ",08:" + minute + ":00,08:" + minute + ":00,p1,1,0");
+            rows.add("t" + minute + ",08:50:00,08:50:00,end,2,0");
+        }
+        StopTimetable timetable = timetable(trips(rows.toArray(String[]::new)), NOW);
+        Map<Departures.RunId, Departures.Run> realtime = Map.of(
+                new Departures.RunId("t10", LocalDate.of(2026, 12, 23)),
+                new Departures.Run(false, Map.of(1, -1200), Set.of()));
+
+        List<TransitDepartureDto> departures = Departures.at(timetable, realtime, NOW.plusSeconds(3600))
+                .getDepartures();
+
+        // the one that has left, then thirty to catch
+        assertEquals(31, departures.size());
+        assertEquals("t10|2026-12-23T07:10:00Z", departures.get(0).getId());
+        assertEquals("t40|2026-12-23T07:40:00Z", departures.get(30).getId());
+    }
+
+    @Test
     void atNightTheFirstTripOfTheMorningIsNext() throws IOException {
         Instant night = Instant.parse("2026-12-23T22:00:00Z");
 

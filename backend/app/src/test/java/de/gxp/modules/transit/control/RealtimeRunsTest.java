@@ -25,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.google.transit.realtime.GtfsRealtime.TripDescriptor;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate;
@@ -124,7 +125,7 @@ class RealtimeRunsTest {
 
     @ParameterizedTest
     @MethodSource("delays")
-    void anImplausibleDelayIsNoInformation(int seconds, boolean taken) {
+    void anEarlinessIsTakenAsReportedAndADelayUpToTwelveHours(int seconds, boolean taken) {
         TransitDepartureDto departure = today(trip("t", TODAY, late(1, "start", seconds)));
 
         assertEquals(taken, departure.getRealtime());
@@ -133,19 +134,56 @@ class RealtimeRunsTest {
     }
 
     static Stream<Arguments> delays() {
-        return Stream.of(Arguments.of(-1119, false), Arguments.of(-301, false), Arguments.of(-300, true),
-                Arguments.of(43_200, true), Arguments.of(43_201, false));
+        return Stream.of(Arguments.of(-1119, true), Arguments.of(43_200, true), Arguments.of(43_201, false));
     }
 
     @Test
-    void anEarlyBusIsGoneByItsExpectedTimeNotThePlannedOne() {
+    void aBusReportedFarTooEarlyBeforeItsStartIsShownAsEarly() {
+        TransitDepartureDto departure = today(trip("t", TODAY, late(1, "start", -1119)));
+
+        assertTrue(departure.getRealtime());
+        assertEquals("07:41:21", departure.getExpected().toLocalTime().toString());
+        assertEquals(List.of("Müllerstraße 07:46:21", "Musterdorf Bahnhof 07:51:21"), way(departure));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {Integer.MIN_VALUE, -86_400})
+    void anExtremeEarlinessKeepsTheRunUntilItsPlannedTime(int seconds) {
+        var runs = RealtimeRuns.of(timetable, Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 23)),
+                trip("t", TODAY, late(1, "start", seconds)).build()));
+
+        List<TransitDepartureDto> before = Departures.at(timetable, runs, NOW).getDepartures();
+        List<TransitDepartureDto> after = Departures.at(timetable, runs, Instant.parse("2026-12-23T07:00:31Z"))
+                .getDepartures();
+
+        assertEquals("t|2026-12-23T07:00:00Z", before.get(0).getId());
+        assertEquals("t|2026-12-24T07:00:00Z", before.get(1).getId());
+        assertEquals("t|2026-12-24T07:00:00Z", after.get(0).getId());
+    }
+
+    @Test
+    void theListFollowsTheExpectedTimeHoweverEarly() {
+        // tomorrow's run reported 23 and a half hours early: due today at 08:30, after today's
+        var runs = RealtimeRuns.of(timetable, Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 24)),
+                trip("t", "20261224", late(1, "start", -84_600)).build()));
+        Instant now = Instant.parse("2026-12-23T07:10:00Z");
+
+        List<TransitDepartureDto> departures = Departures.at(timetable, runs, now).getDepartures();
+
+        assertEquals("t|2026-12-24T07:00:00Z", departures.get(0).getId());
+        assertEquals("2026-12-23T08:30+01:00", departures.get(0).getExpected().toString());
+        assertEquals("t|2026-12-25T07:00:00Z", departures.get(1).getId());
+    }
+
+    @Test
+    void anEarlyBusStaysUntilItsPlannedTime() {
         // left the start four minutes early: due at the guests' stop 07:56 instead of 08:00
         var runs = RealtimeRuns.of(timetable, Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 23)),
                 trip("t", TODAY, late(1, "start", -240)).build()));
 
-        TransitDepartureDto before = Departures.at(timetable, runs, Instant.parse("2026-12-23T06:56:30Z"))
+        TransitDepartureDto before = Departures.at(timetable, runs, Instant.parse("2026-12-23T07:00:30Z"))
                 .getDepartures().get(0);
-        TransitDepartureDto after = Departures.at(timetable, runs, Instant.parse("2026-12-23T06:56:31Z"))
+        TransitDepartureDto after = Departures.at(timetable, runs, Instant.parse("2026-12-23T07:00:31Z"))
                 .getDepartures().get(0);
 
         assertEquals("t|2026-12-23T07:00:00Z", before.getId());
@@ -154,6 +192,17 @@ class RealtimeRunsTest {
         assertEquals(List.of("08:05", "08:10"),
                 before.getStops().stream().map(call -> call.getScheduled().toLocalTime().toString()).toList());
         assertEquals("t|2026-12-24T07:00:00Z", after.getId());
+    }
+
+    @Test
+    void aLateBusStaysUntilItsExpectedTime() {
+        var runs = RealtimeRuns.of(timetable, Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 23)),
+                trip("t", TODAY, late(1, "start", 240)).build()));
+
+        List<TransitDepartureDto> departures = Departures
+                .at(timetable, runs, Instant.parse("2026-12-23T07:04:30Z")).getDepartures();
+
+        assertEquals("t|2026-12-23T07:00:00Z", departures.get(0).getId());
     }
 
     @Test

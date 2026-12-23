@@ -53,8 +53,12 @@ function call(value: unknown): Call | null {
   const scheduled = instant(entry?.['scheduled']);
   const time = instant(entry?.['time']);
   const name = entry?.['name'];
-  return typeof name === 'string' && scheduled !== null && time !== null
-    ? { name, scheduled, time }
+  const station = entry?.['station'];
+  return typeof name === 'string' &&
+    typeof station === 'string' &&
+    scheduled !== null &&
+    time !== null
+    ? { name, station, scheduled, time }
     : null;
 }
 
@@ -63,7 +67,7 @@ function departure(value: unknown): Departure | null {
   if (entry === null) {
     return null;
   }
-  const { id, line, mode, destination, realtime, cancelled, platform } = entry;
+  const { id, line, mode, destination, destinationStation, realtime, cancelled, platform } = entry;
   const scheduled = instant(entry['scheduled']);
   const expected = instant(entry['expected']);
   const stops = Array.isArray(entry['stops']) ? entry['stops'].map(call) : null;
@@ -72,6 +76,7 @@ function departure(value: unknown): Departure | null {
     typeof line !== 'string' ||
     typeof mode !== 'string' ||
     typeof destination !== 'string' ||
+    typeof destinationStation !== 'string' ||
     typeof realtime !== 'boolean' ||
     typeof cancelled !== 'boolean' ||
     scheduled === null ||
@@ -86,6 +91,7 @@ function departure(value: unknown): Departure | null {
     line,
     mode,
     destination,
+    destinationStation,
     scheduled,
     expected,
     realtime,

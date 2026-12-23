@@ -30,11 +30,14 @@ fährt und wohin.
   Echtzeit keine Abweichung meldet (auch vor Fahrtbeginn); Warngelb bei Verspätung und Blau bei
   „früher“, die Planzeit durchgestrichen; rot bei Ausfall. Ankunft und Halte tragen nur Gelb und
   Blau. Ein veralteter Stand zeigt nichts mehr grün.
-- Vergangene Abfahrten verschwinden von selbst, nach der erwarteten Zeit, ein verfrühter Bus also
-  vor seiner Planzeit. Nachts steht dort die erste Fahrt am Morgen.
-- Ein Filter „Wohin?“ bietet „Alle“ und die Endziele der angezeigten Fahrten. Ein Ziel zeigt
-  auch Fahrten, die dort nur unterwegs halten, und nennt bei jeder die Ankunft dort. Beim
-  Verlassen steht er wieder auf „Alle“.
+- Vergangene Abfahrten verschwinden von selbst, nach der späteren von Plan- und gemeldeter Zeit.
+  Ist ein verfrühter Bus schon weg, bleibt seine Zeile bis zur Planzeit ausgegraut stehen, nennt
+  die Uhrzeit statt der Restzeit und ist nicht vorausgewählt. Nachts steht dort die erste Fahrt
+  am Morgen.
+- Ein Filter „Wohin?“ bietet „Alle“ und die Endstationen der angezeigten Fahrten. Halte, die der
+  Fahrplan zu einer Station zusammenfasst, sind ein Ziel, auch unter verschiedenen Namen; es
+  heißt wie der vollständigste davon. Ein Ziel zeigt auch Fahrten, die dort nur unterwegs halten,
+  und nennt bei jeder die Ankunft dort. Beim Verlassen steht er wieder auf „Alle“.
 - Antippen einer Fahrt zeigt ihren weiteren Weg mit Zeiten; anfangs ist die nächste gewählt.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 
@@ -68,6 +71,7 @@ Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
 - Offene Daten selbst auswerten statt einen Auskunftsdienst fragen: Dessen Bedingungen passen
   nicht zu einem verkauften Produkt, und die Box bleibt schlank.
 - Gefiltert wird nur nach Ziel: Gäste fragen „wohin“, nicht nach Liniennummern.
-- „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit. Mehr als
-  5 Minuten „zu früh“ gilt als Datenfehler: Die Quelle meldet solche Werte vor allem vor
-  Fahrtbeginn, wenige Minuten zu früh fahren Busse wirklich.
+- „Pünktlich“ nur mit Echtzeit für die Fahrt; im Zweifel gilt neutral die Planzeit.
+- Verfrühungen erscheinen so, wie die Quelle sie meldet, auch große und schon vor Fahrtbeginn:
+  Die Box beurteilt nicht, was ein Datenfehler ist. Nur Verspätungen über 12 Stunden gelten
+  nicht.
