@@ -56,6 +56,10 @@ export const TRANSIT_TEXTS = {
     de: 'Abfahrten gerade nicht verfügbar',
     en: 'Departures are not available right now',
   },
+  /** Column heads of the widget: times without realtime, and called so. */
+  lineAndDestination: { de: 'Linie, Ziel', en: 'Line, destination' },
+  planned: { de: 'Planzeit', en: 'Scheduled' },
+  widgetUnavailable: { de: 'Gerade nicht verfügbar', en: 'Not available right now' },
   sources: {
     de: 'Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert · Echtzeit: gtfs.de (CC BY-SA 4.0)',
     en: 'Timetable: DELFI e.V. / gtfs.de (CC BY 4.0), filtered · Realtime: gtfs.de (CC BY-SA 4.0)',

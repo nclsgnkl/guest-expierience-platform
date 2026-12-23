@@ -31,7 +31,8 @@ export interface Departure {
 
 /** What realtime said longer ago than this no longer holds. */
 export const REALTIME_MAX_AGE_MS = 5 * 60_000;
-const GONE_AFTER_MS = 30_000;
+/** A departure is listed this long after its time. */
+export const GONE_AFTER_MS = 30_000;
 
 /** The departure as the timetable has it; that it was cancelled still holds. */
 export function asPlanned(departure: Departure): Departure {
