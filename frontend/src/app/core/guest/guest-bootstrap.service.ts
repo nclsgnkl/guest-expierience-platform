@@ -3,7 +3,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 import { DeviceTokenStore } from '../api/device-token.store';
 import { PropertyContentService } from '../content/property-content.service';
 import { PreferencesService } from '../preferences/preferences.service';
-import { GuestDataService } from './guest-data.service';
+import { GuestDataService, stayOf } from './guest-data.service';
 
 /**
  * The bootstrap sequence (guest-frontend-integration REQ-518/509/520,
@@ -25,7 +25,8 @@ import { GuestDataService } from './guest-data.service';
  * 200): defaults may have been edited by the manager, and a preference
  * changed server-side is re-hydrated under `PreferencesService`'s existing
  * never-overwrite-a-fresh-choice rule — `hydrate()` is idempotent by that
- * rule, so calling it per adoption is safe and policy stays untouched.
+ * rule, so calling it per adoption is safe and policy stays untouched. What a
+ * guest chose goes with the stay.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestBootstrapService {
@@ -35,10 +36,16 @@ export class GuestBootstrapService {
   private readonly preferences = inject(PreferencesService);
 
   private applied = false;
+  private stay: string | null = null;
 
   constructor() {
     effect(() => {
       const content = this.guestData.payload();
+      const stay = stayOf(content);
+      if (this.applied && stay !== this.stay) {
+        untracked(() => this.preferences.forget());
+      }
+      this.stay = stay;
       if (content === null || !this.applied) {
         return; // initial application happens inside run(), before first paint
       }
@@ -54,6 +61,7 @@ export class GuestBootstrapService {
       return;
     }
     await this.guestData.bootstrap();
+    this.stay = stayOf(this.guestData.payload());
     if (this.content.loaded()) {
       this.preferences.applyPropertyDefaults(this.content.settingsConfig());
       await this.preferences.hydrate();

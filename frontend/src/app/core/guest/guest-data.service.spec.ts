@@ -29,6 +29,7 @@ const ALLOWED_PAYLOAD_KEYS = [
   'room',
   'occupancy',
   'guestDisplayName',
+  'stayEndsAt',
   'settings',
   'preference',
   'menu',
@@ -50,6 +51,7 @@ const _allowListIsExhaustive: Record<PayloadKey, true> = {
   room: true,
   occupancy: true,
   guestDisplayName: true,
+  stayEndsAt: true,
   settings: true,
   preference: true,
   menu: true,
@@ -92,7 +94,11 @@ function contentFixture(occupancy: 'OCCUPIED' | 'VACANT' = 'OCCUPIED'): GuestCon
     room: { code: '1', displayName: 'Zimmer 1' },
     occupancy,
     ...(occupancy === 'OCCUPIED'
-      ? { guestDisplayName: 'Anna & Tom', preference: { language: 'de' } }
+      ? {
+          guestDisplayName: 'Anna & Tom',
+          stayEndsAt: '9999-12-31T00:00:00Z',
+          preference: { language: 'de' },
+        }
       : {}),
     settings: {
       languages: [{ code: 'de', shortLabel: 'DE', label: 'Deutsch', locale: 'de-DE' }],

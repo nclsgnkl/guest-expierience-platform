@@ -60,6 +60,8 @@ export interface LiveState<TData = unknown> {
   readonly pending?: boolean;
   /** What `data` was asked with, when narrowed. */
   readonly query?: LiveQuery;
+  /** The box cannot be reached: `data` is the last answer, and choices may be `locked`. */
+  readonly offline?: boolean;
 }
 
 /** What a module narrows its live data to; names and values are the module's own. */
@@ -73,6 +75,15 @@ export function sameQuery(one: LiveQuery = {}, other: LiveQuery = {}): boolean {
   return (
     names.length === Object.keys(other).length && names.every((name) => one[name] === other[name])
   );
+}
+
+/**
+ * Whether a choice that leads to `query` needs the box while it cannot be
+ * reached: only the basic view (`{}`) is kept on the kiosk. Its control is then
+ * `disabled`; `global.css` has the look (*Locked controls*).
+ */
+export function locked(live: LiveState, query: LiveQuery): boolean {
+  return live.offline === true && !sameQuery(query);
 }
 
 /** No answer yet. */

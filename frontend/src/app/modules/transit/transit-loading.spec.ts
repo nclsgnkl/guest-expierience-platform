@@ -9,12 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeviceTokenStore } from '../../core/api/device-token.store';
 import { provideGuestApi } from '../../core/api/provide-guest-api';
 import { PropertyContentService } from '../../core/content/property-content.service';
-import { GuestDataService } from '../../core/guest/guest-data.service';
+import { GuestDataService, type ConnectionState } from '../../core/guest/guest-data.service';
 import {
   LIVE_INTERVAL_MS,
   LIVE_RETRY_MS,
   LIVE_TIMEOUT_MS,
 } from '../../core/guest/guest-live.service';
+import { ModuleDataStore, contentKey } from '../../core/guest/module-data.store';
 import { HomeReturnService } from '../../core/home-return/home-return.service';
 import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
 import { GUEST_MODULES } from '../../core/modules/module-api';
@@ -64,10 +65,13 @@ function answerOf(chosen: string, served: string[], loading = false) {
 }
 
 describe('the departures section while data is missing', () => {
+  const connection = signal<ConnectionState>('ONLINE');
   let http: HttpTestingController;
 
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.clear();
+    connection.set('ONLINE');
     TestBed.resetTestingModule();
   });
 
@@ -77,6 +81,7 @@ describe('the departures section while data is missing', () => {
   });
 
   async function open(stored = [A, B]) {
+    TestBed.resetTestingModule();
     const stops = signal(stored);
     const section = () => ({
       id: 'transit',
@@ -93,7 +98,7 @@ describe('the departures section while data is missing', () => {
         provideIcons(REGISTERED_ICONS),
         { provide: HomeReturnService, useValue: {} },
         { provide: GUEST_MODULES, useValue: [TRANSIT_MODULE] },
-        { provide: GuestDataService, useValue: { handleUnauthorized: vi.fn() } },
+        { provide: GuestDataService, useValue: { connection, refresh: () => Promise.resolve() } },
         {
           provide: PropertyContentService,
           useValue: {
@@ -109,6 +114,12 @@ describe('the departures section while data is missing', () => {
       ],
     });
     TestBed.inject(DeviceTokenStore).set('token');
+    const admit = () =>
+      TestBed.inject(ModuleDataStore).admit(
+        'anna',
+        new Map([['transit', contentKey({ stops: stops() })]]),
+      );
+    admit();
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SectionHostComponent);
     const element = fixture.nativeElement as HTMLElement;
@@ -138,6 +149,7 @@ describe('the departures section while data is missing', () => {
       },
       async store(next: typeof stored) {
         stops.set(next);
+        admit();
         await pass(0);
       },
     };

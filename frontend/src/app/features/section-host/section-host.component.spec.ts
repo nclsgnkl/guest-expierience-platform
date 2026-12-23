@@ -100,6 +100,7 @@ class MockPropertyContentService {
 
 /** Records who is being polled: `open` counts up, `close` marks it ended. */
 class MockLiveService {
+  readonly epoch = signal(0);
   held = LIVE_WAITING as LiveState;
   readonly sessions: {
     key: string;
@@ -204,6 +205,21 @@ describe('SectionHostComponent', () => {
     await fixture.whenStable();
     url.next(segmentsOf('/umgebung'));
     await fixture.whenStable();
+    expect(live.sessions.at(-1)!.query).toEqual({});
+  });
+
+  it('gives the next guest a view of its own, without the choice of the one before', async () => {
+    property.set(withLive());
+    const { fixture, live } = renderAtUrl('/umgebung', ANSWERED);
+    const view = () => fixture.debugElement.query(By.directive(LiveModuleComponent));
+    const before = view().componentInstance as LiveModuleComponent;
+    before.narrow()({ to: 'hbf' });
+    await fixture.whenStable();
+
+    live.epoch.set(1);
+    await fixture.whenStable();
+
+    expect(view().componentInstance).not.toBe(before);
     expect(live.sessions.at(-1)!.query).toEqual({});
   });
 

@@ -13,6 +13,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem } from '../../core/content/property.model';
 import { GuestLiveService, type LiveSession } from '../../core/guest/guest-live.service';
+import { contentKey } from '../../core/guest/module-data.store';
 import { HomeReturnService } from '../../core/home-return/home-return.service';
 import {
   GUEST_MODULES,
@@ -49,6 +50,7 @@ export class SectionHostComponent {
   private readonly modules = inject(GUEST_MODULES);
   private readonly route = inject(ActivatedRoute);
   private readonly content = inject(PropertyContentService);
+  private readonly liveService = inject(GuestLiveService);
 
   /** `'/info'`, and `'/'` for Home's empty path — the shape `route` carries. */
   private readonly path = toSignal(this.route.url, { initialValue: [] });
@@ -77,19 +79,19 @@ export class SectionHostComponent {
   /** A string, so that a content poll that changed nothing leaves the session alone. */
   private readonly contentVersion = computed(() => {
     const definition = this.definition();
-    return definition?.live ? JSON.stringify(this.content.moduleContent(definition.key)) : '';
+    return definition?.live ? contentKey(this.content.moduleContent(definition.key)) : '';
   });
 
   private readonly session = signal<{ version: string; session: LiveSession } | null>(null);
 
-  private readonly query = linkedSignal<string | undefined, LiveQuery>({
-    source: () => this.definition()?.key,
+  private readonly query = linkedSignal<string, LiveQuery>({
+    source: () => `${this.definition()?.key}:${this.liveService.epoch()}`,
     computation: () => ({}),
     equal: sameQuery,
   });
   protected readonly narrow: LiveNarrow = (query) => this.query.set(query);
 
-  /** None or one: a list, so that every section gets a view of its own. */
+  /** None or one: a list, so that every section, and every guest, gets a view of its own. */
   protected readonly views = computed(() => {
     const definition = this.definition();
     if (!definition) {
@@ -101,11 +103,11 @@ export class SectionHostComponent {
       open?.version === `${definition.key}:${this.contentVersion()}`
         ? open.session.state()
         : LIVE_WAITING;
-    return [{ definition, content: this.section()!.module!, live }];
+    const id = `${definition.key}:${this.liveService.epoch()}`;
+    return [{ id, definition, content: this.section()!.module!, live }];
   });
 
   constructor() {
-    const liveService = inject(GuestLiveService);
     // neither dependency changes on a content poll that changed nothing
     effect((onCleanup) => {
       const definition = this.definition();
@@ -114,7 +116,7 @@ export class SectionHostComponent {
         return;
       }
       const { key, live } = definition;
-      const session = untracked(() => liveService.open(key, live, content, this.query()));
+      const session = untracked(() => this.liveService.open(key, live, content, this.query()));
       this.session.set({ version: `${key}:${content}`, session });
       onCleanup(() => session.close());
     });

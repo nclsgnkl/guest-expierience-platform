@@ -15,6 +15,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ShellComponent } from './shell.component';
+import { DeviceTokenStore } from '../../core/api/device-token.store';
 import type { PropertyConfig } from '../../core/content/property.model';
 import { GuestDataService } from '../../core/guest/guest-data.service';
 import { STALE_ESCALATION_MS } from '../../core/guest/staleness.service';
@@ -81,6 +82,7 @@ describe('ShellComponent', () => {
         /* The shell reads content through the REAL PropertyContentService,
            which reads GuestDataService — doubled with a held
            config plus the signals the staleness chrome derives from. */
+        { provide: DeviceTokenStore, useValue: { token: () => 'a-device-token' } },
         {
           provide: GuestDataService,
           useValue: {

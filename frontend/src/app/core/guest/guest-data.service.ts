@@ -1,14 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { GuestService, type GuestContent, type OccupancyState } from '@gxp/api-client';
+import { GuestService, OccupancyState, type GuestContent } from '@gxp/api-client';
 import { firstValueFrom, timeout } from 'rxjs';
 
 import { DeviceTokenStore } from '../api/device-token.store';
 import type { PropertyConfig } from '../content/property.model';
 import type { StoredPreferences } from '../preferences/preference-gateway';
-import { GuestAssetService } from './guest-asset.service';
 import { GUEST_MODULES } from '../modules/module-api';
+import { storage } from './browser-storage';
+import { GuestAssetService } from './guest-asset.service';
 import { mapGuestContent, mapStoredPreferences } from './guest-content.mapper';
+import { ModuleDataStore, contentKey } from './module-data.store';
 
 /**
  * Owns ALL wire I/O for guest content: the bootstrap fetch, the ETag
@@ -29,6 +31,8 @@ import { mapGuestContent, mapStoredPreferences } from './guest-content.mapper';
  *   VACANT → the server's one authoritative answer simply carries no
  *            stay-derived half (no `home`, no guest name, no preference), so
  *            data-sparing on the client is a consequence of adopting it
+ *   stay over while the backend cannot be reached → what is held is cut down
+ *            to that same vacant answer, until the backend answers again
  *
  * Zoneless-safe by construction: every state change is a signal write; the
  * timers are plain `setTimeout`s torn down via `DestroyRef` (the
@@ -56,6 +60,19 @@ export const POLL_INTERVAL_MS = 30_000;
 /** DISCONNECTED retry backoff: 5 s doubling to a 30 s ceiling (pinned). */
 export const RETRY_BACKOFF_MS = [5_000, 10_000, 20_000, 30_000] as const;
 
+/**
+ * A clock this far behind the last contact is not to be trusted (no battery:
+ * after a power cut it starts at the time saved last, at most about an hour old).
+ */
+export const CLOCK_BEHIND_MS = 2 * 60 * 60_000;
+
+/** Tells stays apart; `null` without a guest. */
+export function stayOf(content: GuestContent | null): string | null {
+  return content?.occupancy === OccupancyState.Occupied
+    ? JSON.stringify([content.stayEndsAt ?? null, content.guestDisplayName ?? null])
+    : null;
+}
+
 interface CacheRecord<T> {
   payload: T;
   etag: string | null;
@@ -68,6 +85,7 @@ export class GuestDataService {
   private readonly tokenStore = inject(DeviceTokenStore);
   private readonly assets = inject(GuestAssetService);
   private readonly modules = inject(GUEST_MODULES);
+  private readonly moduleData = inject(ModuleDataStore);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly _connection = signal<ConnectionState>('DISCONNECTED');
@@ -87,6 +105,8 @@ export class GuestDataService {
   private lastGoodAt: number | null = null;
   private retryStep = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The request under way, and the pairing it belongs to. */
+  private running: { token: string; done: Promise<void> } | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => this.stopTimer());
@@ -107,27 +127,38 @@ export class GuestDataService {
    * DISCONNECTED state). Called from the app initializer and again after a
    * pairing claim.
    */
-  async bootstrap(): Promise<void> {
+  bootstrap(): Promise<void> {
     if (this.tokenStore.token() === null) {
-      return; // unpaired — the pairing guard owns this state
+      // unpaired — the pairing guard owns this state, and nothing is left to show
+      storage()?.removeItem(CONTENT_CACHE_KEY);
+      this.moduleData.clear();
+      return Promise.resolve();
     }
-    try {
-      const result = await this.fetchContent();
-      this.adopt(result.payload, result.etag);
-      this.schedule(POLL_INTERVAL_MS);
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        this.handleUnauthorized();
-        return;
-      }
-      if (this.adoptCache()) {
-        this._connection.set('STALE');
+    return this.single(async (token) => {
+      try {
+        const result = await this.fetchContent();
+        if (this.tokenStore.token() !== token) {
+          return;
+        }
+        this.adopt(result.payload, result.etag);
         this.schedule(POLL_INTERVAL_MS);
-      } else {
-        this._connection.set('DISCONNECTED');
-        this.scheduleRetry();
+      } catch (error) {
+        if (this.tokenStore.token() !== token) {
+          return;
+        }
+        if (isStatus(error, 401)) {
+          this.handleUnauthorized();
+          return;
+        }
+        if (this.adoptCache()) {
+          this._connection.set('STALE');
+          this.schedule(POLL_INTERVAL_MS);
+        } else {
+          this._connection.set('DISCONNECTED');
+          this.scheduleRetry();
+        }
       }
-    }
+    });
   }
 
   /**
@@ -140,6 +171,7 @@ export class GuestDataService {
     this.stopTimer();
     this.tokenStore.clear();
     storage()?.removeItem(CONTENT_CACHE_KEY);
+    this.moduleData.clear();
     // The bytes, too: object URLs pin the old property's logo/artwork and the
     // per-id memo would re-serve them after a re-pair (review 🟡-2).
     this.assets.clear();
@@ -152,35 +184,49 @@ export class GuestDataService {
     this._connection.set('DISCONNECTED');
   }
 
-  /** One revalidation tick. Public for the spec; scheduled internally. */
-  async refresh(): Promise<void> {
-    if (this.tokenStore.token() === null) {
-      return;
-    }
-    try {
-      const result = await this.fetchContent(this.etag);
-      const content = result.notModified ? this._payload() : result.payload;
-      if (content === null) {
-        throw new Error('no content held'); // → catch: STALE/DISCONNECTED path
+  /**
+   * Asks the backend for the content now instead of at the next tick; one that
+   * is under way answers for this one too. Resolves, never rejects, once
+   * `connection` says whether it could be reached.
+   */
+  refresh(): Promise<void> {
+    return this.single(async (token) => {
+      try {
+        const result = await this.fetchContent(this.etag);
+        if (this.tokenStore.token() !== token) {
+          return; // unpaired meanwhile: a late answer brings nothing back
+        }
+        const content = result.notModified ? this._payload() : result.payload;
+        if (content === null) {
+          throw new Error('no content held'); // → catch: STALE/DISCONNECTED path
+        }
+        const etag = result.notModified ? this.etag : result.etag;
+        this.adopt(content, etag, !result.notModified);
+      } catch (error) {
+        if (this.tokenStore.token() !== token) {
+          return;
+        }
+        if (isStatus(error, 401)) {
+          this.handleUnauthorized();
+          return;
+        }
+        const held = this._payload();
+        if (held !== null) {
+          // Keep rendering what is held — discreet hint, keep polling.
+          this.lastGoodAt ??= Date.now();
+          if (stayIsOver(held, this.lastGoodAt)) {
+            this.endStay(held, this.lastGoodAt);
+          }
+          this._connection.set('STALE');
+          this._staleSince.set(this.lastGoodAt);
+        } else {
+          this._connection.set('DISCONNECTED');
+          this.scheduleRetry();
+          return;
+        }
       }
-      const etag = result.notModified ? this.etag : result.etag;
-      this.adopt(content, etag, !result.notModified);
-    } catch (error) {
-      if (isStatus(error, 401)) {
-        this.handleUnauthorized();
-        return;
-      }
-      if (this._config() !== null) {
-        // Keep rendering what is held — discreet hint, keep polling.
-        this._connection.set('STALE');
-        this._staleSince.set(this.lastGoodAt ?? Date.now());
-      } else {
-        this._connection.set('DISCONNECTED');
-        this.scheduleRetry();
-        return;
-      }
-    }
-    this.schedule(POLL_INTERVAL_MS);
+      this.schedule(POLL_INTERVAL_MS);
+    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -193,38 +239,85 @@ export class GuestDataService {
    */
   private adopt(content: GuestContent, etag: string | null, changed = true): void {
     if (changed) {
-      const config = mapGuestContent(content, this.modules); // may throw — caller handles
-      this._config.set(config);
-      this._payload.set(content);
-      this._occupancy.set(content.occupancy);
+      this.show(content); // may throw — caller handles
     }
     this.etag = etag;
     this.lastGoodAt = Date.now();
-    writeCache(CONTENT_CACHE_KEY, { payload: content, etag, storedAt: this.lastGoodAt });
+    this.writeCache({ payload: content, etag, storedAt: this.lastGoodAt });
     this.retryStep = 0;
     this._connection.set('ONLINE');
     this._staleSince.set(null);
+  }
+
+  /** Puts mapped content on screen; first goes the module data it does not vouch for. */
+  private show(content: GuestContent): void {
+    const config = mapGuestContent(content, this.modules);
+    const live = new Set(this.modules.filter((module) => module.live).map(({ key }) => key));
+    this.moduleData.admit(
+      stayOf(content),
+      new Map(
+        config.menuItems
+          .filter((item) => item.module !== null && live.has(item.id))
+          .map((item) => [item.id, contentKey(item.module)]),
+      ),
+    );
+    this._config.set(config);
+    this._payload.set(content);
+    this._occupancy.set(content.occupancy);
   }
 
   /** Last-known-good: render the cache, or report there is none. */
   private adoptCache(): boolean {
     const record = readCache<GuestContent>(CONTENT_CACHE_KEY);
     if (record === null) {
+      this.moduleData.clear();
       return false;
     }
     try {
-      const config = mapGuestContent(record.payload, this.modules);
-      this._config.set(config);
-      this._payload.set(record.payload);
-      this._occupancy.set(record.payload.occupancy);
-      this.etag = record.etag;
+      if (stayIsOver(record.payload, record.storedAt)) {
+        this.endStay(record.payload, record.storedAt);
+      } else {
+        this.show(record.payload);
+        this.etag = record.etag;
+      }
       this.lastGoodAt = record.storedAt;
       this._staleSince.set(record.storedAt);
       return true;
     } catch {
       // A cache the mapper rejects is no cache at all.
       storage()?.removeItem(CONTENT_CACHE_KEY);
+      this.moduleData.clear();
       return false;
+    }
+  }
+
+  /** The stay ended and the backend cannot say so. */
+  private endStay(content: GuestContent, storedAt: number): void {
+    const vacant = withoutStay(content);
+    this.show(vacant);
+    // the next answer has to come in full
+    this.etag = null;
+    this.writeCache({ payload: vacant, etag: null, storedAt });
+  }
+
+  /** The property's content comes before module data; better none than an outdated one. */
+  private writeCache(record: CacheRecord<GuestContent>): void {
+    const text = JSON.stringify(record);
+    const write = () => {
+      try {
+        storage()?.setItem(CONTENT_CACHE_KEY, text);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (write()) {
+      return;
+    }
+    this.moduleData.dropStored();
+    if (!write()) {
+      // the old one may be of the guest before
+      storage()?.removeItem(CONTENT_CACHE_KEY);
     }
   }
 
@@ -255,6 +348,25 @@ export class GuestDataService {
     }
   }
 
+  /** Never two requests at once for the same pairing. */
+  private single(work: (token: string) => Promise<void>): Promise<void> {
+    const token = this.tokenStore.token();
+    if (token === null) {
+      return Promise.resolve();
+    }
+    if (this.running?.token === token) {
+      return this.running.done;
+    }
+    this.stopTimer();
+    const done = work(token).finally(() => {
+      if (this.running?.done === done) {
+        this.running = null;
+      }
+    });
+    this.running = { token, done };
+    return done;
+  }
+
   private schedule(delay: number): void {
     this.stopTimer();
     this.timer = setTimeout(() => void this.refresh(), delay);
@@ -280,12 +392,39 @@ function isStatus(error: unknown, status: number): boolean {
   return error instanceof HttpErrorResponse && error.status === status;
 }
 
-function writeCache<T>(key: string, record: CacheRecord<T>): void {
-  try {
-    storage()?.setItem(key, JSON.stringify(record));
-  } catch {
-    // A full/blocked storage degrades to "no cache" — never an error surface.
+/**
+ * Whether the check-out has passed, as far as this device can tell. An unknown
+ * end or a clock that cannot be right counts as over: better the standby screen
+ * than the guest before.
+ */
+function stayIsOver(content: GuestContent, lastContact: number): boolean {
+  if (content.occupancy !== OccupancyState.Occupied) {
+    return false;
   }
+  const end = Date.parse(content.stayEndsAt ?? '');
+  const now = Date.now();
+  return Number.isNaN(end) || now < lastContact - CLOCK_BEHIND_MS || Math.max(now, lastContact) >= end;
+}
+
+/** What the backend would serve for the vacant room; a list, so that nothing new slips through. */
+function withoutStay({ property, room, settings, menu, standby }: GuestContent): GuestContent {
+  return {
+    property,
+    room,
+    occupancy: OccupancyState.Vacant,
+    settings,
+    menu: {
+      settingsEntry: menu.settingsEntry,
+      items: menu.items.map(({ key, label, icon, route, sortIndex }) => ({
+        key,
+        label,
+        icon,
+        route,
+        sortIndex,
+      })),
+    },
+    standby,
+  };
 }
 
 function readCache<T>(key: string): CacheRecord<T> | null {
@@ -303,14 +442,6 @@ function readCache<T>(key: string): CacheRecord<T> | null {
       etag: typeof parsed.etag === 'string' ? parsed.etag : null,
       storedAt: typeof parsed.storedAt === 'number' ? parsed.storedAt : Date.now(),
     };
-  } catch {
-    return null;
-  }
-}
-
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
   } catch {
     return null;
   }
