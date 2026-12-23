@@ -29,7 +29,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 /**
- * The ONE guest content read (REQ-941, REQ-944, REQ-945, REQ-948; formerly
+ * The ONE guest content read (formerly
  * two classes, {@code GuestSessionTest} and {@code GuestHomeScreenTest}):
  * the payload equals the seeded frontend shape — 5 catalogue items, settings
  * chrome OUTSIDE the items, localized maps over exactly the offered
@@ -41,7 +41,7 @@ import jakarta.persistence.EntityManager;
  * per offered language, and <b>vacant</b> is 200 with the property half
  * intact and no {@code home}, no {@code guestDisplayName}, no
  * {@code preference} — the retired {@code 409 room-vacant} expressed as
- * absence (REQ-944/945).
+ * absence.
  */
 @QuarkusTest
 class GuestContentTest {
@@ -71,13 +71,8 @@ class GuestContentTest {
             entityManager.createNativeQuery(
                     "delete from menu_item_config where menu_item_key in ('smart-home', 'home')").executeUpdate();
         });
-        // card sets are cleared through the API in the tests that create them.
-        // Carried over from the deleted GuestHomeScreenTest, deliberately
-        // (guest-payload-consolidation 02-design.md §0): a property-scope menu
-        // config replace deletes V10's eight `enabled = false` opt-out rows,
-        // and absence of a row resolves to ENABLED — so without this the
-        // placeholder catalogue fixtures arrive on for whatever class runs
-        // next in the shared database, green until the order changes.
+        // card sets are cleared through the API in the tests that create them;
+        // a menu config replace also deletes V8's opt-out row
         MenuFixtures.restoreCatalogueOptOut(entityManager);
     }
 
@@ -118,7 +113,7 @@ class GuestContentTest {
                 .body("menu.items[2].label.en", equalTo("Nearby"))
                 .body("menu.items[3].icon", equalTo("phosphorLightbulbFilament"))
                 .body("menu.items[3].route", equalTo("/smart-home"))
-                // the settings chrome sits OUTSIDE the items (REQ-418)
+                // the settings chrome sits OUTSIDE the items
                 .body("menu.settingsEntry.id", equalTo("einstellungen"))
                 .body("menu.settingsEntry.icon", equalTo("phosphorGearSix"))
                 .body("menu.settingsEntry.route", equalTo("/einstellungen"))
@@ -131,7 +126,7 @@ class GuestContentTest {
                 .body("settings.appearances[1].icon", equalTo("phosphorMoon"))
                 .body("settings.defaultLanguage", equalTo("de"))
                 .body("settings.defaultAppearance", equalTo("light"))
-                // localized maps carry EXACTLY the offered languages (REQ-426):
+                // localized maps carry EXACTLY the offered languages:
                 // the seed has only a de translation row — en falls back, never a hole
                 .body("standby.headline.keySet()", equalTo(java.util.Set.of("de", "en")))
                 .body("standby.headline.de", equalTo("Meine Unterkunft")) // {property.name} resolved
@@ -141,7 +136,7 @@ class GuestContentTest {
     @Test
     void vacancyIsDataSparingAndOccupancyFlips() {
         // vacant: no stay-derived value anywhere — including no `home` at all,
-        // which is the retired 409 (REQ-944). The property half is intact.
+        // which is the retired 409. The property half is intact.
         content()
                 .body("occupancy", equalTo("VACANT"))
                 .body("guestDisplayName", nullValue())
@@ -178,7 +173,7 @@ class GuestContentTest {
                 .body("occupancy", equalTo("VACANT"))
                 .body("guestDisplayName", nullValue())
                 .body("home", nullValue())
-                // REQ-945: the property-scoped half survives the vacancy episode
+                // the property-scoped half survives the vacancy episode
                 .body("property.name", equalTo("Meine Unterkunft"))
                 .body("menu.items", hasSize(5));
     }

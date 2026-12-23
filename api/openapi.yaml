@@ -91,6 +91,12 @@ tags:
       over exactly the property's offered languages, so a kiosk language
       switch fetches nothing. Every JSON response carries a strong ETag and
       answers 304 on If-None-Match — steady-state polling is 304s.
+  - name: manager-module-info
+    description: >-
+      Content of the info module (admin only). Each module has its own tag,
+      paths and schemas in api/modules/.
+  - name: manager-module-wlan
+    description: Content of the wlan module, the guest WiFi (admin only).
 paths:
   /api/system/health:
     get:
@@ -1585,6 +1591,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/manager/modules/info:
+    $ref: "./modules/info.yaml#/endpoint"
+  /api/manager/modules/wlan:
+    $ref: "./modules/wlan.yaml#/endpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -2189,7 +2199,7 @@ components:
             recovery-codes-regenerate.
         entity:
           type: string
-          description: user, property, room, stay, asset, menu-config, action-cards, device.
+          description: user, property, room, stay, asset, menu-config, action-cards, device, module-content.
         entityId:
           type: string
           description: The entity's id, the username, or "property" for a property-scope menu/card replace.
@@ -2384,10 +2394,12 @@ components:
         sortIndex:
           type: integer
         module:
+          type: object
+          additionalProperties: true
           description: >-
-            Absent means no content is authored for this section yet (D15) —
-            the kiosk renders SectionPlaceholderComponent.
-          $ref: "#/components/schemas/GuestModule"
+            The guest view of the section's module; `key` selects the module
+            and with it the shape (the schemas in api/modules/). Absent means
+            there is nothing to show and the kiosk renders the placeholder.
     GuestSettingsEntry:
       type: object
       description: Fixed app chrome — NOT a catalogue item, no configuration removes it.
@@ -2413,63 +2425,6 @@ components:
             $ref: "#/components/schemas/GuestMenuItem"
         settingsEntry:
           $ref: "#/components/schemas/GuestSettingsEntry"
-    GuestModule:
-      description: >-
-        A section's content, one member per module type (A3: fixed shape per
-        type, D14). The member's `type` is a plain string whose allowed values
-        are pinned by `discriminator.mapping` below and by @JsonTypeName on the
-        generated Java class — NEVER a single-value enum on the member. See
-        docs/features/module-content/d9-spike.md: the enum spelling compiles
-        and ships `"type":"GuestModule"` on the wire, or fails to compile once
-        useOneOfInterfaces is on.
-      oneOf:
-        - $ref: "#/components/schemas/GuestInfoModule"
-      discriminator:
-        propertyName: type
-        mapping:
-          info: "#/components/schemas/GuestInfoModule"
-    GuestInfoModule:
-      type: object
-      description: >-
-        The `info` section's content — a list of label/value rows in delivered
-        order (docs/design/screens-inhouse/info.md). No title (the screen's h1
-        is GuestMenuItem.label), no per-row icon, no per-row sort key, no row
-        id, no sensitive flag.
-      required: [type, rows]
-      properties:
-        type:
-          type: string
-          description: >-
-            Always "info". Deliberately NOT an enum (D9) and deliberately NOT
-            maxLength-bounded (REQ-963 carve-out, 02-design.md §1.3): the value
-            set is pinned by discriminator.mapping here, by @JsonTypeName in
-            Java, and by the kiosk's registry-derived validation (REQ-971).
-        rows:
-          type: array
-          maxItems: 10
-          items:
-            $ref: "#/components/schemas/GuestInfoRow"
-    GuestInfoRow:
-      type: object
-      required: [label, value]
-      properties:
-        label:
-          description: RESOLVED per offered language — never a raw template.
-          $ref: "#/components/schemas/ModuleText"
-        value:
-          description: RESOLVED per offered language — never a raw template.
-          $ref: "#/components/schemas/ModuleText"
-    ModuleText:
-      type: object
-      description: >-
-        Language-keyed map (keys are LanguageCode values), resolved per offered
-        language — the LocalizedText convention (REQ-964) with the wire bound
-        REQ-963 requires. LocalizedText itself stays unbounded: bounding it
-        would put @Size on every existing text field in the contract, which is
-        a contract-wide change this Part has no mandate for.
-      additionalProperties:
-        type: string
-        maxLength: 240
     GuestStandby:
       type: object
       description: Standby texts, template-resolved per offered language.

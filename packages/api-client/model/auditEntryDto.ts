@@ -29,7 +29,7 @@ export interface AuditEntryDto {
      */
     action: string;
     /**
-     * user, property, room, stay, asset, menu-config, action-cards, device.
+     * user, property, room, stay, asset, menu-config, action-cards, device, module-content.
      */
     entity: string;
     /**

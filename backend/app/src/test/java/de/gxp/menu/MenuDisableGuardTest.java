@@ -17,7 +17,7 @@ import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
 
 /**
- * T-21 — invariant 3's affected-scope matrix (REQ-314) under the CEILING
+ * T-21 — invariant 3's affected-scope matrix under the CEILING
  * resolution (design amendment 2026-08-19): a menu-config change that would
  * strand any resolved scope's cards is rejected 409 listing EVERY offender
  * (code menu-item-targeted-by-cards), a property disable over explicit room
@@ -30,13 +30,7 @@ class MenuDisableGuardTest {
     @Inject
     EntityManager entityManager;
 
-    /**
-     * This class replaces the property-scope menu config, which is a whole-set
-     * replace and therefore deletes V10's eight {@code enabled = false} opt-out
-     * rows. Restore them so the shared database is handed on in the state the
-     * migration left it — without this, the placeholder catalogue fixtures
-     * arrive ENABLED at whatever class runs next (02-design.md §3.3).
-     */
+    /** Replacing the property-scope config deletes V8's opt-out row. */
     @AfterEach
     void restoreCatalogueOptOut() {
         MenuFixtures.restoreCatalogueOptOut(entityManager);
@@ -95,10 +89,8 @@ class MenuDisableGuardTest {
                     .body("details[0].message", org.hamcrest.Matchers.containsString("Check-Out"));
             // Rejected atomically — the scope carries no row for the key the
             // PUT tried to write. (Asserted per key, not as an empty scope:
-            // since V10 the property scope legitimately holds the eight
-            // `enabled = false` opt-out rows for the placeholder catalogue
-            // fixtures — D5. Naming the key under test proves the same
-            // atomicity and depends on no fixture key.)
+            // the property scope legitimately holds V8's opt-out
+            // row. Naming the key under test proves the same atomicity.)
             given().header("Authorization", "Bearer " + token)
                     .when().get("/api/manager/menu-config")
                     .then().statusCode(200)

@@ -2,10 +2,11 @@ package de.gxp.security;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -24,10 +25,10 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.specification.RequestSpecification;
 
 /**
- * REQ-332 (amended 2026-08-24): the CONTRACT is the source of truth for what is
- * authenticated. Every operation in {@code api/openapi.yaml} that declares
- * {@code security: [bearerAuth]} must answer <b>401 + WWW-Authenticate: Bearer</b>
- * to an anonymous caller — one case per operation, derived, never hand-listed.
+ * The CONTRACT is the source of truth for what is authenticated. Every
+ * operation that declares {@code security: [bearerAuth]} must answer <b>401 +
+ * WWW-Authenticate: Bearer</b> to an anonymous caller — one case per operation,
+ * derived, never hand-listed.
  *
  * <p>{@code ManagerSurfaceDeniedTest} asserts the same thing per manager
  * Resource by hand; this test is what makes a NEW secured operation impossible
@@ -36,9 +37,8 @@ import io.restassured.specification.RequestSpecification;
  * the two ends meet: an operation the contract secures but the Boundary forgot
  * to annotate fails closed at runtime AND is named here.
  *
- * <p>The YAML is parsed with Jackson's YAML dataformat, already on the
- * classpath through {@code quarkus-smallrye-openapi} — no dependency was added
- * for this (the allow-list in {@code docs/constitution.md} is closed).
+ * <p>Read from the bundle the build serves ({@code META-INF/openapi.yaml}), so
+ * path items kept in fragment files are already resolved.
  */
 @QuarkusTest
 class ContractSecuredOperationsDeniedTest {
@@ -61,11 +61,12 @@ class ContractSecuredOperationsDeniedTest {
 
     /** EVERY operation in the contract, secured or not — the derivation both tests share. */
     private static List<ContractOperation> allOperations() throws Exception {
-        JsonNode contract = new ObjectMapper(new YAMLFactory()).readTree(Files.readString(contractPath()));
         List<ContractOperation> operations = new ArrayList<>();
-        JsonNode paths = contract.get("paths");
+        JsonNode paths = bundledContract().get("paths");
         for (Iterator<Map.Entry<String, JsonNode>> it = paths.fields(); it.hasNext();) {
             Map.Entry<String, JsonNode> pathEntry = it.next();
+            // an unresolved reference would contribute no operation and go unnoticed
+            assertFalse(pathEntry.getValue().has("$ref"), pathEntry.getKey() + " was not resolved");
             for (Iterator<Map.Entry<String, JsonNode>> ops = pathEntry.getValue().fields(); ops.hasNext();) {
                 Map.Entry<String, JsonNode> operation = ops.next();
                 if (!HTTP_METHODS.contains(operation.getKey())) {
@@ -106,15 +107,12 @@ class ContractSecuredOperationsDeniedTest {
         return mediaTypes.hasNext() ? mediaTypes.next() : null;
     }
 
-    /** The contract lives outside the Maven module (same file the generator reads). */
-    private static Path contractPath() {
-        for (Path directory = Path.of("").toAbsolutePath(); directory != null; directory = directory.getParent()) {
-            Path candidate = directory.resolve("api").resolve("openapi.yaml");
-            if (Files.isRegularFile(candidate)) {
-                return candidate;
-            }
+    private static JsonNode bundledContract() throws Exception {
+        try (InputStream bundle = Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream("META-INF/openapi.yaml")) {
+            assertNotNull(bundle, "the build did not bundle the contract");
+            return new ObjectMapper(new YAMLFactory()).readTree(bundle);
         }
-        throw new IllegalStateException("api/openapi.yaml not found above " + Path.of("").toAbsolutePath());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -159,29 +157,33 @@ class ContractSecuredOperationsDeniedTest {
      * guest-payload-consolidation T-01 (2026-08-27) LOWERED both by one —
      * the first deliberate drop: {@code getGuestSession} and
      * {@code getGuestHomeScreen} became the single {@code getGuestContent}
-     * (REQ-941), so 57 / 51. remove-update-channel T-09 (2026-12-22) LOWERED
+     *, so 57 / 51. remove-update-channel T-09 (2026-12-22) LOWERED
      * both by four — the {@code manager-updates} tag's four operations
      * ({@code getUpdateStatus}, {@code updateUpdateSettings},
      * {@code applyUpdateNow}, {@code checkForUpdateNow}) left the contract
      * with the rest of the update channel, dormant in
      * {@code attic/update-channel/} — so 53 / 47. A floor is lowered only
-     * with the removal that caused it named here.
+     * with the removal that caused it named here. The {@code info} module's
+     * read and replace raised both by two, so 55 / 49; the {@code wlan}
+     * module's, so 57 / 51.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 53,
-                "the contract declares fewer operations than it did on 2026-12-22 (" + totalOperations
-                        + " of 53) — a path or method disappeared, or the parse regressed. If the removal "
+        assertTrue(totalOperations >= 57,
+                "the contract declares fewer operations than it used to (" + totalOperations
+                        + " of 57) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 47,
-                "the contract secures fewer operations than it did on 2026-12-22 (" + operationIds.size()
+        assertTrue(operationIds.size() >= 51,
+                "the contract secures fewer operations than it used to (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
                 "changeManagerPassword", "getSystemInfo", "createUser", "deactivateUser", "resetUserPassword",
                 "resetUserSecondFactor", "enrollOwnSecondFactor", "confirmOwnSecondFactor",
-                "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries")) {
+                "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries",
+                "getInfoModuleContent", "updateInfoModuleContent", "getWlanModuleContent",
+                "updateWlanModuleContent")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }

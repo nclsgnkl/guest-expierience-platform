@@ -1,0 +1,41 @@
+<!-- Values go in through textContent: they are shown with `pre-wrap`, so no
+     template whitespace may end up around them. -->
+<div class="wlan">
+  <div class="wlan__details">
+    <dl class="wlan__credentials">
+      <div class="wlan__row">
+        <dt class="wlan__label">{{ content().texts.network }}</dt>
+        <dd class="wlan__value" [textContent]="content().ssid"></dd>
+      </div>
+      @if (content().password !== null) {
+        <div class="wlan__row">
+          <dt class="wlan__label">{{ content().texts.password }}</dt>
+          <dd class="wlan__value" [textContent]="content().password"></dd>
+        </div>
+      }
+    </dl>
+    @if (content().security === 'OPEN') {
+      <p class="wlan__open">{{ content().texts.open }}</p>
+    }
+    @if (content().hidden) {
+      <p class="wlan__hidden">{{ content().texts.hidden }}</p>
+    }
+    @if (content().note; as note) {
+      <p class="wlan__note">{{ note }}</p>
+    }
+  </div>
+
+  <figure class="wlan__connect">
+    <svg
+      class="wlan__qr"
+      role="img"
+      shape-rendering="crispEdges"
+      [attr.aria-label]="content().texts.qr"
+      [attr.viewBox]="'0 0 ' + qr().size + ' ' + qr().size"
+    >
+      <svg:rect class="wlan__qr-back" [attr.width]="qr().size" [attr.height]="qr().size" />
+      <svg:path class="wlan__qr-dots" [attr.d]="qr().path" />
+    </svg>
+    <figcaption class="wlan__caption">{{ content().texts.scan }}</figcaption>
+  </figure>
+</div>

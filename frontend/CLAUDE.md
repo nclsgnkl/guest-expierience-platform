@@ -13,6 +13,8 @@
 - In-app routes render inside `ShellComponent` (`SectionPlaceholderComponent`
   for undesigned sections). `/pairing`, `/standby`, `/connection` render
   outside it.
+- Section modules live in `modules/<key>/`; only `modules/index.ts` names them.
+  A module imports only its own folder, `core/modules/` and libraries.
 
 ## Layout
 - The host element is the flex item, not the template root: use

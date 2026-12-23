@@ -91,6 +91,7 @@ names the variable and the ≥ 8 rule.
   this instance; the server certificate is issued for exactly it (SAN).
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
+- `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -162,6 +163,18 @@ Revocation is **immediate**: the token is dead on the device's very next
 request (verification reads the row every time — no grace window, no cache).
 Deleting a room with active devices is a `409` naming them; revoke or
 re-pair first. No device operation ever returns token material.
+
+## API documentation
+
+Swagger UI is at `https://<GXP_TLS_HOST>/q/swagger-ui`, the contract it shows at
+`/q/openapi`. Both are on by default, production included, and are served from
+the box itself. Until there is a manager UI this is the way to maintain content:
+run `managerLogin`, paste the returned `token` into **Authorize** (scheme
+`bearerAuth`, the token alone), then call the operations.
+
+The document is readable by anyone on the LAN; the operations stay protected.
+`GXP_API_DOCS_ENABLED=false` in `.env` (then `docker compose up -d`) turns both
+off.
 
 ## Manager auth workflow
 
@@ -397,8 +410,8 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 ### The dev seed (`%dev` only)
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.devseed.DevDataSeeder`
-(guest-frontend-integration REQ-503) with the example-property content, an
-active stay on room `1` and one paired device whose bearer token is the
+with the example-property content, extra test menu entries (so the sidebar
+overflows), an active stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
 ```
@@ -432,6 +445,7 @@ edit api/openapi.yaml
    ./mvnw verify  ──► generate-jaxrs ──► SystemApi.java changes ──► compile fails
         │                                                            until Resource/Control follow
         ├────────────► generate-ts-client ──► packages/api-client/ diff
+        ├────────────► generate-openapi-bundle ──► META-INF/openapi.yaml (served as /q/openapi)
         │
 implement/adjust Resource + Control (+ Mapper, migration if needed)
         │

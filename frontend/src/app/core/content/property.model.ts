@@ -2,12 +2,8 @@ import type { LanguageCode } from '../i18n/translation.model';
 import type { AppearanceMode } from '../preferences/preference-gateway';
 
 /**
- * Content-service contract (docs/features/home-screen-prototype/02-design.md
- * -> "Content service contract"; extended by appearance-and-language
- * 02-design.md §5.1; reshaped by guest-frontend-integration REQ-510…515: the
- * config is now fed from `GET /api/guest/content` through
- * `guest-content.mapper.ts` instead of a static import — one payload since
- * guest-payload-consolidation, `home` nested inside it).
+ * Content-service contract: the config is fed from `GET /api/guest/content`
+ * through `guest-content.mapper.ts` — one payload, `home` nested inside it.
  *
  * Two shapes of the same config live here, deliberately:
  *
@@ -15,31 +11,30 @@ import type { AppearanceMode } from '../preferences/preference-gateway';
  *     guest-facing prose is a per-language map, exactly what the wire
  *     delivers (server-resolved templates, one entry per offered language);
  *   - the **resolved** one (`ResolvedPropertyConfig`, …) — the same shape with
- *     one language already chosen, which is all any component ever sees
- *     (REQ-108). A language switch re-resolves from data already held and
- *     fetches nothing (REQ-514).
+ *     one language already chosen, which is all any component ever sees.
+ *     A language switch re-resolves from data already held and fetches
+ *     nothing.
  *
  * They share one generic shape each, so the two cannot drift apart when a
  * field is added. `PropertyContentService.property` is the only thing that
  * turns the first into the second.
  *
- * Changes for the wire era (02-design.md §8):
+ * Changes for the wire era:
  *   - `guestName` + the `{guestName}` interpolation are GONE — the server
- *     resolves every template (REQ-511); the client renders verbatim.
- *   - `home` is nullable: the vacant payload simply carries no `home`
- *     (REQ-517), and menu/settings/standby must render without it.
+ *     resolves every template; the client renders verbatim.
+ *   - `home` is nullable: the vacant payload simply carries no `home`, and
+ *     menu/settings/standby must render without it.
  *   - assets are ids (`logoAssetId`, `artworkAssetId`) fetched with the
- *     device token via `GuestAssetService` — never a bare `<img src>`
- *     (REQ-513).
+ *     device token via `GuestAssetService` — never a bare `<img src>`.
  *   - `menuItems` and `home.cards` are server-resolved and server-ordered
- *     (REQ-511/515) — the old "exactly 5 / exactly 4" arms are gone. Their
+ *     — the old "exactly 5 / exactly 4" arms are gone. Their
  *     counts are bounded by the contract's own `maxItems`
  *     (`GuestMenu.items` 50, `GuestHome.actionCards` 4), which is a
  *     WIRE bound for payload sanity — not a layout one. How many menu items
  *     the sidebar shows is a layout decision and lives in
- *     `layout/sidebar/`, never here (REQ-901).
+ *     `layout/sidebar/`, never here.
  *   - `branding` is nullable: an invalid brand hex is rejected at the
- *     boundary and the token-layer defaults stay in force (REQ-512).
+ *     boundary and the token-layer defaults stay in force.
  */
 
 export type { LanguageCode, AppearanceMode };
@@ -63,9 +58,8 @@ export interface AppearanceOption {
 /**
  * The language-independent slice of the property's configuration: which
  * options a guest is offered and which default applies when nothing is
- * stored (REQ-119). Safe to read before any language is known, which is what
- * lets `PreferencesService` stay a leaf that injects no content service
- * (02-design.md §1).
+ * stored. Safe to read before any language is known, which is what
+ * lets `PreferencesService` stay a leaf that injects no content service.
  */
 export interface PropertySettingsConfig {
   languages: LanguageOption[]; // available, in display order
@@ -80,43 +74,15 @@ export interface PropertyBranding {
   secondary: string; // --brand-secondary override
 }
 
-/**
- * The content of one catalogue section, one member per module type
- * (module-content REQ-970, 02-design.md §5). A3/D14: each type has its own
- * fixed shape — the row list is `info`'s layout, never the module model.
- *
- * **This union IS properly discriminated, even though the wire union is not.**
- * The contract spells the member's `type` as a plain `string` (D9's Variant B —
- * a single-value `enum` provably ships the wrong discriminant), so nothing
- * above the wire could narrow on it. The literal below is minted by
- * `guest-content.mapper.ts`, which is the only file that ever sees the
- * generated model, so `switch (module.type)` narrows and is
- * exhaustiveness-checked EVERYWHERE above the boundary. D9's loss is confined
- * to that one file.
- */
-interface InfoModuleShape<TText> {
-  readonly type: 'info'; // a LITERAL, not a string — see above
-  readonly rows: readonly { label: TText; value: TText }[];
-}
-
-/** The union grows by one member per module type. */
-type ModuleShape<TText> = InfoModuleShape<TText>;
-
 interface MenuItemShape<TText> {
   id: string; // the server's menu item key, e.g. 'home' | 'info' | … | 'einstellungen'
   label: TText;
   icon: string; // Phosphor glyph name (validated against the registered set at the boundary)
   route: string; // e.g. '' for Home, '/info', '/umgebung', …
-  // The section's authored content, or null: nothing authored yet, a type this
-  // build does not know (REQ-973), or a module dropped as structurally invalid
-  // (REQ-972). All three render SectionPlaceholderComponent — the guest is
-  // deliberately not asked to tell them apart (02-design.md §3.2).
-  //
-  // REQUIRED, never optional (02-design.md §3.1): `module?: … | null` would put
-  // `undefined | null` in front of every read site and re-import into the DOMAIN
-  // model exactly the wire ambiguity the boundary exists to remove. A required
-  // field also stops a future menu-item producer omitting it silently.
-  module: ModuleShape<TText> | null;
+  // The section's module content, opaque to the app: parsed by the module
+  // named like `id`, or null when there is nothing to show (none delivered, no
+  // such module in this build, or one it cannot show). Required on purpose.
+  module: object | null;
 }
 
 interface ActionCardShape<TText> {
@@ -124,7 +90,7 @@ interface ActionCardShape<TText> {
   icon: string; // Phosphor glyph name
   header: TText;
   description: TText;
-  route: string; // the server-resolved targetRoute, used directly (REQ-511)
+  route: string; // the server-resolved targetRoute, used directly
 }
 
 /** The home-screen half — present only while the room is OCCUPIED. */
@@ -140,27 +106,23 @@ interface PropertyConfigShape<TText> {
   propertyName: string; // never translated (a name)
   logoAssetId: number | null; // absent → the bundled placeholder
   branding: PropertyBranding | null; // null = invalid/rejected → token-layer defaults stay
-  // resolved-enabled, server-ordered — REQ-515. Count bounded by the
+  // resolved-enabled, server-ordered. Count bounded by the
   // contract's GuestMenu.items.maxItems (a wire bound, not a layout one).
   menuItems: MenuItemShape<TText>[];
   settings: MenuItemShape<TText>; // the fixed Einstellungen chrome (server settingsEntry) — unremovable
-  settingsConfig: PropertySettingsConfig; // offered options + resolved defaults — REQ-119
-  standbyHeadline: TText; // server-resolved standby texts — REQ-517
+  settingsConfig: PropertySettingsConfig; // offered options + resolved defaults
+  standbyHeadline: TText; // server-resolved standby texts
   standbyMessage: TText;
   home: HomeContentShape<TText> | null; // null while VACANT (or not yet fetched)
 }
 
 /** As delivered by the wire: every guest-facing string per offered language. */
-export type AuthoredModule = ModuleShape<Localized<string>>;
-export type AuthoredInfoModule = InfoModuleShape<Localized<string>>;
 export type MenuItem = MenuItemShape<Localized<string>>;
 export type ActionCard = ActionCardShape<Localized<string>>;
 export type HomeContent = HomeContentShape<Localized<string>>;
 export type PropertyConfig = PropertyConfigShape<Localized<string>>;
 
-/** As components see it: one language already chosen (02-design.md §5.2). */
-export type ResolvedModule = ModuleShape<string>;
-export type ResolvedInfoModule = InfoModuleShape<string>;
+/** As components see it: one language already chosen. */
 export type ResolvedMenuItem = MenuItemShape<string>;
 export type ResolvedActionCard = ActionCardShape<string>;
 export type ResolvedHomeContent = HomeContentShape<string>;

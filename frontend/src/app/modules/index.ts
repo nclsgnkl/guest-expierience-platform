@@ -1,0 +1,6 @@
+/** Every module this build ships. The only file outside a module's folder that names it. */
+import type { ModuleDefinition } from '../core/modules/module-api';
+import { INFO_MODULE } from './info/info.definition';
+import { WLAN_MODULE } from './wlan/wlan.definition';
+
+export const MODULES: readonly ModuleDefinition[] = [INFO_MODULE, WLAN_MODULE];

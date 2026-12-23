@@ -12,11 +12,12 @@ import { DeviceTokenStore } from './core/api/device-token.store';
 import type { PropertyConfig } from './core/content/property.model';
 import { GuestDataService } from './core/guest/guest-data.service';
 import { REGISTERED_ICONS } from './core/icons/registered-icons';
+import { GUEST_MODULES } from './core/modules/module-api';
 import { PREFERENCE_GATEWAY } from './core/preferences/preference-gateway';
 import { ShellComponent } from './layout/shell/shell.component';
 
 /**
- * The route table + the state guards (REQ-506/517/520): unpaired → /pairing,
+ * The route table + the state guards: unpaired → /pairing,
  * vacant → /standby, nothing-to-render → /connection, and the shell serving
  * every in-app route exactly as before. State is a `GuestDataService` /
  * `DeviceTokenStore` double pair — the guards read only signals, so the spec
@@ -105,6 +106,7 @@ describe('app.routes', () => {
           },
         },
         provideZonelessChangeDetection(),
+        { provide: GUEST_MODULES, useValue: [] },
         provideRouter(routes),
         /* PairingComponent starts its create call on activation. */
         provideHttpClient(),
@@ -145,7 +147,7 @@ describe('app.routes', () => {
       expect(placeholder).toBeTruthy();
       /* Scoped to the placeholder, not to the whole shell: the sidebar renders
          the same label, so an unscoped assertion would pass even if the
-         placeholder resolved nothing (sidebar-catalogue-overflow REQ-912). */
+         placeholder resolved nothing (sidebar-catalogue-overflow). */
       expect(placeholder!.textContent).toContain(expectedLabel);
     });
   }
@@ -158,7 +160,7 @@ describe('app.routes', () => {
 
     /* The route table no longer enumerates sections, so a route the delivered
        menu does not claim still lands in the shell and renders the
-       unavailable state — it does not 404 and does not redirect (REQ-912). */
+       unavailable state — it does not 404 and does not redirect. */
     expect(el.querySelector('.shell')).toBeTruthy();
     expect(el.querySelector('app-section-placeholder')).toBeTruthy();
     expect(TestBed.inject(Router).url).toBe('/nicht-im-menu');
@@ -185,7 +187,7 @@ describe('app.routes', () => {
     expect(el.querySelector('app-section-placeholder')).toBeFalsy();
   });
 
-  it('an unpaired kiosk is routed to /pairing from anywhere (REQ-506)', async () => {
+  it('an unpaired kiosk is routed to /pairing from anywhere', async () => {
     setup({ token: null, config: null, occupancy: null, connection: 'DISCONNECTED' });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/');
@@ -193,7 +195,7 @@ describe('app.routes', () => {
     expect(TestBed.inject(Router).url).toBe('/pairing');
   });
 
-  it('a vacant room is routed to /standby, which renders the server standby texts (REQ-517)', async () => {
+  it('a vacant room is routed to /standby, which renders the server standby texts', async () => {
     setup({ occupancy: 'VACANT' });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/');
@@ -204,7 +206,7 @@ describe('app.routes', () => {
     expect(el.textContent).toContain('Standby-Nachricht');
   });
 
-  it('paired but nothing to render is routed to /connection — NEVER to /pairing (REQ-520)', async () => {
+  it('paired but nothing to render is routed to /connection — NEVER to /pairing', async () => {
     setup({ config: null, occupancy: null, connection: 'DISCONNECTED' });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/einstellungen');

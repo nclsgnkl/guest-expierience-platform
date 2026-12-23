@@ -1,18 +1,19 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { GuestContent, GuestInfoModule, GuestMenuItem } from '@gxp/api-client';
+import type { GuestContent, GuestMenuItem } from '@gxp/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
 import { DeviceTokenStore } from '../api/device-token.store';
 import { provideGuestApi } from '../api/provide-guest-api';
+import { GUEST_MODULES, type ModuleDefinition } from '../modules/module-api';
 import { GuestAssetService } from './guest-asset.service';
 import { mapGuestContent } from './guest-content.mapper';
 import { CONTENT_CACHE_KEY, GuestDataService } from './guest-data.service';
 
 /**
- * S-data — the content state machine (REQ-509/516/517/519, 02-design.md §4):
+ * S-data — the content state machine:
  * 200/304/error/401 transitions, the last-known-good cache, vacancy
  * data-sparing, and the conditional request the poll sends.
  *
@@ -22,7 +23,7 @@ import { CONTENT_CACHE_KEY, GuestDataService } from './guest-data.service';
  */
 const DEVICE_TOKEN = 'a-device-token';
 const LEGACY_KEYS = ['gxp.cache.session', 'gxp.cache.home'] as const;
-/** The cache payload's allow-list (02-design.md §5) — the occupied full set. */
+/** The cache payload's allow-list — the occupied full set. */
 const ALLOWED_PAYLOAD_KEYS = [
   'property',
   'room',
@@ -36,7 +37,7 @@ const ALLOWED_PAYLOAD_KEYS = [
 ] as const;
 
 /**
- * The compile-time half of the allow-list (REQ-951). The runtime assertion
+ * The compile-time half of the allow-list. The runtime assertion
  * below only ever sees what `contentFixture()` puts in the cache, so on its
  * own it goes green on an unclassified new wire field. These two declarations
  * make `api/openapi.yaml` the thing that fails: a field added to
@@ -60,15 +61,9 @@ void _allowListIsExhaustive;
 void _allowListMatchesTheContract;
 
 /**
- * The same guard, nested (module-content REQ-979, 02-design.md §7). The
- * top-level table above classifies `menu` as one word, so a field added
- * **inside** a menu item or inside a module would pass it silently — and the
- * module is exactly where the WiFi password now lives. Two more tables, one per
- * level the module introduced, so `api/openapi.yaml` still fails the build.
- *
- * Its residual, recorded rather than discovered later: these are hand-written
- * tables, not recursion. A third level would need a third table, and nothing
- * here notices that it is missing.
+ * The same guard for menu items: the top-level table classifies `menu` as one
+ * word, so a field added inside an item would pass it silently. A module's
+ * content sits below `module` and is free-form by contract.
  */
 type MenuItemKey = keyof Required<GuestMenuItem>;
 const _menuItemIsClassified: Record<MenuItemKey, true> = {
@@ -79,10 +74,14 @@ const _menuItemIsClassified: Record<MenuItemKey, true> = {
   sortIndex: true,
   module: true,
 };
-type InfoModuleKey = keyof Required<GuestInfoModule>;
-const _infoModuleIsClassified: Record<InfoModuleKey, true> = { type: true, rows: true };
-void _menuItemIsClassified;
-void _infoModuleIsClassified;
+
+/** Stands in for a real module: it takes any view as it comes. */
+const MODULE: ModuleDefinition = {
+  key: 'info',
+  parse: (view) => view as object,
+  resolve: (content) => content,
+  component: class {},
+};
 
 function contentFixture(occupancy: 'OCCUPIED' | 'VACANT' = 'OCCUPIED'): GuestContent {
   return {
@@ -131,11 +130,11 @@ function contentFixture(occupancy: 'OCCUPIED' | 'VACANT' = 'OCCUPIED'): GuestCon
 
 /**
  * The same payload with one module-carrying section appended (module-content
- * REQ-979). Derived here rather than added to `contentFixture()`: the shared
- * fixture's single menu item is asserted verbatim by REQ-945's vacancy case,
+ * Derived here rather than added to `contentFixture()`: the shared
+ * fixture's single menu item is asserted verbatim by the vacancy case,
  * and this feature must not move an assertion it has no business moving.
  *
- * The WiFi row is deliberate. Constitution v1.9.0 says the cache MAY hold it —
+ * The WiFi row is deliberate. The cache MAY hold it —
  * a value the property put on a guest-facing screen is one the guest may read
  * — so what is proved below is that it survives caching **intact**, not that it
  * is stripped.
@@ -155,7 +154,6 @@ function contentWithModule(): GuestContent {
           route: '/info',
           sortIndex: 1,
           module: {
-            type: 'info',
             rows: [
               { label: { de: 'Check-out' }, value: { de: 'Bis 11:00 Uhr am Abreisetag' } },
               { label: { de: 'WLAN-Passwort' }, value: { de: 'Meeresrauschen-77' } },
@@ -177,13 +175,18 @@ describe('GuestDataService', () => {
   beforeEach(() => {
     localStorage.clear();
     // Seeded before the service is constructed: every upgraded kiosk in the
-    // field holds these two pre-consolidation records (§5).
+    // field holds these two pre-consolidation records.
     for (const key of LEGACY_KEYS) {
       localStorage.setItem(key, '{"payload":{},"etag":null,"storedAt":1}');
     }
     environment.devDeviceToken = null;
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection(), provideGuestApi(), provideHttpClientTesting()],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideGuestApi(),
+        provideHttpClientTesting(),
+        { provide: GUEST_MODULES, useValue: [MODULE] },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     tokenStore = TestBed.inject(DeviceTokenStore);
@@ -231,7 +234,7 @@ describe('GuestDataService', () => {
     http.expectNone('/api/guest/content'); // one poll is one request
   });
 
-  it('bootstrap: 401 → token AND cache wiped, nothing rendered (REQ-509)', async () => {
+  it('bootstrap: 401 → token AND cache wiped, nothing rendered', async () => {
     localStorage.setItem(
       CONTENT_CACHE_KEY,
       JSON.stringify({ payload: contentFixture(), etag: null, storedAt: 1 }),
@@ -321,7 +324,7 @@ describe('GuestDataService', () => {
     expect(service.staleSince()).toBeNull();
   });
 
-  it('refresh: 401 wipes token, cache and signals (revocation, REQ-509)', async () => {
+  it('refresh: 401 wipes token, cache and signals (revocation)', async () => {
     await bootOccupied();
 
     const pending = service.refresh();
@@ -379,7 +382,7 @@ describe('GuestDataService', () => {
     expect(service.config()?.home).toBeNull();
   });
 
-  it('the property half survives a vacancy episode, in RAM and in the cache (REQ-945)', async () => {
+  it('the property half survives a vacancy episode, in RAM and in the cache', async () => {
     await bootOccupied();
 
     const pending = service.refresh();
@@ -412,13 +415,13 @@ describe('GuestDataService', () => {
     expect(localStorage.getItem(CONTENT_CACHE_KEY)).toBeNull();
   });
 
-  it('evicts the two pre-consolidation cache records once, at construction (§5)', () => {
+  it('evicts the two pre-consolidation cache records once, at construction', () => {
     for (const key of LEGACY_KEYS) {
       expect(localStorage.getItem(key)).toBeNull();
     }
   });
 
-  it('caches only classified content — never a credential (REQ-951)', async () => {
+  it('caches only classified content — never a credential', async () => {
     await bootOccupied(contentWithModule());
     const raw = localStorage.getItem(CONTENT_CACHE_KEY) ?? '';
     const record = JSON.parse(raw) as Record<string, unknown>;
@@ -429,7 +432,7 @@ describe('GuestDataService', () => {
     expect(Object.keys(record['payload'] as object).sort()).toEqual(
       [...ALLOWED_PAYLOAD_KEYS].sort(),
     );
-    // Constitution v1.9.0: the cache may hold guest-facing content the manager
+    // The cache may hold guest-facing content the manager
     // deliberately displays — a WiFi password is content. What it may never
     // hold is a credential that reaches past this device. So the assertion is
     // about the credentials themselves, NOT about field names: a filter on
@@ -439,26 +442,20 @@ describe('GuestDataService', () => {
     expect(raw.toLowerCase()).not.toContain('authorization');
 
     /* Reached into EXPLICITLY, not left to the top-level sweep: `menu` is one
-       classified word up there, and everything the module added sits under it
-       (REQ-979, 02-design.md §7). */
+       classified word up there, and everything the module added sits under it. */
     const payload = record['payload'] as GuestContent;
     const item = payload.menu.items[1];
     expect(Object.keys(item as object).sort()).toEqual(
       ['icon', 'key', 'label', 'module', 'route', 'sortIndex'].sort(),
     );
-    const module = item?.module as GuestInfoModule;
-    expect(Object.keys(module).sort()).toEqual(['rows', 'type'].sort());
-    expect(module.rows.map((row) => row.value['de'])).toEqual([
-      'Bis 11:00 Uhr am Abreisetag',
-      'Meeresrauschen-77',
-    ]);
+    expect(item?.module).toEqual(contentWithModule().menu.items[1]?.module);
   });
 
   /**
-   * REQ-979's other half: `/info` must render **identically** from the cache —
+   * The other half: `/info` must render **identically** from the cache —
    * no degradation, no hidden row. The module is guest-facing content the
    * manager chose to display, so purging it would deny the door code to
-   * exactly the guest whose backend is unreachable (constitution v1.9.0).
+   * exactly the guest whose backend is unreachable.
    */
   it('renders the module from the cache when the backend is unreachable', async () => {
     await bootOccupied(contentWithModule());
@@ -466,13 +463,8 @@ describe('GuestDataService', () => {
     const cached = JSON.parse(localStorage.getItem(CONTENT_CACHE_KEY) ?? '{}') as {
       payload: GuestContent;
     };
-    const config = mapGuestContent(cached.payload);
+    const config = mapGuestContent(cached.payload, [MODULE]);
 
-    const module = config.menuItems[1]?.module;
-    expect(module?.type).toBe('info');
-    expect(module?.rows.map((row) => row.value['de'])).toEqual([
-      'Bis 11:00 Uhr am Abreisetag',
-      'Meeresrauschen-77',
-    ]);
+    expect(config.menuItems[1]?.module).toEqual(contentWithModule().menu.items[1]?.module);
   });
 });

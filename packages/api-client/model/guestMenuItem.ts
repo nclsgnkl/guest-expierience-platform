@@ -7,7 +7,6 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
-import { GuestModule } from './guestModule';
 
 
 export interface GuestMenuItem { 
@@ -20,8 +19,8 @@ export interface GuestMenuItem {
     route: string;
     sortIndex: number;
     /**
-     * Absent means no content is authored for this section yet (D15) — the kiosk renders SectionPlaceholderComponent.
+     * The guest view of the section\'s module; `key` selects the module and with it the shape (the schemas in api/modules/). Absent means there is nothing to show and the kiosk renders the placeholder.
      */
-    module?: GuestModule;
+    module?: { [key: string]: any; };
 }
 

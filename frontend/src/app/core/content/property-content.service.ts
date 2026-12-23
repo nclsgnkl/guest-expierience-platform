@@ -1,11 +1,12 @@
 import { Injectable, computed, inject, type Signal } from '@angular/core';
 
 import { GuestDataService } from '../guest/guest-data.service';
-import { resolveModule } from '../guest/module-registry';
 import type { LanguageCode } from '../i18n/translation.model';
+import { GUEST_MODULES, type ModuleDefinition } from '../modules/module-api';
 import { PreferencesService } from '../preferences/preferences.service';
 import type {
   Localized,
+  MenuItem,
   PropertyBranding,
   PropertyConfig,
   PropertySettingsConfig,
@@ -13,8 +14,7 @@ import type {
 } from './property.model';
 
 /**
- * Supplies per-property/guest content via Angular DI (constitution
- * principle 2). Since guest-frontend-integration (REQ-510) the raw config is
+ * Supplies per-property/guest content via Angular DI. Since Since guest-frontend-integration the raw config is
  * **fed by `GuestDataService`** — mapped and boundary-validated wire payloads
  * — instead of a static import; the component-facing surface keeps its
  * semantics, which is exactly the one-file swap principle 2 promised.
@@ -22,18 +22,18 @@ import type {
  * Surface (unchanged in meaning):
  *
  *   - `settingsConfig` — language-independent options + defaults.
- *   - `property` — the config with the active language resolved per field
- *     (REQ-108/514): a language switch re-renders from data already held and
- *     fetches nothing.
+ *   - `property` — the config with the active language resolved per field:
+ *     a language switch re-renders from data already held and fetches
+ *     nothing.
  *
  * New, wire-era surface:
  *
  *   - `loaded` — whether any config is held at all; the route guards keep
  *     every consumer of the throwing signals behind this.
  *   - `branding` — nullable (an invalid wire brand was rejected at the
- *     boundary, REQ-512); `App` applies it only when present.
+ *     boundary); `App` applies it only when present.
  *   - `locale` — the active language's `Intl` locale, resolved from the
- *     property's OWN offered options (REQ-925/926). It lives here because it
+ *     property's OWN offered options. It lives here because it
  *     *is* language resolution, which this service already owns, and because
  *     having it here is what keeps `SidebarComponent` a pure input-driven
  *     view rather than a consumer of content.
@@ -48,6 +48,8 @@ export class PropertyContentService {
   private readonly preferences = inject(PreferencesService);
   private readonly guestData = inject(GuestDataService);
 
+  private readonly modules = inject(GUEST_MODULES);
+
   private readonly raw = this.guestData.config;
 
   readonly loaded: Signal<boolean> = computed(() => this.raw() !== null);
@@ -61,19 +63,18 @@ export class PropertyContentService {
   );
 
   readonly property: Signal<ResolvedPropertyConfig> = computed(() =>
-    resolveProperty(requireConfig(this.raw()), this.preferences.language()),
+    resolveProperty(requireConfig(this.raw()), this.preferences.language(), this.modules),
   );
 
   /**
    * The active language's `Intl` locale — `'de-DE'`, not `'de'` — taken from
    * the property's own option list, falling back to the bare language code
-   * when the property offers no matching entry (REQ-925). Re-runs on a
-   * language switch and fetches nothing: it reads data already held
-   * (REQ-926).
+   * when the property offers no matching entry. Re-runs on a
+   * language switch and fetches nothing: it reads data already held.
    *
    * `StalenessPillComponent` and `StatusBarComponent` still perform this
-   * lookup inline; moving them onto this signal is a recorded follow-up
-   * (02-design.md §11), deliberately not done here.
+   * lookup inline; moving them onto this signal is a recorded follow-up,
+   * deliberately not done here.
    */
   readonly locale: Signal<string> = computed(() => {
     const language = this.preferences.language();
@@ -94,7 +95,7 @@ function requireConfig(config: PropertyConfig | null): PropertyConfig {
 /**
  * Per field: the active language, else the **property's own** default
  * language — not the app's idea of a default, and not the first key in the
- * object — else throw (REQ-108). The mapper guarantees the default-language
+ * object — else throw. The mapper guarantees the default-language
  * entry exists, so the throw is unreachable for wire-fed configs; it stays
  * so that a hand-built config double fails loudly in a test instead.
  */
@@ -129,6 +130,7 @@ function resolveText(
 export function resolveProperty(
   config: PropertyConfig,
   language: LanguageCode,
+  modules: readonly ModuleDefinition[],
 ): ResolvedPropertyConfig {
   const defaultLanguage = config.settingsConfig.defaultLanguage;
   const text = (value: Localized<string>, field: string) =>
@@ -140,15 +142,11 @@ export function resolveProperty(
     menuItems: config.menuItems.map((item) => ({
       ...item,
       label: text(item.label, `menuItems[${item.id}].label`),
-      // One generic line for every module type — `resolveModule` is the switch
-      // the compiler counts the arms of (module-content 02-design.md §5).
-      module: item.module === null ? null : resolveModule(item.module, text),
+      module: resolveModule(item, modules, text),
     })),
     settings: {
       ...config.settings,
       label: text(config.settings.label, 'settings.label'),
-      // App chrome, never a catalogue section (D15): the settings entry carries
-      // no module on the wire, so there is nothing to resolve.
       module: null,
     },
     standbyHeadline: text(config.standbyHeadline, 'standbyHeadline'),
@@ -168,4 +166,20 @@ export function resolveProperty(
             })),
           },
   };
+}
+
+function resolveModule(
+  item: MenuItem,
+  modules: readonly ModuleDefinition[],
+  text: (value: Localized<string>, field: string) => string,
+): object | null {
+  const definition = modules.find((module) => module.key === item.id);
+  if (item.module === null || definition === undefined) {
+    return null;
+  }
+  try {
+    return definition.resolve(item.module, (value) => text(value, `module.${item.id}`));
+  } catch {
+    return null; // a broken module must not take the screen with it
+  }
 }

@@ -322,8 +322,9 @@ seed to carry (writing it is Part C's REQ-976, not this document's):
 |---|---|---|---|
 | 1 | label | `Check-out` | `Check-out` |
 | 1 | value | `{stay.checkOut\|date}, {stay.checkOut\|time} Uhr` | `{stay.checkOut\|date}, {stay.checkOut\|time}` |
-| 2 | label | `WLAN-Passwort` | `Wi-Fi password` |
-| 2 | value | `Meeresrauschen-77` | `Meeresrauschen-77` |
+
+The WiFi password is no longer part of `info`: it belongs to the `wlan` module
+([wlan.md](wlan.md)). What this file says about a WiFi row is history.
 
 Notes on the copy, each deliberate:
 
@@ -339,37 +340,6 @@ Notes on the copy, each deliberate:
 - **`Check-out` is unchanged between the languages**, and that is correct — it
   is the word German hospitality uses, and `design-sheet.md` → *Gute Labels*
   lists it verbatim.
-- **`WLAN-Passwort`, not `Dein WLAN`.** The sheet's own example label is
-  *"Dein WLAN"*, and it is rejected here for two reasons: it names the
-  *network* where the row's value is the *secret*, and it takes a position on
-  the du/ihr address question that a plain noun does not have to. A label/value
-  row labels the value.
-- **The fictional code avoids every transcribable ambiguity.** A guest reads
-  this off a wall and types it into a phone. `Meeresrauschen-77` contains no
-  character from `{I, l, 1, O, 0}` — the pairs Plus Jakarta Sans renders as
-  near-identical strokes — and it is unmistakably fictional. **The rule is the
-  requirement; the string is one instance of it.**
-- **The rendering side of that has a real limit worth recording.** A *real*
-  property authors its own password and cannot be held to that rule, and the
-  bundle ships **only Plus Jakarta Sans, weights 400/700/800** — there is no
-  monospace or "code" face, and adding one is a new self-hosted font asset and a
-  design-system change, not a CSS line. So: the value renders as legibly as that
-  face allows, and `I` vs `l` stays ambiguous. Recorded, not solved.
-
-**Two things the WiFi row must not grow into.** Both will be proposed:
-
-- **An SSID row.** A real `wlan` module needs the network name beside the
-  password. This screen has two rows, one of which is check-out. The SSID
-  belongs to the `wlan` module, which is a separate design.
-- **A WPA QR code.** It is the right feature for a WiFi screen and it is out of
-  scope twice over: it needs a QR generator (a **new dependency**, approval-
-  gated) and it is a third element on a two-row placeholder.
-
-The password lives on **Info** rather than on the `/wlan` fixture section
-because the owner put it there. That is a placeholder arrangement and **does not
-pre-empt a future `wlan` module** — the eight fixture catalogue rows are
-disposable by REQ-903's own statement.
-
 ## The WiFi row and the cache clause (constitution v1.9.0)
 
 **This screen is the first design to carry a value the amended clause is about.

@@ -1,10 +1,10 @@
-# Guest Experience Platform — deployment unit (REQ-206, REQ-431): app +
+# Guest Experience Platform — deployment unit: app +
 # PostgreSQL. PRODUCTION-SHAPED since device-pairing-and-guest-api: the app
 # serves HTTPS ONLY (no plain listener, no redirect — decided 2026-08-19)
 # with an instance-generated CA + server certificate created on first start
 # by the container entrypoint (keytool, no extra tooling).
 #
-# Backup story (spec §9): one `pg_dump` of the database PLUS the gxp-tls
+# Backup story: one `pg_dump` of the database PLUS the gxp-tls
 # volume. Losing gxp-tls is survivable but expensive: the next start
 # regenerates a NEW CA, and a person must re-install it in every kiosk's
 # trust store (no re-pairing needed — device tokens live in PostgreSQL).
@@ -17,7 +17,6 @@
 #                         (the >= 8 minimum matches a password change);
 #                         ignored once a hash
 #                         is stored — rotate via PUT /api/manager/password
-#                         (constitution v1.5.x password lifecycle)
 #   GXP_TLS_HOST        — the ONE host name or IP kiosks use to reach this
 #                         instance; the server certificate's SAN. Changing it
 #                         re-issues the server certificate under the
@@ -56,9 +55,9 @@ services:
       # that itself, and its message names the variable and the >= 8 rule.
       GXP_ADMIN_PASSWORD: ${GXP_ADMIN_PASSWORD:-}
       # Optional: the first account's username (default "admin"), read on the
-      # FIRST start only, like the password (auth-hardening REQ-608).
+      # FIRST start only, like the password.
       GXP_ADMIN_USERNAME: ${GXP_ADMIN_USERNAME:-}
-      # Optional (auth-hardening REQ-603, remote-operations A1.4): both default
+      # Optional (remote-operations A1.4): both default
       # to OFF / loopback. Set GXP_TRUSTED_PROXY_ENABLED=true and GXP_TRUSTED_PROXY
       # to the relay's address (CIDR) ONLY when this instance sits behind the
       # relay; a LAN range here turns the per-address login throttle into a
@@ -66,6 +65,9 @@ services:
       GXP_TRUSTED_PROXY_ENABLED: ${GXP_TRUSTED_PROXY_ENABLED:-false}
       GXP_TRUSTED_PROXY: ${GXP_TRUSTED_PROXY:-127.0.0.1/32}
       GXP_TLS_HOST: ${GXP_TLS_HOST:?set the host/IP kiosks use (GXP_TLS_HOST) - the TLS certificate is issued for it}
+      # Optional: Swagger UI (/q/swagger-ui) and the API document (/q/openapi),
+      # on by default; "false" turns both off (see README, "API documentation").
+      GXP_API_DOCS_ENABLED: ${GXP_API_DOCS_ENABLED:-true}
     volumes:
       - gxp-tls:/tls
     ports:

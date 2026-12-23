@@ -38,7 +38,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 /**
- * REQ-621 / REQ-624 (auth-hardening T-13): every domain mutation leaves its
+ * Every domain mutation leaves its
  * row(s) in the mutation's own transaction, and a rolled-back mutation leaves
  * none. Two halves:
  *
@@ -75,10 +75,10 @@ class AuditCoverageTest {
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
             "list", "get", "getConfig", "getCards", "getCatalogue", "guestView", "guestResolvedMenu",
-            "guestResolvedCards", "guestModuleContent", "requireKind", "requireOffered", "requireExists", "allRoomIds",
+            "guestResolvedCards", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
             "asset", "ready", "info", "listDevices", "verifyToken",
-            // kiosk / guest side writes (not manager mutations, REQ-621)
+            // kiosk / guest side writes (not manager mutations)
             "writePreference", "writePreferences", "createPairingRequest", "poll", "sweepExpiredPairingRequests",
             // the login verification — its outcome is audited by AuthControl#login
             "verifyLogin",
@@ -112,12 +112,7 @@ class AuditCoverageTest {
         QuarkusTransaction.requiringNew().run(() -> entityManager
                 .createNativeQuery("delete from audit_entry where id > :mark").setParameter("mark", mark)
                 .executeUpdate());
-        // This class replaces the property-scope menu config (a whole-set
-        // replace), which deletes V8's eight `enabled = false` opt-out rows.
-        // Restore them, or the placeholder catalogue fixtures arrive ENABLED
-        // at whatever class runs next in the shared database (02-design.md §3.3).
-        // Database hygiene only — this class's assertions and its
-        // NOT_A_MANAGER_MUTATION list are deliberately untouched (REQ-911).
+        // Replacing the property-scope menu config deletes V8's opt-out row.
         MenuFixtures.restoreCatalogueOptOut(entityManager);
     }
 
@@ -148,10 +143,11 @@ class AuditCoverageTest {
         // 28 -> 25 (remove-update-channel, 2026-12-22): de.gxp.update left the
         // active build with its three audited mutations (UpdateControl's
         // updateSettings, applyUpdate and the checkNow explicit entry above).
-        assertEquals(25, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 25 -> 26: ModuleContentControl#write, the one write path of every module
+        assertEquals(26, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
-                + " call (REQ-621, design D17 — no interceptor, every call site greppable); either add the call"
+                + " call (no interceptor, every call site greppable); either add the call"
                 + " or classify the method in NOT_A_MANAGER_MUTATION:\n" + String.join("\n", missing));
     }
 
@@ -250,7 +246,7 @@ class AuditCoverageTest {
             given().header("Authorization", "Bearer " + token).contentType("application/json").body(property)
                     .when().put("/api/manager/property").then().statusCode(200);
             List<Object[]> rows = newRows();
-            assertEquals(2, rows.size(), "two changed fields → two rows (D18)");
+            assertEquals(2, rows.size(), "two changed fields → two rows");
             List<String> fields = rows.stream().map(row -> (String) row[6]).sorted().toList();
             assertEquals(List.of("brandSecondary", "name"), fields);
             for (Object[] row : rows) {
@@ -285,7 +281,7 @@ class AuditCoverageTest {
                 .when().put("/api/manager/rooms/" + roomId).then().statusCode(200);
         assertEquals(List.of("create room " + roomId, "update room " + roomId + " displayName"), shapes());
 
-        // a room update failing validation leaves no row (REQ-624)
+        // a room update failing validation leaves no row
         given().header("Authorization", "Bearer " + token).contentType("application/json")
                 .body(Map.of("code", "", "displayName", "Audit"))
                 .when().put("/api/manager/rooms/" + roomId).then().statusCode(400);
@@ -309,7 +305,7 @@ class AuditCoverageTest {
                 .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                 .when().put("/api/manager/menu-config").then().statusCode(409)
                 .body("code", equalTo("menu-item-targeted-by-cards"));
-        assertEquals(5, shapes().size(), "a rolled-back replace leaves no row (REQ-624)");
+        assertEquals(5, shapes().size(), "a rolled-back replace leaves no row");
 
         int stayId = given().header("Authorization", "Bearer " + token).contentType("application/json")
                 .body(Map.of("roomId", roomId, "displayName", "Gast", "checkIn", "2031-03-01T15:00:00Z",

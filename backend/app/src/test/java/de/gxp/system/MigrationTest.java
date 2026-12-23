@@ -48,34 +48,24 @@ class MigrationTest {
     }
 
     @Test
-    void flywayHeadIsV10InfoModuleContent() {
+    void flywayHeadIsV11ModuleContent() {
         // The head is pinned as a LITERAL on purpose: a migration cannot be
         // added silently, and updating this line is the conscious step.
-        // sidebar-catalogue-overflow (REQ-903, REQ-910) added V8 (data only,
-        // no DDL) and module-content (REQ-968) added V10 (DDL only, ships NO
-        // seed rows — REQ-975: an upgraded instance renders exactly what it
-        // rendered before). remove-update-channel (2026-12-22) moved the
-        // two update-channel migrations to attic/update-channel/ and shifted
-        // the three migrations after them down two version numbers each, so
-        // the head is now this one rather than two higher — see
-        // attic/update-channel/RESTORE.md for the one-way renumbering rule
-        // and the exact old-to-new mapping.
-        // What V8 actually inserts is asserted in
-        // de.gxp.menu.CatalogueExpansionTest, and V9's effect in
-        // de.gxp.menu.MandatoryMenuItemTest, not here: this class shares the
-        // suite's database and has no @AfterEach, so an enablement assertion
-        // would be order-dependent (02-design.md §3.3).
-        // Still pinned below: auth-hardening's V5-V7 and V4 shipping no seeds.
+        // What V8 and V9 do is asserted in de.gxp.menu, not here: this class
+        // shares the suite's database and has no @AfterEach, so an enablement
+        // assertion would be order-dependent.
         String head = (String) entityManager
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
                         + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
                 .getSingleResult();
-        assertEquals("10", head, "Flyway head must be V10 (info module content)");
-        Number moduleTables = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM information_schema.tables"
-                        + " WHERE table_name IN ('info_module_row', 'info_module_row_translation')")
-                .getSingleResult();
-        assertEquals(2L, moduleTables.longValue(), "V10 adds the two info module content tables");
+        assertEquals("11", head, "Flyway head must be V11 (module content)");
+        java.util.List<?> contentTables = entityManager
+                .createNativeQuery("SELECT table_name FROM information_schema.tables"
+                        + " WHERE table_name IN ('module_content', 'info_module_row',"
+                        + " 'info_module_row_translation')")
+                .getResultList();
+        assertEquals(java.util.List.of("module_content"), contentTables,
+                "V11 replaces the info module's tables with the one content table");
         Number totpColumns = (Number) entityManager
                 .createNativeQuery("SELECT count(*) FROM information_schema.columns"
                         + " WHERE table_name = 'manager_user'"

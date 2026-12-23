@@ -18,6 +18,7 @@ import { ShellComponent } from './shell.component';
 import type { PropertyConfig } from '../../core/content/property.model';
 import { GuestDataService } from '../../core/guest/guest-data.service';
 import { STALE_ESCALATION_MS } from '../../core/guest/staleness.service';
+import { GUEST_MODULES } from '../../core/modules/module-api';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
 
 @Component({ selector: 'app-test-home', template: '<p>home content</p>' })
@@ -37,7 +38,7 @@ const routes: Routes = [
   },
 ];
 
-/** Wire-shaped config double — what GuestDataService would hold (REQ-510). */
+/** Wire-shaped config double — what GuestDataService would hold. */
 const TEST_CONFIG: PropertyConfig = {
   propertyName: 'Testhaus',
   logoAssetId: null,
@@ -78,7 +79,7 @@ describe('ShellComponent', () => {
           },
         },
         /* The shell reads content through the REAL PropertyContentService,
-           which since REQ-510 reads GuestDataService — doubled with a held
+           which reads GuestDataService — doubled with a held
            config plus the signals the staleness chrome derives from. */
         {
           provide: GuestDataService,
@@ -90,6 +91,7 @@ describe('ShellComponent', () => {
           },
         },
         provideZonelessChangeDetection(),
+        { provide: GUEST_MODULES, useValue: [] },
         provideRouter(routes),
         /* The Sidebar's glyphs plus the StatusBarComponent's (globe · sun ·
            caret). Leaving them out does not fail a test — it renders the bar
@@ -128,7 +130,7 @@ describe('ShellComponent', () => {
     expect(otherElement.textContent).not.toContain('home content');
   });
 
-  it('declares the active-glyph paint server on every route (REQ-023)', async () => {
+  it('declares the active-glyph paint server on every route', async () => {
     const harness = await RouterTestingHarness.create();
 
     for (const url of ['/', '/other']) {
@@ -149,7 +151,7 @@ describe('ShellComponent', () => {
     expect(element.textContent).toContain('Testlabel Home');
   });
 
-  it('falls back to the bundled placeholder when the property has no logo asset (REQ-513)', async () => {
+  it('falls back to the bundled placeholder when the property has no logo asset', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/', ShellComponent);
     const element: HTMLElement = harness.routeNativeElement!;
@@ -190,7 +192,7 @@ describe('ShellComponent', () => {
     expect(element.querySelector('.staleness-pill')).toBeNull();
   });
 
-  it('past the threshold the pill is replaced by the banner, with the GUEST wording (REQ-952)', async () => {
+  it('past the threshold the pill is replaced by the banner, with the GUEST wording', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/', ShellComponent);
     const element: HTMLElement = harness.routeNativeElement!;
@@ -215,7 +217,7 @@ describe('ShellComponent', () => {
     expect(banner!.textContent).toContain(asOf(since));
     // Tri-state: one derived level, so the two are never up together.
     expect(element.querySelector('.staleness-pill')).toBeNull();
-    // REQ-952's second half, the one D13 argued hardest for: a hard cutoff was
+    // The second half: a hard cutoff was
     // explicitly rejected, so the routed content must keep rendering behind
     // the banner — the guest still needs the door code and the WiFi password.
     expect(element.textContent).toContain('home content');

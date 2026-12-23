@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import { GuestDataService } from '../guest/guest-data.service';
 import type { LanguageCode } from '../i18n/translation.model';
+import { GUEST_MODULES, type Localized, type ModuleDefinition } from '../modules/module-api';
 import { PreferencesService } from '../preferences/preferences.service';
 import { PropertyContentService, resolveProperty } from './property-content.service';
 import type { PropertyConfig } from './property.model';
 
 /**
- * S29, wire edition — `PropertyContentService` (REQ-510/514/515).
+ * S29, wire edition — `PropertyContentService`.
  *
  * The raw config now arrives from `GuestDataService` (a DI double built from
  * a writable signal — the static data file was deleted per D6, and the
@@ -17,6 +18,28 @@ import type { PropertyConfig } from './property.model';
  * spec owns: the component-facing semantics — per-field language resolution
  * over server maps and the loud throw on a read before any config is held.
  */
+/** Stands in for a real module: one note, `boom` makes resolving throw. */
+const MODULE: ModuleDefinition<{ note: Localized<string> }, { note: string }> = {
+  key: 'info',
+  parse: () => null,
+  resolve: (content, text) => {
+    if (content.note['de'] === 'boom') {
+      throw new Error('broken module');
+    }
+    return { note: text(content.note) };
+  },
+  component: class {},
+};
+
+function withInfoModule(note: Localized<string>): PropertyConfig {
+  return {
+    ...CONFIG,
+    menuItems: CONFIG.menuItems.map((item) =>
+      item.id === 'info' ? { ...item, module: { note } } : item,
+    ),
+  };
+}
+
 const CONFIG: PropertyConfig = {
   propertyName: 'Testhaus',
   logoAssetId: 7,
@@ -75,6 +98,7 @@ describe('PropertyContentService', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: PreferencesService, useValue: { language } },
+        { provide: GUEST_MODULES, useValue: [MODULE] },
         { provide: GuestDataService, useValue: { config: config.asReadonly() } },
       ],
     });
@@ -92,7 +116,7 @@ describe('PropertyContentService', () => {
     expect(property.home?.cards[0]?.header).toBe('Check-Out');
   });
 
-  it('a language switch re-resolves from data already held — no fetch, no service call (REQ-514)', () => {
+  it('a language switch re-resolves from data already held — no fetch, no service call', () => {
     const { service, language } = setup('de');
     expect(service.property().menuItems[0]?.label).toBe('Startseite');
 
@@ -120,12 +144,12 @@ describe('PropertyContentService', () => {
     expect(before.defaultLanguage).toBe('de');
   });
 
-  it('locale() resolves from the offered language options, not the bare code (REQ-925)', () => {
+  it('locale() resolves from the offered language options, not the bare code', () => {
     const { service } = setup('de');
     expect(service.locale()).toBe('de-DE');
   });
 
-  it('locale() follows a language switch and fetches nothing (REQ-926)', () => {
+  it('locale() follows a language switch and fetches nothing', () => {
     const { service, language, config } = setup('de');
     expect(service.locale()).toBe('de-DE');
     const configReadsBefore = config();
@@ -150,7 +174,7 @@ describe('PropertyContentService', () => {
     expect(service.branding()?.primary).toBe('#f45aa8');
   });
 
-  it('a rejected wire brand reads as null — the defaults stay in force (REQ-512)', () => {
+  it('a rejected wire brand reads as null — the defaults stay in force', () => {
     const { service } = setup('de', { ...CONFIG, branding: null });
     expect(service.branding()).toBeNull();
   });
@@ -171,8 +195,8 @@ describe('PropertyContentService', () => {
 
 describe('resolveProperty (pure)', () => {
   it('resolves a null home to null and a present home per field', () => {
-    expect(resolveProperty({ ...CONFIG, home: null }, 'de').home).toBeNull();
-    expect(resolveProperty(CONFIG, 'en').home?.paragraph).toBe('Relax.');
+    expect(resolveProperty({ ...CONFIG, home: null }, 'de', [MODULE]).home).toBeNull();
+    expect(resolveProperty(CONFIG, 'en', [MODULE]).home?.paragraph).toBe('Relax.');
   });
 
   it('throws when a field lacks the default-language entry (defensive; the mapper prevents it)', () => {
@@ -180,6 +204,19 @@ describe('resolveProperty (pure)', () => {
       ...CONFIG,
       standbyMessage: { en: 'Welcome' }, // default language is de
     };
-    expect(() => resolveProperty(broken, 'de')).toThrowError(/standbyMessage/);
+    expect(() => resolveProperty(broken, 'de', [MODULE])).toThrowError(/standbyMessage/);
+  });
+
+  it('resolves a module through its own definition, with the language fallback', () => {
+    const config = withInfoModule({ de: 'Hallo' });
+
+    expect(resolveProperty(config, 'en', [MODULE]).menuItems[1]?.module).toEqual({ note: 'Hallo' });
+  });
+
+  it('leaves out a module that fails to resolve, keeping the rest', () => {
+    const resolved = resolveProperty(withInfoModule({ de: 'boom' }), 'de', [MODULE]);
+
+    expect(resolved.menuItems[1]?.module).toBeNull();
+    expect(resolved.menuItems).toHaveLength(2);
   });
 });
