@@ -45,8 +45,8 @@ class DevDataSeederTest {
             Map<String, String> overrides = new java.util.HashMap<>();
             // Fresh dev DB → the FirstUserSeeder needs a first-start password.
             overrides.put("gxp.admin.password", "dev-seed-test-password-1");
-            // Never the real timetable service, even with GXP_TRANSIT_CONTACT set.
-            overrides.put("gxp.transit.base-url", "http://127.0.0.1:1");
+            // Never the real feed, even with GXP_TRANSIT_STATIC_URL set.
+            overrides.put("gxp.transit.static-url", "http://127.0.0.1:1/latest.zip");
             String mainUrl = System.getProperty("quarkus.datasource.jdbc.url");
             if (mainUrl == null) {
                 // Dev Services box: own database name keeps the %test DB seedless.

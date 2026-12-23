@@ -4,7 +4,6 @@ import static de.gxp.modules.transit.control.GtfsFixture.LAT;
 import static de.gxp.modules.transit.control.GtfsFixture.LON;
 import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,8 +18,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 class TimetableImportTest {
 
@@ -51,21 +48,8 @@ class TimetableImportTest {
         assertEquals(List.of(3, 7),
                 timetable.trips().get(1).calls().stream().map(StopTimetable.Call::sequence).toList());
         assertEquals(25 * 3600, timetable.trips().get(1).calls().get(0).departure());
-        assertEquals(Set.of("p1", "p2", "mid", "end"), timetable.stops().keySet());
-    }
-
-    @Test
-    void comesBackUnchangedFromItsFile() throws IOException {
-        StopTimetable timetable = read(GtfsFixture.feed()
-                .table("calendar_dates.txt", "service_id,date,exception_type", "daily,20261224,2")).orElseThrow();
-        Path file = directory.resolve("stop.json.gz");
-        ObjectMapper mapper = new ObjectMapper();
-        Files.writeString(file, "previous content");
-
-        timetable.write(file, mapper);
-
-        assertEquals(timetable, StopTimetable.read(file, mapper));
-        assertFalse(Files.exists(directory.resolve("stop.json.gz.part")));
+        // those called at, and the stop's own
+        assertEquals(Set.of("st", "p1", "p2", "mid", "end"), timetable.stops().keySet());
     }
 
     @Test

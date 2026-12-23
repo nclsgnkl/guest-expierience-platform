@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -24,10 +25,29 @@ class GtfsStopsTest {
         return new GtfsZip(feed.zip(directory), GtfsZip.Limits.DEFAULT);
     }
 
+    /** The feed's stops as the search gets them, without a database. */
+    private static GtfsStops.StopIndex index(GtfsZip zip) throws IOException {
+        List<GtfsStops.Row> rows = new ArrayList<>();
+        GtfsStops.scan(zip, rows::add);
+        return new GtfsStops.StopIndex() {
+            @Override
+            public List<GtfsStops.Row> containing(List<String> words) {
+                return rows.stream()
+                        .filter(row -> words.stream().allMatch(GtfsStops.normalise(row.name())::contains))
+                        .toList();
+            }
+
+            @Override
+            public List<GtfsStops.Row> byIds(Set<String> ids) {
+                return rows.stream().filter(row -> ids.contains(row.id())).toList();
+            }
+        };
+    }
+
     @Test
     void aStationWithItsPlatformsIsOneHitAndAFarNamesakeAnother() throws IOException {
         try (GtfsZip zip = open(GtfsFixture.feed())) {
-            List<GtfsStops.Hit> hits = GtfsStops.search(zip, "markt musterdorf", null);
+            List<GtfsStops.Hit> hits = GtfsStops.search(index(zip), "markt musterdorf", null);
 
             assertEquals(List.of(new GtfsStops.Hit(STOP, 50.0, LON, null), new GtfsStops.Hit(STOP, LAT, LON, null)),
                     hits.stream().sorted((a, b) -> Double.compare(b.lat(), a.lat())).toList());
@@ -37,9 +57,9 @@ class GtfsStopsTest {
     @Test
     void umlautsMayBeSpelledOut() throws IOException {
         try (GtfsZip zip = open(GtfsFixture.feed())) {
-            assertEquals("Müllerstraße", GtfsStops.search(zip, "muellerstrasse", null).get(0).name());
-            assertEquals("Müllerstraße", GtfsStops.search(zip, "Müllerstr", null).get(0).name());
-            assertTrue(GtfsStops.search(zip, "muellerstrasse markt", null).isEmpty());
+            assertEquals("Müllerstraße", GtfsStops.search(index(zip), "muellerstrasse", null).get(0).name());
+            assertEquals("Müllerstraße", GtfsStops.search(index(zip), "Müllerstr", null).get(0).name());
+            assertTrue(GtfsStops.search(index(zip), "muellerstrasse markt", null).isEmpty());
         }
     }
 
@@ -48,12 +68,12 @@ class GtfsStopsTest {
         GtfsFixture feed = GtfsFixture.feed().rows("stops.txt",
                 "h1,Nordheim Schule,50.0,12.0,0,,", "h2,Nordheim Kirche,50.001,12.0,0,,");
         try (GtfsZip zip = open(feed)) {
-            List<GtfsStops.Hit> hits = GtfsStops.search(zip, "Markt", "Nordheim");
+            List<GtfsStops.Hit> hits = GtfsStops.search(index(zip), "Markt", "Nordheim");
 
             assertEquals(50.0, hits.get(0).lat());
             assertTrue(hits.get(0).distance() < 200);
             assertTrue(hits.get(1).distance() > 100_000);
-            assertNull(GtfsStops.search(zip, "Markt", "Nirgendwo").get(0).distance());
+            assertNull(GtfsStops.search(index(zip), "Markt", "Nirgendwo").get(0).distance());
         }
     }
 

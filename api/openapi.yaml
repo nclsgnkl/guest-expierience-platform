@@ -1605,6 +1605,8 @@ paths:
     $ref: "./modules/transit.yaml#/stopsEndpoint"
   /api/manager/modules/transit/preview:
     $ref: "./modules/transit.yaml#/previewEndpoint"
+  /api/manager/modules/transit/timetable:
+    $ref: "./modules/transit.yaml#/timetableEndpoint"
   /api/guest/content:
     get:
       tags: [guest]

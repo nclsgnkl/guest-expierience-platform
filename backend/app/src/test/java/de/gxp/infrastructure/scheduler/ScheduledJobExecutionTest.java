@@ -79,6 +79,9 @@ class ScheduledJobExecutionTest {
     AuditScheduler auditScheduler;
 
     @Inject
+    ModuleScheduler moduleScheduler;
+
+    @Inject
     EntityManager entityManager;
 
     @AfterEach
@@ -114,6 +117,14 @@ class ScheduledJobExecutionTest {
      * The table is drained by a first run rather than by a {@code delete
      * from}, so this test destroys no state another class seeded.
      */
+    @Test
+    void theModuleJobReachesTheModulesAndLogsNothingWithoutAStop() {
+        List<LogRecord> logged = runAsTheSchedulerWould(
+                ModuleScheduler.class, moduleScheduler::runModuleNightlyWork);
+
+        assertTrue(logged.isEmpty(), messages(logged));
+    }
+
     @Test
     void theDeviceJobIsSilentWhenThereIsNothingToDelete() {
         runAsTheSchedulerWould(DeviceScheduler.class, deviceScheduler::sweepExpiredPairingRequests);

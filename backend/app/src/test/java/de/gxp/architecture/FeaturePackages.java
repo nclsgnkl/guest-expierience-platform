@@ -69,7 +69,7 @@ final class FeaturePackages {
      * that had not been split yet would pass silently, which is the one thing
      * these guards exist to prevent.
      */
-    /** Holds one feature per module; a module stores nothing of its own, so it has no entity. */
+    /** Holds one feature per module; a module has an entity only when it owns a table. */
     private static final String MODULES = "modules";
 
     private static final List<String> FEATURES_WITHOUT_ENTITIES = List.of("text", "guest", "auth");
@@ -135,7 +135,11 @@ final class FeaturePackages {
 
     static List<String> featuresWithoutEntities() throws IOException {
         List<String> exempted = new ArrayList<>(FEATURES_WITHOUT_ENTITIES);
-        modules().forEach(module -> exempted.add(MODULES + "." + module));
+        // a module with an .entity package is guarded like any feature
+        modules().stream()
+                .map(module -> MODULES + "." + module)
+                .filter(feature -> !Files.isDirectory(directory(feature).resolve("entity")))
+                .forEach(exempted::add);
         return checkedAgainstDisk(exempted, "entity");
     }
 

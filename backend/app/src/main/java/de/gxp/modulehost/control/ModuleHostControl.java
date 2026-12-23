@@ -15,6 +15,7 @@ import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulehost.entity.ModuleContent;
 import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
+import de.gxp.modulespi.NightlyModule;
 import de.gxp.modulespi.SectionModule;
 import io.quarkus.arc.All;
 import io.quarkus.runtime.Startup;
@@ -74,6 +75,19 @@ public class ModuleHostControl {
             }
         }
         return views;
+    }
+
+    /** Lets every module with nightly work do it. A failing one does not stop the others. */
+    public void runNightly() {
+        modules.forEach((key, module) -> {
+            if (module instanceof NightlyModule nightly) {
+                try {
+                    nightly.runNightly();
+                } catch (Exception e) {
+                    LOG.warnf("Module '%s' failed its nightly work: %s", key, e.getClass().getName());
+                }
+            }
+        });
     }
 
     /**

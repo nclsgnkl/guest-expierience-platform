@@ -10,14 +10,12 @@
 
 
 export interface TransitStopDto { 
-    id: string;
     name: string;
     lat: number;
     lon: number;
     /**
-     * Municipality and district, to tell equal names apart.
+     * Distance to the region, to tell equal names apart.
      */
     area?: string | null;
-    modes?: Array<string>;
 }
 

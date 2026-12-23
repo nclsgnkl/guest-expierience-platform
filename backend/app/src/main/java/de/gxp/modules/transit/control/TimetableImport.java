@@ -39,8 +39,8 @@ final class TimetableImport {
         private final Set<Long> added = new HashSet<>();
         private final Set<Long> removed = new HashSet<>();
 
-        StopTimetable.Service service() {
-            return new StopTimetable.Service(weekdays, start, end, added, removed);
+        StopTimetable.Service service(String id) {
+            return new StopTimetable.Service(id, weekdays, start, end, added, removed);
         }
     }
 
@@ -71,14 +71,15 @@ final class TimetableImport {
             List<StopTimetable.Service> services = new ArrayList<>();
             Map<String, Integer> serviceIndex = new HashMap<>();
             List<StopTimetable.Trip> trips = new ArrayList<>();
-            Set<String> called = new HashSet<>();
+            // the stop's own ids too: a stored timetable finds its stop again among them
+            Set<String> called = new HashSet<>(stopIds);
             rows.forEach((tripId, row) -> {
                 Calendar calendar = calendars.get(row.serviceId());
                 if (calendar == null) {
                     return;
                 }
                 int service = serviceIndex.computeIfAbsent(row.serviceId(), id -> {
-                    services.add(calendar.service());
+                    services.add(calendar.service(id));
                     return services.size() - 1;
                 });
                 Route route = routes.getOrDefault(row.routeId(), new Route("", "OTHER"));

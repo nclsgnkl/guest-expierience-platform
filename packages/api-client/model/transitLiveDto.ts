@@ -16,7 +16,7 @@ export interface TransitLiveDto {
      */
     serverTime: string;
     /**
-     * When the departures were fetched; absent or null when there is nothing to show.
+     * When the departures were calculated; absent or null when there is nothing to show.
      */
     asOf?: string | null;
     /**

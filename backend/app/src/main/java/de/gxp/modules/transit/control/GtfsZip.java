@@ -33,6 +33,10 @@ final class GtfsZip implements Closeable {
         return limits;
     }
 
+    boolean has(String name) {
+        return zip.getEntry(name) != null;
+    }
+
     Csv table(String name) throws IOException {
         Optional<Csv> table = optionalTable(name);
         if (table.isEmpty()) {

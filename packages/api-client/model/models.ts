@@ -54,6 +54,7 @@ export * from './transitDepartureDto';
 export * from './transitLiveDto';
 export * from './transitModuleContentDto';
 export * from './transitStopDto';
+export * from './transitTimetableStatusDto';
 export * from './userCreateRequest';
 export * from './userDto';
 export * from './wlanModuleContentDto';

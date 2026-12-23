@@ -79,6 +79,7 @@ model/transitDepartureDto.ts
 model/transitLiveDto.ts
 model/transitModuleContentDto.ts
 model/transitStopDto.ts
+model/transitTimetableStatusDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
 model/wlanModuleContentDto.ts

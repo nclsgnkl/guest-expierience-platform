@@ -17,7 +17,7 @@ export interface TransitDepartureDto {
     id: string;
     line: string;
     /**
-     * Mode of transport as the timetable service names it, e.g. BUS or REGIONAL_RAIL.
+     * Mode of transport, e.g. BUS or REGIONAL_RAIL.
      */
     mode: string;
     destination: string;

@@ -37,6 +37,7 @@ class ManagerSurfaceDeniedTest {
                 "/api/manager/modules/info",    // InfoModuleResource
                 "/api/manager/modules/wlan",    // WlanModuleResource
                 "/api/manager/modules/transit", // TransitModuleResource
+                "/api/manager/modules/transit/timetable",
                 "/api/system/info",             // SystemResource
                 "/api/guest/content");          // GuestResource (device role)
     }

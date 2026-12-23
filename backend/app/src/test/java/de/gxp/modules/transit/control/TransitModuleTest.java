@@ -1,0 +1,525 @@
+package de.gxp.modules.transit.control;
+
+import static de.gxp.modules.transit.control.GtfsFixture.LAT;
+import static de.gxp.modules.transit.control.GtfsFixture.LON;
+import static de.gxp.modules.transit.control.GtfsFixture.STOP;
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.logging.LogRecord;
+import java.util.stream.Stream;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import de.gxp.api.model.TransitStopDto;
+import de.gxp.infrastructure.testsupport.DeviceFixtures;
+import de.gxp.infrastructure.testsupport.LogSweep;
+import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.MenuFixtures;
+import de.gxp.modulehost.control.ModuleHostControl;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import io.restassured.response.ValidatableResponse;
+import io.restassured.specification.RequestSpecification;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+
+/** The departures from the loading of the timetable to the kiosk, against a fake source. */
+@QuarkusTest
+@TestProfile(TransitModuleTest.FakeSource.class)
+class TransitModuleTest {
+
+    public static class FakeSource implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+                return Map.of("gxp.transit.static-url",
+                        "http://127.0.0.1:" + free.getLocalPort() + "/latest.zip");
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+
+    private static final String PATH = "/api/manager/modules/transit";
+    private static final String GUEST = "menu.items.find { it.key == 'transit' }.module";
+
+    @Inject
+    EntityManager entityManager;
+
+    @Inject
+    TimetableLoader loader;
+
+    @Inject
+    TimetableStore store;
+
+    @Inject
+    ModuleHostControl host;
+
+    @ConfigProperty(name = "gxp.transit.static-url")
+    String url;
+
+    @TempDir
+    Path directory;
+
+    private FakeFeedServer server;
+    private String token;
+    private String deviceToken;
+    private long auditMark;
+
+    @BeforeEach
+    void seed() throws IOException {
+        TransitTables.clear(entityManager);
+        loader.forgetFailure();
+        server = new FakeFeedServer(URI.create(url).getPort());
+        server.serve(GtfsFixture.feed(), directory, "\"v1\"");
+        token = ManagerFixtures.login();
+        auditMark = ((Number) entityManager.createNativeQuery("select coalesce(max(id), 0) from audit_entry")
+                .getSingleResult()).longValue();
+        long roomId = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
+                .getSingleResult()).longValue();
+        deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Transit-Kiosk");
+        // the section ships disabled
+        sql("update menu_item_config set enabled = true where room_id is null and menu_item_key = 'transit'");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        server.release();
+        TransitTables.awaitIdle(loader);
+        server.close();
+        DeviceFixtures.deleteDevice(entityManager, deviceToken);
+        sql("delete from module_content");
+        sql("delete from audit_entry where id > " + auditMark);
+        sql("delete from menu_item_config where menu_item_key = 'transit'");
+        MenuFixtures.restoreCatalogueOptOut(entityManager);
+        TransitTables.clear(entityManager);
+        loader.forgetFailure();
+    }
+
+    private void sql(String statement) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> entityManager.createNativeQuery(statement).executeUpdate());
+    }
+
+    private long count(String table) {
+        return ((Number) entityManager.createNativeQuery("select count(*) from " + table).getSingleResult())
+                .longValue();
+    }
+
+    private RequestSpecification admin() {
+        return given().header("Authorization", "Bearer " + token).contentType("application/json");
+    }
+
+    private static Map<String, Object> stop(String name, double lat) {
+        return new HashMap<>(Map.of("name", name, "lat", lat, "lon", LON));
+    }
+
+    private ValidatableResponse put(Map<String, Object> body) {
+        return admin().body(body).when().put(PATH).then();
+    }
+
+    /** Stores the fixture's stop and waits for its timetable. */
+    private void loaded() {
+        put(Map.of("stop", stop(STOP, LAT))).statusCode(200);
+        TransitTables.awaitIdle(loader);
+    }
+
+    private void nightly() {
+        host.runNightly();
+        TransitTables.awaitIdle(loader);
+    }
+
+    private ValidatableResponse status() {
+        return admin().when().get(PATH + "/timetable").then().statusCode(200);
+    }
+
+    private ValidatableResponse search(String query) {
+        return admin().queryParam("query", query).when().get(PATH + "/stops").then();
+    }
+
+    private ValidatableResponse data() {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/modules/transit/data")
+                .then();
+    }
+
+    private ValidatableResponse showsLine(String line) {
+        return data().statusCode(200)
+                .body("asOf", notNullValue())
+                .body("departures[0].line", equalTo(line));
+    }
+
+    private ValidatableResponse unavailable() {
+        return data().statusCode(200).body("asOf", nullValue()).body("departures", hasSize(0));
+    }
+
+    private static GtfsFixture line(String line) {
+        return GtfsFixture.feed().table("routes.txt", "route_id,route_short_name,route_long_name,route_type",
+                "r1," + line + ",,3");
+    }
+
+    @Test
+    void theFirstSearchStartsLoadingAndThenFindsStops() {
+        put(Map.of("region", "Musterdorf")).statusCode(200);
+        status().body("loading", equalTo(false)).body("checkedAt", nullValue());
+        assertTrue(server.requests.isEmpty(), "saving a region loads nothing");
+
+        server.hold();
+        search("markt").statusCode(503).body("code", equalTo("transit-timetable-loading"));
+        status().body("loading", equalTo(true));
+        server.release();
+        TransitTables.awaitIdle(loader);
+
+        search(" Markt Musterdorf ").statusCode(200)
+                .body("$", hasSize(2))
+                .body("[0].name", equalTo(STOP))
+                .body("[0].lat", equalTo((float) LAT))
+                .body("[0].area", equalTo("2,2 km"))
+                .body("[1].area", equalTo("109,0 km"));
+        search("muellerstr").statusCode(200).body("[0].name", equalTo("Müllerstraße"));
+        status().body("loading", equalTo(false))
+                .body("checkedAt", notNullValue())
+                .body("builtAt", nullValue())
+                .body("error", nullValue());
+        assertEquals(0, count("transit_trip"), "without a stop there are no trips");
+        assertEquals(1, server.requests.size());
+        assertTrue(server.requests.get(0).userAgent().matches("gxp-backend/[^ ]+"));
+    }
+
+    @Test
+    void aSearchResultStoredAsItIsBringsItsDeparturesToTheKiosk() throws IOException {
+        search("markt").statusCode(503);
+        TransitTables.awaitIdle(loader);
+        Map<String, Object> hit = search("Musterdorf, Markt").statusCode(200).extract().path("[0]");
+
+        put(Map.of("stop", hit)).statusCode(200);
+        TransitTables.awaitIdle(loader);
+
+        showsLine("1")
+                .body("timeZone", equalTo("Europe/Berlin"))
+                .body("departures[0].destination", equalTo("Musterdorf Bahnhof"))
+                .body("departures[0].platform", equalTo("1"))
+                .body("departures[0].stops.name", equalTo(List.of("Müllerstraße", "Musterdorf Bahnhof")));
+        admin().when().get(PATH + "/preview").then().statusCode(200).body("departures[0].line", equalTo("1"));
+        status().body("builtAt", notNullValue()).body("validUntil", notNullValue());
+        given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body(GUEST, aMapWithSize(1))
+                .body(GUEST + ".stopName", equalTo(STOP));
+        assertEquals(1, count("transit_trip"), "only the trips of the stop");
+        assertEquals(3, count("transit_stop_time"));
+        // the archive is not kept
+        try (var files = Files.newDirectoryStream(Path.of(System.getProperty("java.io.tmpdir")), "gxp-gtfs-*")) {
+            assertFalse(files.iterator().hasNext());
+        }
+    }
+
+    @Test
+    void whatIsStoredGivesTheSameDeparturesAsTheFeed() throws IOException {
+        GtfsFixture feed = GtfsFixture.feed()
+                .rows("stops.txt", "nowhere,Ohne Lage,,,0,,")
+                .table("routes.txt", "route_id,route_short_name,route_long_name,route_type", "r1,1,,3",
+                        "r2,,Ringlinie,0")
+                .rows("trips.txt", "r2,extra,t2", "r1,gaps,t3")
+                .rows("stop_times.txt",
+                        "t2,25:00:00,25:00:00,p2,3,0", "t2,,25:05:00,nowhere,4,0", "t2,25:10:00,,end,7,0",
+                        "t3,10:00:00,10:00:00,p1,1,0", "t3,10:10:00,10:10:00,end,2,0")
+                .rows("calendar.txt", "gaps,0,0,0,0,0,1,1,20260101,20281231")
+                .table("calendar_dates.txt", "service_id,date,exception_type",
+                        "extra,20261224,1", "gaps,20261226,2", "gaps,20261223,1");
+        Path zip = feed.zip(directory);
+        Instant built = Instant.parse("2026-12-22T00:00:00Z");
+        StopTimetable read = TimetableImport.read(zip, STOP, LAT, LON, built, GtfsZip.Limits.DEFAULT).orElseThrow();
+        TransitStopDto stop = new TransitStopDto().name(STOP).lat(LAT).lon(LON);
+
+        store.switchOver(zip, GtfsZip.Limits.DEFAULT, built, null, null, stop, java.util.Optional.of(read));
+        StopTimetable stored = store.timetable(store.state(), stop);
+
+        assertEquals(read.stopIds(), stored.stopIds());
+        assertEquals(read.stops(), stored.stops());
+        for (Instant now : List.of(Instant.parse("2026-12-23T06:00:00Z"), Instant.parse("2026-12-26T06:00:00Z"))) {
+            assertEquals(Departures.at(read, Map.of(), now), Departures.at(stored, Map.of(), now));
+        }
+    }
+
+    @Test
+    void theNightlyCheckLoadsOnlyANewerBuild() throws IOException {
+        loaded();
+        sql("update transit_feed set checked_at = checked_at - interval '1 day'");
+        String before = status().extract().path("checkedAt");
+
+        nightly();
+
+        assertEquals("\"v1\"", server.requests.get(1).ifNoneMatch());
+        assertEquals(FakeFeedServer.LAST_MODIFIED, server.requests.get(1).ifModifiedSince());
+        assertTrue(Instant.parse(status().extract().path("checkedAt")).isAfter(Instant.parse(before)));
+        showsLine("1");
+
+        server.serve(line("2"), directory, "\"v2\"");
+        nightly();
+
+        showsLine("2");
+    }
+
+    @Test
+    void withoutAStopTheNightlyCheckAsksNobody() {
+        nightly();
+
+        assertTrue(server.requests.isEmpty());
+    }
+
+    static Stream<Arguments> unusable() throws IOException {
+        Path directory = Files.createTempDirectory("gtfs-unusable");
+        directory.toFile().deleteOnExit();
+        return Stream.of(
+                Arguments.of("server error", null, "download-failed"),
+                Arguments.of("not a zip", "no archive".getBytes(), "feed-invalid"),
+                Arguments.of("table missing", zipped(line("2").without("trips.txt"), directory), "feed-invalid"),
+                Arguments.of("unreadable time",
+                        zipped(line("2").rows("stop_times.txt", "t1,soon,soon,end,9,0"), directory), "feed-invalid"),
+                Arguments.of("no stops",
+                        zipped(line("2").table("stops.txt", "stop_id,stop_name,stop_lat,stop_lon"), directory),
+                        "feed-invalid"));
+    }
+
+    private static byte[] zipped(GtfsFixture feed, Path directory) throws IOException {
+        Path file = feed.zip(directory);
+        file.toFile().deleteOnExit();
+        return Files.readAllBytes(file);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unusable")
+    void anUnusableBuildLeavesTheStoredOne(String name, byte[] archive, String error) {
+        loaded();
+        long stops = count("transit_stop_index");
+        if (archive == null) {
+            server.fail(500);
+        } else {
+            server.serve(archive, "\"v2\"");
+        }
+
+        LogSweep logs = new LogSweep();
+        logs.start();
+        try {
+            nightly();
+        } finally {
+            logs.stop();
+        }
+
+        status().body("error", equalTo(error));
+        // not even a build without any stop empties the search
+        assertEquals(stops, count("transit_stop_index"));
+        showsLine("1");
+        for (LogRecord record : logs.records()) {
+            String text = record.getMessage() + Arrays.toString(record.getParameters()) + record.getThrown();
+            assertFalse(text.contains("latest.zip"), "no log names the source");
+        }
+    }
+
+    @Test
+    void aBuildThatNoLongerKnowsTheStopKeepsItsTripsAndUpdatesTheSearch() throws IOException {
+        loaded();
+        GtfsFixture renamed = GtfsFixture.feed().table("stops.txt",
+                "stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station",
+                "n1,Musterdorf Neuer Markt,49.0,12.0,0,");
+        server.serve(renamed, directory, "\"v2\"");
+
+        nightly();
+
+        status().body("error", equalTo("stop-missing")).body("builtAt", notNullValue());
+        search("neuer").statusCode(200).body("$", hasSize(1));
+        showsLine("1").body("departures[0].destination", equalTo("Musterdorf Bahnhof"));
+        showsLine("1");
+        TransitTables.awaitIdle(loader);
+        assertEquals(2, server.requests.size(), "viewing does not ask again");
+
+        nightly();
+        assertEquals("\"v2\"", server.requests.get(2).ifNoneMatch());
+        status().body("error", equalTo("stop-missing"));
+
+        // a failed check in between does not make the stop known again
+        server.fail(500);
+        nightly();
+        status().body("error", equalTo("download-failed"));
+        loader.forgetFailure();
+        server.serve(renamed, directory, "\"v2\"");
+        nightly();
+        status().body("error", equalTo("stop-missing"));
+    }
+
+    @Test
+    void anotherStopIsUnavailableUntilItIsLoadedAlsoWhenChangedDuringALoad() {
+        loaded();
+        server.hold();
+
+        put(Map.of("stop", stop("Anderswo", 49.5) )).statusCode(200);
+        unavailable();
+        status().body("loading", equalTo(true)).body("builtAt", nullValue());
+        // changed again while the load for the second stop is running
+        put(Map.of("stop", Map.of("name", "Müllerstraße", "lat", 49.01, "lon", LON))).statusCode(200);
+        server.release();
+        TransitTables.awaitIdle(loader);
+
+        data().statusCode(200)
+                .body("asOf", notNullValue())
+                .body("departures.size()", greaterThan(0))
+                .body("departures[0].stops.name", equalTo(List.of("Musterdorf Bahnhof")));
+        // the source is unchanged, the stop is not: no conditional request
+        assertTrue(server.requests.stream().allMatch(request -> request.ifNoneMatch() == null));
+    }
+
+    @Test
+    void removingTheStopDropsItsTripsButNotTheSearch() {
+        loaded();
+
+        put(Map.of("region", "Musterdorf")).statusCode(200);
+        TransitTables.awaitIdle(loader);
+
+        assertEquals(0, count("transit_trip"));
+        assertEquals(0, count("transit_stop_time"));
+        assertEquals(0, count("transit_stop"));
+        data().statusCode(404).body("code", equalTo("module-data-not-found"));
+        status().body("builtAt", nullValue()).body("validUntil", nullValue());
+        search("markt").statusCode(200);
+        assertEquals(1, server.requests.size());
+
+        // stored again, the trips come back although the source has nothing newer
+        loaded();
+        showsLine("1");
+    }
+
+    @Test
+    void viewingCatchesUpAMissedCheck() {
+        loaded();
+        showsLine("1");
+        TransitTables.awaitIdle(loader);
+        assertEquals(1, server.requests.size());
+        sql("update transit_feed set checked_at = now() - interval '37 hours'");
+
+        showsLine("1");
+        TransitTables.awaitIdle(loader);
+
+        assertEquals(2, server.requests.size());
+        assertEquals("\"v1\"", server.requests.get(1).ifNoneMatch());
+    }
+
+    @Test
+    void afterAFailureViewingWaitsButTheOperatorDoesNot() throws IOException {
+        server.fail(500);
+        loaded();
+        status().body("error", equalTo("download-failed"));
+
+        unavailable();
+        unavailable();
+        nightly();
+        TransitTables.awaitIdle(loader);
+        assertEquals(1, server.requests.size());
+
+        server.serve(GtfsFixture.feed(), directory, "\"v1\"");
+        search("markt").statusCode(503);
+        TransitTables.awaitIdle(loader);
+
+        status().body("error", nullValue());
+        showsLine("1");
+    }
+
+    static Stream<Arguments> rejected() {
+        return Stream.of(
+                Arguments.of("long region", Map.of("region", "x".repeat(101))),
+                Arguments.of("U+0000 in region", Map.of("region", "a\0b")),
+                Arguments.of("missing name", stopWith("name", null)),
+                Arguments.of("blank name", stopWith("name", " ")),
+                Arguments.of("long name", stopWith("name", "x".repeat(201))),
+                Arguments.of("U+0000 in name", stopWith("name", "a\0b")),
+                Arguments.of("missing position", stopWith("lat", null)),
+                Arguments.of("latitude out of range", stopWith("lat", 90.1)),
+                Arguments.of("longitude out of range", stopWith("lon", -180.1)),
+                Arguments.of("latitude not a number", stopWith("lat", "NaN")),
+                Arguments.of("long area", stopWith("area", "x".repeat(201))),
+                Arguments.of("U+0000 in area", stopWith("area", "a\0b")));
+    }
+
+    private static Map<String, Object> stopWith(String field, Object value) {
+        Map<String, Object> stop = stop(STOP, LAT);
+        stop.put(field, value);
+        return Map.of("stop", stop);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rejected")
+    void invalidSettingsAreRejectedAndNothingChanges(String name, Map<String, Object> body) {
+        put(Map.of("region", "Vorher")).statusCode(200);
+
+        put(body).statusCode(400);
+
+        admin().when().get(PATH).then().statusCode(200).body("region", equalTo("Vorher"));
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @ParameterizedTest
+    @MethodSource("badQueries")
+    void aQueryOutsideTheBoundsLoadsNothing(String query) {
+        search(query).statusCode(400);
+
+        assertTrue(server.requests.isEmpty());
+    }
+
+    static Stream<String> badQueries() {
+        return Stream.of("a", " a ", "x".repeat(101));
+    }
+
+    @Test
+    void thereIsNothingToPreviewWithoutAStop() {
+        admin().when().get(PATH + "/preview").then().statusCode(404).body("code", equalTo("transit-stop-missing"));
+        data().statusCode(404);
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
+    void aDeviceTokenReachesNoneOfTheOperations() {
+        RequestSpecification device = given().header("Authorization", "Bearer " + deviceToken)
+                .contentType("application/json");
+        device.when().get(PATH).then().statusCode(403);
+        device.body(Map.of()).when().put(PATH).then().statusCode(403);
+        given().header("Authorization", "Bearer " + deviceToken).queryParam("query", "Markt")
+                .when().get(PATH + "/stops").then().statusCode(403);
+        given().header("Authorization", "Bearer " + deviceToken)
+                .when().get(PATH + "/preview").then().statusCode(403);
+        given().header("Authorization", "Bearer " + deviceToken)
+                .when().get(PATH + "/timetable").then().statusCode(403);
+        admin().when().get("/api/guest/modules/transit/data").then().statusCode(403);
+        assertTrue(server.requests.isEmpty());
+    }
+}

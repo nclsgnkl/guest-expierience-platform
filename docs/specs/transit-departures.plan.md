@@ -1,20 +1,21 @@
 # Plan: Abfahrten aus GTFS statt Transitous (Spec: `transit-departures.md`)
 
 ## Ansatz
-- **Speicher:** Dateien unter `gxp.transit.data-dir`, keine Tabellen, nicht im Host-JSON: `feed.zip`,
-  `feed.json` (ETag, Last-Modified, geprüft um, Fehlercode), `stop.json.gz` (Fahrten der Haltestelle:
-  trip_id, route_id, Verkehrstage, je Halt sequence, stop_id, Name, Zeiten; Zeitzone; Name+Koordinaten).
-  Schreiben nach `*.part`, dann `ATOMIC_MOVE`. Architekturtests bleiben (Modul ohne Entity).
+- **Speicher:** Tabellen `transit_*` des Moduls (V12), wie GTFS geschlüsselt: alle Halte für die Suche
+  (`transit_stop_index`), dazu Halte, Linien, Verkehrstage, Fahrten und Halte-Zeiten, heute nur die der
+  Haltestelle; `transit_feed` = Stand, ETag, Fehler. Kein Volume, nicht im Host-JSON. Das Zip ist nur eine
+  temporäre Datei. Umschalten in einer Transaktion. Fahrplan der Haltestelle im Speicher gehalten.
 - **Haltestelle:** gespeichert als Name+Koordinaten (+region), ohne GTFS-ids und `modes`. Je Import neu
-  auflösen: gleicher Name bis 500 m, samt Parent-Station und deren Steigen. Suche streamt `stops.txt`
-  aus `feed.zip` (alle Wörter, ä=ae); Gegend = Median der Halte mit dem Ortsnamen; `area` = Entfernung.
-- **Import** (ein Thread, nie im Request, Auslöser zusammengefasst): bedingter GET (ETag/If-Modified-
-  Since), prüfen, filtern (`stop_times` zweimal streamen), tauschen. Neues gültiges Zip ersetzt das alte
-  auch, wenn die Haltestelle fehlt; `stop.json.gz` bleibt dann. Haltestelle geändert: aus vorhandenem
-  Zip neu filtern. Haltestelle entfernt: Dateien löschen. Während des Laufs geändert: noch ein Lauf.
-- **Auslöser:** Suche (Zip fehlt/alt), PUT, nachts 03:00, Ansehen (keine Daten oder >36 h ungeprüft).
-  Nach Fehlschlag ohne Betreiberaktion frühestens nach 1 h. Kein Modulname im Kern: SPI `NightlyModule`,
-  `ModuleHostControl.runNightly()`, `ModuleScheduler`, Eintrag in `ScheduledJobInventoryTest`.
+  auflösen: gleicher Name bis 500 m, samt Parent-Station und deren Steigen. Suche über den Halte-Index
+  (alle Wörter, ä=ae); Gegend = Median der Halte mit dem Ortsnamen; `area` = Entfernung.
+- **Import** (ein Thread, nie im Request): bedingter GET (ETag/If-Modified-Since), nur wenn der geladene
+  Stand diese Haltestelle schon bedient hat; prüfen, filtern (`stop_times` zweimal streamen), tauschen.
+  Fehlt die Haltestelle im neuen Stand, wird nur der Halte-Index ersetzt, die Fahrten bleiben. Haltestelle
+  geändert: neu laden. Haltestelle entfernt: Fahrten löschen, Index bleibt. Während des Laufs geändert:
+  noch ein Lauf.
+- **Auslöser:** Suche (kein Index, sonst >36 h ungeprüft), PUT, nachts 03:00, Ansehen (Haltestelle noch
+  nicht geladen oder >36 h ungeprüft). Nach Fehlschlag ohne Betreiberaktion frühestens nach 1 h. Kein
+  Modulname im Kern: SPI `NightlyModule`, `ModuleHostControl.runNightly()`, `ModuleScheduler`.
 - **Grenzen:** Zip ≤ 600 MB, vorher ≥ 1 GB frei, Download ≤ 30 min; nur bekannte Einträge streamen, nie
   entpacken; beim Lesen zählen: `stop_times` ≤ 4 GB, andere ≤ 500 MB, Zeile ≤ 8 KB; ≤ 200 Halte,
   40 000 Fahrten, 1 Mio. Halte-Zeilen. Logs ohne URL (kann künftig ein Token tragen) und Antwort.
@@ -25,25 +26,25 @@
 - **Konfig:** `GXP_TRANSIT_STATIC_URL`, `GXP_TRANSIT_REALTIME_URL` (ganze Datei-URLs, Vorgabe gtfs.de
   `germany/nv_free/latest.zip` und `realtime-free.pb`), User-Agent nur Produkt+Version.
 - **Tests:** kleine synthetische GTFS-Zips/Protobufs im Test erzeugt, lokaler Fake-HTTP-Server; `%test`
-  zeigt auf geschlossenen Port und Datenordner unter `target/`. Nie die echten Server.
+  und `%dev` zeigen auf einen geschlossenen Port. Nie die echten Server.
 
 ## Schritte
 ### 1 GTFS lesen (reine Logik, unverdrahtet)
 - [x] CSV (Quotes, BOM, Spalten per Kopfzeile) und Zip-Lesen mit Grenzen
 - [x] Haltestellensuche, Gruppieren, Wiederfinden nach Name+Koordinaten
-- [x] Import nach `stop.json.gz`; Tests: Steige, fehlende Haltestelle, Grenzen, kaputtes Zip
+- [x] Import der Fahrten der Haltestelle; Tests: Steige, fehlende Haltestelle, Grenzen, kaputtes Zip
 ### 2 Abfahrten berechnen
-- [x] `TransitLiveDto` aus `stop.json.gz`, Verspätungen als leer vorbelegter Eingang
+- [x] `TransitLiveDto` aus dem Fahrplan der Haltestelle, Verspätungen als leer vorbelegter Eingang
 - [x] Tests: gestriger Verkehrstag, ≥ 24:00, beide Sommerzeit-Wechsel, Ausnahmen, Endhalt, Ablauf
 ### 3 Laden und Umstellen (Backend)
-- [ ] Download, Import-Lauf, Status, Auslöser, Nachtjob; Fehler lassen alte Daten stehen
-- [ ] Contract: Stop ohne `id`/`modes`, `GET …/transit/timetable` (Status), Suche 503
+- [x] Download, Import-Lauf, Status, Auslöser, Nachtjob; Fehler lassen alte Daten stehen
+- [x] Contract: Stop ohne `id`/`modes`, `GET …/transit/timetable` (Status), Suche 503
       `transit-timetable-loading`, `transit-contact-missing` entfällt; API-Client neu; Security-Tests
-- [ ] `TransitousClient`, `DepartureCache`, Kontakt-Variable und ihre Tests löschen
+- [x] `TransitousClient`, `DepartureCache`, Kontakt-Variable und ihre Tests löschen
 ### 4 Betrieb und Oberfläche
-- [ ] compose + Dockerfile: Volume `gxp-data` (nicht im Backup); README; Dev-Seed ohne id; Seeder-Test
+- [x] README; compose-Variable; Dev-Seed ohne id; Seeder-Test
 - [ ] Frontend nur Quellenzeile (+ Spec): „Fahrplan: gtfs.de (CC BY 4.0), gefiltert“; Wortlaut vorher
-      auf gtfs.de prüfen; `grep -ri transitous` leer (außer Git)
+      auf gtfs.de prüfen; `grep -ri transitous` leer (außer Git und diesem Plan)
 - [ ] Manuell auf dem Pi mit „Pentling Ortsmitte“: Suche, Importdauer, Speicher, Plattenplatz, Abfahrten
 ### 5 Echtzeit (`org.mobilitydata:gtfs-realtime-bindings`, freigegeben)
 - [ ] Echten Feed einmal von Hand ansehen: `route_id`, `stop_id`, `start_time`, `feed_version`? Fehlt

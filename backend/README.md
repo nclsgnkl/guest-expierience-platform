@@ -92,7 +92,7 @@ names the variable and the ≥ 8 rule.
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
 - `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
-- `GXP_TRANSIT_CONTACT` / `GXP_TRANSIT_BASE_URL` — optional; see "Departures".
+- `GXP_TRANSIT_STATIC_URL` — optional; see "Departures".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -167,28 +167,28 @@ re-pair first. No device operation ever returns token material.
 
 ## Departures (`transit`)
 
-The departure screen asks a public timetable service,
-[Transitous](https://transitous.org/api/), from the box — kiosks never do.
+The departure screen is calculated on the box from the open GTFS timetable of
+[gtfs.de](https://gtfs.de/) — kiosks never load anything, and nothing about the
+property or its stop is sent.
 
-- `GXP_TRANSIT_CONTACT` — how the service's operators can reach **you** (your
-  own URL or address, not the project's). It is sent in the `User-Agent` of
-  every request. Unset, nothing is ever sent: stop search and preview answer
-  `409 transit-contact-missing` and an enabled screen says the departures are
-  unavailable.
-- `GXP_TRANSIT_BASE_URL` — default `https://api.transitous.org`; set it for
-  another (own) server with the same API.
+- `GXP_TRANSIT_STATIC_URL` — the whole address of the GTFS archive; default the
+  gtfs.de local transport feed of Germany.
+- The box loads nothing until a stop is searched or stored. A load is about
+  200 MB of download, needs 1 GB of free disk space for it (the file is deleted
+  afterwards) and keeps the timetable in the database. It happens after the
+  first search, after every change of the stop, and at night when the source has
+  something newer.
 
-Transitous accepts only non-commercial, open-source use with little load; check
-that this fits your property before switching it on.
-
-To set it up, put the contact into `.env`, run `docker compose up -d`, then as
-a manager:
+To set it up, as a manager:
 
 1. `PUT /api/manager/modules/transit` with `{"region":"Regensburg"}` (optional,
    ranks nearby hits first).
-2. `GET /api/manager/modules/transit/stops?query=…` and send the chosen hit back
-   unchanged: `PUT` with `{"region":"…","stop":{…}}`.
-3. Check `GET /api/manager/modules/transit/preview`.
+2. `GET /api/manager/modules/transit/stops?query=…`. The first time this answers
+   `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
+   load has ended, or why it failed. Send the chosen hit back unchanged: `PUT`
+   with `{"region":"…","stop":{…}}`. That loads the timetable once more.
+3. When `GET …/transit/timetable` shows `builtAt`, check
+   `GET /api/manager/modules/transit/preview`.
 4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
    the `transit` entry and `PUT` the whole list back (it replaces all entries).
 
@@ -466,21 +466,20 @@ via the manager API is ever overwritten by a restart.
 
 ### Departures in development
 
-The seed stores the stop and enables the screen but no contact, so nothing
-leaves the machine. For live departures start the two processes like this (in
-two terminals, from the repository root), with `MY_CONTACT` set to a URL or
-address that reaches you:
+The seed stores the stop and enables the screen, but dev mode names no source,
+so nothing leaves the machine and the screen says the departures are
+unavailable. For real departures start the two processes like this (in two
+terminals, from the repository root); the first view loads the whole feed:
 
 ```bash
-cd backend/app && GXP_TRANSIT_CONTACT="$MY_CONTACT" ./mvnw quarkus:dev
+cd backend/app && GXP_TRANSIT_STATIC_URL=https://download.gtfs.de/germany/nv_free/latest.zip ./mvnw quarkus:dev
 ```
 
 ```bash
 cd frontend && npx ng serve   # first time on a checkout: npm ci before it
 ```
 
-Then open `http://localhost:4200/transit`. Production needs the operator's own
-contact ("Departures", above).
+Then open `http://localhost:4200/transit`.
 
 ## Changing the API contract
 
@@ -513,8 +512,8 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup
-docker compose exec db pg_dump -U gxp -d gxp --format=custom > gxp-backup.dump
+# Backup (the timetable is left out: the box loads it again)
+docker compose exec db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 
 # Restore (into a fresh, running db service)

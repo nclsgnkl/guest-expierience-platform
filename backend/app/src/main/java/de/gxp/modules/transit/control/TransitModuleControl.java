@@ -1,36 +1,44 @@
 package de.gxp.modules.transit.control;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 import de.gxp.api.model.TransitLiveDto;
 import de.gxp.api.model.TransitModuleContentDto;
 import de.gxp.api.model.TransitStopDto;
+import de.gxp.api.model.TransitTimetableStatusDto;
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
+import de.gxp.modulespi.NightlyModule;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Control: the {@code transit} module, the next departures at the property's
- * stop. No method here is transactional: the timetable service must not be
- * called inside a database transaction.
+ * stop, from a timetable the box loads itself. No request waits for the source.
  */
 @ApplicationScoped
-public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto> {
+public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto>, NightlyModule {
 
     private static final int MIN_QUERY_LENGTH = 2;
+    /** The nightly check was missed when the last one is older than this. */
+    private static final Duration CHECK_OVERDUE_AFTER = Duration.ofHours(36);
 
-    private final ModuleContentStore store;
-    private final TransitousClient client;
-    private final DepartureCache cache;
+    private final ModuleContentStore contents;
+    private final TimetableStore timetables;
+    private final TimetableLoader loader;
 
-    TransitModuleControl(ModuleContentStore store, TransitousClient client, DepartureCache cache) {
-        this.store = store;
-        this.client = client;
-        this.cache = cache;
+    TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader) {
+        this.contents = contents;
+        this.timetables = timetables;
+        this.loader = loader;
     }
 
     @Override
@@ -57,11 +65,18 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     @Override
     public Object liveData(TransitModuleContentDto content) {
         TransitStopDto stop = content.getStop();
-        return stop == null ? null : cache.live(stop);
+        return stop == null ? null : departures(stop);
+    }
+
+    @Override
+    public void runNightly() {
+        if (storedStop() != null && !loader.recentlyFailed()) {
+            loader.request(this::storedStop, false);
+        }
     }
 
     public TransitModuleContentDto get() {
-        return store.read(this).orElseGet(TransitModuleContentDto::new);
+        return contents.read(this).orElseGet(TransitModuleContentDto::new);
     }
 
     public TransitModuleContentDto replace(TransitModuleContentDto content) {
@@ -72,7 +87,12 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         if (content.getStop() != null) {
             validate(content.getStop());
         }
-        store.write(this, content);
+        contents.write(this, content);
+        if (content.getStop() == null) {
+            timetables.removeTimetable();
+        } else if (!TimetableStore.key(content.getStop()).equals(timetables.state().appliedStop())) {
+            loader.request(this::storedStop, true);
+        }
         return content;
     }
 
@@ -82,48 +102,81 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
             throw ApiErrors.badRequest("validation-failed",
                     "query needs at least " + MIN_QUERY_LENGTH + " characters");
         }
-        requireContact();
-        String region = get().getRegion();
-        try {
-            Optional<TransitousClient.Position> near = region == null ? Optional.empty() : client.position(region);
-            return client.stops(text, near);
-        } catch (TransitUnavailableException e) {
-            throw ApiErrors.serviceUnavailable("transit-unavailable", "The timetable service did not answer");
+        TimetableStore.State state = timetables.state();
+        boolean empty = state.indexBuiltAt() == null;
+        if (empty || overdue(state)) {
+            loader.request(this::storedStop, false);
         }
+        if (empty) {
+            throw ApiErrors.serviceUnavailable("transit-timetable-loading",
+                    "The timetable is being loaded; search again in a few minutes");
+        }
+        return GtfsStops.search(timetables, text, get().getRegion()).stream()
+                .map(hit -> new TransitStopDto()
+                        .name(hit.name())
+                        .lat(hit.lat())
+                        .lon(hit.lon())
+                        .area(hit.distance() == null ? null : distance(hit.distance())))
+                .toList();
     }
 
     public TransitLiveDto preview() {
-        requireContact();
         TransitStopDto stop = get().getStop();
         if (stop == null) {
             throw ApiErrors.notFound("transit-stop-missing", "No stop is stored yet");
         }
-        return cache.live(stop);
+        return departures(stop);
     }
 
-    private void requireContact() {
-        if (!client.hasContact()) {
-            throw ApiErrors.conflict("transit-contact-missing",
-                    "Set GXP_TRANSIT_CONTACT before the timetable service can be asked");
+    public TransitTimetableStatusDto status() {
+        // before the state: a run that has ended has stored it
+        boolean loading = loader.loading();
+        TimetableStore.State state = timetables.state();
+        TransitStopDto stop = get().getStop();
+        Instant builtAt = stop != null && TimetableStore.key(stop).equals(state.timetableStop())
+                ? state.timetableBuiltAt()
+                : null;
+        return new TransitTimetableStatusDto()
+                .loading(loading)
+                .builtAt(utc(builtAt))
+                .validUntil(builtAt == null ? null : utc(builtAt.plus(Departures.MAX_FEED_AGE)))
+                .checkedAt(utc(state.checkedAt()))
+                .error(state.error());
+    }
+
+    /** What is stored, and a load in the background when that is missing or old. */
+    private TransitLiveDto departures(TransitStopDto stop) {
+        TimetableStore.State state = timetables.state();
+        boolean served = TimetableStore.key(stop).equals(state.appliedStop());
+        if ((!served || overdue(state)) && !loader.recentlyFailed()) {
+            loader.request(this::storedStop, false);
         }
+        return Departures.at(timetables.timetable(state, stop), Map.of(), Instant.now());
+    }
+
+    private TransitStopDto storedStop() {
+        return get().getStop();
+    }
+
+    private static boolean overdue(TimetableStore.State state) {
+        return state.checkedAt() == null || state.checkedAt().isBefore(Instant.now().minus(CHECK_OVERDUE_AFTER));
+    }
+
+    private static String distance(int metres) {
+        return metres < 1000 ? metres + " m" : String.format(Locale.GERMANY, "%.1f km", metres / 1000.0);
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return instant == null ? null : instant.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
     }
 
     /** The contract bounds lengths and ranges; what it cannot express is checked here. */
     private static void validate(TransitStopDto stop) {
-        if (stop.getId().isBlank() || stop.getName().isBlank()) {
-            throw ApiErrors.badRequest("validation-failed", "stop.id and stop.name must not be blank");
+        if (stop.getName().isBlank()) {
+            throw ApiErrors.badRequest("validation-failed", "stop.name must not be blank");
         }
-        requireNoNul("stop.id", stop.getId());
         requireNoNul("stop.name", stop.getName());
         requireNoNul("stop.area", stop.getArea());
-        if (stop.getModes() != null) {
-            for (String mode : stop.getModes()) {
-                if (mode == null) {
-                    throw ApiErrors.badRequest("validation-failed", "stop.modes must not contain null");
-                }
-                requireNoNul("stop.modes", mode);
-            }
-        }
     }
 
     /** PostgreSQL's jsonb cannot hold U+0000. */

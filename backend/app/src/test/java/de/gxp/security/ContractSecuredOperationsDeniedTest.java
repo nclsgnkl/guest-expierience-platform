@@ -166,17 +166,18 @@ class ContractSecuredOperationsDeniedTest {
      * with the removal that caused it named here. The {@code info} module's
      * read and replace raised both by two, so 55 / 49; the {@code wlan}
      * module's, so 57 / 51; the {@code transit} module's four, so 61 / 55;
-     * {@code getGuestModuleData}, so 62 / 56.
+     * {@code getGuestModuleData}, so 62 / 56; {@code getTransitTimetableStatus},
+     * so 63 / 57.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 62,
+        assertTrue(totalOperations >= 63,
                 "the contract declares fewer operations than it used to (" + totalOperations
-                        + " of 62) — a path or method disappeared, or the parse regressed. If the removal "
+                        + " of 63) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 56,
+        assertTrue(operationIds.size() >= 57,
                 "the contract secures fewer operations than it used to (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
@@ -185,7 +186,7 @@ class ContractSecuredOperationsDeniedTest {
                 "disableOwnSecondFactor", "regenerateOwnRecoveryCodes", "listAuditEntries",
                 "getInfoModuleContent", "updateInfoModuleContent", "getWlanModuleContent",
                 "updateWlanModuleContent", "getTransitModuleContent", "updateTransitModuleContent",
-                "searchTransitStops", "getTransitPreview", "getGuestModuleData")) {
+                "searchTransitStops", "getTransitPreview", "getTransitTimetableStatus", "getGuestModuleData")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }

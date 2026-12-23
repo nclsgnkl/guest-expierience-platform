@@ -36,6 +36,9 @@ class TransitLiveHostingTest {
     @Inject
     EntityManager entityManager;
 
+    @Inject
+    TimetableLoader loader;
+
     private String deviceToken;
 
     @BeforeEach
@@ -45,12 +48,16 @@ class TransitLiveHostingTest {
         deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Transit-Kiosk");
         sql("update menu_item_config set enabled = true where room_id is null and menu_item_key = 'transit'");
         given().header("Authorization", "Bearer " + ManagerFixtures.login()).contentType("application/json")
-                .body(Map.of("stop", Map.of("id", "s", "name", SECRET, "lat", 49, "lon", 12)))
+                .body(Map.of("stop", Map.of("name", SECRET, "lat", 49, "lon", 12)))
                 .when().put("/api/manager/modules/transit").then().statusCode(200);
     }
 
     @AfterEach
     void cleanUp() {
+        // the stored stop started a load that fails; let it end before cleaning
+        TransitTables.awaitIdle(loader);
+        TransitTables.clear(entityManager);
+        loader.forgetFailure();
         DeviceFixtures.deleteDevice(entityManager, deviceToken);
         sql("delete from module_content");
         sql("delete from audit_entry where entity_id = 'transit'");

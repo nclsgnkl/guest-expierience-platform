@@ -6,6 +6,7 @@ import de.gxp.api.ManagerModuleTransitApi;
 import de.gxp.api.model.TransitLiveDto;
 import de.gxp.api.model.TransitModuleContentDto;
 import de.gxp.api.model.TransitStopDto;
+import de.gxp.api.model.TransitTimetableStatusDto;
 import de.gxp.modules.transit.control.TransitModuleControl;
 import jakarta.annotation.security.RolesAllowed;
 
@@ -37,5 +38,10 @@ public class TransitModuleResource implements ManagerModuleTransitApi {
     @Override
     public TransitLiveDto getTransitPreview() {
         return transitModuleControl.preview();
+    }
+
+    @Override
+    public TransitTimetableStatusDto getTransitTimetableStatus() {
+        return transitModuleControl.status();
     }
 }

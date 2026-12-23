@@ -22,6 +22,8 @@ import { TransitLiveDto } from '../model/transitLiveDto';
 import { TransitModuleContentDto } from '../model/transitModuleContentDto';
 // @ts-ignore
 import { TransitStopDto } from '../model/transitStopDto';
+// @ts-ignore
+import { TransitTimetableStatusDto } from '../model/transitTimetableStatusDto';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -97,7 +99,7 @@ export class ManagerModuleTransitService extends BaseService {
 
     /**
      * The departures of the stored stop, as guests get them
-     * Shares the guest screen\&#39;s cache: the timetable service is asked at most every 2 minutes. Without &#x60;asOf&#x60; there is nothing to show.
+     * Calculated from the loaded timetable. Without &#x60;asOf&#x60; there is nothing to show.
      * @endpoint get /api/manager/modules/transit/preview
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -152,8 +154,63 @@ export class ManagerModuleTransitService extends BaseService {
     }
 
     /**
+     * How the loading of the timetable stands
+     * @endpoint get /api/manager/modules/transit/timetable
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getTransitTimetableStatus(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<TransitTimetableStatusDto>;
+    public getTransitTimetableStatus(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TransitTimetableStatusDto>>;
+    public getTransitTimetableStatus(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TransitTimetableStatusDto>>;
+    public getTransitTimetableStatus(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/modules/transit/timetable`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<TransitTimetableStatusDto>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Search stops by name
-     * Asks the timetable service (GXP_TRANSIT_BASE_URL) for stops; hits near the stored region rank first. At most 10 results.
+     * Searches the stops of the loaded timetable; every word of the query must be in the name. Hits near the stored region rank first. At most 10 results. Without a loaded timetable the box starts loading one.
      * @endpoint get /api/manager/modules/transit/stops
      * @param query 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -225,7 +282,7 @@ export class ManagerModuleTransitService extends BaseService {
 
     /**
      * Replace the departure settings
-     * The region (a place name) only ranks the stop search. The stop is one search result, sent back as received. Without a stop the guest screen shows the placeholder. To search within a region, save it first.
+     * The region (a place name) only ranks the stop search. The stop is one search result, sent back as received; a new one starts loading its timetable. Without a stop the guest screen shows the placeholder. To search within a region, save it first.
      * @endpoint put /api/manager/modules/transit
      * @param transitModuleContentDto 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

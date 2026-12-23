@@ -129,15 +129,12 @@ public class DevDataSeeder {
             """;
 
     /**
-     * A real stop as the stop search returns it, so a dev box with a contact set
-     * shows departures right away. The contact is deliberately not seeded:
-     * without it the timetable service is never called.
+     * A real stop as the stop search returns it. In dev no timetable is loaded
+     * unless a source is named, so the screen says it is unavailable.
      */
     private static final String TRANSIT_CONTENT = """
             {"region": "Regensburg",
-             "stop": {"id": "de-DELFI_de:09375:20005:0:1", "name": "Pentling Ortsmitte",
-                      "lat": 48.983227, "lon": 12.058329,
-                      "area": "Pentling, Landkreis Regensburg", "modes": ["BUS"]}}
+             "stop": {"name": "Pentling Ortsmitte", "lat": 48.983227, "lon": 12.058329}}
             """;
 
     private final EntityManager entityManager;

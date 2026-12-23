@@ -15,7 +15,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * {@code stops.txt}: the stop search, and finding a stored stop again. A stop is
+ * The stops of a feed: reading {@code stops.txt}, the stop search, and finding a
+ * stored stop again. A stop is
  * stored by name and position only, because ids change from build to build.
  * A station with its platforms, and equal names close together, are one stop.
  */
@@ -34,7 +35,7 @@ final class GtfsStops {
     private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     /** A stop or station; entrances and other nodes are never read. */
-    private record Row(String id, String name, double lat, double lon, boolean station, String parent,
+    record Row(String id, String name, double lat, double lon, boolean station, String parent,
             String platform) {
 
         boolean located() {
@@ -42,8 +43,22 @@ final class GtfsStops {
         }
     }
 
-    private interface Visitor {
+    interface Visitor {
         void visit(Row row) throws GtfsException;
+    }
+
+    /** Stops that can be gone through more than once. */
+    interface Rows {
+        void scan(Visitor visitor) throws IOException;
+    }
+
+    /** The stops the search looks in. */
+    interface StopIndex {
+
+        /** Those whose normalised name holds every word. */
+        List<Row> containing(List<String> words);
+
+        List<Row> byIds(Set<String> ids);
     }
 
     private GtfsStops() {
@@ -54,37 +69,28 @@ final class GtfsStops {
      * region first, else best name match first. The region lies at the median of
      * the stops named after it.
      */
-    static List<Hit> search(GtfsZip zip, String query, String region) throws IOException {
+    static List<Hit> search(StopIndex index, String query, String region) {
         String wanted = normalise(query);
         if (wanted.isEmpty()) {
             return List.of();
         }
-        String[] words = wanted.split(" ");
         String place = region == null ? "" : normalise(region);
-        List<Row> matches = new ArrayList<>();
+        List<Row> matches = index.containing(List.of(wanted.split(" ")));
         List<Double> lats = new ArrayList<>();
         List<Double> lons = new ArrayList<>();
-        scan(zip, row -> {
-            String name = normalise(row.name());
-            if (containsAll(name, words)) {
-                matches.add(row);
+        if (!place.isEmpty()) {
+            for (Row row : index.containing(List.of(place.split(" ")))) {
+                if (row.located() && (" " + normalise(row.name()) + " ").contains(" " + place + " ")) {
+                    lats.add(row.lat());
+                    lons.add(row.lon());
+                }
             }
-            if (!place.isEmpty() && row.located() && (" " + name + " ").contains(" " + place + " ")) {
-                lats.add(row.lat());
-                lons.add(row.lon());
-            }
-        });
+        }
 
         Set<String> parentIds = new HashSet<>();
         matches.stream().map(Row::parent).filter(parent -> !parent.isEmpty()).forEach(parentIds::add);
         Map<String, Row> parents = new HashMap<>();
-        if (!parentIds.isEmpty()) {
-            scan(zip, row -> {
-                if (parentIds.contains(row.id())) {
-                    parents.put(row.id(), row);
-                }
-            });
-        }
+        index.byIds(parentIds).forEach(row -> parents.put(row.id(), row));
 
         Map<String, Row> stations = new LinkedHashMap<>();
         for (Row match : matches) {
@@ -126,10 +132,14 @@ final class GtfsStops {
 
     /** The ids a stored stop has in this feed; empty when the feed no longer knows it. */
     static Set<String> resolve(GtfsZip zip, String name, double lat, double lon) throws IOException {
+        return resolve(visitor -> scan(zip, visitor), name, lat, lon, zip.limits().stops());
+    }
+
+    static Set<String> resolve(Rows rows, String name, double lat, double lon, int max) throws IOException {
         String wanted = normalise(name);
         Set<String> named = new HashSet<>();
         Set<String> stations = new HashSet<>();
-        scan(zip, row -> {
+        rows.scan(row -> {
             if (row.located() && normalise(row.name()).equals(wanted)
                     && metres(lat, lon, row.lat(), row.lon()) <= SAME_STOP_METRES) {
                 named.add(row.id());
@@ -140,8 +150,7 @@ final class GtfsStops {
             return Set.of();
         }
         Set<String> ids = new HashSet<>(named);
-        int max = zip.limits().stops();
-        scan(zip, row -> {
+        rows.scan(row -> {
             if (stations.contains(row.id()) || stations.contains(row.parent())) {
                 ids.add(row.id());
             }
@@ -152,18 +161,19 @@ final class GtfsStops {
         return ids;
     }
 
-    /** Name and platform of the given stops. */
+    /** The given stops. */
     static Map<String, StopTimetable.Stop> describe(GtfsZip zip, Set<String> ids) throws IOException {
         Map<String, StopTimetable.Stop> stops = new HashMap<>();
         scan(zip, row -> {
             if (ids.contains(row.id())) {
-                stops.put(row.id(), new StopTimetable.Stop(row.name(), row.platform()));
+                stops.put(row.id(), new StopTimetable.Stop(row.name(), row.platform(), row.lat(), row.lon(),
+                        row.parent()));
             }
         });
         return stops;
     }
 
-    private static void scan(GtfsZip zip, Visitor visitor) throws IOException {
+    static void scan(GtfsZip zip, Visitor visitor) throws IOException {
         try (Csv csv = zip.table("stops.txt")) {
             int id = csv.require("stop_id");
             int name = csv.require("stop_name");

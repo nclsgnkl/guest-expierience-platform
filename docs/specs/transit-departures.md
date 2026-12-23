@@ -29,9 +29,10 @@ fährt und wohin.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 
 ### Fahrplan und Echtzeit
-- Die Box lädt den ganzen Fahrplan und behält daraus die Fahrten ihrer Haltestelle: nach dem
-  Speichern und, sobald nachts ein neuer Stand vorliegt. Fehlt er oder wurde die Prüfung
-  versäumt, holt sie das nach, sobald jemand die Abfahrten ansieht.
+- Die Box lädt den ganzen Fahrplan und behält daraus die Haltestellen für die Suche und die
+  Fahrten ihrer Haltestelle: nach dem Speichern, auch bei jedem Wechsel, und sobald nachts ein
+  neuer Stand vorliegt. Die geladene Datei bewahrt sie nicht auf. Fehlt der Fahrplan oder wurde
+  die Prüfung versäumt, holt sie das nach, sobald jemand die Abfahrten ansieht.
 - Scheitert das Laden oder fehlt die Haltestelle im neuen Stand, gilt der bisherige weiter.
 - Ein Fahrplan gilt höchstens 30 Tage. Ohne gültigen Fahrplan, auch kurz nach einem Wechsel der
   Haltestelle, heißt es „Abfahrten gerade nicht verfügbar“.

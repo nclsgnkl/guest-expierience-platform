@@ -38,7 +38,7 @@ final class Departures {
             Instant expected) {
     }
 
-    private static final Duration MAX_FEED_AGE = Duration.ofDays(30);
+    static final Duration MAX_FEED_AGE = Duration.ofDays(30);
     private static final Duration PAST_TOLERANCE = Duration.ofSeconds(30);
     /** A trip that started the day before yesterday can still call after midnight twice over. */
     private static final int DAYS_BACK = 2;

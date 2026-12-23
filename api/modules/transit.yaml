@@ -28,8 +28,9 @@ endpoint:
     summary: Replace the departure settings
     description: >-
       The region (a place name) only ranks the stop search. The stop is one
-      search result, sent back as received. Without a stop the guest screen
-      shows the placeholder. To search within a region, save it first.
+      search result, sent back as received; a new one starts loading its
+      timetable. Without a stop the guest screen shows the placeholder. To
+      search within a region, save it first.
     security:
       - bearerAuth: []
     requestBody:
@@ -56,8 +57,9 @@ stopsEndpoint:
     operationId: searchTransitStops
     summary: Search stops by name
     description: >-
-      Asks the timetable service (GXP_TRANSIT_BASE_URL) for stops; hits near
-      the stored region rank first. At most 10 results.
+      Searches the stops of the loaded timetable; every word of the query must
+      be in the name. Hits near the stored region rank first. At most 10
+      results. Without a loaded timetable the box starts loading one.
     security:
       - bearerAuth: []
     parameters:
@@ -83,11 +85,12 @@ stopsEndpoint:
         description: Missing, unknown or expired token.
       "409":
         description: >-
-          ApiError: no contact is configured (transit-contact-missing;
-          GXP_TRANSIT_CONTACT) or the stored content cannot be read
+          ApiError: the stored content cannot be read
           (module-content-unreadable).
       "503":
-        description: "ApiError: the timetable service did not answer (transit-unavailable)."
+        description: >-
+          ApiError: the timetable is being loaded, try again later
+          (transit-timetable-loading).
 
 previewEndpoint:
   get:
@@ -95,8 +98,8 @@ previewEndpoint:
     operationId: getTransitPreview
     summary: The departures of the stored stop, as guests get them
     description: >-
-      Shares the guest screen's cache: the timetable service is asked at most
-      every 2 minutes. Without `asOf` there is nothing to show.
+      Calculated from the loaded timetable. Without `asOf` there is nothing to
+      show.
     security:
       - bearerAuth: []
     responses:
@@ -112,8 +115,29 @@ previewEndpoint:
         description: "ApiError: no stop is stored (transit-stop-missing)."
       "409":
         description: >-
-          ApiError: no contact is configured (transit-contact-missing) or the
-          stored content cannot be read (module-content-unreadable).
+          ApiError: the stored content cannot be read
+          (module-content-unreadable).
+
+timetableEndpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: getTransitTimetableStatus
+    summary: How the loading of the timetable stands
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The state of the timetable.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitTimetableStatusDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable).
 
 components:
   schemas:
@@ -130,12 +154,8 @@ components:
     TransitStopDto:
       title: TransitStopDto
       type: object
-      required: [id, name, lat, lon]
+      required: [name, lat, lon]
       properties:
-        id:
-          type: string
-          minLength: 1
-          maxLength: 256
         name:
           type: string
           minLength: 1
@@ -152,14 +172,8 @@ components:
           maximum: 180
         area:
           type: [string, "null"]
-          description: Municipality and district, to tell equal names apart.
+          description: Distance to the region, to tell equal names apart.
           maxLength: 200
-        modes:
-          type: array
-          maxItems: 20
-          items:
-            type: string
-            maxLength: 40
     TransitLiveDto:
       title: TransitLiveDto
       type: object
@@ -172,7 +186,7 @@ components:
         asOf:
           type: [string, "null"]
           format: date-time
-          description: When the departures were fetched; absent or null when there is nothing to show.
+          description: When the departures were calculated; absent or null when there is nothing to show.
         timeZone:
           type: [string, "null"]
           description: IANA time zone of the stop.
@@ -193,7 +207,7 @@ components:
           type: string
         mode:
           type: string
-          description: Mode of transport as the timetable service names it, e.g. BUS or REGIONAL_RAIL.
+          description: Mode of transport, e.g. BUS or REGIONAL_RAIL.
         destination:
           type: string
         scheduled:
@@ -222,3 +236,31 @@ components:
         time:
           type: string
           format: date-time
+    TransitTimetableStatusDto:
+      title: TransitTimetableStatusDto
+      type: object
+      required: [loading]
+      properties:
+        loading:
+          type: boolean
+          description: A load is running.
+        builtAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When the timetable of the stored stop was built; null without one,
+            the departures are then unavailable.
+        validUntil:
+          type: [string, "null"]
+          format: date-time
+          description: Until when that timetable is shown.
+        checkedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the source was last asked successfully.
+        error:
+          type: [string, "null"]
+          description: >-
+            Why the last load failed: download-failed, feed-too-large,
+            insufficient-space, feed-invalid, stop-missing (the timetable does
+            not know the stored stop) or import-failed.
