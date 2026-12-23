@@ -35,9 +35,12 @@ artwork stays in its place and runs behind the column.
 - Body: `--space-5` at the sides, `--space-4` below. It is no touch target.
 - Heights are the module's, in `rem`, at most the column's.
 
-**Departures** (`20.5rem`): "Linie, Ziel" and "Planzeit" as column heads (`--text-label`, secondary),
-then three rows of equal height with `--color-divider` between them: line badge (`--color-badge-*`)
-left, time (`1.25rem`, 800) right, destination (`1rem`, 700, two lines) below over the full width.
+**Departures** (`21.75rem`): the stop's name (`1rem`, 700, one line, cut with "…"), "Linie, Ziel"
+and "Planzeit" as column heads (`--text-label`, secondary), then three rows of equal height with
+`--color-divider` between them: line badge (`--color-badge-*`) left, time (`1.25rem`, 800) right,
+destination (`1rem`, 700, two lines) below over the full width.
+Without a departure a sentence stands under the stop's name: "Keine Abfahrten für diese Auswahl.", or
+"Gerade nicht verfügbar" when this stop has no data.
 
 ## Column
 
@@ -71,6 +74,11 @@ button, no icons.
 - **Growth:** free space below is used first; otherwise the widget grows by half upwards and half
   downwards, shifted so that it stays fully visible. If the column is not high enough, the fields
   scroll between title and "Fertig" (40 lines under the banner).
+- **Dependent field** (departures: "Haltestelle", one of several with names over up to three lines,
+  above "Linien"): a tap changes the other field's options, its hint and the widget's height at once.
+  The top edge stays, so that the tapped row does not move away; only when there is no room left
+  below does the widget move up. Choices the new stop does not have are not shown or counted and
+  return with the earlier stop. A choice with one option and a field without any are absent.
 - The other widgets are inert, their content at 45 % opacity.
 - **Notice** after an error: a strip at the bottom of the front, `--color-surface-popover`,
   `--radius-md`, `phosphorWarning` in `--color-status-warning`. It covers what lies there for 6 s.
@@ -81,10 +89,13 @@ button, no icons.
 |---|---|---|
 | loading | spinner (`1.75rem`) over "Wird geladen …" | one glass panel over the whole content area, spinner (`--size-spinner`) and text (`--text-board`) |
 | not available | `phosphorCloudSlash`, "Gerade nicht verfügbar" (700) | the same panel, plus the sentence that it returns by itself |
+| reloading (after a changed choice) | the module's: header, stop name and column heads stay, a smaller spinner (`1.375rem`) **without text** stands in place of the departures | the module's |
 | no content | `phosphorCircleDashed`, "Noch nichts eingerichtet" (400, secondary), **no settings icon** | the existing section placeholder |
 
-The section keeps its title. A widget keeps its height and header in every state; below `11rem` glyph
-and text stand side by side.
+Every spinner that waits for content appears after 400 ms and then stays at least 400 ms
+(`LOADING_DELAY_MS`, `LOADING_MIN_MS`); until then its place is empty. The section keeps its title.
+A widget keeps its height and header in every state; below `11rem` glyph and text stand side by
+side.
 
 **Back** (`section-back`): a glass pill with `phosphorArrowLeft` and "Zurück" at the left edge of the
 content, level with the status bar. It lies in the free band above the title, so nothing moves.
@@ -100,6 +111,8 @@ header icons, options, toggles, "Fertig" and "Zurück" (`--size-touch-min` alone
 |---|---|---|
 | open settings | `--motion-flip` (450 ms) | `--ease-flip`; turns by 180° around the vertical axis (perspective `75rem`) while the widget grows and the others move |
 | close settings | the same | **the exact reverse: turns back from 180° to 0° while it shrinks** and the others return |
+| other options in an open settings side | `--motion-duration-medium` | `--motion-ease-out`; height, and the shift upwards if there is one |
+| new departures after reloading | the same | fade in |
 | return to the top | 250 ms, whatever the distance | ease-in-out; snapping off, the column takes no touches |
 
 - **Closing is animated in every case:** after "Fertig", after an error while saving and after
@@ -108,7 +121,7 @@ header icons, options, toggles, "Fertig" and "Zurück" (`--size-touch-min` alone
 - At rest neither side is transformed, so text stays sharp and the blur works. Closing therefore
   has to be put at 180° without a transition first; otherwise it turns from 0° to 0° and only the
   height moves.
-- With `prefers-reduced-motion` all three happen at once.
+- With `prefers-reduced-motion` all of these happen at once.
 
 ## Texts
 
@@ -129,5 +142,5 @@ The header icons are named "{title}: Einstellungen" and "{title} öffnen" for sc
 
 ## Contrast
 
-Measured in the mock-up over the artwork, worst text in the column: light **5.06 : 1**, dark
-**5.66 : 1**; settings side 6.52 and 6.89.
+Measured in the mock-up over the artwork, worst text in the column: light **4.74 : 1**, dark
+**4.87 : 1** (the departures' column heads); settings side 6.52 and 6.89.

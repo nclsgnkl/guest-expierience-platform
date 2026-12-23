@@ -25,10 +25,13 @@
   /* Ladeanzeige: Werte des Zweigs feature/module-transit-departures */
   --size-spinner: 2.75rem;
   --motion-duration-spin: 900ms;
+  --motion-duration-medium: 250ms;
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --loading-delay: 400ms;                            /* LOADING_DELAY_MS */
 }
 /* Dunkel ist das Glas der Karten zu dünn: Hinter der Spalte liegt das helle Hausbild. */
 [data-theme='dark'] { --color-surface-widget: color-mix(in srgb, color-mix(in srgb, var(--surface-popover-dark-raw) 92%, white) 90%, transparent); --shadow-widget: 0 4px 20px 0 rgb(6 3 14 / 0.4); }
-.reduced { --motion-flip: 0ms; }
+.reduced { --motion-flip: 0ms; --motion-duration-medium: 0ms; }
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--font-family-base); }
@@ -140,6 +143,8 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 
 .slot { flex: none; position: relative; scroll-snap-align: start; perspective: 75rem; }
 .is-held .slot { transition: height var(--motion-flip) var(--ease-flip); }
+/* Die offene Rückseite wird höher oder niedriger, weil ein Feld seine Auswahl wechselt. */
+.is-held.is-fitting .slot, .is-held.is-fitting .col__list { transition-duration: var(--motion-duration-medium); transition-timing-function: var(--motion-ease-out); }
 .slot.is-blocked .face > * { opacity: .45; }
 .flip { position: absolute; inset: 0; }
 .flip.is-turning { transform-style: preserve-3d; transition: transform var(--motion-flip) var(--ease-flip); }
@@ -166,9 +171,9 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .msg--empty { color: var(--color-text-secondary); font-weight: 400; }
 .msg small { font-size: var(--text-body-lg); font-weight: 400; color: var(--color-text-secondary); }
 .spin { flex: none; width: var(--size-spinner); height: var(--size-spinner); border: .25rem solid var(--color-divider); border-top-color: var(--color-text-primary); border-radius: 50%; animation: turn var(--motion-duration-spin) linear infinite; }
-.msg--wait { animation: appear 250ms ease-out 300ms both; }
+.msg--wait { animation: appear var(--motion-duration-medium) var(--motion-ease-out) var(--loading-delay) both; }
 .slot .spin { width: 1.75rem; height: 1.75rem; border-width: .1875rem; }
-.reduced .spin { animation: none; } .reduced .msg--wait { animation-duration: 0ms; }
+.reduced .spin { animation: none; }
 .slot--low .msg { flex-direction: row; text-align: left; justify-content: flex-start; gap: var(--space-4); }
 @keyframes turn { to { transform: rotate(1turn); } }
 @keyframes appear { from { opacity: 0; } }
@@ -177,6 +182,12 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .notice .icon { font-size: var(--size-icon-xs); color: var(--color-status-warning); }
 
 /* Abfahrten */
+.kiosk .dep__stop { flex: none; font-size: 1rem; font-weight: 700; line-height: 1.3; padding-bottom: var(--space-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Lädt nach: nur die Abfahrten fehlen, ohne Text und kleiner als beim ersten Laden durch den Kern. */
+.dep--wait { align-items: center; justify-content: center; border-top: 1px solid var(--color-divider); }
+.dep--wait .spin { width: 1.375rem; height: 1.375rem; animation: turn var(--motion-duration-spin) linear infinite, appear var(--motion-duration-medium) var(--motion-ease-out) var(--loading-delay) backwards; }
+.reduced .dep--wait .spin { animation: appear 0ms var(--loading-delay) backwards; }
+.is-new .dep, .is-new .msg { animation: appear var(--motion-duration-medium) var(--motion-ease-out) both; }
 .dep__cols { display: flex; justify-content: space-between; font-size: var(--text-label); font-weight: 700; line-height: 1.3; color: var(--color-text-secondary); padding-bottom: var(--space-1); }
 .dep { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dep li { flex: 1; min-height: 0; border-top: 1px solid var(--color-divider); display: grid; grid-template: 'line time' auto 'dest dest' auto / 1fr auto; align-content: center; align-items: center; gap: var(--space-1) var(--space-3); }
@@ -204,7 +215,7 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .field__hint { font-size: var(--text-body); line-height: 1.3; color: var(--color-text-secondary); margin-top: var(--space-1) !important; }
 .opts { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .opts--short { display: grid; grid-template-columns: repeat(4, 1fr); }
-.kiosk .opt { min-height: var(--size-hit); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: none; text-align: left; font-size: var(--text-body); font-weight: 700; line-height: 1.2; }
+.kiosk .opt { min-height: var(--size-hit); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: none; text-align: left; font-size: var(--text-body); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .opts--short .opt { justify-content: center; padding: 0; font-size: 1rem; font-weight: 800; }
 .kiosk .opt.is-on { background: var(--color-badge-background); color: var(--color-badge-text); border-color: transparent; }
 .opt .icon { font-size: var(--size-icon-xs); }
@@ -227,6 +238,9 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .ph { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); text-align: center; } .ph h1 { font-size: var(--text-display); font-weight: 800; line-height: 1.1; } .ph p { font-size: var(--text-body-lg); color: var(--color-text-secondary); }
 .tr { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); }
 .tr__stop { font-size: var(--text-board); font-weight: 800; line-height: 1.2; }
+.tr__stop--switch { align-self: flex-start; max-width: 100%; height: var(--size-touch-board); display: flex; align-items: flex-start; gap: var(--space-4); margin: -.95rem 0 -.7rem; padding-top: .95rem; }
+.tr__stop--switch b { min-width: 0; font-weight: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr__stop--switch i { flex: none; width: 2.25rem; height: 2.25rem; margin-top: -.3rem; display: grid; place-items: center; border: var(--border-glass); border-radius: 50%; background: var(--color-surface-glass); font-size: var(--size-icon-xs); }
 .tr__filters { display: flex; gap: var(--space-5); }
 .tr__filter { height: var(--size-touch-board); width: 13.125rem; border-radius: 999px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-5); font-size: var(--text-body-lg); font-weight: 700; box-shadow: none; } .tr__filter span { flex: 1; } .tr__filter .icon { font-size: var(--size-icon-sm); } .tr__filter .icon:last-child { font-size: var(--size-icon-caret); }
 .tr__filter.is-set { width: auto; background: var(--color-badge-background); color: var(--color-badge-text); } .tr__filter.is-set small { display: block; font-size: var(--text-label); font-weight: 400; } .tr__filter.is-set .icon:last-child { font-size: var(--size-icon-xs); margin-left: var(--space-4); }
@@ -237,7 +251,8 @@ body { margin: 0; min-height: 100vh; background: #1d1f23; font-family: var(--fon
 .tr__line { flex: none; width: 5.5rem; height: 2.5rem; border-radius: var(--radius-md); background: var(--color-badge-background); color: var(--color-badge-text); display: grid; place-items: center; font-size: var(--text-board); font-weight: 800; }
 .tr__trip { flex: 1; } .tr__trip b { display: block; font-size: var(--text-board); font-weight: 800; line-height: 1.2; } .tr__trip span, .tr__when span { font-size: var(--text-body-lg); color: var(--color-text-secondary); line-height: 1.4; }
 .tr__when { text-align: right; } .tr__when b { display: block; font-size: var(--text-h1); font-weight: 800; line-height: 1.1; }
-.tr__route { width: 21rem; border-radius: var(--radius-2xl); padding: var(--space-5); font-size: var(--text-body-lg); } .tr__route li { display: flex; gap: var(--space-5); padding: var(--space-3) 0; } .tr__route li b { min-width: 3.25rem; font-variant-numeric: tabular-nums; } .tr__route h2 { font-size: var(--text-title); font-weight: 800; padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-divider); margin-bottom: var(--space-3); }
+.tr__route { width: 21rem; border-radius: var(--radius-2xl); padding: var(--space-5); font-size: var(--text-body-lg); } .tr__route li { display: flex; gap: var(--space-5); padding: var(--space-3) 0; } .tr__route li b { min-width: 3.25rem; font-variant-numeric: tabular-nums; } .tr__route h2 { font-size: var(--text-body); font-weight: 700; line-height: 1.5; color: var(--color-text-secondary); } .tr__to { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) 0 var(--space-2); font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); } .tr__to b { display: block; font-size: var(--text-title); font-weight: 800; line-height: 1.3; color: var(--color-text-primary); }
+.kiosk .tr__from { font-size: var(--text-body); line-height: 1.5; color: var(--color-text-secondary); padding-bottom: var(--space-4); margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-divider); } .tr__from b { font-weight: 800; color: var(--color-text-primary); }
 .tr__src { font-size: var(--text-label); color: var(--color-text-secondary); }
 </style>
 </head>
@@ -283,7 +298,7 @@ const icon = (n, c = '') => `<svg class="icon ${c}" viewBox="0 0 256 256" aria-h
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- Zustand, in der Adresse hinter # nachlesbar ---------- */
-const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', cards: '2', art: 'yes', exact: 'no',
+const S = { theme: 'light', size: '1280x832', view: 'home', count: '3', state: 'normal', offline: 'no', lines: '3', stops: '2', reload: 'no', cards: '2', art: 'yes', exact: 'no',
   motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full', bar: '1' };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S) S[k] = v;
 
@@ -294,7 +309,9 @@ const CONTROLS = [
   ['count', 'Widgets', { 1: '1', 3: '3', 6: '6' }],
   ['state', 'Zustand', { normal: 'Normal', loading: 'Laden', unavailable: 'Nicht verfügbar', empty: 'Ohne Inhalt', mixed: 'Gemischt (3 Widgets)' }],
   ['offline', 'Offline', { no: 'Nein', pill: 'Pille', banner: 'Banner' }],
-  ['lines', 'Linien', { 3: '3', 40: '40' }],
+  ['stops', 'Haltestellen', { 1: '1', 2: '2', 8: '8' }],
+  ['lines', 'Linien der ersten', { 3: '3', 40: '40' }],
+  ['reload', 'Neue Abfahrten nach „Fertig“', { no: 'Sofort', slow: 'Nach 1,5 s', hold: 'Laden dauernd' }],
   ['cards', 'Karten', { 2: '2', 4: '4 (Beispiel)' }],
   ['art', 'Hausbild', { yes: 'Ja', no: 'Nein' }],
   ['exact', 'Höhen gehen genau auf', { no: 'Nein', yes: 'Ja (6 Widgets)' }],
@@ -308,10 +325,14 @@ function drawBar() {
 $('#bar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.do) return void ACT[b.dataset.do]();
+  const old = S.state, seen = spinTime('.msg--wait');
   S[b.dataset.k] = b.dataset.v; from = null;
   if (['count', 'exact', 'cards'].includes(b.dataset.k)) S.view = 'home';
   if (b.dataset.k === 'exact' && b.dataset.v === 'yes') S.count = '6';
   if (b.dataset.k === 'state' && b.dataset.v === 'mixed') { S.view = 'home'; S.count = '3'; }
+  if (b.dataset.k === 'stops') VALUES.transit = { stop: [], lines: [] };
+  // Auch das erste Laden bleibt mindestens LOADING_MIN_MS stehen, wenn es einmal zu sehen war.
+  if (old === 'loading' && b.dataset.k === 'state' && seen > LOADING_DELAY_MS) return void setTimeout(render, LOADING_DELAY_MS + LOADING_MIN_MS - seen);
   render();
 });
 
@@ -319,11 +340,22 @@ $('#bar').addEventListener('click', (e) => {
 const LINES40 = '1 2 3 4 5 6 7 8 9 10 11 12 16 17 19 21 23 24 26 27 28 30 31 33 34 36 41 42 43 C1 C2 X4 N1 N2 N3 N4 N5 RB51 RE50 SEV5'.split(' ');
 const TRIPS = [['19', 'Regensburg Hauptbahnhof/Albertstraße', '16:47'], ['7', 'Hermann-Höcherl-Straße', '16:52'], ['16', 'Großberg Ort', '16:58'], ['7', 'Pentling', '17:07'], ['19', 'Lengfeld Deutenhof', '17:17'], ['RB51', 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', '17:19'], ['16', 'Burgweinting Kirchfeldallee', '17:28'], ['7', 'Hermann-Höcherl-Straße', '17:32'], ['19', 'Regensburg Hauptbahnhof/Albertstraße', '17:47'], ['16', 'Großberg Ort', '17:58'], ['N1', 'Regensburg Dachauplatz', '23:40'], ['SEV5', 'Undorf Bahnhof', '18:05']];
 const TIPS = [['Strandbad Guggenberger See', '12 min mit dem Rad'], ['Steinerne Brücke', '18 min mit dem Bus'], ['Wochenmarkt', 'Samstag, 7–13 Uhr'], ['Walhalla', '25 min mit dem Auto'], ['Naturpark-Runde', '6 km, leicht'], ['Dom St. Peter', '20 min mit dem Bus'], ['Biergarten am Fluss', '9 min zu Fuß'], ['Befreiungshalle Kelheim', '30 min mit dem Auto'], ['Kletterwald', '15 min mit dem Auto'], ['Historisches Museum', '22 min mit dem Bus'], ['Donauschifffahrt', 'ab 10 Uhr stündlich'], ['Spielplatz am Ort', '4 min zu Fuß'], ['Aussichtspunkt Keilberg', '16 min mit dem Auto']];
+/* Haltestellen mit ihren Linien; die letzte ist ohne Daten. */
+const STOPS = () => [['Pentling Ortsmitte', S.lines === '40' ? LINES40 : ['7', '16', '19']], ['Regensburg Hauptbahnhof/Albertstraße', ['1', '2', '6', '7', '11', '16', '19', '21', 'C1', 'RB51', 'RE50']], ['Großberg Ort', ['16']], ['Regensburg Universität', ['2', '6', '11']], ['Pentling Ahornstraße', ['7']],
+  ['Regensburg Theodor-Heuss-Platz/Kumpfmühler Brücke (Ersatzhaltestelle)', ['4', '7', '10']], ['Regensburg Ziegetsdorf', ['7', '19']], ['Undorf Bahnhof', []]].slice(0, +S.stops);
+const DEST = { 1: 'Regensburg Konradsiedlung', 2: 'Regensburg Graß', 4: 'Burgweinting Kirchfeldallee', 6: 'Regensburg Klinikum', 7: 'Hermann-Höcherl-Straße', 10: 'Regensburg Keilberg', 11: 'Regensburg Burgweinting', 16: 'Regensburg Dachauplatz', 19: 'Lengfeld Deutenhof', 21: 'Regensburg Wutzlhofen', C1: 'Regensburg Universität', RB51: 'Neumarkt (Oberpfalz) über Regensburg-Prüfening', RE50: 'Nürnberg Hauptbahnhof' };
+const linesAt = (stop) => STOPS().find(([n]) => n === stop)?.[1] ?? [];
+function nextTrips(stop, pick) {
+  const at = linesAt(stop), pool = pick.length ? pick : at;
+  return stop === STOPS()[0][0] ? TRIPS.filter((x) => pool.includes(x[0])).slice(0, 3) : pool.length ? [0, 1, 2].map((k) => { const l = pool[k % pool.length]; return [l, DEST[l], `16:${45 + 5 * k}`]; }) : [];
+}
 /* Felder: Art toggle | one | many (none: Hinweis des Moduls, wenn nichts gewählt ist). Höhe in rem, "col" = spaltenhoch. */
 const WIDGETS = [
-  { id: 'transit', title: 'Abfahrten', h: 20.5, to: 'Abfahrten', fields: () => [{ id: 'lines', type: 'many', label: 'Linien', none: 'Keine gewählt: alle', options: S.lines === '40' ? LINES40 : ['7', '16', '19'] }],
-    front: (v) => { const pick = v.lines, t = TRIPS.filter((x) => (S.lines === '40' || ['7', '16', '19'].includes(x[0])) && (!pick.length || pick.includes(x[0]))).slice(0, 3);
-      return t.length ? `<div class="dep__cols"><span>Linie, Ziel</span><span>Planzeit</span></div><ul class="dep">${t.map(([l, d, z]) => `<li><span class="dep__line">${l}</span><span class="dep__time">${z}</span><span class="dep__dest">${d}</span></li>`).join('')}</ul>` : `<p class="msg">Keine Abfahrten für diese Auswahl.</p>`; } },
+  { id: 'transit', title: 'Abfahrten', h: 21.75, to: 'Abfahrten', fields: (v) => [{ id: 'stop', type: 'one', label: 'Haltestelle', options: STOPS().map(([n]) => n) }, { id: 'lines', type: 'many', label: 'Linien', none: 'Keine gewählt: alle', options: linesAt(v.stop[0]) }],
+    front: (v, loading) => { const stop = v.stop[0], t = nextTrips(stop, v.lines), cols = '<div class="dep__cols"><span>Linie, Ziel</span><span>Planzeit</span></div>';
+      return `<p class="dep__stop">${stop}</p>` + (loading ? `${cols}<div class="dep dep--wait" role="status" aria-label="Wird geladen …"><span class="spin"></span></div>`
+        : t.length ? `${cols}<ul class="dep">${t.map(([l, d, z]) => `<li><span class="dep__line">${l}</span><span class="dep__time">${z}</span><span class="dep__dest">${d}</span></li>`).join('')}</ul>`
+        : `<p class="msg">${linesAt(stop).length ? 'Keine Abfahrten für diese Auswahl.' : 'Gerade nicht verfügbar'}</p>`); } },
   { id: 'weather', title: 'Wetter', h: 9.5, to: 'Wetter', fields: () => [{ id: 'unit', type: 'one', label: 'Einheit', options: ['Celsius', 'Fahrenheit'] }, { id: 'wind', type: 'toggle', label: 'Wind anzeigen' }],
     front: (v) => `<div class="wx"><b>${v.unit[0] === 'Fahrenheit' ? '73' : '23'}°</b>${icon('CloudSun')}</div><p>Leicht bewölkt</p><p class="quiet">${v.wind.length ? 'Wind 12 km/h' : v.unit[0] === 'Fahrenheit' ? 'H 77° · T 59°' : 'H 25° · T 15°'}</p>` },
   { id: 'music', title: 'Musik', h: 8, to: 'Musik', fields: () => [{ id: 'room', type: 'one', label: 'Lautsprecher', options: ['Wohnzimmer', 'Küche', 'Terrasse'] }, { id: 'genre', type: 'many', label: 'Musikrichtung', none: 'Keine gewählt: alle', options: ['Jazz und Soul', 'Klassik', 'Elektronisch'] }, { id: 'cover', type: 'toggle', label: 'Titelbild zeigen' }],
@@ -334,10 +366,22 @@ const WIDGETS = [
   { id: 'light', title: 'Licht', h: 7, to: 'Smart Home', fields: () => [{ id: 'all', type: 'toggle', label: 'Auch ausgeschaltete zeigen' }],
     front: (v) => `<p class="big">3 Lampen an</p><p class="quiet">${v.all.length ? '5 aus' : 'Wohnzimmer, Küche'}</p>` },
 ];
-const VALUES = { transit: { lines: [] }, weather: { unit: ['Celsius'], wind: [] }, music: { room: ['Wohnzimmer'], genre: [], cover: ['true'] }, tips: { what: [] }, light: { all: [] } };
+const VALUES = { transit: { stop: [], lines: [] }, weather: { unit: ['Celsius'], wind: [] }, music: { room: ['Wohnzimmer'], genre: [], cover: ['true'] }, tips: { what: [] }, light: { all: [] } };
 const CARDS = [['WifiHigh', 'Gäste-WLAN', 'Per QR-Code verbinden', 'WLAN'], ['Key', 'Check-out', 'Bis 11:00 Uhr am Abreisetag', 'Info'], ['MapPin', 'Umgebung', 'Tipps und Ausflüge', 'Umgebung'], ['LightbulbFilament', 'Smart Home', 'Alles im Haus auf einen Blick', 'Smart Home']];
 
+/* Was gilt: Nur Angebotenes zählt; eine Einfachauswahl ohne gültigen Wert nimmt die erste Möglichkeit. */
+const picked = (f, v) => v[f.id].filter((o) => f.options.includes(o));
+function valid(w, v) {
+  const out = { ...v }; if (!w.fields) return out;
+  for (const type of ['one', 'many']) for (const f of w.fields(out)) if (f.type === type) { out[f.id] = picked(f, out); if (type === 'one' && !out[f.id].length) out[f.id] = [f.options[0]]; }
+  return out;
+}
+/* Einfachauswahl mit nur einer Möglichkeit und Felder ohne Möglichkeiten erscheinen nicht. */
+const shown = (w, v) => w.fields(v).filter((f) => f.type === 'toggle' || f.options.length > (f.type === 'one' ? 1 : 0));
+
 /* ---------- Bildschirm ---------- */
+const LOADING_DELAY_MS = 400, LOADING_MIN_MS = 400; // wie core/modules/loading-spinner.component.ts
+let reloading = null, answerMs = 1500;
 let from = null, section = 'Abfahrten', open = null, busy = false, slots = [];
 const rem = () => parseFloat(document.documentElement.style.fontSize);
 const LOADING = `<div class="msg msg--wait" role="status"><span class="spin"></span>Wird geladen …</div>`;
@@ -346,7 +390,7 @@ const EMPTY = `<div class="msg msg--empty">${icon('CircleDashed')}<span>Noch nic
 
 function render() {
   const [w, h] = S.size.split('x').map(Number), root = document.documentElement;
-  open = null; busy = false;
+  open = null; busy = false; reloading = S.reload === 'hold' ? 'transit' : null;
   root.dataset.theme = S.theme;
   root.style.fontSize = Math.min(w * 0.0125, h * 0.019231) + 'px';
   root.classList.toggle('reduced', S.motion === 'reduced');
@@ -378,7 +422,7 @@ function slotHtml(w, i) {
     ${w.fields && st !== 'empty' ? `<button data-set aria-label="${w.title}: Einstellungen">${icon('GearSix')}</button>` : ''}<button data-jump aria-label="${w.title} öffnen">${icon('ArrowRight')}</button></div>
     <div class="body">${bodyHtml(w, st)}</div></div><div class="face back" inert></div></div></section>`;
 }
-const bodyHtml = (w, st) => ({ loading: LOADING, unavailable: OFF(false), empty: EMPTY })[st] ?? w.front(VALUES[w.id]);
+const bodyHtml = (w, st) => ({ loading: LOADING, unavailable: OFF(false), empty: EMPTY })[st] ?? w.front(valid(w, VALUES[w.id] ?? {}), reloading === w.id);
 function sectionHtml() {
   const back = S.view === 'jumped' ? `<button class="backbtn glass" data-back>${icon('ArrowLeft')}Zurück</button>` : '';
   const st = S.state === 'mixed' ? 'normal' : S.state;
@@ -387,12 +431,24 @@ function sectionHtml() {
   const jumped = S.view === 'jumped';
   const rows = jumped ? [['19', 'Regensburg Hauptbahnhof', 'in 5 min', '16:47'], ['19', 'Regensburg Hauptbahnhof', 'in 35 min', '17:17'], ['RB51', 'Neumarkt (Oberpfalz)', 'in 37 min', '17:19'], ['19', 'Regensburg Hauptbahnhof', '17:47', ''], ['19', 'Regensburg Hauptbahnhof', '18:17', ''], ['19', 'Regensburg Hauptbahnhof', '18:47', '']]
     : TRIPS.slice(0, 6).map(([l, d, z]) => { const m = (+z.slice(0, 2) - 16) * 60 + +z.slice(3) - 42; return [l, d, `in ${m} min`, z]; });
-  return `${back}<div class="sec"><h1>Abfahrten</h1><div class="tr"><p class="tr__stop">Pentling Ortsmitte</p><div class="tr__filters">
+  return `${back}<div class="sec"><h1>Abfahrten</h1><div class="tr">${S.stops === '1' ? '<p class="tr__stop">Pentling Ortsmitte</p>' : `<span class="tr__stop tr__stop--switch"><b>Pentling Ortsmitte</b><i>${icon('CaretDown')}</i></span>`}<div class="tr__filters">
     ${jumped ? `<span class="tr__filter glass is-set">${icon('MapPin')}<span><small>Richtung</small>Regensburg Hauptbahnhof</span>${icon('X')}</span>` : `<span class="tr__filter glass">${icon('MapPin')}<span>Richtung</span>${icon('CaretDown')}</span>`}
     <span class="tr__filter glass">${icon('Clock')}<span>Ab jetzt</span>${icon('CaretDown')}</span></div>
     <div class="tr__board"><ul class="tr__list glass">${rows.map(([l, d, t, z]) => `<li><span class="tr__line">${l}</span><span class="tr__trip"><b>${d}</b><span>${l[0] === 'R' ? 'Zug · Gleis 2' : 'Bus · Steig 1'}</span></span><span class="tr__when"><b>${t}</b><span>${z}</span></span></li>`).join('')}</ul>
-    <div class="tr__route glass"><h2>${rows[0][1]}</h2><ul>${[['16:48', 'Pentling Ahornstraße'], ['16:50', 'Pentling Rotsäulenweg'], ['16:51', 'Regensburg Ziegetsdorf'], ['16:54', 'Otto-Wels-Straße'], ['17:04', 'Regensburg Hauptbahnhof']].map(([z, n]) => `<li><b>${z}</b><span>${n}</span></li>`).join('')}</ul></div></div>
+    <div class="tr__route glass"><h2>Weiterer Weg</h2><div class="tr__to"><span class="tr__line">${rows[0][0]}</span><span><b>${rows[0][1]}</b>Bus</span></div><p class="tr__from">ab <b>Pentling Ortsmitte</b> · Steig 1, <b>16:47</b></p><ul>${[['16:48', 'Pentling Ahornstraße'], ['16:50', 'Pentling Rotsäulenweg'], ['16:51', 'Regensburg Ziegetsdorf'], ['16:54', 'Otto-Wels-Straße'], ['17:04', 'Regensburg Hauptbahnhof']].map(([z, n]) => `<li><b>${z}</b><span>${n}</span></li>`).join('')}</ul></div></div>
     <p class="tr__src">Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert · Echtzeit: gtfs.de (CC BY-SA 4.0)</p></div></div>`;
+}
+/* Wie lange die Ladeanzeige schon läuft, samt der Wartezeit davor. */
+const spinTime = (q) => { const a = $(q)?.getAnimations()[0]; return a ? document.timeline.currentTime - (a.startTime ?? document.timeline.currentTime) : 0; };
+/* Neue Abfahrten nach geänderter Auswahl: Der Kreis kommt erst nach 400 ms und bleibt dann mindestens 400 ms. */
+async function reload(w, ms) {
+  const mine = (reload.n = (reload.n ?? 0) + 1); reloading = w.id;
+  if (S.reload === 'hold') return;
+  await wait(ms);
+  if (ms > LOADING_DELAY_MS) await wait(LOADING_DELAY_MS + LOADING_MIN_MS - spinTime('.dep--wait .spin'));
+  if (mine !== reload.n || !reloading) return; reloading = null;
+  const i = WIDGETS.indexOf(w), b = S.view === 'home' && $('.front .body', slots[i]); if (!b) return;
+  b.innerHTML = bodyHtml(w, stateOf(i)); b.classList.add('is-new'); setTimeout(() => b.classList.remove('is-new'), 300);
 }
 /* Verkleinert den Bildschirm, wenn das Fenster zu klein ist. */
 function fit() {
@@ -441,27 +497,39 @@ document.addEventListener('scroll', (e) => { if (e.target.matches?.('.tips, .fie
 /* ---------- Einstellungsseite ---------- */
 function drawBack(keep) {
   const { w, slot, draft } = open, back = $('.back', slot), top = keep ? $('.fields', back).scrollTop : 0;
-  const opt = (f, o) => { const on = draft[f.id].includes(o), short = f.options.every((x) => x.length <= 4);
+  const opt = (f, o) => { const on = picked(f, draft).includes(o), short = f.options.every((x) => x.length <= 4);
     return `<button class="opt ${on ? 'is-on' : ''}" data-f="${f.id}" data-o="${o}" role="${f.type === 'one' ? 'radio' : 'checkbox'}" aria-checked="${on}">${short ? '' : icon(f.type === 'one' ? (on ? 'RadioButton' : 'Circle') : on ? 'CheckSquare' : 'Square')}${o}</button>`; };
-  back.innerHTML = `<div class="head"><h2>${w.title}</h2></div><div class="fields"><div class="fields__in">${w.fields().map((f) => f.type === 'toggle'
+  back.innerHTML = `<div class="head"><h2>${w.title}</h2></div><div class="fields"><div class="fields__in">${shown(w, draft).map((f) => f.type === 'toggle'
     ? `<button class="toggle ${draft[f.id].length ? 'is-on' : ''}" data-f="${f.id}" role="switch" aria-checked="${!!draft[f.id].length}">${f.label}<i></i></button>`
-    : `<div role="${f.type === 'one' ? 'radiogroup' : 'group'}" aria-label="${f.label}"><p class="field__label">${f.label}</p>${f.type === 'many' ? `<p class="field__hint">${draft[f.id].length || !f.none ? `${draft[f.id].length} gewählt` : f.none}</p>` : ''}<div class="opts ${f.options.every((x) => x.length <= 4) ? 'opts--short' : ''}">${f.options.map((o) => opt(f, o)).join('')}</div></div>`).join('')}</div></div>
+    : `<div role="${f.type === 'one' ? 'radiogroup' : 'group'}" aria-label="${f.label}"><p class="field__label">${f.label}</p>${f.type === 'many' ? `<p class="field__hint">${picked(f, draft).length || !f.none ? `${picked(f, draft).length} gewählt` : f.none}</p>` : ''}<div class="opts ${f.options.every((x) => x.length <= 4) ? 'opts--short' : ''}">${f.options.map((o) => opt(f, o)).join('')}</div></div>`).join('')}</div></div>
     <div class="foot"><button class="done" data-done>Fertig</button></div>`;
   $('.fields', back).scrollTop = top; if (keep) fade($('.fields', back));
 }
 const RETURN_MS = 250; // Rückkehr nach oben, unabhängig vom Weg
 let flipMs = () => (S.motion === 'reduced' ? 0 : 450);
+const needed = (back) => $('.head', back).offsetHeight + $('.fields__in', back).offsetHeight + $('.foot', back).offsetHeight + 4;
+/* Wechselt die Auswahl eines Feldes, passt sich die Höhe sofort an. Die Oberkante bleibt, damit das Angetippte nicht wegrutscht;
+   nur wenn unten kein Platz mehr ist, rückt das Widget nach oben. */
+async function refit() {
+  const { slot } = open, back = $('.back', slot), need = needed(back), h = Math.min(Math.max(open.h, need), open.H);
+  $('.fields', back).classList.toggle('is-long', need > h + 1); if (Math.abs(h - open.now) < 1) return;
+  open.now = h; open.up = Math.min(Math.max(open.up, open.at + h - open.H), open.at);
+  view().classList.add('is-fitting'); slot.style.height = h + 'px'; $('.col__list').style.transform = `translateY(${-open.up}px)`;
+  if (need <= h + 1) $('.fields', back).classList.remove('has-more');
+  await wait(S.motion === 'reduced' ? 0 : 250); if (open?.slot === slot) fade($('.fields', back));
+}
 async function openSettings(i) {
   if (open || busy) return; busy = true;
   const slot = slots[i], w = WIDGETS[i], v = view(), list = $('.col__list'), flip = $('.flip', slot), H = v.clientHeight;
-  open = { w, slot, draft: structuredClone(VALUES[w.id]), h: slot.offsetHeight };
+  open = { w, slot, draft: structuredClone(valid(w, VALUES[w.id])), h: parseFloat(slot.style.height) };
   $('.notice', slot)?.remove(); drawBack();
-  const back = $('.back', slot), need = $('.head', back).offsetHeight + $('.fields__in', back).offsetHeight + $('.foot', back).offsetHeight + 4;
+  const back = $('.back', slot), need = needed(back);
   const h = Math.min(Math.max(open.h, need), H), grow = h - open.h, at = slot.offsetTop - slots[0].offsetTop - v.scrollTop;
   const last = slots.at(-1), end = last.offsetTop - slots[0].offsetTop + last.offsetHeight - v.scrollTop + grow;
   // Wächst nach oben und unten, nutzt aber zuerst freien Platz unten und bleibt ganz sichtbar.
   let up = Math.min(grow / 2, Math.max(0, end - H)); up = Math.min(Math.max(up, at + h - H), at);
-  v.classList.add('is-held'); list.style.transform = 'translateY(0px)'; slot.style.zIndex = 1;
+  Object.assign(open, { H, at, up, now: h });
+  v.classList.remove('is-fitting'); v.classList.add('is-held'); list.style.transform = 'translateY(0px)'; slot.style.zIndex = 1;
   slots.forEach((s) => { $('.front', s).style.maskImage = ''; if (s !== slot) { s.inert = true; s.classList.add('is-blocked'); } });
   $('.front', slot).inert = true; $('.fields', back).classList.toggle('is-long', need > h + 1);
   flip.classList.add('is-turning'); void slot.offsetHeight;
@@ -471,7 +539,7 @@ async function openSettings(i) {
 }
 async function closeSettings(note) {
   const { slot, w, h } = open, i = +slot.dataset.i, v = view(), list = $('.col__list'), flip = $('.flip', slot), back = $('.back', slot); busy = true;
-  back.inert = true; $('.body', slot).innerHTML = bodyHtml(w, stateOf(i)); if (note) showNotice(slot, note);
+  back.inert = true; v.classList.remove('is-fitting'); $('.body', slot).innerHTML = bodyHtml(w, stateOf(i)); if (note) showNotice(slot, note);
   // Erst ohne Übergang auf 180° stellen (in Ruhe steht die Drehung auf 0), sonst liefe die Rückdrehung von 0 nach 0.
   flip.classList.remove('is-settled'); void flip.offsetHeight; getComputedStyle(flip).transform;
   flip.classList.add('is-turning'); void slot.offsetHeight;
@@ -489,7 +557,10 @@ let failNext = false;
 async function done() {
   if (!open || busy) return; const { slot, w, draft } = open; busy = true;
   if (failNext) { failNext = false; const b = $('.done', slot); b.innerHTML = '<span class="spin"></span>'; b.setAttribute('aria-label', 'Wird gespeichert'); await wait(900); if (open?.slot === slot) await closeSettings('Nicht gespeichert'); return; }
-  VALUES[w.id] = draft; await closeSettings();
+  // Nur, was es bei der gewählten Haltestelle gibt, wird gespeichert; ohne Änderung lädt nichts nach.
+  const was = JSON.stringify(valid(w, VALUES[w.id])); VALUES[w.id] = valid(w, draft);
+  if (w.id === 'transit' && S.reload !== 'no' && JSON.stringify(VALUES[w.id]) !== was) reload(w, answerMs);
+  await closeSettings();
 }
 
 /* ---------- Auslöser ---------- */
@@ -519,9 +590,9 @@ $('#kiosk').addEventListener('click', (e) => {
   if ('jump' in b.dataset) { section = from = WIDGETS[+b.closest('.slot').dataset.i].to; S.view = 'section'; return render(); }
   if ('set' in b.dataset) return void openSettings(+b.closest('.slot').dataset.i);
   if ('done' in b.dataset) return void done();
-  if (b.dataset.f && open && !busy) { const f = open.w.fields().find((x) => x.id === b.dataset.f), d = open.draft, o = b.dataset.o;
+  if (b.dataset.f && open && !busy) { const f = shown(open.w, open.draft).find((x) => x.id === b.dataset.f), d = open.draft, o = b.dataset.o;
     d[f.id] = f.type === 'toggle' ? (d[f.id].length ? [] : ['true']) : f.type === 'one' ? [o] : d[f.id].includes(o) ? d[f.id].filter((x) => x !== o) : [...d[f.id], o];
-    drawBack(true); if (open) $('.fields', open.slot).classList.toggle('is-long', $('.fields__in', open.slot).offsetHeight > $('.fields', open.slot).clientHeight + 1); }
+    drawBack(true); refit(); }
 });
 document.fonts.ready.then(render);
 </script>
