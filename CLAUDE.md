@@ -7,8 +7,11 @@ signals, plain CSS), Java/Quarkus backend in `backend/`. Stack rules live in
 
 ## Rules
 
-- **Offline, on premises.** No external runtime requests: no CDN, web fonts,
-  telemetry or remote images. Everything ships in the build.
+- **On premises; the core runs without internet.** No CDN, web fonts, telemetry
+  or remote images; everything ships in the build. Modules may call external
+  APIs, from the server, and must cope with being offline.
+- **No inbound access from outside.** The box only opens outgoing connections:
+  no webhooks, tunnels or port forwarding.
 - **The LAN is untrusted.** Every endpoint is reachable by guests. The room is
   derived only from the authenticated device token, never from a parameter.
 - **Never log guest-sensitive data** (door, key-box, alarm codes, WiFi
