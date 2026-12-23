@@ -51,6 +51,24 @@
   scroll-snap-align: start;
 }
 
+/* While a widget shows its settings. */
+.widget-column__view--held {
+  overflow: hidden;
+  scroll-snap-type: none;
+}
+
+.widget-column__list--turning > .widget-column__widget {
+  transition: transform var(--motion-flip) var(--ease-flip);
+}
+
+.widget-column__list--open > .widget-column__widget {
+  transition: transform var(--motion-duration-medium) var(--motion-ease-out);
+}
+
+.widget-column__widget--open {
+  z-index: 1;
+}
+
 .widget-column__more {
   flex: none;
   margin: 0;

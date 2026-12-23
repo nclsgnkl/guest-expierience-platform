@@ -16,6 +16,11 @@ export function contentKey(content: object | null): string {
   return JSON.stringify(content);
 }
 
+/** The same for a widget: what is set in it counts as well. */
+export function widgetContentKey(content: object | null, settingsVersion: string | null): string {
+  return JSON.stringify([content, settingsVersion]);
+}
+
 /** The entry of a widget; a section's is its module key. */
 export function widgetKey(module: string, widget: string): string {
   return `${module}/${widget}`;

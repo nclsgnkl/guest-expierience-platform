@@ -7,10 +7,19 @@ function milliseconds(time: string): number {
  * For `element.animate`: the time and course of a change on screen, from the
  * tokens CSS uses for it. `null` under reduced motion.
  */
-export function easeOut(element: Element): { duration: number; easing: string } | null {
+function timing(element: Element, time: string, course: string) {
   const style = getComputedStyle(element);
-  const duration = milliseconds(style.getPropertyValue('--motion-duration-medium'));
+  const duration = milliseconds(style.getPropertyValue(time));
   return duration > 0
-    ? { duration, easing: style.getPropertyValue('--motion-ease-out').trim() || 'ease-out' }
+    ? { duration, easing: style.getPropertyValue(course).trim() || 'ease-out' }
     : null;
+}
+
+export function easeOut(element: Element): { duration: number; easing: string } | null {
+  return timing(element, '--motion-duration-medium', '--motion-ease-out');
+}
+
+/** Of a widget turning to its settings and back. */
+export function flip(element: Element): { duration: number; easing: string } | null {
+  return timing(element, '--motion-flip', '--ease-flip');
 }

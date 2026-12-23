@@ -1,0 +1,122 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DeviceTokenStore } from '../api/device-token.store';
+import { provideGuestApi } from '../api/provide-guest-api';
+import { FETCH_TIMEOUT_MS, GuestDataService } from './guest-data.service';
+import { WidgetSettingsService } from './widget-settings.service';
+
+const URL = '/api/guest/widgets/transit/departures/settings';
+
+describe('WidgetSettingsService', () => {
+  const refresh = vi.fn(async () => undefined);
+  const handleUnauthorized = vi.fn();
+  let service: WidgetSettingsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    refresh.mockClear();
+    handleUnauthorized.mockClear();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideGuestApi(),
+        provideHttpClientTesting(),
+        { provide: GuestDataService, useValue: { refresh, handleUnauthorized } },
+      ],
+    });
+    TestBed.inject(DeviceTokenStore).set('token');
+    service = TestBed.inject(WidgetSettingsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    TestBed.inject(DeviceTokenStore).clear();
+    vi.useRealTimers();
+  });
+
+  const load = () => service.load('transit', 'departures');
+  const save = () => service.save('transit', 'departures', { stop: ['a'], lines: [] });
+
+  it('reads the fields, also with what the wire leaves out or sends as null', async () => {
+    const loading = load();
+    const label = { de: 'x', en: 'x' };
+    http.expectOne(URL).flush({
+      fields: [
+        { name: 'stop', kind: 'single', label, hint: null, choices: [{ value: 'a', label }] },
+        {
+          name: 'lines',
+          kind: 'multiple',
+          label,
+          hint: label,
+          dependsOn: 'stop',
+          choices: [{ value: '7', label, availableFor: ['a'] }],
+        },
+      ],
+      values: { stop: ['a'], lines: [] },
+    });
+
+    expect(await loading).toEqual({
+      fields: [
+        {
+          name: 'stop',
+          kind: 'single',
+          label,
+          hint: null,
+          dependsOn: null,
+          choices: [{ value: 'a', label, availableFor: [] }],
+        },
+        {
+          name: 'lines',
+          kind: 'multiple',
+          label,
+          hint: label,
+          dependsOn: 'stop',
+          choices: [{ value: '7', label, availableFor: ['a'] }],
+        },
+      ],
+      values: { stop: ['a'], lines: [] },
+    });
+  });
+
+  it('has none from an answer that is something else', async () => {
+    const loading = load();
+    http.expectOne(URL).flush({ nothing: 1 });
+    expect(await loading).toBeNull();
+  });
+
+  it('replaces the values of all fields', async () => {
+    const saving = save();
+    const request = http.expectOne({ url: URL, method: 'PUT' });
+    expect(request.request.body).toEqual({ values: { stop: ['a'], lines: [] } });
+    request.flush(null, { status: 204, statusText: 'x' });
+    expect(await saving).toBe(true);
+  });
+
+  it.each([400, 404, 409, 503])(
+    'fails on %s and looks what has become of the content',
+    async (status) => {
+      const saving = save();
+      http.expectOne(URL).flush({}, { status, statusText: 'x' });
+      expect(await saving).toBe(false);
+      expect(refresh).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('gives up after 4 seconds, loading and saving', async () => {
+    const both = Promise.all([load(), save()]);
+    await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS);
+    expect(await both).toEqual([null, false]);
+  });
+
+  it('unpairs on 401', async () => {
+    const loading = load();
+    http.expectOne(URL).flush({}, { status: 401, statusText: 'x' });
+    expect(await loading).toBeNull();
+    expect(handleUnauthorized).toHaveBeenCalledOnce();
+  });
+});

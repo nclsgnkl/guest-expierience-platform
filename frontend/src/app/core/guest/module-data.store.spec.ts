@@ -16,6 +16,7 @@ import {
   MODULE_DATA_WRITE_MS,
   ModuleDataStore,
   contentKey,
+  widgetContentKey,
 } from './module-data.store';
 import { PREFERENCE_GATEWAY } from '../preferences/preference-gateway';
 import { HttpPreferenceGateway } from '../preferences/http-preference-gateway';
@@ -57,6 +58,7 @@ function contentOf(
     stayKey = `stay-of-${name}` as string | undefined,
     stop = 'a' as string | null,
     widget = true,
+    settingsVersion = null as string | null,
   } = {},
 ): GuestContent {
   return {
@@ -111,7 +113,7 @@ function contentOf(
             paragraph: { de: '' },
             actionCards: [],
             widgets: widget
-              ? [{ module: 'transit', widget: 'next', title: { de: 'Abfahrten' } }]
+              ? [{ module: 'transit', widget: 'next', title: { de: 'Abfahrten' }, settingsVersion }]
               : [],
           },
         }),
@@ -214,11 +216,16 @@ describe('data kept without the box', () => {
   });
 
   describe('of a widget', () => {
-    const openWidget = (stop = 'a') =>
-      TestBed.inject(GuestLiveService).openWidget('transit', 'next', SOURCE, contentKey({ stop }));
+    const openWidget = (stop = 'a', version: string | null = null) =>
+      TestBed.inject(GuestLiveService).openWidget(
+        'transit',
+        'next',
+        SOURCE,
+        widgetContentKey({ stop }, version),
+      );
 
-    function keptByWidget(stop = 'a'): unknown {
-      const session = openWidget(stop);
+    function keptByWidget(stop = 'a', version: string | null = null): unknown {
+      const session = openWidget(stop, version);
       const { data } = session.state();
       session.close();
       http.match(WIDGET_URL);
@@ -252,6 +259,7 @@ describe('data kept without the box', () => {
 
     it.each([
       ['when its content changed', contentOf('Anna', { stop: 'b' })],
+      ['when it was set anew, on any device', contentOf('Anna', { settingsVersion: 'v2' })],
       ['with the next guest', contentOf('Ben')],
       ['when the room is vacant', contentOf(null)],
     ])('goes %s', async (_, content) => {
@@ -260,6 +268,7 @@ describe('data kept without the box', () => {
       expect(localStorage.getItem(WIDGET_ENTRY)).toBeNull();
       expect(keptByWidget()).toBeNull();
       expect(keptByWidget('b')).toBeNull();
+      expect(keptByWidget('a', 'v2')).toBeNull();
     });
   });
 
@@ -530,6 +539,20 @@ describe('data kept without the box', () => {
     await poll(contentOf('Anna', { stayKey: 'another-stay' }));
 
     expect(preferences.language()).toBe('en'); // the one stored for that stay
+  });
+
+  it('asks again after a change of its own, not trusting a request under way', async () => {
+    await boot(contentOf('Anna'));
+    void guest.refresh();
+    let caughtUp = false;
+    void guest.refreshAnew().then(() => (caughtUp = true));
+    await settle();
+    await box(contentOf('Anna'));
+    expect(caughtUp).toBe(false);
+
+    await box(contentOf('Anna', { settingsVersion: 'v2' }));
+    expect(caughtUp).toBe(true);
+    expect(guest.config()?.home?.widgets[0]?.settingsVersion).toBe('v2');
   });
 
   describe('a late answer', () => {

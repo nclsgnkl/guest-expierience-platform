@@ -10,7 +10,7 @@ import { GUEST_MODULES } from '../modules/module-api';
 import { storage } from './browser-storage';
 import { GuestAssetService } from './guest-asset.service';
 import { mapGuestContent, mapStoredPreferences } from './guest-content.mapper';
-import { ModuleDataStore, contentKey, widgetKey } from './module-data.store';
+import { ModuleDataStore, contentKey, widgetContentKey, widgetKey } from './module-data.store';
 
 /**
  * Owns ALL wire I/O for guest content: the bootstrap fetch, the ETag
@@ -230,6 +230,12 @@ export class GuestDataService {
     });
   }
 
+  /** The same, with an answer from after this call: one under way may be older. */
+  async refreshAnew(): Promise<void> {
+    await this.running?.done;
+    return this.refresh();
+  }
+
   /* ------------------------------------------------------------------ */
 
   /**
@@ -267,13 +273,12 @@ export class GuestDataService {
       if (item.module === null || definition === undefined) {
         continue;
       }
-      const content = contentKey(item.module);
       if (definition.live) {
-        entries.set(item.id, content);
+        entries.set(item.id, contentKey(item.module));
       }
-      for (const { module, widget } of home?.widgets ?? []) {
+      for (const { module, widget, settingsVersion } of home?.widgets ?? []) {
         if (module === item.id && definition.widgets?.[widget]?.live) {
-          entries.set(widgetKey(module, widget), content);
+          entries.set(widgetKey(module, widget), widgetContentKey(item.module, settingsVersion));
         }
       }
     }

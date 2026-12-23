@@ -272,7 +272,14 @@ function mapWidgets(
     return entry &&
       Object.keys(title).length > 0 &&
       left.delete(widgetKey(entry.module, entry.widget))
-      ? [{ module: entry.module, widget: entry.widget, title }]
+      ? [
+          {
+            module: entry.module,
+            widget: entry.widget,
+            title,
+            settingsVersion: entry.settingsVersion ?? null,
+          },
+        ]
       : [];
   });
 }

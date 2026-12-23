@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrange, visibility } from './arrange';
+import { arrange, unfold, visibility } from './arrange';
 
 /** A column of 700 px, 12 px between the widgets, a strip of 28 px. */
 const column = (...heights: number[]) => arrange(heights, 700, 12, 28);
@@ -58,5 +58,44 @@ describe('arrange', () => {
       { cut: 0, partial: false },
       { cut: 252, partial: true }, // of its 300
     ]);
+  });
+});
+
+describe('unfold', () => {
+  const three = column(200, 200, 200); // 624 of 700 px
+  const open = (i: number, needed: number, arrangement = three, scrolled = 0) =>
+    unfold(arrangement, scrolled, i, needed, null);
+
+  it('changes nothing when the settings need no more than the widget has', () => {
+    expect(open(1, 150)).toEqual({ grow: 0, up: 0, long: false });
+  });
+
+  it('takes the free space below first, then half of it from each side', () => {
+    expect(open(1, 260)).toEqual({ grow: 60, up: 0, long: false });
+    expect(open(1, 300)).toEqual({ grow: 100, up: 24, long: false });
+    expect(open(1, 400)).toEqual({ grow: 200, up: 100, long: false });
+  });
+
+  it('keeps it fully visible: the first one grows down, the last one up', () => {
+    expect(open(0, 500)).toEqual({ grow: 300, up: 0, long: false });
+    expect(open(2, 500)).toEqual({ grow: 300, up: 224, long: false });
+  });
+
+  it('fills the column at most, wherever it was', () => {
+    const { tops } = three;
+    [0, 1, 2].forEach((i) => expect(open(i, 9000)).toEqual({ grow: 500, up: tops[i], long: true }));
+  });
+
+  it('brings one that is cut off at the top or the bottom fully into view', () => {
+    const many = column(300, 300, 300, 300); // 672 px without the strip
+    expect(open(2, 100, many)).toEqual({ grow: 0, up: 252, long: false });
+    expect(open(0, 100, many, 50)).toEqual({ grow: 0, up: -50, long: false });
+  });
+
+  it('keeps the top edge when other choices need more or less, as long as there is room', () => {
+    const before = open(1, 400); // from 112 to 512 px
+    expect(unfold(three, 0, 1, 588, before)).toMatchObject({ grow: 388, up: 100 });
+    expect(unfold(three, 0, 1, 650, before)).toMatchObject({ grow: 450, up: 162 });
+    expect(unfold(three, 0, 1, 250, before)).toMatchObject({ grow: 50, up: 100 });
   });
 });

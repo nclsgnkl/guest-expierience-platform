@@ -30,6 +30,10 @@ export const de = {
   'widget.empty': 'Noch nichts eingerichtet',
   'widget.settings.aria': '{title}: Einstellungen',
   'widget.open.aria': '{title} öffnen',
+  'widget.settings.chosen': '{n} gewählt',
+  'widget.settings.done': 'Fertig',
+  'widget.settings.unsaved': 'Nicht gespeichert',
+  'widget.settings.unavailable': 'Einstellungen gerade nicht verfügbar',
   /* Below the widget column. */
   'widgets.more': '{n} weitere',
   'widgets.more.one': '1 weiteres',

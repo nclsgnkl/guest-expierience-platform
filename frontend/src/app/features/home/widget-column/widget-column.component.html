@@ -2,18 +2,32 @@
   #view
   class="widget-column__view"
   [class.widget-column__view--returning]="returning()"
+  [class.widget-column__view--held]="open() !== null"
   (scroll)="scrolled.set(view.scrollTop)"
 >
-  <div #list class="widget-column__list" [style.padding-bottom.px]="arrangement().rest">
+  <div
+    #list
+    class="widget-column__list"
+    [class.widget-column__list--turning]="open()?.side === 'turning'"
+    [class.widget-column__list--open]="open()?.side === 'back'"
+    [style.padding-bottom.px]="arrangement().rest"
+  >
     @for (entry of entries(); track entry.id; let i = $index) {
       <app-widget-frame
         class="widget-column__widget"
+        [class.widget-column__widget--open]="open()?.i === i"
         [style.height.px]="arrangement().heights[i]"
+        [style.transform]="shift(i)"
+        [inert]="open() !== null && open()!.i !== i"
         [widget]="entry.widget"
         [section]="entry.section"
         [definition]="entry.definition"
-        [cut]="visible().widgets[i].cut"
-        [partial]="visible().widgets[i].partial"
+        [cut]="open() ? 0 : visible().widgets[i].cut"
+        [partial]="open()?.i !== i && visible().widgets[i].partial"
+        [open]="open()?.i === i ? open() : null"
+        (settingsOpened)="openSettings(i)"
+        (settingsDone)="finishSettings($event)"
+        (settingsResized)="fitSettings($event)"
       />
     }
   </div>
@@ -21,7 +35,7 @@
 @if (arrangement().strip) {
   <p
     class="widget-column__more"
-    [class.widget-column__more--end]="visible().following === 0"
+    [class.widget-column__more--end]="open() !== null || visible().following === 0"
     [style.height.rem]="stripHeight"
   >
     <ng-icon name="phosphorCaretDown" size="var(--size-icon-xs)" aria-hidden="true" />

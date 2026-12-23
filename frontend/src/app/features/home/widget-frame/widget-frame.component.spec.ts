@@ -21,7 +21,7 @@ describe('WidgetFrameComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  function render(settings: boolean, module: object | null = {}) {
+  function render(settingsVersion: string | null, module: object | null = {}) {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -33,10 +33,14 @@ describe('WidgetFrameComponent', () => {
       ],
     });
     const fixture = TestBed.createComponent(WidgetFrameComponent);
-    fixture.componentRef.setInput('widget', { module: 'm', widget: 'w', title: 'Wetter' });
+    fixture.componentRef.setInput('widget', {
+      module: 'm',
+      widget: 'w',
+      title: 'Wetter',
+      settingsVersion,
+    });
     fixture.componentRef.setInput('section', { id: 'm', route: '/m', module });
     fixture.componentRef.setInput('definition', { component: class {}, height: 9 });
-    fixture.componentRef.setInput('settings', settings);
     fixture.componentInstance.settingsOpened.subscribe(opened);
     fixture.detectChanges();
     return {
@@ -49,17 +53,17 @@ describe('WidgetFrameComponent', () => {
   }
 
   it('is there only for a widget that has settings and content', () => {
-    expect(render(false).button()).toBeNull();
+    expect(render(null).button()).toBeNull();
     TestBed.resetTestingModule();
-    expect(render(true, null).button()).toBeNull();
+    expect(render('v1', null).button()).toBeNull();
     TestBed.resetTestingModule();
-    render(true).button()!.click();
+    render('v1').button()!.click();
     expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it('is locked without the box and free again once it is back', () => {
     offline.set(true);
-    const { fixture, button } = render(true);
+    const { fixture, button } = render('v1');
     button()!.click();
     expect(button()!.disabled).toBe(true);
     expect(opened).not.toHaveBeenCalled();

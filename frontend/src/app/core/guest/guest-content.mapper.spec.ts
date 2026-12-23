@@ -227,9 +227,9 @@ describe('mapGuestContent', () => {
         .widgets;
 
     it('keeps their order', () => {
-      expect(mapped([widget('more'), widget('note')])).toEqual([
-        { module: 'info', widget: 'more', title: { de: 'Notiz' } },
-        { module: 'info', widget: 'note', title: { de: 'Notiz' } },
+      expect(mapped([widget('more', { settingsVersion: null }), widget('note', { settingsVersion: 'v1' })])).toEqual([
+        { module: 'info', widget: 'more', title: { de: 'Notiz' }, settingsVersion: null },
+        { module: 'info', widget: 'note', title: { de: 'Notiz' }, settingsVersion: 'v1' },
       ]);
     });
 

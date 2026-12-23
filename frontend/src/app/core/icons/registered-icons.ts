@@ -4,6 +4,7 @@ import {
   phosphorCar,
   phosphorCaretDown,
   phosphorCheck,
+  phosphorCheckSquare,
   phosphorCircle,
   phosphorCircleDashed,
   phosphorClock,
@@ -21,9 +22,12 @@ import {
   phosphorMapPin,
   phosphorMoon,
   phosphorPersonSimpleHike,
+  phosphorRadioButton,
   phosphorRecycle,
   phosphorShoppingBag,
+  phosphorSquare,
   phosphorSun,
+  phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,
   phosphorX,
@@ -77,7 +81,8 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *
  * `phosphorX` removes a filter on a module screen; `phosphorCloudSlash` stands
  * where a module has nothing to show right now, `phosphorCircleDashed` where a
- * widget's section has nothing set up yet.
+ * widget's section has nothing set up yet. The radio, square and warning glyphs
+ * belong to a widget's settings.
  *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
  * the connection screen's offline glyph, and a Wi-Fi page marked with a
@@ -89,6 +94,7 @@ export const REGISTERED_ICONS = {
   phosphorCar,
   phosphorCaretDown,
   phosphorCheck,
+  phosphorCheckSquare,
   phosphorCircle,
   phosphorCircleDashed,
   phosphorClock,
@@ -106,10 +112,13 @@ export const REGISTERED_ICONS = {
   phosphorMapPin,
   phosphorMoon,
   phosphorPersonSimpleHike,
+  phosphorRadioButton,
   phosphorRecycle,
   phosphorShoppingBag,
   phosphorSparkleFill,
+  phosphorSquare,
   phosphorSun,
+  phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,
   phosphorX,

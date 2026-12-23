@@ -56,3 +56,34 @@ export function visibility({ view, heights, tops }: Arrangement, scrolled: numbe
   }));
   return { widgets, following: below.filter((hidden) => hidden > TOLERANCE_PX).length };
 }
+
+/** How a widget lies while its settings are open, in px. */
+export interface Unfolded {
+  /** How much higher it is than otherwise. */
+  readonly grow: number;
+  /** How far its top edge, and all above it, have moved up. */
+  readonly up: number;
+  /** `needed` is more than the column has: the fields scroll. */
+  readonly long: boolean;
+}
+
+/**
+ * Room for the settings of widget `i`, which need `needed`: free space below comes
+ * first, then it grows by half to each side, always fully visible. Once open
+ * (`before`), its top edge stays where it is as long as there is room below.
+ */
+export function unfold(
+  { view, heights, tops }: Arrangement,
+  scrolled: number,
+  i: number,
+  needed: number,
+  before: Unfolded | null,
+): Unfolded {
+  const height = Math.min(Math.max(heights[i]!, needed), view);
+  const grow = Math.round(height - heights[i]!);
+  const at = tops[i]! - scrolled;
+  const end = tops.at(-1)! + heights.at(-1)! - scrolled + grow;
+  const wanted = before?.up ?? Math.min(grow / 2, Math.max(0, end - view));
+  const up = Math.round(Math.min(Math.max(wanted, at + height - view), at));
+  return { grow, up, long: needed > height + 1 };
+}

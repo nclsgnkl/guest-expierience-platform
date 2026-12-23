@@ -41,7 +41,8 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 - Das Symbol dreht das Widget an Ort und Stelle um; die Rückseite sieht für alle gleich aus.
   „Fertig“ speichert und dreht sichtbar zurück, wobei das Widget wieder schrumpft. Lassen sich die
   Einstellungen nicht laden oder speichern, bleibt oder erscheint (ebenso gedreht) die Vorderseite
-  mit den bisherigen Werten und einem kurzen Hinweis.
+  mit den bisherigen Werten und einem kurzen Hinweis. Ebenso öffnen sie nicht, solange der Box die
+  Möglichkeiten eines Felds ganz fehlen, z. B. ohne Fahrplan: Speichern löschte sonst Gewähltes.
 - Was es heißt, bei einer Mehrfachauswahl nichts zu wählen, sagt das Modul in einem Hinweis am Feld.
 - Ein Feld kann von einem anderen abhängen, z. B. Linien von der Haltestelle: Wechselt der Gast
   diese, wechselt die Auswahl sofort mit. Gewähltes, das es dort nicht gibt, zählt nicht und wird

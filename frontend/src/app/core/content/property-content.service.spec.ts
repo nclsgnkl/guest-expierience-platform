@@ -80,7 +80,7 @@ const CONFIG: PropertyConfig = {
         route: '/info',
       },
     ],
-    widgets: [{ module: 'info', widget: 'note', title: { de: 'Notiz', en: 'Note' } }],
+    widgets: [{ module: 'info', widget: 'note', title: { de: 'Notiz', en: 'Note' }, settingsVersion: null }],
   },
 };
 

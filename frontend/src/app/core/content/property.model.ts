@@ -107,6 +107,7 @@ interface WidgetShape<TText> {
   module: string; // the `id` of the menu item it belongs to: its content and its section
   widget: string; // its key within the module
   title: TText;
+  settingsVersion: string | null; // changes with what is set in it; null = nothing to set
 }
 
 interface PropertyConfigShape<TText> {

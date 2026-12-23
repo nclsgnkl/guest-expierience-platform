@@ -66,6 +66,12 @@ export class PropertyContentService {
     resolveProperty(requireConfig(this.raw()), this.preferences.language(), this.modules),
   );
 
+  /** One text of the property or a module in the language shown, like those in `property`. */
+  text(value: Localized<string>): string {
+    const { defaultLanguage } = this.settingsConfig();
+    return resolveText(value, this.preferences.language(), defaultLanguage);
+  }
+
   /**
    * A section's module content as delivered, with every language: it changes
    * when the content does, not when the guest switches language.
