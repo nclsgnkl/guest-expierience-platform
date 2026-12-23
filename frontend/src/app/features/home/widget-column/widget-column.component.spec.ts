@@ -188,7 +188,12 @@ describe('WidgetColumnComponent', () => {
         { provide: GUEST_MODULES, useValue: MODULES },
         {
           provide: GuestDataService,
-          useValue: { connection, refresh: async () => undefined, refreshAnew },
+          useValue: {
+            connection,
+            payload: () => ({ occupancy: 'OCCUPIED', stayKey: 'stay-anna' }),
+            refresh: async () => undefined,
+            refreshAnew,
+          },
         },
         {
           provide: PropertyContentService,
@@ -447,7 +452,10 @@ describe('WidgetColumnComponent', () => {
       expect(column.button('Fertig').querySelector('app-loading-spinner')).not.toBeNull();
       expect(column.side()!.inert).toBe(true);
       const put = http.match({ url: SETTINGS_URL, method: 'PUT' });
-      expect(put[0]!.request.body).toEqual({ values: { stop: ['b'], lines: ['7'] } });
+      expect(put[0]!.request.body).toEqual({
+        stayKey: 'stay-anna',
+        values: { stop: ['b'], lines: ['7'] },
+      });
       put[0]!.flush(null, { status: 204, statusText: 'x' });
       await column.settle();
 
@@ -482,7 +490,7 @@ describe('WidgetColumnComponent', () => {
       await column.settle();
       await column.tap('Halt b');
       await column.tap('Fertig');
-      await column.saved(409);
+      await column.saved(503);
       expect(turns.at(-1)).toEqual(['rotateY(180deg)', 'rotateY(0deg)']);
       endTurn();
       await column.settle();

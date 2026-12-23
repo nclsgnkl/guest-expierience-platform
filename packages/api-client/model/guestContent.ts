@@ -30,7 +30,7 @@ export interface GuestContent {
      */
     stayEndsAt?: string;
     /**
-     * Occupied only: random, the same for as long as it is this stay, also when it is extended, renamed or moved to another room. Only for comparing; no endpoint accepts it.
+     * Occupied only: random, the same for as long as it is this stay, also when it is extended, renamed or moved to another room. The kiosk sends it with what a guest sets, so that nothing of one guest lands in the stay of the next. It selects no stay or room and grants nothing.
      */
     stayKey?: string;
     settings: GuestSettings;

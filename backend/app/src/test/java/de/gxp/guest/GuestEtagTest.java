@@ -283,11 +283,12 @@ class GuestEtagTest {
                 .setParameter("in", OffsetDateTime.now().minusHours(1))
                 .setParameter("out", OffsetDateTime.now().plusDays(1))
                 .executeUpdate());
-        String etag = content(null).header("ETag");
+        Response before = content(null);
+        String etag = before.header("ETag");
 
         given().header("Authorization", "Bearer " + deviceToken)
                 .contentType("application/json")
-                .body(Map.of("language", "en", "appearance", "dark"))
+                .body(Map.of("stayKey", before.path("stayKey"), "language", "en", "appearance", "dark"))
                 .when().put("/api/guest/preferences")
                 .then().statusCode(204);
 

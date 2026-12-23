@@ -62,8 +62,8 @@ import jakarta.ws.rs.core.Response;
  * ({@code de.gxp.guest.boundary.GuestResource}) is
  * {@code @RolesAllowed("device")} class-wide, and
  * every method here derives the room EXCLUSIVELY from the authenticated device
- * identity — no method takes a room, stay, device or property parameter
- * (REQ-411, principle 4 verbatim).
+ * identity — no method takes a room, stay, device or property parameter. The
+ * stay key in a write only guards it.
  *
  * <p>Resolution is NEVER re-implemented (REQ-417): the menu ceiling lives in
  * {@link MenuControl}, occupancy in {@link StayControl}, templates in
@@ -358,7 +358,8 @@ public class GuestControl {
 
     /**
      * Stores what the guest set in one shown widget. Not transactional: the module
-     * is asked first, and the write looks the stay up again under its lock.
+     * is asked first, and the write looks the stay up again under its lock. Only there
+     * the stay key is compared.
      */
     public void writeWidgetSettings(String module, String widget, GuestWidgetSettingsUpdate update) {
         long roomId = roomId();
@@ -367,7 +368,7 @@ public class GuestControl {
         if (!moduleHostControl.requireValidSettings(module, widget, update.getValues())) {
             throw noWidget();
         }
-        stayControl.writeWidgetSettings(roomId, module, widget, update.getValues());
+        stayControl.writeWidgetSettings(roomId, update.getStayKey(), module, widget, update.getValues());
     }
 
     private ActiveWidget shownWidget(long roomId, String module, String widget) {
@@ -396,7 +397,7 @@ public class GuestControl {
      * The guest preference write (REQ-424): whole record, both fields
      * nullable (null = follow the defaults), validated against the property's
      * offered sets (the named 400), landed on the ACTIVE stay via
-     * {@link StayControl} (vacant → its named 409).
+     * {@link StayControl} (vacant or another stay by now → its named 409).
      *
      * <p>The offered-set check below DUPLICATES {@code PropertyControl}'s
      * {@code requireOffered}. It exists only because {@code requireOffered}
@@ -426,7 +427,7 @@ public class GuestControl {
             throw ApiErrors.badRequest("value-not-offered",
                     "appearance is not in the property's offered set");
         }
-        stayControl.writePreference(roomId, update.getLanguage(), update.getAppearance());
+        stayControl.writePreference(roomId, update.getStayKey(), update.getLanguage(), update.getAppearance());
     }
 
     // ------------------------------------------------------------ internals

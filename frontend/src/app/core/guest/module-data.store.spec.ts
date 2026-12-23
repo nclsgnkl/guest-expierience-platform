@@ -541,6 +541,47 @@ describe('data kept without the box', () => {
     expect(preferences.language()).toBe('en'); // the one stored for that stay
   });
 
+  it('sends a choice, and its later attempts, for the stay it was made in', async () => {
+    const PREFERENCES_URL = '/api/guest/preferences';
+    await boot(contentOf('Anna'));
+    const preferences = TestBed.inject(PreferencesService);
+    preferences.setLanguage('de');
+    const first = http.expectOne(PREFERENCES_URL);
+    expect(first.request.body).toMatchObject({ stayKey: 'stay-of-Anna', language: 'de' });
+    first.error(new ProgressEvent('error'));
+
+    // the guest changes before the next attempt
+    void guest.refresh();
+    await box(contentOf('Anna', { stayKey: 'another-stay' }));
+    await vi.advanceTimersByTimeAsync(250);
+    const second = http.expectOne(PREFERENCES_URL);
+    expect(second.request.body).toMatchObject({ stayKey: 'stay-of-Anna' });
+    second.flush({ code: 'stay-changed' }, { status: 409, statusText: 'x' });
+    await settle();
+    await box(contentOf('Anna', { stayKey: 'another-stay' }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    http.expectNone(PREFERENCES_URL);
+
+    preferences.setLanguage('de');
+    const next = http.expectOne(PREFERENCES_URL);
+    expect(next.request.body).toMatchObject({ stayKey: 'another-stay', language: 'de' });
+  });
+
+  it('drops a choice made before the kiosk knew of the new guest', async () => {
+    await boot(contentOf('Anna'));
+    const preferences = TestBed.inject(PreferencesService);
+    preferences.setLanguage('de');
+    http
+      .expectOne('/api/guest/preferences')
+      .flush({ code: 'stay-changed' }, { status: 409, statusText: 'x' });
+    await settle();
+
+    await box(contentOf('Anna', { stayKey: 'another-stay' })); // asked for at once
+
+    expect(preferences.language()).toBe('en'); // the one stored for that stay
+    http.expectNone('/api/guest/preferences');
+  });
+
   it('asks again after a change of its own, not trusting a request under way', async () => {
     await boot(contentOf('Anna'));
     void guest.refresh();

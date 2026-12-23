@@ -2042,7 +2042,7 @@ paths:
           description: >-
             A value is not offered, or not with the value sent for the field it
             depends on (value-not-offered); an unknown field, a value twice,
-            null, or not exactly one value for a single choice
+            null, not exactly one value for a single choice, or no `stayKey`
             (validation-failed). Nothing was changed.
           content:
             application/json:
@@ -2057,7 +2057,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: The room is vacant (room-vacant) — there is no stay to write on.
+          description: >-
+            The room is vacant (room-vacant), or its stay is another one than
+            the `stayKey` sent (stay-changed). Nothing was changed; sending it
+            again is no use, the content has changed.
           content:
             application/json:
               schema:
@@ -2098,7 +2101,9 @@ paths:
         "204":
           description: Stored on the active stay.
         "400":
-          description: A value is outside the property's offered set (value-not-offered).
+          description: >-
+            A value is outside the property's offered set (value-not-offered),
+            or there is no `stayKey` (validation-failed).
           content:
             application/json:
               schema:
@@ -2106,7 +2111,10 @@ paths:
         "401":
           description: Missing, unknown or revoked device token.
         "409":
-          description: The room is vacant (room-vacant) — there is no stay to write on.
+          description: >-
+            The room is vacant (room-vacant), or its stay is another one than
+            the `stayKey` sent (stay-changed). Nothing was changed; sending it
+            again is no use, the content has changed.
           content:
             application/json:
               schema:
@@ -2964,8 +2972,9 @@ components:
           type: string
           description: >-
             Occupied only: random, the same for as long as it is this stay, also
-            when it is extended, renamed or moved to another room. Only for
-            comparing; no endpoint accepts it.
+            when it is extended, renamed or moved to another room. The kiosk sends
+            it with what a guest sets, so that nothing of one guest lands in the
+            stay of the next. It selects no stay or room and grants nothing.
         settings:
           $ref: "#/components/schemas/GuestSettings"
         preference:
@@ -3028,8 +3037,11 @@ components:
           $ref: "#/components/schemas/WidgetValues"
     GuestWidgetSettingsUpdate:
       type: object
-      required: [values]
+      required: [stayKey, values]
       properties:
+        stayKey:
+          type: string
+          description: From the content the guest had on screen.
         values:
           $ref: "#/components/schemas/WidgetValues"
     # answered by getGuestWidgetData, which leaves the shape to the module
@@ -3069,7 +3081,11 @@ components:
       description: >-
         Whole-record write mirroring the kiosk's StoredPreferences — an
         absent/null field means "follow the defaults".
+      required: [stayKey]
       properties:
+        stayKey:
+          type: string
+          description: From the content the guest had on screen.
         language:
           type: string
         appearance:

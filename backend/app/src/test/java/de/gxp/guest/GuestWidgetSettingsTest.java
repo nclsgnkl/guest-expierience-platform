@@ -123,7 +123,19 @@ class GuestWidgetSettingsTest {
     }
 
     private static ValidatableResponse putStop(String token, String stop) {
-        return put(token, "{\"values\": {\"stop\": [\"" + stop + "\"], \"lines\": []}}");
+        return putStop(token, stayKey(token), stop);
+    }
+
+    private static ValidatableResponse putStop(String token, String stayKey, String stop) {
+        return putValues(token, stayKey, "{\"stop\": [\"" + stop + "\"], \"lines\": []}");
+    }
+
+    private static ValidatableResponse putValues(String token, String stayKey, String values) {
+        return put(token, "{\"stayKey\": \"" + stayKey + "\", \"values\": " + values + "}");
+    }
+
+    private static String stayKey(String token) {
+        return content(token).extract().path("stayKey");
     }
 
     private static void applies(String token, String stop) {
@@ -210,6 +222,27 @@ class GuestWidgetSettingsTest {
     }
 
     @Test
+    void whatTheGuestBeforeSetDoesNotLandInTheNextStay() {
+        String before = stayKey(device);
+        sql("update stay set check_out = now() - interval '1 second' where room_id = " + roomId);
+        stay(roomId);
+
+        putStop(device, before, second).statusCode(409).body("code", equalTo("stay-changed"));
+
+        applies(device, first);
+        assertEquals(0, rows());
+    }
+
+    @Test
+    void theKeyOfAnotherRoomsStayOpensNothing() {
+        stay(otherRoomId);
+
+        putStop(device, stayKey(otherDevice), second).statusCode(409).body("code", equalTo("stay-changed"));
+
+        assertEquals(0, rows());
+    }
+
+    @Test
     void theValuesMoveWithTheStay() {
         putStop(device, second).statusCode(204);
 
@@ -264,6 +297,7 @@ class GuestWidgetSettingsTest {
     @Test
     void refusedValuesChangeNothingAndAreNeitherQuotedNorLogged() {
         putStop(device, second).statusCode(204);
+        String stayKey = stayKey(device);
         LogSweep logs = new LogSweep();
         logs.start();
         try {
@@ -275,14 +309,17 @@ class GuestWidgetSettingsTest {
                     "{\"stop\": [null]}",
                     "{\"stop\": \"" + SECRET + "\"}",
                     "null")) {
-                put(device, "{\"values\": " + values + "}").statusCode(400).body(not(containsString(SECRET)));
+                putValues(device, stayKey, values).statusCode(400).body(not(containsString(SECRET)));
             }
-            put(device, "{}").statusCode(400);
+            put(device, "{\"stayKey\": \"" + stayKey + "\"}").statusCode(400);
+            put(device, "{\"values\": {\"stop\": [\"" + first + "\"]}}").statusCode(400)
+                    .body("code", equalTo("validation-failed"));
             put(device, "{\"values\": " + SECRET).statusCode(400).body(not(containsString(SECRET)));
         } finally {
             logs.stop();
         }
         assertFalse(logs.describe().contains(SECRET));
+        assertFalse(logs.describe().contains(stayKey));
         applies(device, second);
     }
 
@@ -310,6 +347,6 @@ class GuestWidgetSettingsTest {
         given().when().get(SETTINGS).then().statusCode(401);
         given().contentType("application/json").body("{\"values\": {}}").when().put(SETTINGS).then().statusCode(401);
         get(managerToken).statusCode(403);
-        putStop(managerToken, first).statusCode(403);
+        putStop(managerToken, "any", first).statusCode(403);
     }
 }

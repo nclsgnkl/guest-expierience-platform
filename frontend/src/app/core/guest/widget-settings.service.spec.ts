@@ -12,6 +12,8 @@ const URL = '/api/guest/widgets/transit/departures/settings';
 
 describe('WidgetSettingsService', () => {
   const refresh = vi.fn(async () => undefined);
+  const refreshAnew = vi.fn(async () => undefined);
+  const payload = vi.fn();
   const handleUnauthorized = vi.fn();
   let service: WidgetSettingsService;
   let http: HttpTestingController;
@@ -19,6 +21,8 @@ describe('WidgetSettingsService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     refresh.mockClear();
+    refreshAnew.mockClear();
+    payload.mockReturnValue({ occupancy: 'OCCUPIED', stayKey: 'stay-anna' });
     handleUnauthorized.mockClear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -26,7 +30,10 @@ describe('WidgetSettingsService', () => {
         provideZonelessChangeDetection(),
         provideGuestApi(),
         provideHttpClientTesting(),
-        { provide: GuestDataService, useValue: { refresh, handleUnauthorized } },
+        {
+          provide: GuestDataService,
+          useValue: { refresh, refreshAnew, payload, handleUnauthorized },
+        },
       ],
     });
     TestBed.inject(DeviceTokenStore).set('token');
@@ -92,12 +99,28 @@ describe('WidgetSettingsService', () => {
   it('replaces the values of all fields', async () => {
     const saving = save();
     const request = http.expectOne({ url: URL, method: 'PUT' });
-    expect(request.request.body).toEqual({ values: { stop: ['a'], lines: [] } });
+    expect(request.request.body).toEqual({
+      stayKey: 'stay-anna',
+      values: { stop: ['a'], lines: [] },
+    });
     request.flush(null, { status: 204, statusText: 'x' });
     expect(await saving).toBe(true);
   });
 
-  it.each([400, 404, 409, 503])(
+  it('sends nothing without a stay', async () => {
+    payload.mockReturnValue({ occupancy: 'VACANT' });
+    expect(await save()).toBe(false);
+    http.expectNone(URL);
+  });
+
+  it('fails on 409 and fetches the content anew: one under way may be of the guest before', async () => {
+    const saving = save();
+    http.expectOne(URL).flush({ code: 'stay-changed' }, { status: 409, statusText: 'x' });
+    expect(await saving).toBe(false);
+    expect(refreshAnew).toHaveBeenCalledOnce();
+  });
+
+  it.each([400, 404, 503])(
     'fails on %s and looks what has become of the content',
     async (status) => {
       const saving = save();

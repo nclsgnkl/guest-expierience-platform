@@ -150,8 +150,10 @@ class TransitWidgetSettingsTest {
     }
 
     private ValidatableResponse put(Map<String, List<String>> values) {
+        String stayKey = given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
+                .then().statusCode(200).extract().path("stayKey");
         return given().header("Authorization", "Bearer " + deviceToken).contentType("application/json")
-                .body(Map.of("values", values)).when().put(WIDGET + "/settings").then();
+                .body(Map.of("stayKey", stayKey, "values", values)).when().put(WIDGET + "/settings").then();
     }
 
     /** In the settings and in what the widget shows. */

@@ -30,6 +30,8 @@ Der Gast sieht seine Infos auch, wenn das Backend nicht erreichbar ist.
 - Verlängern, Umbenennen und Umziehen sind derselbe Aufenthalt und setzen nichts zurück, auch
   Sprache, Darstellung und offene Bereiche nicht. Ein direkter Gästewechsel wird auch bei gleichem
   Namen erkannt. Gespeichertes, dessen Aufenthalt unklar ist, zeigt der Kiosk nicht.
+- Was der vorige Gast noch gewählt hat (Sprache, Darstellung, Widget-Werte), nimmt die Box für den
+  nächsten nicht an. Der Kiosk verwirft es und holt sofort den neuen Stand.
 - Gelöscht wird bei Check-out, neuem Aufenthalt und Entkopplung, außerdem, wenn der Bereich
   oder das Widget entfällt, der Inhalt sich ändert oder eine neue Version die Daten nicht lesen kann.
 

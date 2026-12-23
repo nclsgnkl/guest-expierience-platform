@@ -4,7 +4,7 @@ import { GuestService, type GuestWidgetSettings } from '@gxp/api-client';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
 
 import type { SettingValues, WidgetSettings } from '../content/widget-settings';
-import { FETCH_TIMEOUT_MS, GuestDataService } from './guest-data.service';
+import { FETCH_TIMEOUT_MS, GuestDataService, stayOf } from './guest-data.service';
 
 /** Loads and saves what the guest can set in a widget. Nothing here logs. */
 @Injectable({ providedIn: 'root' })
@@ -22,14 +22,20 @@ export class WidgetSettingsService {
     }
   }
 
-  /** `values` holds every field. Whether they were saved. */
+  /**
+   * `values` holds every field, chosen in the stay on screen: settings close with it.
+   * Whether they were saved.
+   */
   async save(module: string, widget: string, values: SettingValues): Promise<boolean> {
+    const stayKey = stayOf(this.guestData.payload());
+    if (stayKey === null) {
+      return false;
+    }
     const copy = Object.fromEntries(
       Object.entries(values).map(([name, list]) => [name, [...list]]),
     );
-    return (
-      (await this.ask(this.api.putGuestWidgetSettings(module, widget, { values: copy }))) !== null
-    );
+    const update = { stayKey, values: copy };
+    return (await this.ask(this.api.putGuestWidgetSettings(module, widget, update))) !== null;
   }
 
   /** Resolves once the content has caught up with what was saved, or cannot. */
@@ -43,8 +49,10 @@ export class WidgetSettingsService {
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) {
         this.guestData.handleUnauthorized();
+      } else if (error instanceof HttpErrorResponse && error.status === 409) {
+        void this.guestData.refreshAnew(); // another guest, or none: content under way may be older
       } else {
-        // the box is gone, or the widget or the guest is
+        // the box is gone, or the widget is
         void this.guestData.refresh();
       }
       return null;

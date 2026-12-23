@@ -40,7 +40,8 @@ export type AppearanceMode = 'light' | 'dark' | 'system';
  * The entire stored record. **No identifier of any kind** — not a guest id,
  * not a stay id, not a session id, not a device id (REQ-127): the subject is
  * the screen, one instance per property, and this feature deliberately does
- * not pre-empt the open guest-authentication decision.
+ * not pre-empt the open guest-authentication decision. Which stay a write
+ * belongs to goes beside the record, as a guard only.
  */
 export interface StoredPreferences {
   language?: LanguageCode;
@@ -50,8 +51,11 @@ export interface StoredPreferences {
 export interface PreferenceGateway {
   /** The screen's stored preference; `null` when nothing is stored. */
   load(): Promise<StoredPreferences | null>;
-  /** Persists the whole record (idempotent — a PUT, not a patch). */
-  save(value: StoredPreferences): Promise<void>;
+  /**
+   * Persists the whole record (idempotent — a PUT, not a patch). `stay` is the key of
+   * the one the guest chose it in, also when it is sent later; `null` without a guest.
+   */
+  save(value: StoredPreferences, stay: string | null): Promise<void>;
   /** Removes the record; the screen falls back to the property defaults. */
   clear(): Promise<void>;
 }

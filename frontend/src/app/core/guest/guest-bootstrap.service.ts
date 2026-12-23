@@ -36,20 +36,18 @@ export class GuestBootstrapService {
   private readonly preferences = inject(PreferencesService);
 
   private applied = false;
-  private stay: string | null = null;
 
   constructor() {
     effect(() => {
       const content = this.guestData.payload();
-      const stay = stayOf(content);
-      if (this.applied && stay !== this.stay) {
-        untracked(() => this.preferences.forget());
-      }
-      this.stay = stay;
-      if (content === null || !this.applied) {
+      if (!this.applied) {
         return; // initial application happens inside run(), before first paint
       }
       untracked(() => {
+        this.preferences.belongTo(stayOf(content));
+        if (content === null) {
+          return;
+        }
         this.preferences.applyPropertyDefaults(this.content.settingsConfig());
         void this.preferences.hydrate();
       });
@@ -61,7 +59,7 @@ export class GuestBootstrapService {
       return;
     }
     await this.guestData.bootstrap();
-    this.stay = stayOf(this.guestData.payload());
+    this.preferences.belongTo(stayOf(this.guestData.payload()));
     if (this.content.loaded()) {
       this.preferences.applyPropertyDefaults(this.content.settingsConfig());
       await this.preferences.hydrate();

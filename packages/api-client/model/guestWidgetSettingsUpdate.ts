@@ -11,6 +11,10 @@
 
 export interface GuestWidgetSettingsUpdate { 
     /**
+     * From the content the guest had on screen.
+     */
+    stayKey: string;
+    /**
      * The values of a widget\'s fields by the field\'s name, always as a list: a toggle holds `true` or nothing, a single choice one value, a multiple choice any number.
      */
     values: { [key: string]: Array<string>; };

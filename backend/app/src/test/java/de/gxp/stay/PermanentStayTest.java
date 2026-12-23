@@ -171,7 +171,7 @@ class PermanentStayTest {
         // 7. PUT /api/guest/preferences succeeds — NOT 409 room-vacant
         given().header("Authorization", "Bearer " + deviceToken)
                 .contentType("application/json")
-                .body(Map.of("language", "en", "appearance", "dark"))
+                .body(Map.of("stayKey", content.path("stayKey"), "language", "en", "appearance", "dark"))
                 .when().put("/api/guest/preferences")
                 .then().statusCode(204);
 
