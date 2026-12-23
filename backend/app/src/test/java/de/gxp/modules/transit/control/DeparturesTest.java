@@ -145,7 +145,7 @@ class DeparturesTest {
         StopTimetable timetable = timetable(trips(rows.toArray(String[]::new)), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t10", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(1, -1200), Set.of()));
+                new Departures.Run(false, Map.of(1, -1200), Map.of(), Set.of()));
 
         List<TransitDepartureDto> departures = Departures.at(timetable, realtime, NOW.plusSeconds(3600))
                 .getDepartures();
@@ -338,11 +338,11 @@ class DeparturesTest {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(1, 240, 2, 120), Set.of()),
+                new Departures.Run(false, Map.of(1, 240), Map.of(2, 120), Set.of()),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
-                new Departures.Run(true, Map.of(), Set.of()),
+                new Departures.Run(true, Map.of(), Map.of(), Set.of()),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 25)),
-                new Departures.Run(false, Map.of(1, 0), Set.of()));
+                new Departures.Run(false, Map.of(1, 0), Map.of(), Set.of()));
         // two minutes after the planned time: the delayed bus is still to come
         Instant now = Instant.parse("2026-12-23T07:02:00Z");
 
@@ -365,9 +365,9 @@ class DeparturesTest {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(), Set.of(3)),
+                new Departures.Run(false, Map.of(), Map.of(), Set.of(3)),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
-                new Departures.Run(false, Map.of(), Set.of(2, 3)));
+                new Departures.Run(false, Map.of(), Map.of(), Set.of(2, 3)));
 
         List<TransitDepartureDto> departures = Departures.at(timetable, realtime, NOW).getDepartures();
 

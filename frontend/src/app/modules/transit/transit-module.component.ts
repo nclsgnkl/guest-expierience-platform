@@ -160,8 +160,11 @@ export class TransitModuleComponent {
 
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
     const { receivedAt, failed, query } = this.live();
-    // what is held answers another choice
-    if (!sameQuery(query, this.query())) {
+    // what is held answers another choice, or the default changed and the content still lags
+    const another = this.board()?.departures.some(
+      (departure) => !this.selectedStops().includes(departure.stop),
+    );
+    if (another || !sameQuery(query, this.query())) {
       return failed ? 'unavailable' : 'loading';
     }
     const asOf = this.board()?.asOf;

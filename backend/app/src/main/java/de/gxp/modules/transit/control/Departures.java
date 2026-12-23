@@ -36,13 +36,16 @@ final class Departures {
     /**
      * What realtime says about a run.
      *
-     * @param delays  seconds late by stop sequence, 0 for reported on schedule; of a
-     *                call without one nothing is known and the timetable holds
-     * @param skipped the sequences it passes without stopping
+     * @param departures seconds late on leaving by stop sequence, 0 for reported on
+     *                   schedule; of a call without one nothing is known and the
+     *                   timetable holds
+     * @param arrivals   the same on getting there
+     * @param skipped    the sequences it passes without stopping
      */
-    record Run(boolean cancelled, Map<Integer, Integer> delays, Set<Integer> skipped) {
+    record Run(boolean cancelled, Map<Integer, Integer> departures, Map<Integer, Integer> arrivals,
+            Set<Integer> skipped) {
 
-        static final Run AS_PLANNED = new Run(false, Map.of(), Set.of());
+        static final Run AS_PLANNED = new Run(false, Map.of(), Map.of(), Set.of());
     }
 
     /** @param stop key of the stored stop it leaves from */
@@ -179,7 +182,7 @@ final class Departures {
                     // a trip that serves nothing further on does not leave from here either
                     boolean cancelled = run.cancelled() || run.skipped().contains(call.sequence())
                             || lastServed(trip, i, run) == i;
-                    Instant expected = cancelled ? scheduled : expected(scheduled, run, call);
+                    Instant expected = cancelled ? scheduled : expected(scheduled, run.departures(), call);
                     if (notBefore(scheduled, expected, earliest)) {
                         boardings.add(new Boarding(stop, trip, i, dayStart, run, cancelled, scheduled, expected));
                     }
@@ -283,7 +286,7 @@ final class Departures {
                 .destinationStation(station(timetable, end))
                 .scheduled(time(boarding.scheduled(), zone))
                 .expected(time(boarding.expected(), zone))
-                .realtime(boarding.run().delays().containsKey(calls.get(boarding.index()).sequence()))
+                .realtime(boarding.run().departures().containsKey(calls.get(boarding.index()).sequence()))
                 .cancelled(boarding.cancelled())
                 .endsEarly(!boarding.cancelled() && end != calls.get(calls.size() - 1))
                 .platform(here == null || here.platform().isEmpty() ? null : here.platform());
@@ -293,7 +296,7 @@ final class Departures {
                     .name(name(timetable, call))
                     .station(station(timetable, call))
                     .scheduled(time(scheduled, zone))
-                    .time(time(expected(scheduled, boarding.run(), call), zone)));
+                    .time(time(expected(scheduled, boarding.run().arrivals(), call), zone)));
         });
         return departure;
     }
@@ -307,8 +310,8 @@ final class Departures {
         return last;
     }
 
-    private static Instant expected(Instant scheduled, Run run, StopTimetable.Call call) {
-        return scheduled.plusSeconds(run.delays().getOrDefault(call.sequence(), 0));
+    private static Instant expected(Instant scheduled, Map<Integer, Integer> delays, StopTimetable.Call call) {
+        return scheduled.plusSeconds(delays.getOrDefault(call.sequence(), 0));
     }
 
     private static String name(StopTimetable timetable, StopTimetable.Call call) {

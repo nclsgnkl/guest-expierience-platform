@@ -85,7 +85,7 @@ class RealtimeLoaderTest {
 
     private Map<Integer, Integer> delays(Instant now) {
         Departures.Run run = loader.runs(timetable, now).get(TODAY);
-        return run == null ? null : run.delays();
+        return run == null ? null : run.departures();
     }
 
     @Test
@@ -98,7 +98,7 @@ class RealtimeLoaderTest {
         Map<Departures.RunId, Departures.Run> runs = loader.runs(timetable, NOW);
 
         assertEquals(Set.of(TODAY), runs.keySet());
-        assertEquals(Map.of(1, 120, 2, 120, 3, 120), runs.get(TODAY).delays());
+        assertEquals(Map.of(1, 120, 2, 120, 3, 120), runs.get(TODAY).departures());
         assertEquals("gxp-backend/test", server.requests.get(0).userAgent());
     }
 

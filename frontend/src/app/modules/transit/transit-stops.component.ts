@@ -1,6 +1,6 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
 import type { StopLines, TransitStop } from './transit.definition';
@@ -45,6 +45,15 @@ export class TransitStopsComponent {
   protected readonly linesByStop = computed(
     () => new Map(this.lines().map(({ key, lines }) => [key, lines])),
   );
+
+  constructor() {
+    // the list goes with the switch and must not come back open
+    effect(() => {
+      if (this.stops().length === 1) {
+        this.open.set(false);
+      }
+    });
+  }
 
   protected show(): void {
     this.nudged.set(0);

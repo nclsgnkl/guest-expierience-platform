@@ -607,6 +607,28 @@ describe('TransitModuleComponent', () => {
       expect(screen.heading()).toBe('Ortsmitte');
     });
 
+    it('waits for the content when an answer already follows a new default stop', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      screen.update(answer([at2(TRIPS[1]!, 'arkaden')]));
+      expect(screen.text()).toContain('werden geladen');
+      expect(screen.rows()).toHaveLength(0);
+
+      screen.store([STOPS[1]!, STOPS[0]!, STOPS[2]!]);
+      screen.pass(0.02);
+      expect(screen.heading()).toBe('Arkaden');
+      expect(screen.lines()).toEqual(['B']);
+    });
+
+    it('does not reopen the list once there are several stops again', () => {
+      const screen = render(answer(TRIPS), STOPS);
+      screen.openStops();
+
+      screen.store([STOPS[0]!]);
+      screen.store(STOPS);
+
+      expect(document.querySelector('.stops__popover')).toBeNull();
+    });
+
     it('keeps direction and start time, and drops a direction the stops do not have', () => {
       const screen = render(answer(TRIPS), STOPS);
       screen.tap('.filter__open--from');

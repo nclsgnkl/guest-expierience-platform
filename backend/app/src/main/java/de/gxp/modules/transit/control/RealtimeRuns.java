@@ -26,11 +26,10 @@ final class RealtimeRuns {
             Map<Departures.RunId, TripUpdate> updates) {
         Map<String, StopTimetable.Trip> trips = timetable.trips().stream()
                 .collect(Collectors.toMap(StopTimetable.Trip::id, Function.identity()));
-        Set<String> boarding = timetable.owners().keySet();
         Map<Departures.RunId, Departures.Run> runs = new HashMap<>();
         updates.forEach((id, update) -> {
             StopTimetable.Trip trip = trips.get(id.tripId());
-            Departures.Run run = trip == null ? null : run(boarding, trip, update);
+            Departures.Run run = trip == null ? null : run(trip, update);
             if (run != null) {
                 runs.put(id, run);
             }
@@ -42,7 +41,7 @@ final class RealtimeRuns {
      * {@code null} when the update is for another build of the feed, which its
      * route or a stop at a sequence gives away, or is of a kind not handled.
      */
-    private static Departures.Run run(Set<String> boarding, StopTimetable.Trip trip, TripUpdate update) {
+    private static Departures.Run run(StopTimetable.Trip trip, TripUpdate update) {
         TripDescriptor descriptor = update.getTrip();
         if (descriptor.hasRouteId() && !descriptor.getRouteId().equals(trip.routeId())) {
             return null;
@@ -66,7 +65,7 @@ final class RealtimeRuns {
         }
         switch (descriptor.getScheduleRelationship()) {
             case CANCELED, DELETED -> {
-                return new Departures.Run(true, Map.of(), Set.of());
+                return new Departures.Run(true, Map.of(), Map.of(), Set.of());
             }
             case SCHEDULED -> {
             }
@@ -79,18 +78,19 @@ final class RealtimeRuns {
         if (!skipped.isEmpty() && skipped.size() == reported.size()
                 && skipped.contains(trip.calls().getFirst().sequence())
                 && skipped.contains(trip.calls().getLast().sequence())) {
-            return new Departures.Run(true, Map.of(), Set.of());
+            return new Departures.Run(true, Map.of(), Map.of(), Set.of());
         }
-        return new Departures.Run(false, delays(boarding, trip, reported), skipped);
+        return running(trip, reported, skipped);
     }
 
     /**
      * An update holds for its stop and those after it, up to the next one; a
      * skipped stop says nothing about time.
      */
-    private static Map<Integer, Integer> delays(Set<String> boarding, StopTimetable.Trip trip,
-            Map<Integer, StopTimeUpdate> reported) {
-        Map<Integer, Integer> delays = new HashMap<>();
+    private static Departures.Run running(StopTimetable.Trip trip, Map<Integer, StopTimeUpdate> reported,
+            Set<Integer> skipped) {
+        Map<Integer, Integer> departures = new HashMap<>();
+        Map<Integer, Integer> arrivals = new HashMap<>();
         StopTimeUpdate last = null;
         for (StopTimetable.Call call : trip.calls()) {
             StopTimeUpdate own = reported.get(call.sequence());
@@ -100,16 +100,20 @@ final class RealtimeRuns {
             if (last == null || last.getScheduleRelationship() == StopTimeUpdate.ScheduleRelationship.NO_DATA) {
                 continue;
             }
-            // at the guests' stop it is the departure that counts, further on the arrival;
+            put(departures, call, last.getDeparture(), last.getArrival());
             // from an earlier stop, how late the vehicle left it
-            boolean departure = last != own || boarding.contains(call.stopId());
-            StopTimeEvent first = departure ? last.getDeparture() : last.getArrival();
-            StopTimeEvent second = departure ? last.getArrival() : last.getDeparture();
-            StopTimeEvent event = first.hasDelay() ? first : second;
-            if (event.hasDelay() && event.getDelay() <= LATEST) {
-                delays.put(call.sequence(), event.getDelay());
-            }
+            boolean here = last == own;
+            put(arrivals, call, here ? last.getArrival() : last.getDeparture(),
+                    here ? last.getDeparture() : last.getArrival());
         }
-        return delays;
+        return new Departures.Run(false, departures, arrivals, skipped);
+    }
+
+    private static void put(Map<Integer, Integer> delays, StopTimetable.Call call, StopTimeEvent first,
+            StopTimeEvent second) {
+        StopTimeEvent event = first.hasDelay() ? first : second;
+        if (event.hasDelay() && event.getDelay() <= LATEST) {
+            delays.put(call.sequence(), event.getDelay());
+        }
     }
 }

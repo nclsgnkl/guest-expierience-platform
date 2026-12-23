@@ -31,6 +31,7 @@ import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 
 import de.gxp.api.model.TransitCallDto;
 import de.gxp.api.model.TransitDepartureDto;
+import de.gxp.api.model.TransitStopDto;
 
 /**
  * One trip "t", daily: {@code start} 07:50, the guests' stop {@code p1} 08:00,
@@ -49,6 +50,10 @@ class RealtimeRunsTest {
 
     @BeforeEach
     void read() throws IOException {
+        timetable = read(GtfsFixture.stops());
+    }
+
+    private StopTimetable read(List<TransitStopDto> stored) throws IOException {
         GtfsFixture feed = GtfsFixture.feed()
                 .rows("stops.txt", "start,Startplatz,49.03,12.0,0,,")
                 .table("trips.txt", "route_id,service_id,trip_id", "r1,daily,t")
@@ -57,8 +62,7 @@ class RealtimeRunsTest {
                         "t,08:00:00,08:00:00,p1,2,0",
                         "t,08:05:00,08:05:00,mid,3,0",
                         "t,08:10:00,08:10:00,end,4,0");
-        timetable = TimetableImport.read(feed.zip(directory), GtfsFixture.stops(), NOW, GtfsZip.Limits.DEFAULT)
-                .orElseThrow();
+        return TimetableImport.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT).orElseThrow();
     }
 
     private static String id(String tripAndTime) {
@@ -105,6 +109,21 @@ class RealtimeRunsTest {
         assertEquals(3, minutesLate(departure));
         // from mid onwards: how late it left mid
         assertEquals(List.of("Müllerstraße 08:09", "Musterdorf Bahnhof 08:16"), way(departure));
+    }
+
+    @Test
+    void atAStoredStopFurtherOnTheArrivalCountsForTheWayThereAndTheDepartureForBoarding() throws IOException {
+        timetable = read(List.of(GtfsFixture.stops().getFirst(), GtfsFixture.stop("Müllerstraße", 49.01, 12.0)));
+        StopTimeUpdate.Builder there = stop(3, "mid")
+                .setArrival(StopTimeEvent.newBuilder().setDelay(360))
+                .setDeparture(StopTimeEvent.newBuilder().setDelay(60));
+        var runs = RealtimeRuns.of(timetable,
+                Map.of(new Departures.RunId("t", LocalDate.of(2026, 12, 23)), trip("t", TODAY, there).build()));
+
+        List<TransitDepartureDto> departures = Departures.at(timetable, runs, NOW).getDepartures();
+
+        assertEquals(List.of("Müllerstraße 08:11", "Musterdorf Bahnhof 08:11"), way(departures.get(0)));
+        assertEquals("08:06", departures.get(1).getExpected().toLocalTime().toString());
     }
 
     @Test
