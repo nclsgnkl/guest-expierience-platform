@@ -7,12 +7,14 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 ## Verhalten
 
 ### Laden
-- Bis laufende Daten da sind, zeigt der Kern einen einheitlichen Ladebildschirm, erst nach
-  0,3 Sekunden, damit nichts flackert. Er bleibt, solange die Box die Daten noch beschafft.
+- Bis ein Bereich oder Widget zum ersten Mal bereit ist, zeigt der Kern einen einheitlichen
+  Ladebildschirm, erst nach 0,4 Sekunden und dann mindestens so lange, damit nichts flackert. Er
+  bleibt, solange die Box die Daten noch beschafft, z. B. beim ersten Laden des Fahrplans.
 - Ohne Antwort nach 10 Sekunden oder ohne brauchbare Daten steht dort „gerade nicht verfügbar“.
   Der Kiosk fragt weiter und zeigt den Inhalt, sobald er da ist.
-- Gezeigte Daten ersetzt der Ladebildschirm nie. Ob alte Daten noch taugen, beurteilt das Modul.
-- Lädt ein offener Bereich nach einer Auswahl des Gasts nach, bleibt er bedienbar stehen.
+- Bereit ist ein Modul, sobald es mit einem Teil seiner Daten bedienbar ist. Von da an ersetzt der
+  Kern es nicht mehr, bis der Gast es verlässt: Was nach einer Auswahl oder für einen fehlenden
+  Teil lädt, zeigt es selbst klein an Ort und Stelle, ebenso, wenn Daten zu alt sind.
 
 ### Karten und Widgets
 - Der Betreiber wählt je Unterkunft oder Zimmer aus dem Angebot der Module bis zu 4 Karten und
@@ -40,6 +42,10 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
   Einstellungen nicht laden oder speichern, bleibt oder erscheint (ebenso gedreht) die Vorderseite
   mit den bisherigen Werten und einem kurzen Hinweis.
 - Was es heißt, bei einer Mehrfachauswahl nichts zu wählen, sagt das Modul in einem Hinweis am Feld.
+- Ein Feld kann von einem anderen abhängen, z. B. Linien von der Haltestelle: Wechselt der Gast
+  diese, wechselt die Auswahl sofort mit. Gewähltes, das es dort nicht gibt, zählt nicht und wird
+  nicht gespeichert; wechselt er vor „Fertig“ zurück, ist es wieder da. Eine Einfachauswahl mit
+  nur einer Möglichkeit und ein Feld ohne Möglichkeiten erscheinen nicht.
 - Braucht die Rückseite mehr Platz, wächst das Widget nach oben und unten (freier Platz unten
   zuerst), nie in der Breite, höchstens auf die ganze Spalte, und schiebt andere hinaus. Es selbst
   ist immer ganz zu sehen; reicht das nicht, scrollt die Rückseite in sich.
@@ -47,7 +53,9 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
   bedienbar. Danach rastet sie wieder ein.
 - Gastwerte gelten für den laufenden Aufenthalt und fehlen beim nächsten; bei einem
   Daueraufenthalt bleiben sie bestehen. Die Box nimmt nur angebotene Werte für Widgets dieses
-  Zimmers an. Entfällt eine gewählte Möglichkeit später, gilt sie als nicht gewählt.
+  Zimmers an. Entfällt eine gewählte Möglichkeit später, gilt sie als nicht gewählt. Bei einer
+  Einfachauswahl zählt dann der Startwert, sonst die erste Möglichkeit; Felder, die von ihr
+  abhängen, folgen ihr dabei.
 
 ### Sprünge und Rückkehr
 - Ein Modul kann in ein bestimmtes anderes führen und dort etwas auswählen, z. B. einen Ort.
