@@ -47,7 +47,8 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   ohne Linienauswahl; gibt es sie nicht mehr, gilt die erste.
 - Die Box lädt den Fahrplan und behält die Fahrten der gewählten Haltestellen: neu nach Änderung
   der Auswahl (nicht der Reihenfolge) und bei neuem Stand in der Nacht. Versäumtes holt sie
-  nach, sobald jemand Bereich oder Widget ansieht.
+  nach, sobald jemand Bereich oder Widget ansieht, nach einem Fehler frühestens in einer Stunde;
+  war der Fahrplan geladen, aber unbrauchbar, jedes Mal doppelt so spät, höchstens nach einem Tag.
 - Scheitert das Laden oder kennt der neue Stand keine der Haltestellen, gilt der bisherige
   weiter. Fehlen nur einige, werden die übrigen aktualisiert, die fehlenden sind ohne Daten.
   Ohne Daten ist auch eine Haltestelle, deren Steige alle schon zu einer früheren gehören.

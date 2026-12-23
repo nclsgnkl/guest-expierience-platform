@@ -134,7 +134,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
 
     @Override
     public void runNightly() {
-        if (!storedStops().isEmpty() && !loader.recentlyFailed()) {
+        if (!storedStops().isEmpty() && !loader.recentlyFailed(Instant.now())) {
             loader.request(this::storedStops, false);
         }
     }
@@ -221,7 +221,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     /** What is stored, and a load in the background when that is missing or old. */
     private Loaded loaded(List<TransitStopDto> stops) {
         TimetableStore.State state = timetables.state();
-        if ((!state.filteredFor(stops) || overdue(state)) && !loader.recentlyFailed()) {
+        if ((!state.filteredFor(stops) || overdue(state)) && !loader.recentlyFailed(Instant.now())) {
             loader.request(this::storedStops, false);
         }
         // before the state is read again: a run that has ended has stored it
