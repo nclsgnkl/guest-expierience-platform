@@ -10,8 +10,9 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 - Bis ein Bereich oder Widget zum ersten Mal bereit ist, zeigt der Kern einen einheitlichen
   Ladebildschirm, erst nach 0,4 Sekunden und dann mindestens so lange, damit nichts flackert. Er
   bleibt, solange die Box die Daten noch beschafft, z. B. beim ersten Laden des Fahrplans.
-- Ohne Antwort nach 10 Sekunden oder ohne brauchbare Daten steht dort „gerade nicht verfügbar“.
-  Der Kiosk fragt weiter und zeigt den Inhalt, sobald er da ist.
+- Gespeicherte Daten (`offline-and-staleness.md`) zählen als bereit und erscheinen statt des
+  Ladebildschirms. Ohne sie steht nach 10 Sekunden ohne Antwort oder ohne brauchbare Daten dort
+  „gerade nicht verfügbar“. Der Kiosk fragt weiter und zeigt den Inhalt, sobald er da ist.
 - Bereit ist ein Modul, sobald es mit einem Teil seiner Daten bedienbar ist. Von da an ersetzt der
   Kern es nicht mehr, bis der Gast es verlässt: Was nach einer Auswahl oder für einen fehlenden
   Teil lädt, zeigt es selbst klein an Ort und Stelle, ebenso, wenn Daten zu alt sind.

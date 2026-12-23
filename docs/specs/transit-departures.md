@@ -53,8 +53,13 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 - Echtzeit wird höchstens alle 2 Minuten geholt, nur solange jemand den Bereich offen hat
   und eine Fahrt ansteht, nie für das Widget. Ohne brauchbare (offline, älter als 5 Minuten,
   unpassend) gilt still die Planzeit.
-- Erreicht der Kiosk die Box nicht, warnt er nach 5 Minuten mit dem Stand und zeigt nichts grün;
-  nach 12 Stunden, ohne kommende Fahrt oder bei unbeantworteter Auswahl „nicht verfügbar“.
+- Bekommt der Kiosk keine neuen Abfahrten, zeigt er die letzten weiter; abgefahrene
+  verschwinden. Nach 5 Minuten gilt auch hier still die Planzeit, ohne Verspätung und Grün; ein
+  gemeldeter Ausfall bleibt stehen. Ist keine Fahrt übrig, heißt es „gerade nicht verfügbar“,
+  nie „keine Abfahrten“.
+- Ist die Box nicht erreichbar, sind Haltestellen, „Richtung“ und „Ab jetzt“ gesperrt. Entfernen
+  lässt sich ein Filter nur, wenn das zur Grundansicht führt;
+  auch der Sprung aus dem Widget öffnet dann die Grundansicht.
 - Quelle: offene Daten von gtfs.de (Fahrplan aus DELFI, CC BY 4.0; Echtzeit CC BY-SA 4.0),
   Adressen änderbar, auf dem Bildschirm genannt. Nur die Box lädt, erst nach Suche oder
   Speichern, und überträgt nichts über Gäste, Unterkunft oder Haltestellen.
