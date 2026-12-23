@@ -10,8 +10,8 @@ import jakarta.persistence.EntityManager;
  *
  * <p>{@code PUT /api/manager/menu-config} is a WHOLE-SET REPLACE, so a test
  * that replaces or clears the property-scope config also deletes the
- * {@code enabled = false} row {@code V8__catalogue_expansion} writes for
- * {@code wlan}. Absence of a config row resolves to *enabled*, so without a
+ * {@code enabled = false} rows the migrations write for {@code wlan} and
+ * {@code transit}. Absence of a config row resolves to *enabled*, so without a
  * repair the menu-size assertions of whatever class runs next in the shared
  * database would depend on test order.
  */
@@ -21,14 +21,14 @@ public final class MenuFixtures {
     }
 
     /**
-     * Restores the property-scope opt-out row. {@code ON CONFLICT DO NOTHING}
+     * Restores the property-scope opt-out rows. {@code ON CONFLICT DO NOTHING}
      * against {@code uq_menu_item_config_scope}, so a row a test deliberately
      * left in place is never rewritten.
      */
     public static void restoreCatalogueOptOut(EntityManager entityManager) {
         QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
                 "insert into menu_item_config (menu_item_key, room_id, enabled)"
-                        + " values ('wlan', null, false)"
+                        + " values ('wlan', null, false), ('transit', null, false)"
                         + " on conflict (menu_item_key, room_id) do nothing")
                 .executeUpdate());
     }

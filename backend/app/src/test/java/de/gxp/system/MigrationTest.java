@@ -10,8 +10,8 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 /**
- * Asserts Flyway applied the V1 baseline in the Dev Services database
- * (REQ-205, REQ-215): schema history has a successful V1 entry and the
+ * Asserts Flyway applied the V1 baseline in the Dev Services database:
+ * schema history has a successful V1 entry and the
  * seeded single-row table holds exactly one row.
  */
 @QuarkusTest
@@ -39,7 +39,7 @@ class MigrationTest {
 
     @Test
     void flywayAppliedTheDomainMigrationsV2AndV3() {
-        // backend-domain-config (REQ-302): boot reaches V3; V1 stays untouched
+        // boot reaches V3; V1 stays untouched
         Number applied = (Number) entityManager
                 .createNativeQuery("SELECT count(*) FROM flyway_schema_history"
                         + " WHERE version IN ('2', '3') AND success = true")
@@ -48,7 +48,7 @@ class MigrationTest {
     }
 
     @Test
-    void flywayHeadIsV11ModuleContent() {
+    void flywayHeadIsV12TransitMenuEntry() {
         // The head is pinned as a LITERAL on purpose: a migration cannot be
         // added silently, and updating this line is the conscious step.
         // What V8 and V9 do is asserted in de.gxp.menu, not here: this class
@@ -58,7 +58,7 @@ class MigrationTest {
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
                         + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
                 .getSingleResult();
-        assertEquals("11", head, "Flyway head must be V11 (module content)");
+        assertEquals("12", head, "Flyway head must be V12 (departures menu entry)");
         java.util.List<?> contentTables = entityManager
                 .createNativeQuery("SELECT table_name FROM information_schema.tables"
                         + " WHERE table_name IN ('module_content', 'info_module_row',"
@@ -84,14 +84,14 @@ class MigrationTest {
 
     @Test
     void adminCredentialTableIsGoneAndTheFirstUserIsSeededByCode() {
-        // V5 dropped admin_credential (REQ-607) …
+        // V5 dropped admin_credential …
         Number oldTable = (Number) entityManager
                 .createNativeQuery("SELECT count(*) FROM information_schema.tables"
                         + " WHERE table_name = 'admin_credential'")
                 .getSingleResult();
         assertEquals(0L, oldTable.longValue(), "V5 must drop admin_credential");
         // … and ships manager_user WITHOUT a seed row; in the test profile
-        // FirstUserSeeder wrote exactly one on startup (REQ-608)
+        // FirstUserSeeder wrote exactly one on startup
         @SuppressWarnings("unchecked")
         java.util.List<Object[]> rows = entityManager
                 .createNativeQuery("SELECT username, password_hash, active FROM manager_user")

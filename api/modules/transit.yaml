@@ -1,0 +1,224 @@
+# Contract fragment of the `transit` module, referenced from ../openapi.yaml.
+# No $ref back into the root file: the generator would copy the schema under a
+# new name. Error bodies are the shared ApiError.
+endpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: getTransitModuleContent
+    summary: Read the departure settings
+    description: Nothing stored yet answers an empty object.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitModuleContentDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable); replace it.
+  put:
+    tags: [manager-module-transit]
+    operationId: updateTransitModuleContent
+    summary: Replace the departure settings
+    description: >-
+      The region (a place name) only ranks the stop search. The stop is one
+      search result, sent back as received. Without a stop the guest screen
+      shows the placeholder. To search within a region, save it first.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TransitModuleContentDto"
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitModuleContentDto"
+      "400":
+        description: "ApiError: validation-failed or invalid-text."
+      "401":
+        description: Missing, unknown or expired token.
+
+stopsEndpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: searchTransitStops
+    summary: Search stops by name
+    description: >-
+      Asks the timetable service (GXP_TRANSIT_BASE_URL) for stops; hits near
+      the stored region rank first. At most 10 results.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: query
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+    responses:
+      "200":
+        description: Matching stops, best first.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/TransitStopDto"
+      "400":
+        description: "ApiError: validation-failed."
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: no contact is configured (transit-contact-missing;
+          GXP_TRANSIT_CONTACT) or the stored content cannot be read
+          (module-content-unreadable).
+      "503":
+        description: "ApiError: the timetable service did not answer (transit-unavailable)."
+
+previewEndpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: getTransitPreview
+    summary: The departures of the stored stop, as guests get them
+    description: >-
+      Shares the guest screen's cache: the timetable service is asked at most
+      every 2 minutes. Without `asOf` there is nothing to show.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Coming departures of the stored stop.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitLiveDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "404":
+        description: "ApiError: no stop is stored (transit-stop-missing)."
+      "409":
+        description: >-
+          ApiError: no contact is configured (transit-contact-missing) or the
+          stored content cannot be read (module-content-unreadable).
+
+components:
+  schemas:
+    TransitModuleContentDto:
+      title: TransitModuleContentDto
+      type: object
+      properties:
+        region:
+          type: [string, "null"]
+          description: Place name the stop search prefers.
+          maxLength: 100
+        stop:
+          $ref: "#/components/schemas/TransitStopDto"
+    TransitStopDto:
+      title: TransitStopDto
+      type: object
+      required: [id, name, lat, lon]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        area:
+          type: [string, "null"]
+          description: Municipality and district, to tell equal names apart.
+          maxLength: 200
+        modes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 40
+    TransitLiveDto:
+      title: TransitLiveDto
+      type: object
+      required: [serverTime, departures]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+          description: The box's clock when it answered.
+        asOf:
+          type: [string, "null"]
+          format: date-time
+          description: When the departures were fetched; absent or null when there is nothing to show.
+        timeZone:
+          type: [string, "null"]
+          description: IANA time zone of the stop.
+        departures:
+          type: array
+          description: Coming departures, ordered by expected time.
+          items:
+            $ref: "#/components/schemas/TransitDepartureDto"
+    TransitDepartureDto:
+      title: TransitDepartureDto
+      type: object
+      required: [id, line, mode, destination, scheduled, expected, cancelled, stops]
+      properties:
+        id:
+          type: string
+          description: Stays the same across refreshes.
+        line:
+          type: string
+        mode:
+          type: string
+          description: Mode of transport as the timetable service names it, e.g. BUS or REGIONAL_RAIL.
+        destination:
+          type: string
+        scheduled:
+          type: string
+          format: date-time
+        expected:
+          type: string
+          format: date-time
+          description: The realtime departure, else the scheduled one.
+        cancelled:
+          type: boolean
+        platform:
+          type: [string, "null"]
+        stops:
+          type: array
+          description: The further way of this trip; empty when unknown.
+          items:
+            $ref: "#/components/schemas/TransitCallDto"
+    TransitCallDto:
+      title: TransitCallDto
+      type: object
+      required: [name, time]
+      properties:
+        name:
+          type: string
+        time:
+          type: string
+          format: date-time

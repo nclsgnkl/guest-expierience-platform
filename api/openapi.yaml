@@ -97,6 +97,9 @@ tags:
       paths and schemas in api/modules/.
   - name: manager-module-wlan
     description: Content of the wlan module, the guest WiFi (admin only).
+  - name: manager-module-transit
+    description: >-
+      The transit module's stop, stop search and departure preview (admin only).
 paths:
   /api/system/health:
     get:
@@ -411,7 +414,7 @@ paths:
       operationId: resetUserSecondFactor
       summary: Remove another account's second factor (admin reset) — its tokens are dropped
       description: >-
-        The documented recovery route (auth-hardening REQ-618): a colleague
+        The documented recovery route: a colleague
         on the LAN clears the lost factor and its recovery codes; the user
         then enrolls again on the LAN. The caller's OWN factor is refused
         (code `cannot-reset-self`) — that path is DELETE
@@ -1595,6 +1598,12 @@ paths:
     $ref: "./modules/info.yaml#/endpoint"
   /api/manager/modules/wlan:
     $ref: "./modules/wlan.yaml#/endpoint"
+  /api/manager/modules/transit:
+    $ref: "./modules/transit.yaml#/endpoint"
+  /api/manager/modules/transit/stops:
+    $ref: "./modules/transit.yaml#/stopsEndpoint"
+  /api/manager/modules/transit/preview:
+    $ref: "./modules/transit.yaml#/previewEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -2170,8 +2179,7 @@ components:
     AuditEntryDto:
       type: object
       description: >-
-        One audit row. Carries the NAME of a changed field, never a value
-        (constitution principle 3).
+        One audit row. Carries the NAME of a changed field, never a value.
       required: [id, occurredAt, address, viaProxy, action, entity]
       properties:
         id:

@@ -690,7 +690,7 @@ export class ManagerUsersService extends BaseService {
 
     /**
      * Remove another account\&#39;s second factor (admin reset) — its tokens are dropped
-     * The documented recovery route (auth-hardening REQ-618): a colleague on the LAN clears the lost factor and its recovery codes; the user then enrolls again on the LAN. The caller\&#39;s OWN factor is refused (code &#x60;cannot-reset-self&#x60;) — that path is DELETE /api/manager/users/me/second-factor with the current password.
+     * The documented recovery route: a colleague on the LAN clears the lost factor and its recovery codes; the user then enrolls again on the LAN. The caller\&#39;s OWN factor is refused (code &#x60;cannot-reset-self&#x60;) — that path is DELETE /api/manager/users/me/second-factor with the current password.
      * @endpoint delete /api/manager/users/{userId}/second-factor
      * @param userId 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
