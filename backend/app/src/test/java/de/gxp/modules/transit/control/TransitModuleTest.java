@@ -21,7 +21,12 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -49,6 +54,8 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.restassured.response.ExtractableResponse;
+import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
@@ -62,9 +69,12 @@ class TransitModuleTest {
     public static class FakeSource implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                    ServerSocket other = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
                 return Map.of("gxp.transit.static-url",
-                        "http://127.0.0.1:" + free.getLocalPort() + "/latest.zip");
+                        "http://127.0.0.1:" + free.getLocalPort() + "/latest.zip",
+                        "gxp.transit.realtime-url",
+                        "http://127.0.0.1:" + other.getLocalPort() + "/realtime.pb");
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -84,10 +94,16 @@ class TransitModuleTest {
     TimetableStore store;
 
     @Inject
+    RealtimeLoader realtime;
+
+    @Inject
     ModuleHostControl host;
 
     @ConfigProperty(name = "gxp.transit.static-url")
     String url;
+
+    @ConfigProperty(name = "gxp.transit.realtime-url")
+    String realtimeUrl;
 
     @TempDir
     Path directory;
@@ -101,6 +117,7 @@ class TransitModuleTest {
     void seed() throws IOException {
         TransitTables.clear(entityManager);
         loader.forgetFailure();
+        realtime.forget();
         server = new FakeFeedServer(URI.create(url).getPort());
         server.serve(GtfsFixture.feed(), directory, "\"v1\"");
         token = ManagerFixtures.login();
@@ -270,6 +287,42 @@ class TransitModuleTest {
         assertEquals(read.stops(), stored.stops());
         for (Instant now : List.of(Instant.parse("2026-12-23T06:00:00Z"), Instant.parse("2026-12-26T06:00:00Z"))) {
             assertEquals(Departures.at(read, Map.of(), now), Departures.at(stored, Map.of(), now));
+        }
+    }
+
+    @Test
+    void theKioskShowsWhatRealtimeSaysAboutItsStop() throws IOException {
+        // a departure half an hour from now, past 24:00 when that is after midnight
+        ZoneId zone = ZoneId.of("Europe/Berlin");
+        LocalDate day = LocalDate.now(zone);
+        long leaves = Duration.between(day.atTime(12, 0).atZone(zone).minusHours(12).toInstant(), Instant.now())
+                .toSeconds() + 1800;
+        String time = String.format("%02d:%02d:00", leaves / 3600, leaves / 60 % 60);
+        server.serve(GtfsFixture.feed().table("stop_times.txt",
+                "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type",
+                "t1," + time + "," + time + ",p1,1,0",
+                "t1," + time + "," + time + ",end,2,0"), directory, "\"v1\"");
+        loaded();
+        byte[] feed = RealtimeFixture.feed(Instant.now(), RealtimeFixture.trip("t1",
+                day.format(DateTimeFormatter.BASIC_ISO_DATE), RealtimeFixture.late(1, "p1", 240)));
+
+        try (FakeFeedServer source = new FakeFeedServer(URI.create(realtimeUrl).getPort())) {
+            source.handle(exchange -> {
+                exchange.sendResponseHeaders(200, feed.length);
+                try (var out = exchange.getResponseBody()) {
+                    out.write(feed);
+                }
+            });
+
+            ExtractableResponse<Response> answer = data().statusCode(200)
+                    .body("departures[0].realtime", equalTo(true))
+                    .body("departures[0].cancelled", equalTo(false))
+                    .extract();
+
+            assertEquals(Duration.ofMinutes(4), Duration.between(
+                    OffsetDateTime.parse(answer.path("departures[0].scheduled")),
+                    OffsetDateTime.parse(answer.path("departures[0].expected"))));
+            assertEquals(1, source.requests.size());
         }
     }
 

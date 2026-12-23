@@ -20,7 +20,9 @@ fährt und wohin.
   Verkehrsmittel, Zeit, Gleis.
 - Zeit: unter 60 Minuten „in X min“ (oder „jetzt“), sonst die Uhrzeit, an einem anderen Tag mit
   „morgen“ bzw. Wochentag. Es gilt die Ortszeit der Haltestelle.
-- Verspätungen erscheinen mit geplanter und neuer Zeit, Ausfälle als „Fällt aus“.
+- Verspätungen erscheinen mit geplanter und neuer Zeit, Ausfälle als „Fällt aus“. Entfällt nur
+  ein Teil des Wegs, fehlen diese Halte im weiteren Weg; trifft es die eigene Haltestelle, heißt
+  es ebenfalls „Fällt aus“.
 - Farbe der Abfahrtszeit: neutral ohne Echtzeit für die Fahrt; grün mit „pünktlich“, wenn die
   Echtzeit keine Verspätung meldet (auch vor Fahrtbeginn); Warngelb bei abweichender Zeit, die
   Planzeit durchgestrichen; rot bei Ausfall. Ein veralteter Stand zeigt nichts mehr grün.
@@ -47,8 +49,9 @@ fährt und wohin.
   aktuell“ dabei; nach 12 Stunden oder ohne kommende Fahrt „nicht verfügbar“.
 
 ### Datenquelle und Datenschutz
-- Quelle sind die offenen Daten von gtfs.de (aus dem DELFI-Datensatz, CC BY 4.0). Die Adressen
-  für Fahrplan und Echtzeit kann der Betreiber ändern. Der Bildschirm nennt Quelle und Lizenz.
+- Quelle sind die offenen Daten von gtfs.de: Fahrplan aus dem DELFI-Datensatz (CC BY 4.0),
+  Echtzeit CC BY-SA 4.0. Die Adressen kann der Betreiber ändern. Der Bildschirm nennt Quellen
+  und Lizenzen.
 - Nur die Box lädt, nie der Kiosk, und erst nach einer Suche oder gespeicherten Haltestelle. Sie
   überträgt nichts über Gäste, Unterkunft oder Haltestelle; gefiltert wird auf der Box.
 

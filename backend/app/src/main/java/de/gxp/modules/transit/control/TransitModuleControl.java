@@ -22,7 +22,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Control: the {@code transit} module, the next departures at the property's
- * stop, from a timetable the box loads itself. No request waits for the source.
+ * stop, from a timetable the box loads itself. No request waits for that load;
+ * one waits briefly for realtime.
  */
 @ApplicationScoped
 public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto>, NightlyModule {
@@ -34,11 +35,14 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     private final ModuleContentStore contents;
     private final TimetableStore timetables;
     private final TimetableLoader loader;
+    private final RealtimeLoader realtime;
 
-    TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader) {
+    TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader,
+            RealtimeLoader realtime) {
         this.contents = contents;
         this.timetables = timetables;
         this.loader = loader;
+        this.realtime = realtime;
     }
 
     @Override
@@ -144,14 +148,19 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
                 .error(state.error());
     }
 
-    /** What is stored, and a load in the background when that is missing or old. */
+    /**
+     * What is stored, with realtime where there is some, and a load in the
+     * background when the timetable is missing or old.
+     */
     private TransitLiveDto departures(TransitStopDto stop) {
         TimetableStore.State state = timetables.state();
         boolean served = TimetableStore.key(stop).equals(state.appliedStop());
         if ((!served || overdue(state)) && !loader.recentlyFailed()) {
             loader.request(this::storedStop, false);
         }
-        return Departures.at(timetables.timetable(state, stop), Map.of(), Instant.now());
+        StopTimetable timetable = timetables.timetable(state, stop);
+        Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
+        return Departures.at(timetable, runs, Instant.now());
     }
 
     private TransitStopDto storedStop() {

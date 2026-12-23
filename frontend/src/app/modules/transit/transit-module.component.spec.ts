@@ -178,6 +178,7 @@ describe('TransitModuleComponent', () => {
     const screen = render(LIVE_WAITING);
     expect(screen.text()).toContain('werden geladen');
     expect(screen.text()).toContain('DELFI e.V. / gtfs.de (CC BY 4.0)');
+    expect(screen.text()).toContain('Echtzeit: gtfs.de (CC BY-SA 4.0)');
   });
 
   it.each([

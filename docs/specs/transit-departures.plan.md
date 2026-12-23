@@ -47,11 +47,11 @@
       auf gtfs.de prüfen; `grep -ri transitous` leer (außer Git und diesem Plan)
 - [x] Manuell auf dem Pi mit „Pentling Ortsmitte“: Suche, Importdauer, Speicher, Plattenplatz, Abfahrten
 ### 5 Echtzeit (`org.mobilitydata:gtfs-realtime-bindings`, freigegeben)
-- [ ] Echten Feed einmal von Hand ansehen: `route_id`, `stop_id`, `start_time`, `feed_version`? Fehlt
+- [x] Echten Feed einmal von Hand ansehen: `route_id`, `stop_id`, `start_time`, `feed_version`? Fehlt
       alles, womit sich ein fremder Build erkennen lässt: anhalten und zurückmelden
-- [ ] Abruf beim Ansehen, alle ≥ 120 s, nur wenn eine Fahrt binnen 2 h; Request wartet ≤ 3 s, Abruf ≤ 30 s,
+- [x] Abruf beim Ansehen, alle ≥ 120 s, nur wenn eine Fahrt binnen 2 h; Request wartet ≤ 3 s, Abruf ≤ 30 s,
       entpackt ≤ 100 MB; Entities einzeln parsen, nur eigene `trip_id` + `start_date` behalten
-- [ ] Verwerfen, wenn `route_id`/`stop_id`(je sequence) widersprechen oder Header > 5 min alt
-- [ ] Letztes Update mit sequence ≤ Halt, je Folgehalt ebenso; < −3 min oder > 12 h = keine Angabe;
+- [x] Verwerfen, wenn `route_id`/`stop_id`(je sequence) widersprechen oder Header > 5 min alt
+- [x] Letztes Update mit sequence ≤ Halt, je Folgehalt ebenso; < −3 min oder > 12 h = keine Angabe;
       CANCELED, alle Halte oder eigener SKIPPED = „Fällt aus“
-- [ ] Tests zu jeder Regel; Attribution „· Echtzeit: gtfs.de (CC BY-SA 4.0)“; Speicher/Volumen messen
+- [x] Tests zu jeder Regel; Attribution „· Echtzeit: gtfs.de (CC BY-SA 4.0)“; Speicher/Volumen messen

@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -169,11 +170,11 @@ class DeparturesTest {
         StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
         Map<Departures.RunId, Departures.Run> realtime = Map.of(
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
-                new Departures.Run(false, Map.of(1, 240, 2, 120)),
+                new Departures.Run(false, Map.of(1, 240, 2, 120), Set.of()),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
-                new Departures.Run(true, Map.of()),
+                new Departures.Run(true, Map.of(), Set.of()),
                 new Departures.RunId("t1", LocalDate.of(2026, 12, 25)),
-                new Departures.Run(false, Map.of(1, 0)));
+                new Departures.Run(false, Map.of(1, 0), Set.of()));
         // two minutes after the planned time: the delayed bus is still to come
         Instant now = Instant.parse("2026-12-23T07:02:00Z");
 

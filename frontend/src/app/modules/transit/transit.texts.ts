@@ -31,8 +31,8 @@ export const TRANSIT_TEXTS = {
     en: 'As of {time} – may be out of date',
   },
   sources: {
-    de: 'Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert',
-    en: 'Timetable: DELFI e.V. / gtfs.de (CC BY 4.0), filtered',
+    de: 'Fahrplan: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert · Echtzeit: gtfs.de (CC BY-SA 4.0)',
+    en: 'Timetable: DELFI e.V. / gtfs.de (CC BY 4.0), filtered · Realtime: gtfs.de (CC BY-SA 4.0)',
   },
   bus: { de: 'Bus', en: 'Bus' },
   coach: { de: 'Fernbus', en: 'Coach' },

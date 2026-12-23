@@ -92,7 +92,8 @@ names the variable and the ≥ 8 rule.
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
 - `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
-- `GXP_TRANSIT_STATIC_URL` — optional; see "Departures".
+- `GXP_TRANSIT_STATIC_URL`, `GXP_TRANSIT_REALTIME_URL` — optional; see
+  "Departures".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -171,11 +172,21 @@ The departure screen is calculated on the box from the open GTFS timetable of
 [gtfs.de](https://gtfs.de/) — kiosks never load anything, and nothing about the
 property or its stop is sent. The data comes from
 [DELFI e.V.](https://www.delfi.de/) and is licensed
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the screen names both
-and says that it is filtered. Change that line with the source.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Delays and
+cancellations come from the matching
+[realtime feed](https://gtfs.de/de/realtime/),
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The screen
+names sources and licences and says that the data is filtered. Change that line
+with the source.
 
 - `GXP_TRANSIT_STATIC_URL` — the whole address of the GTFS archive; default the
   gtfs.de local transport feed of Germany.
+- `GXP_TRANSIT_REALTIME_URL` — the whole address of the GTFS-realtime feed that
+  belongs to that archive (same ids); default gtfs.de. Its trip updates must
+  name `trip_id` and `start_date`.
+- Realtime is fetched only while someone views departures, at most every two
+  minutes: about 7 MB each time, so up to some 200 MB per hour of viewing.
+  Without it the screen shows the timetable.
 - The box loads nothing until a stop is searched or stored. A load is about
   300 MB of download, needs 1 GB of free disk space for it (the file is deleted
   afterwards), takes about two minutes on a Raspberry Pi 5 with a fast line and
@@ -475,7 +486,8 @@ unavailable. For real departures start the two processes like this (in two
 terminals, from the repository root); the first view loads the whole feed:
 
 ```bash
-cd backend/app && GXP_TRANSIT_STATIC_URL=https://download.gtfs.de/germany/nv_free/latest.zip ./mvnw quarkus:dev
+cd backend/app && GXP_TRANSIT_STATIC_URL=https://download.gtfs.de/germany/nv_free/latest.zip \
+  GXP_TRANSIT_REALTIME_URL=https://realtime.gtfs.de/realtime-free.pb ./mvnw quarkus:dev
 ```
 
 ```bash
