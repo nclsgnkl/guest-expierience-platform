@@ -129,8 +129,8 @@ public class DevDataSeeder {
             """;
 
     /**
-     * A real stop as the stop search returns it. In dev no timetable is loaded
-     * unless a source is named, so the screen says it is unavailable.
+     * A real stop as the stop search returns it, so that dev shows its real
+     * departures.
      */
     private static final String TRANSIT_CONTENT = """
             {"region": "Regensburg",

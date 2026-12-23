@@ -480,14 +480,13 @@ via the manager API is ever overwritten by a restart.
 
 ### Departures in development
 
-The seed stores the stop and enables the screen, but dev mode names no source,
-so nothing leaves the machine and the screen says the departures are
-unavailable. For real departures start the two processes like this (in two
-terminals, from the repository root); the first view loads the whole feed:
+The seed stores the stop and enables the screen, and dev mode reads the gtfs.de
+feeds, so it shows real departures; the first view loads the whole feed.
+`GXP_TRANSIT_STATIC_URL` and `GXP_TRANSIT_REALTIME_URL` name other sources.
+Start the two processes in two terminals, from the repository root:
 
 ```bash
-cd backend/app && GXP_TRANSIT_STATIC_URL=https://download.gtfs.de/germany/nv_free/latest.zip \
-  GXP_TRANSIT_REALTIME_URL=https://realtime.gtfs.de/realtime-free.pb ./mvnw quarkus:dev
+cd backend/app && ./mvnw quarkus:dev
 ```
 
 ```bash
