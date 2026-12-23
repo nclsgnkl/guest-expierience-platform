@@ -188,4 +188,20 @@ describe('TransitModuleComponent', () => {
   it('says when nothing is coming', () => {
     expect(render(live([])).text()).toContain('Zurzeit keine Abfahrten.');
   });
+
+  it('does not claim "no departures" once all old ones have left', () => {
+    const screen = render(live(TRIPS));
+    screen.pass(30);
+    expect(screen.text()).toContain('gerade nicht verfügbar');
+    expect(screen.text()).not.toContain('keine Abfahrten');
+  });
+
+  it.each([
+    ['the last request failed', { failed: true }],
+    ['the data is old', { asOfMinutes: -6 }],
+  ])('does not claim "no departures" when the list is empty and %s', (_, options) => {
+    const screen = render(live([], options));
+    expect(screen.text()).toContain('gerade nicht verfügbar');
+    expect(screen.text()).not.toContain('keine Abfahrten');
+  });
 });

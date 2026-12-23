@@ -19,7 +19,7 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * module named like it; everything else (nothing to show, or a route the menu
  * does not claim) is the placeholder. The `<h1>` lives here because every
  * module shares it. A module with live data also gets `live`, fetched as long
- * as its screen is shown.
+ * as its screen is shown and afresh when its content changes.
  */
 @Component({
   selector: 'app-section-host',
@@ -56,7 +56,13 @@ export class SectionHostComponent {
     return this.modules.find((module) => module.key === section.id) ?? null;
   });
 
-  private readonly session = signal<{ key: string; session: LiveSession } | null>(null);
+  /** A string, so that a content poll that changed nothing leaves the session alone. */
+  private readonly contentVersion = computed(() => {
+    const definition = this.definition();
+    return definition?.live ? JSON.stringify(this.content.moduleContent(definition.key)) : '';
+  });
+
+  private readonly session = signal<{ version: string; session: LiveSession } | null>(null);
 
   protected readonly module = computed(() => {
     const definition = this.definition();
@@ -68,21 +74,26 @@ export class SectionHostComponent {
       return { component: definition.component, inputs: { content } };
     }
     const open = this.session();
-    const live = open?.key === definition.key ? open.session.state() : LIVE_WAITING;
+    // the content names the module too: another one's data never matches
+    const live =
+      open?.version === `${definition.key}:${this.contentVersion()}`
+        ? open.session.state()
+        : LIVE_WAITING;
     return { component: definition.component, inputs: { content, live } };
   });
 
   constructor() {
     const liveService = inject(GuestLiveService);
-    // `definition` keeps its identity across content polls: no restart for them
+    // neither dependency changes on a content poll that changed nothing
     effect((onCleanup) => {
       const definition = this.definition();
+      const content = this.contentVersion();
       if (!definition?.live) {
         return;
       }
       const { key, live } = definition;
-      const session = untracked(() => liveService.open(key, live));
-      this.session.set({ key, session });
+      const session = untracked(() => liveService.open(key, live, content));
+      this.session.set({ version: `${key}:${content}`, session });
       onCleanup(() => session.close());
     });
   }

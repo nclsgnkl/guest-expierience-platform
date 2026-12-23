@@ -23,7 +23,7 @@ export interface LiveSession {
 /**
  * The live data of the section on screen: fetched on opening, then every 30 s.
  * The last answer stays in memory, so that returning to a section shows it at
- * once. Nothing here logs.
+ * once, unless the section's content has changed since. Nothing here logs.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestLiveService {
@@ -31,10 +31,11 @@ export class GuestLiveService {
   private readonly tokenStore = inject(DeviceTokenStore);
   private readonly guestData = inject(GuestDataService);
 
-  private readonly held = new Map<string, LiveState>();
+  private readonly held = new Map<string, { content: string; state: LiveState }>();
   private heldFor: string | null = null;
 
-  open(key: string, source: LiveSource): LiveSession {
+  /** `content` stands for what the data was asked for: what is held for another is dropped. */
+  open(key: string, source: LiveSource, content: string): LiveSession {
     // what one pairing learned is never shown under another
     const token = this.tokenStore.token();
     if (token !== this.heldFor) {
@@ -42,9 +43,12 @@ export class GuestLiveService {
       this.heldFor = token;
     }
 
-    const state = signal<LiveState>(this.held.get(key) ?? LIVE_WAITING);
+    if (this.held.get(key)?.content !== content) {
+      this.held.delete(key);
+    }
+    const state = signal<LiveState>(this.held.get(key)?.state ?? LIVE_WAITING);
     const publish = (next: LiveState) => {
-      this.held.set(key, next);
+      this.held.set(key, { content, state: next });
       state.set(next);
     };
     const nothing = () => publish({ data: null, receivedAt: Date.now(), failed: false });

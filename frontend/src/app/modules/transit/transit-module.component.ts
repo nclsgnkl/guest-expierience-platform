@@ -59,7 +59,8 @@ export class TransitModuleComponent {
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
     const asOf = this.board()?.asOf;
     if (asOf !== undefined && asOf !== null && this.now() - asOf <= MAX_AGE_MS) {
-      return 'ready';
+      // old data with nothing left says nothing about what is still coming
+      return this.departures().length === 0 && this.outdated(asOf) ? 'unavailable' : 'ready';
     }
     const { receivedAt, failed } = this.live();
     return receivedAt === null && !failed ? 'loading' : 'unavailable';
@@ -75,7 +76,7 @@ export class TransitModuleComponent {
     if (this.state() !== 'ready' || asOf === undefined || asOf === null) {
       return null;
     }
-    return this.live().failed || this.now() - asOf > STALE_AFTER_MS
+    return this.outdated(asOf)
       ? this.content().texts.stale.replace('{time}', this.format().clock(asOf))
       : null;
   });
@@ -147,6 +148,10 @@ export class TransitModuleComponent {
   constructor() {
     const timer = setInterval(() => this.tick.update((ticks) => ticks + 1), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  private outdated(asOf: number): boolean {
+    return this.live().failed || this.now() - asOf > STALE_AFTER_MS;
   }
 
   protected pick(target: string | null): void {

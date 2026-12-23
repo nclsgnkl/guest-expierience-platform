@@ -165,6 +165,18 @@ class TransitDataTest {
     }
 
     @Test
+    void aClockSetBackDoesNotStopTheRefreshing() {
+        service.answer(oneDeparture("a"));
+        cache.live(stopAt("s"));
+        service.answer(oneDeparture("b"));
+
+        clock.advance(Duration.ofHours(-1));
+
+        assertEquals(List.of("Ziel b"), destinations(cache.live(stopAt("s"))));
+        assertEquals(2, service.requests.size());
+    }
+
+    @Test
     void anotherStopDoesNotGetTheHeldDepartures() {
         service.answer(oneDeparture("a"));
         cache.live(stopAt("s"));

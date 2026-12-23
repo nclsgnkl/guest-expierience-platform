@@ -63,7 +63,9 @@ class DepartureCache {
         private TransitousClient.Timetable held;
 
         synchronized boolean claim(Instant now) {
-            if (fetching || (lastAttempt != null && now.isBefore(lastAttempt.plus(REFRESH_AFTER)))) {
+            // an attempt later than now means the clock went back: it must not hold up the next one
+            if (fetching || (lastAttempt != null && !now.isBefore(lastAttempt)
+                    && now.isBefore(lastAttempt.plus(REFRESH_AFTER)))) {
                 return false;
             }
             fetching = true;

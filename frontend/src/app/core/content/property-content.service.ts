@@ -67,6 +67,14 @@ export class PropertyContentService {
   );
 
   /**
+   * A section's module content as delivered, with every language: it changes
+   * when the content does, not when the guest switches language.
+   */
+  moduleContent(id: string): object | null {
+    return this.raw()?.menuItems.find((item) => item.id === id)?.module ?? null;
+  }
+
+  /**
    * The active language's `Intl` locale — `'de-DE'`, not `'de'` — taken from
    * the property's own option list, falling back to the bare language code
    * when the property offers no matching entry. Re-runs on a

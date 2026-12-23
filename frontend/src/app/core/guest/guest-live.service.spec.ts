@@ -53,6 +53,8 @@ describe('GuestLiveService', () => {
     tokens.clear();
   });
 
+  const open = (content = 'stop-a') => service.open('transit', SOURCE, content);
+
   async function answer(body: object) {
     http.expectOne(URL).flush(body);
     await vi.advanceTimersByTimeAsync(0);
@@ -66,7 +68,7 @@ describe('GuestLiveService', () => {
   const next = () => vi.advanceTimersByTimeAsync(LIVE_INTERVAL_MS);
 
   it('asks on opening, then every 30 s, and stops when closed', async () => {
-    const session = service.open('transit', SOURCE);
+    const session = open();
     expect(session.state()).toEqual({ data: null, receivedAt: null, failed: false });
     await answer({ value: 'one' });
     expect(session.state().data).toEqual({ value: 'one' });
@@ -84,7 +86,7 @@ describe('GuestLiveService', () => {
   });
 
   it('keeps the last answer through a 503, a lost network, a timeout and nonsense', async () => {
-    const session = service.open('transit', SOURCE);
+    const session = open();
     await answer({ value: 'one' });
     const held = session.state();
 
@@ -113,7 +115,7 @@ describe('GuestLiveService', () => {
   });
 
   it('drops what it holds on a 404', async () => {
-    const session = service.open('transit', SOURCE);
+    const session = open();
     await answer({ value: 'one' });
 
     await next();
@@ -122,11 +124,11 @@ describe('GuestLiveService', () => {
     expect(session.state().data).toBeNull();
     expect(session.state().receivedAt).not.toBeNull();
     session.close();
-    expect(service.open('transit', SOURCE).state().data).toBeNull();
+    expect(open().state().data).toBeNull();
   });
 
   it('on a 401 drops everything, hands over to the unpairing and asks no more', async () => {
-    const session = service.open('transit', SOURCE);
+    const session = open();
     await answer({ value: 'one' });
 
     await next();
@@ -136,27 +138,39 @@ describe('GuestLiveService', () => {
     expect(handleUnauthorized).toHaveBeenCalledOnce();
     await next();
     http.expectNone(URL);
-    expect(service.open('transit', SOURCE).state().data).toBeNull();
+    expect(open().state().data).toBeNull();
   });
 
   it('shows the last answer at once on reopening, but never across pairings', async () => {
-    const first = service.open('transit', SOURCE);
+    const first = open();
     await answer({ value: 'one' });
     first.close();
 
-    const again = service.open('transit', SOURCE);
+    const again = open();
     expect(again.state().data).toEqual({ value: 'one' });
     await answer({ value: 'two' });
     again.close();
 
     tokens.set('token-b');
-    const other = service.open('transit', SOURCE);
+    const other = open();
     expect(other.state().data).toBeNull();
     other.close();
   });
 
+  it('drops the last answer once the content has changed', async () => {
+    const first = open('stop-a');
+    await answer({ value: 'one' });
+    first.close();
+
+    const other = open('stop-b');
+    expect(other.state().data).toBeNull();
+    await fail(503);
+    expect(other.state()).toEqual({ data: null, receivedAt: null, failed: true });
+    other.close();
+  });
+
   it('asks again shortly while the server has nothing yet, then accepts that', async () => {
-    const session = service.open('transit', SOURCE);
+    const session = open();
 
     for (let i = 0; i < LIVE_RETRIES; i++) {
       await answer({ value: '' });
@@ -172,7 +186,7 @@ describe('GuestLiveService', () => {
   });
 
   it('ignores an answer that arrives after closing', async () => {
-    const session = service.open('transit', SOURCE);
+    const session = open();
     const request = http.expectOne(URL);
     session.close();
     request.flush({ value: 'late' });

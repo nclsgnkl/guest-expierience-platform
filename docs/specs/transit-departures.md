@@ -31,8 +31,8 @@ fährt und wohin.
   Alle Kioske teilen sich denselben Stand.
 - Sind sie älter als 5 Minuten oder nicht abrufbar, steht „Stand HH:mm – möglicherweise nicht
   aktuell“ dabei; die noch kommenden Fahrten bleiben sichtbar.
-- Ohne Stand oder mit einem älter als 12 Stunden heißt es „Abfahrten gerade nicht verfügbar“.
-  Kommt die Verbindung zurück, erholt sich die Anzeige von selbst.
+- Ohne Stand, mit einem älter als 12 Stunden oder wenn bei veraltetem Stand keine Fahrt mehr
+  kommt, heißt es „Abfahrten gerade nicht verfügbar“. Kommt die Verbindung zurück, erholt sich die Anzeige von selbst.
 
 ### Datenquelle und Datenschutz
 - Nur die Box spricht mit dem Fahrplandienst (Transitous), nie der Kiosk. Ohne Zutun des

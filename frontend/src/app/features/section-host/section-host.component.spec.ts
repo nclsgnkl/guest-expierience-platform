@@ -88,12 +88,15 @@ const property = signal<ResolvedPropertyConfig>(TEST_PROPERTY);
 
 class MockPropertyContentService {
   readonly property = property.asReadonly();
+  moduleContent(id: string) {
+    return property().menuItems.find((entry) => entry.id === id)?.module ?? null;
+  }
 }
 
 /** Records who is being polled: `open` counts up, `close` marks it ended. */
 class MockLiveService {
   readonly sessions: { key: string; closed: boolean; state: WritableSignal<LiveState> }[] = [];
-  open(key: string) {
+  open(key: string, _source: unknown, _content: string) {
     const session = { key, closed: false, state: signal<LiveState>(LIVE_WAITING) };
     this.sessions.push(session);
     return { state: session.state.asReadonly(), close: () => (session.closed = true) };
@@ -141,12 +144,12 @@ describe('SectionHostComponent', () => {
     property.set(TEST_PROPERTY);
   });
 
-  const withLive = () => ({
+  const withLive = (note = 'Haltestelle') => ({
     ...TEST_PROPERTY,
     menuItems: [
       item('home', '', null),
       item('info', '/info', { note: 'Meeresrauschen-77' }),
-      item('umgebung', '/umgebung', { note: 'Haltestelle' }),
+      item('umgebung', '/umgebung', { note }),
     ],
   });
 
@@ -174,6 +177,22 @@ describe('SectionHostComponent', () => {
     await fixture.whenStable();
     expect(live.sessions[0]!.closed).toBe(true);
     expect(text()).toContain('Meeresrauschen-77');
+  });
+
+  it('starts afresh when the module content changes', async () => {
+    property.set(withLive());
+    const { fixture, live, text } = renderAtUrl('/umgebung');
+    await fixture.whenStable();
+    live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
+    await fixture.whenStable();
+
+    property.set(withLive('Bahnhof'));
+    await fixture.whenStable();
+
+    expect(live.sessions).toHaveLength(2);
+    expect(live.sessions[0]!.closed).toBe(true);
+    expect(live.sessions[1]!.closed).toBe(false);
+    expect(text()).toContain('Bahnhof: waiting');
   });
 
   it('stops polling when the screen is left or the section loses its content', async () => {

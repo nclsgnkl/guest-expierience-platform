@@ -49,7 +49,7 @@ Minutes are whole minutes left, rounded down. "Gleis" for rail modes and trams, 
 | no departures | one panel: "Zurzeit keine Abfahrten." |
 | older than 5 min or request failed | warning in the head, list stays |
 | before the first answer | "Abfahrten werden geladen …" |
-| no data, or older than 12 h | "Abfahrten gerade nicht verfügbar" |
+| no data, older than 12 h, or stale with nothing left | "Abfahrten gerade nicht verfügbar" |
 | no stop stored | the existing section placeholder |
 
 Texts (de/en) are in `frontend/src/app/modules/transit/transit.texts.ts`. No motion.
