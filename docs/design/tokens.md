@@ -625,13 +625,14 @@ The rest of the older rows are colourless and identical in both themes, and
 | `--motion-duration-short` | `150ms` | Content leaving |
 | `--motion-duration-medium` | `250ms` | Content coming in, changes of width and colour (`design-sheet.md` → *Card Transition*) |
 | `--motion-duration-spin` | `900ms` | One turn of the loading spinner |
-| `--motion-delay-loading` | `200ms` | Before a loading spinner shows |
+| `LOADING_DELAY_MS` | `400ms` | Before a loading spinner shows (constant in `core/modules/loading-spinner.component.ts`, as is the next) |
+| `LOADING_MIN_MS` | `400ms` | A spinner that has shown stays at least this long |
 | `--motion-ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
 | `--motion-ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Coming in and changing (`design-sheet.md` → *Easing*) |
 | `--size-spinner` | `2.75rem` (44px) | The loading spinner |
 
 Under `prefers-reduced-motion` the short and medium durations are `0ms` and the spinner does not
-turn; the delay stays.
+turn; both loading times stay.
 
 ## Breakpoints
 

@@ -328,6 +328,49 @@ describe('TransitModuleComponent', () => {
     expect(screen.element.querySelector('app-loading-spinner')).toBeNull();
   });
 
+  it('holds a slow answer back until the spinner has had its time', () => {
+    const screen = render(live(TRIPS));
+    screen.towards('Südwest');
+    const answer = () =>
+      screen.update(live([TRIPS[1]!], { query: screen.asked(), destinations: ends(TRIPS) }));
+    const after = (ms: number) => {
+      vi.advanceTimersByTime(ms);
+      screen.fixture.detectChanges();
+    };
+    const spinner = () => screen.element.querySelector('app-loading-spinner');
+
+    after(500);
+    answer();
+    after(299);
+    expect(spinner()).not.toBeNull();
+    expect(screen.rows()).toHaveLength(0);
+
+    after(1);
+    expect(spinner()).toBeNull();
+    expect(screen.lines()).toEqual(['B']);
+  });
+
+  it('ends in the last choice when it changes while the spinner is held', () => {
+    const screen = render(live(TRIPS));
+    screen.towards('Südwest');
+    const after = (ms: number) => {
+      vi.advanceTimersByTime(ms);
+      screen.fixture.detectChanges();
+    };
+    after(500);
+    screen.update(live([TRIPS[1]!], { query: screen.asked(), destinations: ends(TRIPS) }));
+
+    screen.towards('Nordheim');
+    after(1000);
+    expect(screen.rows()).toHaveLength(0);
+    screen.update(live([TRIPS[0]!], { query: screen.asked(), destinations: ends(TRIPS) }));
+
+    // it has shown long enough: nothing more to wait for
+    expect(screen.lines()).toEqual(['A']);
+    expect(screen.element.querySelectorAll('.transit__list')).toHaveLength(1);
+    expect(screen.element.querySelector('app-loading-spinner')).toBeNull();
+  });
+
   it('keeps the filters when the chosen start time is reached', () => {
     const screen = render(live(TRIPS));
     screen.tap('.filter__open--from');

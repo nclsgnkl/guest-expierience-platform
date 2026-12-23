@@ -78,6 +78,6 @@ Texts (de/en) are in `frontend/src/app/modules/transit/transit.texts.ts`.
 
 Durations and easings: the `--motion-*` tokens. The panels stand still; what was in them slides
 down and fades, then the new content settles in from above. The spinner
-(`core/modules/loading-spinner.component.ts`) shows only after `--motion-delay-loading`, so a
-fast answer has none. A filter pill eases to its new width and colours, its label fading in.
+(`core/modules/loading-spinner.component.ts`) shows only after `LOADING_DELAY_MS`, so a
+fast answer has none; once shown it stays at least `LOADING_MIN_MS`, and the new content waits for it. A filter pill eases to its new width and colours, its label fading in.
 Under reduced motion everything changes at once and the spinner stands still.

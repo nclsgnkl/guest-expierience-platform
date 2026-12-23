@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
-import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
+import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
 import {
   LIVE_WAITING,
   sameQuery,
@@ -127,6 +127,11 @@ export class TransitModuleComponent {
     return receivedAt === null && !failed ? 'loading' : 'unavailable';
   });
 
+  private readonly waiting = spinning(() => this.state() === 'loading');
+
+  /** What the screen shows: an answer waits for a spinner that has to stay. */
+  protected readonly view = computed(() => (this.waiting() ? 'loading' : this.state()));
+
   private readonly format = computed(() =>
     stopTime(this.content().texts.locale, this.board()?.timeZone ?? null),
   );
@@ -134,7 +139,7 @@ export class TransitModuleComponent {
   /** The line that warns of old data, or `null`. */
   protected readonly stale = computed(() => {
     const asOf = this.board()?.asOf;
-    if (this.state() !== 'ready' || asOf === undefined || asOf === null) {
+    if (this.view() !== 'ready' || asOf === undefined || asOf === null) {
       return null;
     }
     return this.outdated(asOf)
@@ -192,14 +197,14 @@ export class TransitModuleComponent {
   /** Whether the last listed answer had a way, for the panels while loading. */
   private readonly hadRoute = linkedSignal<boolean | null, boolean>({
     source: () =>
-      this.state() === 'ready' && this.rows().length > 0 ? this.route() !== null : null,
+      this.view() === 'ready' && this.rows().length > 0 ? this.route() !== null : null,
     computation: (has, previous) => has ?? previous?.value ?? true,
   });
 
   protected readonly routePanel = computed(() => {
     // read in every state, so that it is remembered
     const before = this.hadRoute();
-    return this.state() === 'loading' ? before : this.state() === 'ready' && this.route() !== null;
+    return this.view() === 'loading' ? before : this.view() === 'ready' && this.route() !== null;
   });
 
   constructor() {

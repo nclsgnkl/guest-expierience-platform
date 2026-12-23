@@ -10,7 +10,7 @@
 
   @if (timeZone(); as zone) {
     <!-- while loading it stays put; unavailable, a set filter has to be removable -->
-    @if (state() !== 'unavailable' || narrowed()) {
+    @if (view() !== 'unavailable' || narrowed()) {
       <app-transit-filter
         [texts]="content().texts"
         [targets]="targets()"
@@ -22,7 +22,7 @@
         (fromChange)="startAt($event)"
       />
     }
-  } @else if (state() === 'loading') {
+  } @else if (view() === 'loading') {
     <!-- the first answer brings the filters: their place is kept -->
     <div class="transit__filter-space"></div>
   }
@@ -31,11 +31,11 @@
        when the same one comes back beside it, as after a fast answer. -->
   <div class="transit__board">
     <div class="transit__panel transit__main">
-      @if (state() === 'loading') {
+      @if (view() === 'loading') {
         <app-loading-spinner class="transit__layer transit__message" role="status">
           {{ content().texts.loading }}
         </app-loading-spinner>
-      } @else if (state() === 'unavailable' || rows().length === 0) {
+      } @else if (view() === 'unavailable' || rows().length === 0) {
         <div class="transit__layer">
           <p
             class="transit__message"
@@ -43,7 +43,7 @@
             animate.enter="transit__in"
             animate.leave="transit__out"
           >
-            @if (state() === 'unavailable') {
+            @if (view() === 'unavailable') {
               {{ content().texts.unavailable }}
             } @else {
               {{ narrowed() ? content().texts.noneSelected : content().texts.none }}
@@ -120,7 +120,7 @@
 
     @if (routePanel()) {
       <section class="transit__panel transit__route">
-        @if (state() === 'loading') {
+        @if (view() === 'loading') {
           <app-loading-spinner class="transit__layer" aria-hidden="true" />
         } @else if (route(); as way) {
           <div class="transit__layer">

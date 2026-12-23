@@ -383,12 +383,11 @@
   --motion-duration-short: 150ms;
   --motion-duration-medium: 250ms;
   --motion-duration-spin: 900ms;
-  --motion-delay-loading: 200ms;
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Changes apply at once; the delay before a spinner stays. */
+/* Changes apply at once. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-duration-short: 0ms;
