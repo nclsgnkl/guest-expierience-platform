@@ -13,7 +13,7 @@ import { TransitDestinationDto } from './transitDestinationDto';
 
 
 /**
- * On the guest data path three filters narrow `departures`, which holds the next 30 of what is left. `stops:<key>,<key>` picks the stops by their `key`, without it the first one; an unknown or repeated key is refused. `from:2026-12-24T14:30` is a start time on the stop\'s wall clock, on a full or half hour, from yesterday (which counts as now) to the seventh day ahead. `to:<station>` is one of `destinations`: the trips that end there or call there on the way. The guest content lists the stops as `stops`, each with `key` and `name`, the default first.
+ * On the guest data path four filters narrow `departures`, which holds the next 30 of what is left by all of them. `stops:<key>,<key>` picks the stops by their `key`, without it the first one; an unknown or repeated key is refused. `from:2026-12-24T14:30` is a start time on the stop\'s wall clock, on a full or half hour, from yesterday (which counts as now) to the seventh day ahead. `to:<station>` is one of `destinations`: the trips that end there or call there on the way. `line:<name>` is one of the `lines` in `stops`, everything after the first colon as it stands; lines of different modes with the same name are one. A station or line the picked stops do not have leaves no departures. The guest content lists the stops as `stops`, each with `key` and `name`, the default first.
  */
 export interface TransitLiveDto { 
     /**
@@ -41,7 +41,7 @@ export interface TransitLiveDto {
      */
     departures: Array<TransitDepartureDto>;
     /**
-     * The stations where the trips of the picked stops end in the coming days, whatever `from` and `to`.
+     * The stations where the trips of the picked stops end in the coming days, whatever `from`, `to` and `line`.
      */
     destinations: Array<TransitDestinationDto>;
 }

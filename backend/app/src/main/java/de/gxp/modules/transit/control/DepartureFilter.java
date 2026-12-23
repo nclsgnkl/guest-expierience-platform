@@ -14,22 +14,24 @@ import de.gxp.infrastructure.http.ApiErrors;
 
 /**
  * What a guest narrows the departures to. It comes from the LAN, so nothing but
- * the three filters of the screen passes.
+ * the filters of the screen passes.
  *
  * @param stops   keys of the stored stops to leave from
  * @param from    start time on the stop's wall clock, {@code null} for now
  * @param station where the trips have to get, {@code null} for anywhere
+ * @param line    the only line to list, whatever its mode of transport,
+ *                {@code null} for all
  */
-record DepartureFilter(List<String> stops, LocalDateTime from, String station) {
+record DepartureFilter(List<String> stops, LocalDateTime from, String station, String line) {
 
     static final int DAYS_AHEAD = 7;
 
-    private static final Set<String> NAMES = Set.of("stops", "from", "to");
+    private static final Set<String> NAMES = Set.of("stops", "from", "to", "line");
     private static final Pattern HALF_HOUR = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:[03]0");
 
     /** The departures of these stops, not narrowed any further. */
     static DepartureFilter all(List<String> stops) {
-        return new DepartureFilter(stops, null, null);
+        return new DepartureFilter(stops, null, null, null);
     }
 
     /**
@@ -37,11 +39,11 @@ record DepartureFilter(List<String> stops, LocalDateTime from, String station) {
      */
     static DepartureFilter of(Map<String, String> filter, List<String> configured) {
         if (!NAMES.containsAll(filter.keySet())) {
-            throw invalid("filter knows stops, from and to");
+            throw invalid("filter knows stops, from, to and line");
         }
         String from = filter.get("from");
         return new DepartureFilter(stops(filter.get("stops"), configured),
-                from == null ? null : time(from), filter.get("to"));
+                from == null ? null : time(from), filter.get("to"), filter.get("line"));
     }
 
     /** Only stored keys, each once, which also bounds their number. */
