@@ -234,6 +234,20 @@ describe('GuestDataService', () => {
     http.expectNone('/api/guest/content'); // one poll is one request
   });
 
+  it('stays ONLINE with texts missing and a broken card, and caches that content', async () => {
+    const content = contentFixture();
+    content.standby.message = {};
+    content.menu.items[0]!.label = { de: '' };
+    Object.assign(content.home!, { paragraph: {}, actionCards: [{}] });
+
+    await bootOccupied(content);
+
+    expect(service.connection()).toBe('ONLINE');
+    expect(service.staleSince()).toBeNull();
+    expect(service.config()?.home?.headline['de']).toContain('Anna & Tom');
+    expect(localStorage.getItem(CONTENT_CACHE_KEY)).toContain('Meine Unterkunft');
+  });
+
   it('bootstrap: 401 → token AND cache wiped, nothing rendered', async () => {
     localStorage.setItem(
       CONTENT_CACHE_KEY,

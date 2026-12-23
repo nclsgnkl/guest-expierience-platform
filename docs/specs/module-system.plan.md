@@ -15,8 +15,9 @@
 
 ## 2. Rebase und Fehlerbehebung (Code ab hier erst nach Abschluss des transit-Zweigs)
 - [ ] Rebase; Konflikte in `transit-departures.md` (unsere Fassung ist die von c075af5 plus Widget und Offline-Verhalten; spätere Änderungen von dort übernehmen) und `tokens.md` (beide Seiten behalten). Lücken im Mock-up vorher schließen: Haltestellenzeile, Haltestellenfeld, Nachladen im Widget, 400 ms, gesperrte Bedienelemente.
-- [ ] Kiosk: fehlerhafte Karte einzeln weglassen, überzählige abschneiden. Server: leerer Text gilt beim Auflösen als fehlend (Karten, Menü, Unterkunft); Speichern verlangt die Hauptsprache.
-- [ ] Tests: `{}`, leerer Text, Beschreibung nur auf Deutsch bei Zimmersprache Englisch → übriger Inhalt wird übernommen, kein Offline-Hinweis.
+- [x] Kiosk: fehlerhafte Karte einzeln weglassen, überzählige abschneiden.
+- [ ] Server: leerer Text gilt beim Auflösen als fehlend (Karten, Menü, Unterkunft); Speichern verlangt die Hauptsprache.
+- [x] Tests: `{}`, leerer Text, Beschreibung nur auf Deutsch bei Zimmersprache Englisch → übriger Inhalt wird übernommen, kein Offline-Hinweis.
 
 ## 3. Laden im Kern
 - [ ] `features/module-view/` rendert Komponente, Laden oder „nicht verfügbar“; Section-Host nutzt es. Nicht bereit und `pending` → Laden, nicht bereit und nicht `pending` → nicht verfügbar; ohne `ready` gilt „nicht pending“. Einmal bereit, bleibt die Komponente, auch wenn Inhalt oder Werte sich ändern und `live` neu bei `LIVE_WAITING` beginnt. Bei `pending` jede Antwort weitergeben und alle 5 s fragen, statt wie heute nach 3 Versuchen aufzugeben.

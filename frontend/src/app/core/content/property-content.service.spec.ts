@@ -199,12 +199,25 @@ describe('resolveProperty (pure)', () => {
     expect(resolveProperty(CONFIG, 'en', [MODULE]).home?.paragraph).toBe('Relax.');
   });
 
-  it('throws when a field lacks the default-language entry (defensive; the mapper prevents it)', () => {
-    const broken: PropertyConfig = {
+  it('shows a text in the language it is there in, and nothing without any', () => {
+    const config: PropertyConfig = {
       ...CONFIG,
-      standbyMessage: { en: 'Welcome' }, // default language is de
+      settings: { ...CONFIG.settings, label: {} },
+      standbyMessage: { en: 'Welcome' }, // the default language is de
+      home: {
+        ...CONFIG.home!,
+        cards: [{ ...CONFIG.home!.cards[0]!, description: { de: 'Bis 11:00' } }],
+      },
     };
-    expect(() => resolveProperty(broken, 'de', [MODULE])).toThrowError(/standbyMessage/);
+
+    expect(resolveProperty(config, 'de', [MODULE]).standbyMessage).toBe('Welcome');
+    const english = resolveProperty(config, 'en', [MODULE]);
+    expect(english.settings.label).toBe('');
+    expect(english.home?.cards[0]).toMatchObject({
+      header: 'Check-out',
+      description: 'Bis 11:00',
+    });
+    expect(english.home?.headline).toBe('Welcome, Anna & Tom!');
   });
 
   it('resolves a module through its own definition, with the language fallback', () => {

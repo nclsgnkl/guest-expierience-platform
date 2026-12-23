@@ -1,4 +1,4 @@
-import type { GuestContent, GuestHome } from '@gxp/api-client';
+import type { GuestActionCard, GuestContent, GuestHome } from '@gxp/api-client';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CONTENT_FALLBACK_ICON } from '../icons/registered-icons';
@@ -184,10 +184,38 @@ describe('mapGuestContent', () => {
     expect(config.home?.cards).toEqual([]);
   });
 
-  it('rejects more than 4 cards as a contract violation', () => {
-    const home = homeFixture();
-    home.actionCards = Array.from({ length: 5 }, () => home.actionCards[0]!);
-    expect(() => map(contentFixture({ home }))).toThrow(GuestContentMappingError);
+  describe('with broken or surplus cards', () => {
+    const [CARD] = homeFixture().actionCards;
+    const titled = (title: string, rest: object = {}) =>
+      ({ ...CARD, title: { de: title }, ...rest }) as GuestActionCard;
+    const titles = (actionCards: GuestActionCard[]) =>
+      map(contentFixture({ home: homeFixture({ actionCards }) })).home!.cards.map(
+        (card) => card.header['de'],
+      );
+
+    it('cuts surplus cards off', () => {
+      expect(titles(['1', '2', '3', '4', '5'].map((title) => titled(title)))).toEqual([
+        '1',
+        '2',
+        '3',
+        '4',
+      ]);
+    });
+
+    it.each([
+      ['null', null],
+      ['a card without a target', titled('x', { targetRoute: null })],
+      ['a card without a title', titled('x', { title: {} })],
+      ['a card with an empty title', titled(' ')],
+    ])('leaves out %s alone, which then takes no place', (_, broken) => {
+      const cards = [titled('1'), broken as GuestActionCard, ...['2', '3', '4'].map((t) => titled(t))];
+
+      expect(titles(cards)).toEqual(['1', '2', '3', '4']);
+    });
+
+    it('keeps a card that only lacks its description', () => {
+      expect(titles([titled('1', { description: { de: '' } })])).toEqual(['1']);
+    });
   });
 
   it('maps a catalogue larger than the sidebar without dropping or rejecting any item', () => {
@@ -236,10 +264,32 @@ describe('mapGuestContent', () => {
     );
   });
 
-  it('rejects a localized map missing the default-language entry', () => {
+  it.each([
+    ['no language', {}],
+    ['an empty text', { de: ' ' }],
+    ['null for a text', { de: null }],
+    ['nothing at all', undefined],
+  ])('takes %s anywhere without losing the rest', (_, text) => {
+    const broken = text as { [key: string]: string };
+    const content = contentFixture({ standby: { headline: broken, message: broken } });
+    content.property.name = '';
+    content.menu.items[1]!.label = broken;
+    content.menu.settingsEntry.label = broken;
+    Object.assign(content.home!, { headline: broken, subtitle: broken, paragraph: broken });
+
+    const config = map(content);
+
+    expect(config.menuItems.map((item) => item.label)).toEqual([{ de: 'Home', en: 'Home' }, {}]);
+    expect(config.standbyMessage).toEqual({});
+    expect(config.home?.headline).toEqual({});
+    expect(config.home?.cards).toHaveLength(1);
+  });
+
+  it('keeps a text that is only there in another language than the default', () => {
     const content = contentFixture();
-    content.standby.message = { en: 'Welcome' }; // defaultLanguage is 'de'
-    expect(() => map(content)).toThrow(GuestContentMappingError);
+    content.standby.message = { de: '', en: 'Welcome' }; // defaultLanguage is 'de'
+
+    expect(map(content).standbyMessage).toEqual({ en: 'Welcome' });
   });
 
   it('rejects an offered language with no registered catalogue', () => {
