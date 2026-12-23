@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.json.FieldValues;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
@@ -136,7 +137,7 @@ public class StayControl {
     public Map<String, Map<String, List<String>>> widgetSettingsOf(long stayId) {
         Map<String, Map<String, List<String>>> settings = new TreeMap<>();
         for (GuestWidgetSettings row : repository.widgetSettingsOf(stayId)) {
-            settings.put(row.moduleKey + "/" + row.widgetKey, new TreeMap<>(row.settings));
+            settings.put(row.moduleKey + "/" + row.widgetKey, new TreeMap<>(FieldValues.read(row.settings)));
         }
         return settings;
     }
@@ -156,10 +157,10 @@ public class StayControl {
             row.stayId = stay.id;
             row.moduleKey = module;
             row.widgetKey = widget;
-            row.settings = values;
+            row.settings = FieldValues.write(values);
             repository.persistWidgetSettings(row);
-        } else if (!row.settings.equals(values)) {
-            row.settings = values;
+        } else {
+            row.settings = FieldValues.write(values); // the same again writes nothing
         }
     }
 

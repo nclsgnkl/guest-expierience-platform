@@ -201,7 +201,7 @@ Resolution order: room row → property row → catalogue default.
 per scope. Icon and texts are the module's.
 
 **`WidgetConfig`** — the same for the home screen's widgets, with `widget_key` and
-without a limit, plus the start values of the widget's fields (`JSONB`).
+without a limit, plus the start values of the widget's fields (JSON).
 
 **`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 

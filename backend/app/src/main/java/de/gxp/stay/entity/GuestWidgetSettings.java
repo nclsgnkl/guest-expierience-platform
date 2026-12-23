@@ -1,11 +1,6 @@
 package de.gxp.stay.entity;
 
-import java.util.List;
-import java.util.Map;
-
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
+import de.gxp.infrastructure.json.FieldValues;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,7 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** What the guests of a stay set in one widget: values by field. Never logged. */
+/** What the guests of a stay set in one widget, as {@link FieldValues}. Never logged. */
 @Entity
 @Table(name = "guest_widget_settings")
 public class GuestWidgetSettings {
@@ -31,7 +26,6 @@ public class GuestWidgetSettings {
     @Column(name = "widget_key", nullable = false)
     public String widgetKey;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, columnDefinition = "jsonb")
-    public Map<String, List<String>> settings;
+    @Column(nullable = false)
+    public String settings;
 }
