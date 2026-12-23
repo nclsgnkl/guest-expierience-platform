@@ -331,6 +331,49 @@ components:
           type: string
           format: date-time
           description: The realtime arrival, else the scheduled one.
+    TransitWidgetDto:
+      title: TransitWidgetDto
+      type: object
+      description: >-
+        The `departures` widget: the next ones at one stop, by the timetable
+        only.
+      required: [serverTime, loading, stop]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+          description: The box's clock when it answered.
+        loading:
+          type: boolean
+          description: >-
+            The stop has no data and a load of the timetable is running: its
+            departures may still come.
+        stop:
+          type: string
+          description: The stop's name.
+        timeZone:
+          type: [string, "null"]
+          description: IANA time zone of the stop; absent or null without data.
+        departures:
+          type: [array, "null"]
+          description: >-
+            The next 3 in order; empty when none are planned in the coming days,
+            absent or null when the stop has no data.
+          items:
+            $ref: "#/components/schemas/TransitWidgetDepartureDto"
+    TransitWidgetDepartureDto:
+      title: TransitWidgetDepartureDto
+      type: object
+      required: [line, destination, scheduled]
+      properties:
+        line:
+          type: string
+        destination:
+          type: string
+          description: The last stop of the trip.
+        scheduled:
+          type: string
+          format: date-time
     TransitTimetableStatusDto:
       title: TransitTimetableStatusDto
       type: object

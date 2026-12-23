@@ -146,6 +146,7 @@ class TransitModuleTest {
         TransitTables.awaitIdle(loader);
         server.close();
         DeviceFixtures.deleteDevice(entityManager, deviceToken);
+        sql("delete from widget_config");
         sql("delete from module_content");
         sql("delete from audit_entry where id > " + auditMark);
         sql("delete from menu_item_config where menu_item_key = 'transit'");
@@ -323,9 +324,8 @@ class TransitModuleTest {
         }
     }
 
-    @Test
-    void theKioskShowsWhatRealtimeSaysAboutItsStop() throws IOException {
-        // a departure half an hour from now, past 24:00 when that is after midnight
+    /** Serves line 1 of today leaving in half an hour, past 24:00 when that is after midnight. */
+    private LocalDate leavesInHalfAnHour() throws IOException {
         ZoneId zone = ZoneId.of("Europe/Berlin");
         LocalDate day = LocalDate.now(zone);
         long leaves = Duration.between(day.atTime(12, 0).atZone(zone).minusHours(12).toInstant(), Instant.now())
@@ -335,6 +335,12 @@ class TransitModuleTest {
                 "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type",
                 "t1," + time + "," + time + ",p1,1,0",
                 "t1," + time + "," + time + ",end,2,0"), directory, "\"v1\"");
+        return day;
+    }
+
+    @Test
+    void theKioskShowsWhatRealtimeSaysAboutItsStop() throws IOException {
+        LocalDate day = leavesInHalfAnHour();
         loaded();
         byte[] feed = RealtimeFixture.feed(Instant.now(), RealtimeFixture.trip("t1",
                 day.format(DateTimeFormatter.BASIC_ISO_DATE), RealtimeFixture.late(1, "p1", 240)));
@@ -357,6 +363,127 @@ class TransitModuleTest {
                     OffsetDateTime.parse(answer.path("departures[0].expected"))));
             assertEquals(1, source.requests.size());
         }
+    }
+
+    private void chooseWidget() {
+        sql("insert into widget_config (sort_index, module_key, widget_key) values (0, 'transit', 'departures')");
+    }
+
+    private ValidatableResponse widget() {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/widgets/transit/departures/data")
+                .then();
+    }
+
+    @Test
+    void theWidgetShowsTheFirstStopAndNeverAsksForRealtime() throws IOException {
+        // due within minutes: the section would ask for realtime
+        leavesInHalfAnHour();
+        chooseWidget();
+        loaded(stop(STOP, LAT), apart());
+
+        try (FakeFeedServer source = new FakeFeedServer(URI.create(realtimeUrl).getPort())) {
+            source.fail(500);
+
+            widget().statusCode(200)
+                    .body("stop", equalTo(STOP))
+                    .body("loading", equalTo(false))
+                    .body("serverTime", notNullValue())
+                    .body("timeZone", equalTo("Europe/Berlin"))
+                    .body("departures", hasSize(3))
+                    .body("departures[0]", aMapWithSize(3))
+                    .body("departures[0].line", equalTo("1"))
+                    .body("departures[0].destination", equalTo("Musterdorf Bahnhof"))
+                    .body("departures[0].scheduled", notNullValue());
+            assertTrue(source.requests.isEmpty(), "the widget asked for realtime");
+
+            // the same moment in the section does ask
+            data().statusCode(200);
+            assertEquals(1, source.requests.size());
+        }
+    }
+
+    @Test
+    void whatRealtimeToldTheSectionDoesNotReachTheWidget() throws IOException {
+        LocalDate day = leavesInHalfAnHour();
+        chooseWidget();
+        loaded();
+        byte[] feed = RealtimeFixture.feed(Instant.now(), RealtimeFixture.trip("t1",
+                day.format(DateTimeFormatter.BASIC_ISO_DATE), RealtimeFixture.late(1, "p1", 240)));
+
+        try (FakeFeedServer source = new FakeFeedServer(URI.create(realtimeUrl).getPort())) {
+            source.handle(exchange -> {
+                exchange.sendResponseHeaders(200, feed.length);
+                try (var out = exchange.getResponseBody()) {
+                    out.write(feed);
+                }
+            });
+            String scheduled = data().statusCode(200).body("departures[0].realtime", equalTo(true))
+                    .extract().path("departures[0].scheduled");
+
+            widget().statusCode(200).body("departures[0].scheduled", equalTo(scheduled))
+                    .body("departures[0]", aMapWithSize(3));
+        }
+    }
+
+    @Test
+    void theWidgetTellsLoadingFromUnavailable() {
+        chooseWidget();
+        server.hold();
+        putStops(stop(STOP, LAT)).statusCode(200);
+
+        widget().statusCode(200)
+                .body("stop", equalTo(STOP))
+                .body("loading", equalTo(true))
+                .body("departures", nullValue());
+        server.fail(500);
+        server.release();
+        TransitTables.awaitIdle(loader);
+
+        widget().statusCode(200)
+                .body("stop", equalTo(STOP))
+                .body("loading", equalTo(false))
+                .body("departures", nullValue());
+    }
+
+    @Test
+    void theWidgetIsNotLoadingWhileOnlyAnotherStopIs() {
+        chooseWidget();
+        loaded();
+        server.hold();
+        putStops(stop(STOP, LAT), apart()).statusCode(200);
+
+        widget().statusCode(200).body("loading", equalTo(false)).body("departures", hasSize(3));
+    }
+
+    @Test
+    void theWidgetFollowsTheOrderAndTheRemovalOfTheStops() {
+        chooseWidget();
+        widget().statusCode(404).body("code", equalTo("widget-data-not-found"));
+
+        loaded(stop(STOP, LAT), apart());
+        widget().statusCode(200).body("stop", equalTo(STOP));
+        putStops(apart(), stop(STOP, LAT)).statusCode(200);
+        widget().statusCode(200).body("stop", equalTo("Anderswo"))
+                .body("departures[0].destination", equalTo(STOP));
+
+        put(Map.of("stops", List.of())).statusCode(200);
+        widget().statusCode(404);
+    }
+
+    @Test
+    void viewingTheWidgetCatchesUpAMissedCheck() {
+        chooseWidget();
+        loaded();
+        widget().statusCode(200);
+        TransitTables.awaitIdle(loader);
+        assertEquals(1, server.requests.size());
+        sql("update transit_feed set checked_at = now() - interval '37 hours'");
+
+        widget().statusCode(200).body("loading", equalTo(false)).body("departures", hasSize(3));
+        TransitTables.awaitIdle(loader);
+
+        assertEquals(2, server.requests.size());
     }
 
     @Test

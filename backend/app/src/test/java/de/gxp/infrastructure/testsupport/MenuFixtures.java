@@ -35,9 +35,19 @@ public final class MenuFixtures {
 
     /** Switches the {@code wlan} section on, which ships disabled. */
     public static void enableWlan(EntityManager entityManager) {
+        enable(entityManager, "wlan");
+    }
+
+    /** Switches the {@code transit} section on, which ships disabled. */
+    public static void enableTransit(EntityManager entityManager) {
+        enable(entityManager, "transit");
+    }
+
+    private static void enable(EntityManager entityManager, String key) {
         QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
-                "insert into menu_item_config (menu_item_key, room_id, enabled) values ('wlan', null, true)"
+                "insert into menu_item_config (menu_item_key, room_id, enabled) values (:key, null, true)"
                         + " on conflict (menu_item_key, room_id) do update set enabled = true")
+                .setParameter("key", key)
                 .executeUpdate());
     }
 

@@ -29,11 +29,11 @@ export interface AuditEntryDto {
      */
     action: string;
     /**
-     * user, property, room, stay, asset, menu-config, action-cards, device, module-content.
+     * user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content.
      */
     entity: string;
     /**
-     * The entity\'s id, the username, or \"property\" for a property-scope menu/card replace.
+     * The entity\'s id, the username, or \"property\" for a property-scope menu/card/widget replace.
      */
     entityId?: string;
     /**

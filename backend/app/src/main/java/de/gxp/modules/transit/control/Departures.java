@@ -24,7 +24,10 @@ import de.gxp.api.model.TransitCallDto;
 import de.gxp.api.model.TransitDepartureDto;
 import de.gxp.api.model.TransitDestinationDto;
 import de.gxp.api.model.TransitLiveDto;
+import de.gxp.api.model.TransitStopDto;
 import de.gxp.api.model.TransitStopLinesDto;
+import de.gxp.api.model.TransitWidgetDepartureDto;
+import de.gxp.api.model.TransitWidgetDto;
 
 /** The coming departures of a {@link StopTimetable}, as the screen gets them. */
 final class Departures {
@@ -76,6 +79,7 @@ final class Departures {
     private static final int DAYS_AHEAD = DepartureFilter.DAYS_AHEAD + 1;
     /** Of those still to come; the ones that left early are listed on top. */
     private static final int MAX_DEPARTURES = 30;
+    private static final int WIDGET_DEPARTURES = 3;
     private static final Comparator<String> COMPLETEST = Comparator.comparingInt(String::length).reversed()
             .thenComparing(Comparator.naturalOrder());
     private static final Pattern NUMBER = Pattern.compile("\\d+");
@@ -131,6 +135,34 @@ final class Departures {
                         .limit(left + MAX_DEPARTURES)
                         .map(boarding -> departure(board.timetable(), boarding, board.zone()))
                         .toList()));
+    }
+
+    /**
+     * What the widget shows of one stop; without data it has no departures.
+     *
+     * @param planned a board without realtime
+     */
+    static TransitWidgetDto widget(Board planned, TransitStopDto stop, Instant now) {
+        String key = TimetableStore.key(stop);
+        TransitWidgetDto widget = new TransitWidgetDto()
+                .serverTime(now.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC))
+                .stop(stop.getName());
+        if (lacksData(planned, List.of(key))) {
+            return widget;
+        }
+        Instant gone = now.minus(PAST_TOLERANCE);
+        return widget
+                .timeZone(planned.timetable().timeZone())
+                .departures(planned.departing().stream()
+                        .filter(boarding -> boarding.stop().equals(key))
+                        // the board may be some seconds old
+                        .filter(boarding -> !boarding.scheduled().isBefore(gone))
+                        .limit(WIDGET_DEPARTURES)
+                        .map(boarding -> new TransitWidgetDepartureDto()
+                                .line(boarding.trip().line())
+                                .destination(name(planned.timetable(), end(boarding)))
+                                .scheduled(time(boarding.scheduled(), planned.zone())))
+                        .toList());
     }
 
     /** Whether one of the stops has no data, so that a load could still bring it some. */

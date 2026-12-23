@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
@@ -19,8 +20,8 @@ import de.gxp.infrastructure.testsupport.MenuFixtures;
 /**
  * T-21 — invariant 3's affected-scope matrix under the CEILING
  * resolution (design amendment 2026-08-19): a menu-config change that would
- * strand any resolved scope's cards is rejected 409 listing EVERY offender
- * (code menu-item-targeted-by-cards), a property disable over explicit room
+ * strand any resolved scope's cards or widgets is rejected 409 listing EVERY offender
+ * (code menu-item-on-home-screen), a property disable over explicit room
  * enables is rejected 409 listing the rooms (menu-item-enabled-by-rooms),
  * and nothing is changed. Every test restores the empty seed state.
  */
@@ -42,6 +43,7 @@ class MenuDisableGuardTest {
 
     private static final Map<String, String> CHECK_OUT = Map.of("module", "info", "card", "check-out");
     private static final Map<String, String> GUEST_WIFI = Map.of("module", "wlan", "card", "guest-wifi");
+    private static final Map<String, String> DEPARTURES = Map.of("module", "transit", "widget", "departures");
 
     private static void putPropertyCards(String token, List<?> cards) {
         given().header("Authorization", "Bearer " + token)
@@ -81,7 +83,7 @@ class MenuDisableGuardTest {
                     .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(409)
-                    .body("code", equalTo("menu-item-targeted-by-cards"))
+                    .body("code", equalTo("menu-item-on-home-screen"))
                     .body("details", hasSize(1))
                     .body("details[0].scope", equalTo("property"))
                     .body("details[0].message", org.hamcrest.Matchers.containsString("info/check-out"));
@@ -123,7 +125,7 @@ class MenuDisableGuardTest {
                     .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(409)
-                    .body("code", equalTo("menu-item-targeted-by-cards"))
+                    .body("code", equalTo("menu-item-on-home-screen"))
                     .body("details", hasSize(1))
                     .body("details[0].scope", equalTo("room:" + roomId));
         } finally {
@@ -178,7 +180,7 @@ class MenuDisableGuardTest {
                     .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                     .when().put("/api/manager/rooms/" + roomId + "/menu-config")
                     .then().statusCode(409)
-                    .body("code", equalTo("menu-item-targeted-by-cards"))
+                    .body("code", equalTo("menu-item-on-home-screen"))
                     .body("details[0].scope", equalTo("room:" + roomId));
         } finally {
             putPropertyCards(token, List.of());
@@ -198,10 +200,63 @@ class MenuDisableGuardTest {
                             Map.of("menuItemKey", "wlan", "enabled", false)))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(409)
-                    .body("code", equalTo("menu-item-targeted-by-cards"))
+                    .body("code", equalTo("menu-item-on-home-screen"))
                     .body("details.reference", equalTo(List.of("info/check-out", "wlan/guest-wifi")));
         } finally {
             putPropertyCards(token, List.of());
+        }
+    }
+
+    private static ValidatableResponse put(String token, String path, List<?> body) {
+        return given().header("Authorization", "Bearer " + token)
+                .contentType("application/json").body(body)
+                .when().put(path).then();
+    }
+
+    private static final List<?> TRANSIT_OFF = List.of(Map.of("menuItemKey", "transit", "enabled", false));
+
+    @Test
+    void aChosenWidgetLocksItsSectionInThePropertyAndInAnInheritingRoom() {
+        String token = token();
+        int roomId = createRoom(token, "wid-inh");
+        MenuFixtures.enableTransit(entityManager);
+        try {
+            put(token, "/api/manager/widgets", List.of(DEPARTURES)).statusCode(200);
+
+            for (String[] scope : new String[][] {
+                    {"/api/manager/menu-config", "property"},
+                    {"/api/manager/rooms/" + roomId + "/menu-config", "room:" + roomId}}) {
+                put(token, scope[0], TRANSIT_OFF).statusCode(409)
+                        .body("code", equalTo("menu-item-on-home-screen"))
+                        .body("details", hasSize(1))
+                        .body("details[0].scope", equalTo(scope[1]))
+                        .body("details[0].reference", equalTo("transit/departures"));
+            }
+
+            put(token, "/api/manager/widgets", List.of()).statusCode(200);
+            put(token, "/api/manager/menu-config", TRANSIT_OFF).statusCode(200);
+        } finally {
+            put(token, "/api/manager/widgets", List.of()).statusCode(200);
+            deleteRoom(token, roomId);
+        }
+    }
+
+    @Test
+    void aRoomsOwnWidgetLocksThePropertysSectionBesideTheCards() {
+        String token = token();
+        int roomId = createRoom(token, "wid-own");
+        MenuFixtures.enableTransit(entityManager);
+        try {
+            putPropertyCards(token, List.of(CHECK_OUT));
+            put(token, "/api/manager/rooms/" + roomId + "/widgets", List.of(DEPARTURES)).statusCode(200);
+
+            put(token, "/api/manager/menu-config", List.of(Map.of("menuItemKey", "info", "enabled", false),
+                    Map.of("menuItemKey", "transit", "enabled", false))).statusCode(409)
+                    .body("details.reference", equalTo(List.of("info/check-out", "transit/departures")))
+                    .body("details.scope", equalTo(List.of("property", "room:" + roomId)));
+        } finally {
+            putPropertyCards(token, List.of());
+            deleteRoom(token, roomId);
         }
     }
 
@@ -222,7 +277,7 @@ class MenuDisableGuardTest {
                     .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(409)
-                    .body("code", equalTo("menu-item-targeted-by-cards"))
+                    .body("code", equalTo("menu-item-on-home-screen"))
                     .body("details[0].scope", equalTo("room:" + roomId));
         } finally {
             deleteRoom(token, roomId);

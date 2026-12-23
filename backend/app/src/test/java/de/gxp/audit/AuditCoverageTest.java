@@ -74,8 +74,8 @@ class AuditCoverageTest {
      */
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
-            "list", "get", "getConfig", "getCards", "getCatalogue", "guestView", "guestResolvedMenu",
-            "guestResolvedCards", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
+            "list", "get", "getConfig", "getCards", "getWidgets", "getCatalogue", "guestView", "guestResolvedMenu",
+            "guestResolvedCards", "guestResolvedWidgets", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
             "asset", "ready", "info", "listDevices", "verifyToken",
             // kiosk / guest side writes (not manager mutations)
@@ -144,7 +144,8 @@ class AuditCoverageTest {
         // active build with its three audited mutations (UpdateControl's
         // updateSettings, applyUpdate and the checkNow explicit entry above).
         // 25 -> 26: ModuleContentControl#write, the one write path of every module
-        assertEquals(26, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 26 -> 27: MenuControl#putWidgets
+        assertEquals(27, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
                 + " call (no interceptor, every call site greppable); either add the call"
@@ -303,7 +304,7 @@ class AuditCoverageTest {
         given().header("Authorization", "Bearer " + token).contentType("application/json")
                 .body(List.of(Map.of("menuItemKey", "info", "enabled", false)))
                 .when().put("/api/manager/menu-config").then().statusCode(409)
-                .body("code", equalTo("menu-item-targeted-by-cards"));
+                .body("code", equalTo("menu-item-on-home-screen"));
         assertEquals(5, shapes().size(), "a rolled-back replace leaves no row");
 
         int stayId = given().header("Authorization", "Bearer " + token).contentType("application/json")
@@ -324,6 +325,23 @@ class AuditCoverageTest {
         given().header("Authorization", "Bearer " + token)
                 .when().delete("/api/manager/rooms/" + roomId).then().statusCode(204);
         assertEquals("delete room " + roomId, shapes().get(shapes().size() - 1));
+    }
+
+    @Test
+    void choosingWidgetsLeavesARowPerScope() {
+        int roomId = given().header("Authorization", "Bearer " + token).contentType("application/json")
+                .body(Map.of("code", "aud-wid", "displayName", "Audit"))
+                .when().post("/api/manager/rooms").then().statusCode(201).extract().path("id");
+        try {
+            for (String path : List.of("/api/manager/widgets", "/api/manager/rooms/" + roomId + "/widgets")) {
+                given().header("Authorization", "Bearer " + token).contentType("application/json").body(List.of())
+                        .when().put(path).then().statusCode(200);
+            }
+            assertEquals(List.of("replace widgets property", "replace widgets " + roomId), shapes().subList(1, 3));
+        } finally {
+            given().header("Authorization", "Bearer " + token)
+                    .when().delete("/api/manager/rooms/" + roomId).then().statusCode(204);
+        }
     }
 
     // ------------------------------------------------------------ assets

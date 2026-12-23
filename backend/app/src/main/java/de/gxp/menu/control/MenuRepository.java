@@ -7,12 +7,13 @@ import de.gxp.menu.entity.MenuItemConfig;
 import de.gxp.menu.entity.MenuItemConfigTranslation;
 import de.gxp.menu.entity.MenuItemDefinition;
 import de.gxp.menu.entity.MenuItemDefinitionTranslation;
+import de.gxp.menu.entity.WidgetConfig;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Control (data access) — package-private data access for the menu
- * consistency unit: catalogue, config rows and action cards live in ONE
+ * consistency unit: catalogue, config rows, action cards and widgets live in ONE
  * feature because invariants 2/3 make them one transactional unit (design
  * decision). It lives in {@code .control} rather than beside the entities
  * precisely so it can stay package-private (spec §4).
@@ -103,5 +104,29 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
 
     void persistCard(ActionCardConfig card) {
         getEntityManager().persist(card);
+    }
+
+    List<WidgetConfig> widgetsOf(Long roomId) {
+        String scope = roomId == null ? "w.roomId is null" : "w.roomId = :roomId";
+        var query = getEntityManager().createQuery(
+                "select w from WidgetConfig w where " + scope + " order by w.sortIndex", WidgetConfig.class);
+        if (roomId != null) {
+            query.setParameter("roomId", roomId);
+        }
+        return query.getResultList();
+    }
+
+    void deleteWidgetsOf(Long roomId) {
+        var em = getEntityManager();
+        if (roomId == null) {
+            em.createQuery("delete from WidgetConfig w where w.roomId is null").executeUpdate();
+        } else {
+            em.createQuery("delete from WidgetConfig w where w.roomId = :roomId")
+                    .setParameter("roomId", roomId).executeUpdate();
+        }
+    }
+
+    void persistWidget(WidgetConfig widget) {
+        getEntityManager().persist(widget);
     }
 }

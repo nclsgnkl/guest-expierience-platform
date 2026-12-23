@@ -11,7 +11,7 @@ import { ApiErrorDetail } from './apiErrorDetail';
 
 
 /**
- * Shared error shape. code is machine-usable (e.g. menu-item-targeted-by-cards, stay-overlap, asset-in-use, unknown-placeholder); details carries one entry per offending item where a list is needed. Extended additively only.
+ * Shared error shape. code is machine-usable (e.g. menu-item-on-home-screen, stay-overlap, asset-in-use, unknown-placeholder); details carries one entry per offending item where a list is needed. Extended additively only.
  */
 export interface ApiError { 
     code: string;

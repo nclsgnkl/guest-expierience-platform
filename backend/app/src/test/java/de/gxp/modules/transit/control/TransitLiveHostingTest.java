@@ -3,12 +3,16 @@ package de.gxp.modules.transit.control;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.LogRecord;
 
 import org.junit.jupiter.api.AfterEach;
@@ -20,6 +24,7 @@ import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
+import de.gxp.modulespi.HomeWidget;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -27,7 +32,7 @@ import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
-/** What the core does around a module's live data, with the module's answer replaced. */
+/** What the core does around the live data of a module and its widgets, with the module's answer replaced. */
 @QuarkusTest
 class TransitLiveHostingTest {
 
@@ -40,11 +45,12 @@ class TransitLiveHostingTest {
     @Inject
     TimetableLoader loader;
 
+    private long roomId;
     private String deviceToken;
 
     @BeforeEach
     void seed() {
-        long roomId = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
+        roomId = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
                 .getSingleResult()).longValue();
         deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Transit-Kiosk");
         sql("update menu_item_config set enabled = true where room_id is null and menu_item_key = 'transit'");
@@ -60,6 +66,8 @@ class TransitLiveHostingTest {
         TransitTables.clear(entityManager);
         loader.forgetFailure();
         DeviceFixtures.deleteDevice(entityManager, deviceToken);
+        sql("delete from widget_config");
+        sql("delete from stay where room_id = " + roomId);
         sql("delete from module_content");
         sql("delete from audit_entry where entity_id = 'transit'");
         sql("delete from menu_item_config where menu_item_key = 'transit'");
@@ -89,6 +97,72 @@ class TransitLiveHostingTest {
         data().statusCode(200).body("inTransaction", equalTo(false));
     }
 
+    private void chooseWidget() {
+        sql("insert into widget_config (sort_index, module_key, widget_key) values (0, 'transit', 'departures')");
+    }
+
+    private ValidatableResponse widget() {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/widgets/transit/departures/data")
+                .then();
+    }
+
+    /** The module with these widgets and this data for them. */
+    private static void replaceWidget(Supplier<List<HomeWidget>> widgets,
+            Function<TransitModuleContentDto, Object> data) {
+        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
+            @Override
+            public List<HomeWidget> widgets() {
+                return widgets.get();
+            }
+
+            @Override
+            public Object widgetData(TransitModuleContentDto content, String widget) {
+                return data.apply(content);
+            }
+        }, TransitModuleControl.class);
+    }
+
+    private static List<HomeWidget> departures() {
+        return List.of(new HomeWidget("departures", Map.of("de", "Abfahrten", "en", "Departures")));
+    }
+
+    @Test
+    void theWidgetIsAskedOutsideATransaction() {
+        chooseWidget();
+        replaceWidget(TransitLiveHostingTest::departures,
+                content -> Map.of("inTransaction", QuarkusTransaction.isActive()));
+
+        widget().statusCode(200).body("inTransaction", equalTo(false));
+    }
+
+    @Test
+    void aFailingWidgetIsA503AndItsMessageReachesNeitherKioskNorLog() {
+        chooseWidget();
+        replaceWidget(TransitLiveHostingTest::departures, content -> {
+            throw new IllegalStateException("cannot show " + content.getStops().getFirst().getName());
+        });
+
+        assertUnavailableAndUnquoted(this::widget);
+    }
+
+    @Test
+    void aModuleFailingToOfferItsWidgetsLeavesTheHomeScreenWithoutThem() {
+        chooseWidget();
+        sql("insert into stay (room_id, display_name, check_in, check_out, status) values (" + roomId
+                + ", 'Anna', now() - interval '1 hour', now() + interval '1 hour', 'BOOKED')");
+        replaceWidget(() -> {
+            throw new IllegalStateException();
+        }, content -> Map.of());
+
+        given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("home.widgets", hasSize(0))
+                .body("home.headline", notNullValue())
+                .body("menu.items.find { it.key == 'transit' }", notNullValue());
+        widget().statusCode(404);
+    }
+
     @Test
     void aFailingModuleIsA503AndItsMessageReachesNeitherKioskNorLog() {
         QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
@@ -97,10 +171,15 @@ class TransitLiveHostingTest {
                 throw new IllegalStateException("cannot show " + content.getStops().getFirst().getName());
             }
         }, TransitModuleControl.class);
+
+        assertUnavailableAndUnquoted(this::data);
+    }
+
+    private static void assertUnavailableAndUnquoted(Supplier<ValidatableResponse> request) {
         LogSweep logs = new LogSweep();
         logs.start();
         try {
-            data().statusCode(503)
+            request.get().statusCode(503)
                     .body("code", equalTo("module-data-unavailable"))
                     .body(not(containsString(SECRET)));
         } finally {

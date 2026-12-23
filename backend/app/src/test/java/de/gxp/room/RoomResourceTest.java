@@ -190,12 +190,18 @@ class RoomResourceTest {
                 .body(List.of(Map.of("module", "info", "card", "check-out")))
                 .when().put("/api/manager/rooms/" + roomId + "/action-cards")
                 .then().statusCode(200);
+        // past the API: transit ships disabled
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                "insert into widget_config (room_id, sort_index, module_key, widget_key)"
+                        + " values (:id, 0, 'transit', 'departures')")
+                .setParameter("id", roomId).executeUpdate());
 
         deleteRoom(token, roomId);
 
         Long orphans = QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager.createNativeQuery(
                 "select (select count(*) from menu_item_config where room_id = :id) + "
-                        + "(select count(*) from action_card_config where room_id = :id)")
+                        + "(select count(*) from action_card_config where room_id = :id) + "
+                        + "(select count(*) from widget_config where room_id = :id)")
                 .setParameter("id", (long) roomId).getSingleResult()).longValue());
         assertEquals(0L, orphans, "the deleted room's own override rows must cascade away");
     }

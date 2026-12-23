@@ -7,9 +7,12 @@ import java.util.Map;
 
 import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.HomeCardDto;
+import de.gxp.api.model.HomeWidgetDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeWidget;
 
 /**
  * Hand-written mappers (spec §4) — static, no mapping framework. Public only
@@ -96,5 +99,22 @@ public final class MenuMapper {
                 .icon(card.icon())
                 .title(card.title())
                 .description(card.description());
+    }
+
+    public static WidgetConfigDto toDto(WidgetConfig widget) {
+        return new WidgetConfigDto().module(widget.moduleKey).widget(widget.widgetKey);
+    }
+
+    public static WidgetConfig toEntity(WidgetConfigDto dto, Long roomId, int sortIndex) {
+        WidgetConfig widget = new WidgetConfig();
+        widget.roomId = roomId;
+        widget.sortIndex = sortIndex;
+        widget.moduleKey = dto.getModule();
+        widget.widgetKey = dto.getWidget();
+        return widget;
+    }
+
+    public static HomeWidgetDto toDto(String module, HomeWidget widget) {
+        return new HomeWidgetDto().module(module).widget(widget.key()).title(widget.title());
     }
 }

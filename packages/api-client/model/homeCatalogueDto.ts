@@ -8,9 +8,11 @@
  * Do not edit the class manually.
  */
 import { HomeCardDto } from './homeCardDto';
+import { HomeWidgetDto } from './homeWidgetDto';
 
 
 export interface HomeCatalogueDto { 
     cards: Array<HomeCardDto>;
+    widgets: Array<HomeWidgetDto>;
 }
 
