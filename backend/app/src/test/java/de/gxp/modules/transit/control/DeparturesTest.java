@@ -28,6 +28,7 @@ import de.gxp.api.model.TransitDestinationDto;
 import de.gxp.api.model.TransitLiveDto;
 import de.gxp.api.model.TransitStopDto;
 import de.gxp.api.model.TransitStopLinesDto;
+import de.gxp.api.model.TransitWidgetDto;
 import jakarta.ws.rs.WebApplicationException;
 
 /** Line 1 leaves platform 1 at 08:00 every day; see {@link GtfsFixture}. */
@@ -92,6 +93,48 @@ class DeparturesTest {
         assertEquals(List.of("Müllerstraße", "Musterdorf Bahnhof"),
                 first.getStops().stream().map(TransitCallDto::getName).toList());
         assertEquals(Instant.parse("2026-12-23T07:05:00Z"), first.getStops().get(0).getTime().toInstant());
+    }
+
+    @Test
+    void theWidgetShowsTheNextThreeOfItsStopWithTheirTimeByTheTimetable() throws IOException {
+        StopTimetable timetable = TimetableImport.read(trips(
+                "a,07:00:20,07:00:20,p1,1,0", "a,07:10:00,07:10:00,end,2,0",
+                "b,08:00:00,08:00:00,p1,1,0", "b,08:10:00,08:10:00,mid,2,0",
+                "c,09:00:00,09:00:00,other,1,0", "c,09:10:00,09:10:00,far,2,0",
+                "d,10:00:00,10:00:00,p1,1,0", "d,10:10:00,10:10:00,end,2,0",
+                "e,11:00:00,11:00:00,p1,1,0", "e,11:10:00,11:10:00,end,2,0").zip(directory),
+                List.of(MARKT, APART), NOW, GtfsZip.Limits.DEFAULT).orElseThrow();
+        Departures.Board board = Departures.board(timetable, Map.of(), NOW);
+
+        TransitWidgetDto widget = Departures.widget(board, MARKT, NOW);
+
+        assertEquals(STOP, widget.getStop());
+        assertEquals("Europe/Berlin", widget.getTimeZone());
+        assertEquals(NOW, widget.getServerTime().toInstant());
+        assertEquals(List.of("1 Musterdorf Bahnhof 2026-12-23T07:00:20+01:00",
+                "1 Müllerstraße 2026-12-23T08:00+01:00", "1 Musterdorf Bahnhof 2026-12-23T10:00+01:00"),
+                widget.getDepartures().stream().map(departure -> departure.getLine() + " "
+                        + departure.getDestination() + " " + departure.getScheduled()).toList());
+        // the same board some seconds later: one has left
+        assertEquals("2026-12-23T08:00+01:00", Departures.widget(board, MARKT, NOW.plusSeconds(51))
+                .getDepartures().getFirst().getScheduled().toString());
+        assertEquals("2026-12-23T09:00+01:00",
+                Departures.widget(board, APART, NOW).getDepartures().getFirst().getScheduled().toString());
+    }
+
+    @Test
+    void theWidgetTellsNoDataFromNoDepartures() throws IOException {
+        StopTimetable ended = timetable(GtfsFixture.feed().table("calendar.txt",
+                "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date",
+                "daily,1,1,1,1,1,1,1,20260101,20260201"), NOW);
+
+        assertEquals(List.of(),
+                Departures.widget(Departures.board(ended, Map.of(), NOW), MARKT, NOW).getDepartures());
+        assertNull(Departures.widget(Departures.board(ended, Map.of(), NOW), UNKNOWN, NOW).getDepartures());
+        assertNull(Departures.widget(Departures.board(null, Map.of(), NOW), MARKT, NOW).getDepartures());
+        // older than 30 days
+        Instant late = NOW.plus(Duration.ofDays(31));
+        assertNull(Departures.widget(Departures.board(ended, Map.of(), late), MARKT, late).getDepartures());
     }
 
     @Test

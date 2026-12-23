@@ -41,6 +41,11 @@ public class GuestResource implements GuestApi {
     }
 
     @Override
+    public Map<String, Object> getGuestWidgetData(String module, String widget) {
+        return guestControl.widgetData(module, widget);
+    }
+
+    @Override
     public void putGuestPreferences(GuestPreferencesUpdate guestPreferencesUpdate) {
         guestControl.writePreferences(guestPreferencesUpdate);
     }

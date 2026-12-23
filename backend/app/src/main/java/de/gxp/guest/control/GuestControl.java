@@ -28,6 +28,7 @@ import de.gxp.api.model.GuestRoom;
 import de.gxp.api.model.GuestSettings;
 import de.gxp.api.model.GuestSettingsEntry;
 import de.gxp.api.model.GuestStandby;
+import de.gxp.api.model.GuestWidget;
 import de.gxp.api.model.OccupancyState;
 import de.gxp.api.model.PropertyDto;
 import de.gxp.api.model.RoomDto;
@@ -36,6 +37,8 @@ import de.gxp.asset.control.AssetControl;
 import de.gxp.auth.control.AuthControl;
 import de.gxp.menu.control.MenuControl;
 import de.gxp.modulehost.control.ModuleHostControl;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeWidget;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
@@ -228,18 +231,22 @@ public class GuestControl {
     private GuestHome home(PropertyDto property, RoomDto room, StayDto stay, List<GuestMenuItem> menu,
             long roomId, List<String> languages) {
         List<GuestActionCard> cards = new ArrayList<>();
-        for (ActionCardDto card : menuControl.guestResolvedCards(roomId)) {
+        Map<String, List<HomeCard>> offered = moduleHostControl.homeCards();
+        for (ActionCardDto chosen : menuControl.guestResolvedCards(roomId)) {
             GuestMenuItem target = menu.stream()
-                    .filter(item -> item.getKey().equals(card.getTargetMenuItemKey()))
+                    .filter(item -> item.getKey().equals(chosen.getModule()))
                     .findFirst().orElse(null);
-            if (target == null) {
-                continue; // an impossible stranded card (invariants 2/3) — defensive skip, never a 500
+            HomeCard card = offered.getOrDefault(chosen.getModule(), List.of()).stream()
+                    .filter(offer -> offer.key().equals(chosen.getCard()))
+                    .findFirst().orElse(null);
+            if (target == null || card == null) {
+                continue; // the section is not active here, or the module does not offer the card
             }
             cards.add(new GuestActionCard()
-                    .icon(card.getIcon())
-                    .title(resolveLocalized(card.getTitle(), property, stay, languages))
-                    .description(resolveLocalized(card.getDescription(), property, stay, languages))
-                    .targetKey(card.getTargetMenuItemKey())
+                    .icon(card.icon())
+                    .title(resolveLocalized(card.title(), property, stay, languages))
+                    .description(resolveLocalized(card.description(), property, stay, languages))
+                    .targetKey(target.getKey())
                     .targetRoute(target.getRoute()));
         }
         return new GuestHome()
@@ -248,7 +255,28 @@ public class GuestControl {
                 .paragraph(resolveLocalized(property.getParagraph(), property, stay, languages))
                 .artworkAssetId(room.getArtworkAssetId() != null
                         ? room.getArtworkAssetId() : property.getArtworkAssetId())
-                .actionCards(cards);
+                .actionCards(cards)
+                .widgets(activeWidgets(roomId, menu).stream()
+                        .map(active -> new GuestWidget()
+                                .module(active.module())
+                                .widget(active.widget().key())
+                                .title(resolveLocalized(active.widget().title(), property, stay, languages)))
+                        .toList());
+    }
+
+    private record ActiveWidget(String module, HomeWidget widget) {
+    }
+
+    /** The room's chosen widgets that a module still offers and whose section is in its menu. */
+    private List<ActiveWidget> activeWidgets(long roomId, List<GuestMenuItem> menu) {
+        Set<String> active = menu.stream().map(GuestMenuItem::getKey).collect(Collectors.toSet());
+        Map<String, List<HomeWidget>> offered = moduleHostControl.homeWidgets();
+        return menuControl.guestResolvedWidgets(roomId).stream()
+                .filter(chosen -> active.contains(chosen.getModule()))
+                .flatMap(chosen -> offered.getOrDefault(chosen.getModule(), List.of()).stream()
+                        .filter(offer -> offer.key().equals(chosen.getWidget()))
+                        .map(offer -> new ActiveWidget(chosen.getModule(), offer)))
+                .toList();
     }
 
     /**
@@ -290,6 +318,18 @@ public class GuestControl {
                 .anyMatch(item -> item.getKey().equals(key));
         return (offered ? moduleHostControl.liveData(key, filter) : Optional.<Map<String, Object>>empty())
                 .orElseThrow(() -> ApiErrors.notFound("module-data-not-found", "No such data"));
+    }
+
+    /**
+     * The data of one widget, only while the room's home screen shows it; like
+     * {@link #moduleData} otherwise.
+     */
+    public Map<String, Object> widgetData(String module, String widget) {
+        long roomId = roomId();
+        boolean shown = activeWidgets(roomId, menuControl.guestResolvedMenu(roomId, List.of())).stream()
+                .anyMatch(active -> active.module().equals(module) && active.widget().key().equals(widget));
+        return (shown ? moduleHostControl.widgetData(module, widget) : Optional.<Map<String, Object>>empty())
+                .orElseThrow(() -> ApiErrors.notFound("widget-data-not-found", "No such data"));
     }
 
     /**

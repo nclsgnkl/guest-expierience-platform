@@ -612,8 +612,8 @@ five-digit year that still formats but is not what this convention intends.
 - **Property text interpolating `{stay.checkOut|date}` or
   `{stay.checkOut|time}` renders the far-future date** (e.g.
   *"31.12.9999, 01:00"*) under this convention. This is a consequence to be
-  aware of, not an instruction to change anything: the greeting, action-card
-  and info-module text that may use those placeholders is property **data**
+  aware of, not an instruction to change anything: the greeting and
+  info-module text that may use those placeholders is property **data**
   (configuration, not code), and whether to keep or edit it is the
   property owner's call, not something this convention makes for you.
 

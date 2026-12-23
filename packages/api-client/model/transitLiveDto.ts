@@ -21,7 +21,7 @@ export interface TransitLiveDto {
      */
     serverTime: string;
     /**
-     * A load of the timetable is running: without `asOf` the departures may still come.
+     * One of the picked stops has no data and a load of the timetable is running: its departures may still come.
      */
     loading: boolean;
     /**

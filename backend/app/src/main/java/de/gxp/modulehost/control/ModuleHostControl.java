@@ -1,10 +1,15 @@
 package de.gxp.modulehost.control;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.jboss.logging.Logger;
 
@@ -13,10 +18,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulehost.entity.ModuleContent;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeModule;
+import de.gxp.modulespi.HomeWidget;
 import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.NightlyModule;
 import de.gxp.modulespi.SectionModule;
+import de.gxp.modulespi.WidgetModule;
+import de.gxp.text.control.TemplateControl;
 import io.quarkus.arc.All;
 import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,10 +47,11 @@ public class ModuleHostControl {
     private final ModuleContentRepository repository;
     private final ModuleContentControl contents;
     private final ModuleContentCodec codec;
+    private final ModuleTextControl texts;
     private final ObjectMapper mapper;
 
     ModuleHostControl(@All List<SectionModule<?>> discovered, ModuleContentRepository repository,
-            ModuleContentControl contents, ModuleContentCodec codec, ObjectMapper mapper) {
+            ModuleContentControl contents, ModuleContentCodec codec, ModuleTextControl texts, ObjectMapper mapper) {
         for (SectionModule<?> module : discovered) {
             if (modules.put(module.key(), module) != null) {
                 throw new IllegalStateException("two modules claim the key '" + module.key() + "'");
@@ -49,6 +60,7 @@ public class ModuleHostControl {
         this.repository = repository;
         this.contents = contents;
         this.codec = codec;
+        this.texts = texts;
         this.mapper = mapper;
     }
 
@@ -77,6 +89,49 @@ public class ModuleHostControl {
         return views;
     }
 
+    /**
+     * The cards the modules offer, by module key; no entry for a module without
+     * any. A module that fails loses only its own, an unusable card is left out
+     * alone.
+     */
+    public Map<String, List<HomeCard>> homeCards() {
+        return offers("card", module -> module instanceof HomeModule home ? home.cards() : List.of(), HomeCard::key,
+                card -> !TemplateControl.missing(card.icon()) && texts.usable(card.title())
+                        && texts.usable(card.description()));
+    }
+
+    /** The widgets the modules offer, likewise. */
+    public Map<String, List<HomeWidget>> homeWidgets() {
+        return offers("widget", module -> module instanceof WidgetModule<?> home ? home.widgets() : List.of(),
+                HomeWidget::key, widget -> texts.usable(widget.title()));
+    }
+
+    private <T> Map<String, List<T>> offers(String kind, Function<SectionModule<?>, List<T>> declared,
+            Function<T, String> keyOf, Predicate<T> complete) {
+        Map<String, List<T>> offered = new TreeMap<>();
+        modules.forEach((module, bean) -> {
+            try {
+                Set<String> keys = new HashSet<>();
+                List<T> usable = new ArrayList<>();
+                for (T offer : declared.apply(bean)) {
+                    String key = offer == null ? null : keyOf.apply(offer);
+                    if (!TemplateControl.missing(key) && complete.test(offer) && keys.add(key)) {
+                        usable.add(offer);
+                    } else {
+                        LOG.warnf("The %s '%s' of module '%s' left out: incomplete, duplicate or an unknown"
+                                + " placeholder", kind, key, module);
+                    }
+                }
+                if (!usable.isEmpty()) {
+                    offered.put(module, usable);
+                }
+            } catch (Exception e) {
+                LOG.warnf("Module '%s' offers no %ss: %s", module, kind, e.getClass().getName());
+            }
+        });
+        return offered;
+    }
+
     /** Lets every module with nightly work do it. A failing one does not stop the others. */
     public void runNightly() {
         modules.forEach((key, module) -> {
@@ -102,6 +157,14 @@ public class ModuleHostControl {
                 : Optional.empty();
     }
 
+    /**
+     * The data of one of the widgets in {@link #homeWidgets}; otherwise like
+     * {@link #liveData}.
+     */
+    public Optional<Map<String, Object>> widgetData(String key, String widget) {
+        return modules.get(key) instanceof WidgetModule<?> module ? widget(module, widget) : Optional.empty();
+    }
+
     /** The contract bounds number, length and shape of the {@code name:value} entries. */
     private static Map<String, String> byName(List<String> filter) {
         Map<String, String> named = new LinkedHashMap<>();
@@ -115,6 +178,14 @@ public class ModuleHostControl {
     }
 
     private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter) {
+        return current(module, content -> module.liveData(content, filter));
+    }
+
+    private <C> Optional<Map<String, Object>> widget(WidgetModule<C> module, String widget) {
+        return current(module, content -> module.widgetData(content, widget));
+    }
+
+    private <C> Optional<Map<String, Object>> current(SectionModule<C> module, Function<C, Object> data) {
         try {
             Optional<C> content;
             try {
@@ -124,7 +195,7 @@ public class ModuleHostControl {
                 LOG.warnf("Module '%s' has no live data: its content cannot be read", module.key());
                 return Optional.empty();
             }
-            return content.map(stored -> module.liveData(stored, filter)).map(this::wire);
+            return content.map(data).map(this::wire);
         } catch (Exception e) {
             // what the module refuses of the guest's filter; it quotes nothing
             if (e instanceof WebApplicationException refused && refused.getResponse().getStatus() == 400) {

@@ -20,7 +20,7 @@ export interface ApiErrorDetail {
      */
     scope?: string;
     /**
-     * Machine-usable reference (card id, key, stay id, …).
+     * Machine-usable reference (module/card, key, stay id, …).
      */
     reference?: string;
 }

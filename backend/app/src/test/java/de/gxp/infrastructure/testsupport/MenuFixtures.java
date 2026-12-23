@@ -32,4 +32,29 @@ public final class MenuFixtures {
                         + " on conflict (menu_item_key, room_id) do nothing")
                 .executeUpdate());
     }
+
+    /** Switches the {@code wlan} section on, which ships disabled. */
+    public static void enableWlan(EntityManager entityManager) {
+        enable(entityManager, "wlan");
+    }
+
+    /** Switches the {@code transit} section on, which ships disabled. */
+    public static void enableTransit(EntityManager entityManager) {
+        enable(entityManager, "transit");
+    }
+
+    private static void enable(EntityManager entityManager, String key) {
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                "insert into menu_item_config (menu_item_key, room_id, enabled) values (:key, null, true)"
+                        + " on conflict (menu_item_key, room_id) do update set enabled = true")
+                .setParameter("key", key)
+                .executeUpdate());
+    }
+
+    /** The property's menu configuration as the migrations leave it. */
+    public static void resetPropertyConfig(EntityManager entityManager) {
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                "delete from menu_item_config where room_id is null").executeUpdate());
+        restoreCatalogueOptOut(entityManager);
+    }
 }

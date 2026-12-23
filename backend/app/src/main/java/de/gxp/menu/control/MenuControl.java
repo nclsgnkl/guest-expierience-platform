@@ -6,21 +6,26 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.GuestMenuItem;
+import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.audit.control.AuditControl;
-import de.gxp.menu.entity.ActionCardConfig;
-import de.gxp.menu.entity.ActionCardConfigTranslation;
 import de.gxp.menu.entity.MenuItemConfig;
 import de.gxp.menu.entity.MenuItemConfigTranslation;
 import de.gxp.menu.entity.MenuItemDefinition;
 import de.gxp.menu.entity.MenuItemDefinitionTranslation;
 import de.gxp.menu.entity.MenuMapper;
+import de.gxp.modulehost.control.ModuleHostControl;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeWidget;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.text.control.TemplateControl;
@@ -28,16 +33,16 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 /**
- * Control — menu catalogue reads, config CRUD, action-card CRUD and the
- * §5 invariants 1–3 (REQ-306..308, REQ-312..314, REQ-321/322). One Control
- * on purpose: config and cards are a single consistency unit; two Controls
- * would inject each other circularly (design decision).
+ * Control — menu catalogue reads, config CRUD, the cards and widgets chosen for
+ * the home screen and the §5 invariants 1–3. One Control on purpose: config,
+ * cards and widgets are a single consistency unit; several Controls would
+ * inject each other circularly.
  *
  * <p>Scope convention: {@code roomId == null} is the property scope.
  * Menu resolution is the CEILING rule (design amendment 2026-08-19): the
  * property is the global ceiling — a room can only offer what the property
- * offers; room overrides are pure opt-outs. Cards resolve WHOLESALE (a room
- * with ≥1 rows replaces the property set).
+ * offers; room overrides are pure opt-outs. Cards and widgets resolve
+ * WHOLESALE (a room with ≥1 rows replaces the property set).
  */
 @ApplicationScoped
 public class MenuControl {
@@ -62,18 +67,39 @@ public class MenuControl {
 
     private static final int MAX_CARDS_PER_SCOPE = 4;
 
+    private static final String CARD = "card";
+    private static final String WIDGET = "widget";
+
+    /**
+     * A card or widget as one scope chose it.
+     *
+     * @param id {@code null} until it is stored
+     */
+    private record Chosen(String kind, Long id, String module, String key) {
+
+        String name() {
+            return module + "/" + key;
+        }
+
+        String label() {
+            return (CARD.equals(kind) ? "Card '" : "Widget '") + name() + "'";
+        }
+    }
+
     private final MenuRepository repository;
     private final RoomControl roomControl;
     private final PropertyControl propertyControl;
     private final TemplateControl templateControl;
+    private final ModuleHostControl moduleHostControl;
     private final AuditControl auditControl;
 
     MenuControl(MenuRepository repository, RoomControl roomControl, PropertyControl propertyControl,
-            TemplateControl templateControl, AuditControl auditControl) {
+            TemplateControl templateControl, ModuleHostControl moduleHostControl, AuditControl auditControl) {
         this.repository = repository;
         this.roomControl = roomControl;
         this.propertyControl = propertyControl;
         this.templateControl = templateControl;
+        this.moduleHostControl = moduleHostControl;
         this.auditControl = auditControl;
     }
 
@@ -92,6 +118,16 @@ public class MenuControl {
                 .toList();
     }
 
+    /** What the modules offer for the home screen, whether or not their sections are enabled. */
+    public HomeCatalogueDto getHomeCatalogue() {
+        HomeCatalogueDto catalogue = new HomeCatalogueDto();
+        moduleHostControl.homeCards().forEach((module, cards) -> cards
+                .forEach(card -> catalogue.addCardsItem(MenuMapper.toDto(module, card))));
+        moduleHostControl.homeWidgets().forEach((module, widgets) -> widgets
+                .forEach(widget -> catalogue.addWidgetsItem(MenuMapper.toDto(module, widget))));
+        return catalogue;
+    }
+
     // ---------------------------------------------------------- menu config
 
     @Transactional
@@ -105,7 +141,7 @@ public class MenuControl {
     /**
      * Replaces the scope's override entries atomically, then validates
      * invariant 3 against every affected scope INSIDE the same transaction —
-     * any stranded card rolls the whole change back (REQ-314).
+     * any stranded card or widget rolls the whole change back.
      */
     @Transactional
     public List<MenuItemConfigEntryDto> putConfig(Long roomId, List<MenuItemConfigEntryDto> entries) {
@@ -129,13 +165,17 @@ public class MenuControl {
             affectedScopes.add(roomId);
         }
         List<ApiErrorDetail> offenders = new ArrayList<>();
-        Set<Long> reportedCardIds = new HashSet<>();
+        Set<Chosen> reported = new HashSet<>();
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         for (Long scope : affectedScopes) {
-            collectStrandedCards(scope, offenders, reportedCardIds);
+            List<MenuItemConfig> roomConfigs = roomConfigs(scope);
+            collectStranded(scope, this::cards, propertyConfigs, roomConfigs, offenders, reported);
+            collectStranded(scope, this::widgets, propertyConfigs, roomConfigs, offenders, reported);
         }
         if (!offenders.isEmpty()) {
-            throw ApiErrors.conflict("menu-item-targeted-by-cards",
-                    "Disabling would leave action cards targeting a disabled menu item — nothing was changed",
+            throw ApiErrors.conflict("menu-item-on-home-screen",
+                    "Disabling would leave cards or widgets of a disabled menu item on the home screen"
+                            + " — nothing was changed",
                     offenders);
         }
         // ceiling amendment rule 3: a property-level disable is blocked while
@@ -180,38 +220,54 @@ public class MenuControl {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        requireNoNull(cards);
         validateCards(roomId, cards);
         repository.deleteCardsOf(roomId);
-        for (ActionCardDto card : cards) {
-            repository.persistCard(MenuMapper.toEntity(card, roomId), MenuMapper.toTranslations(card));
+        for (int i = 0; i < cards.size(); i++) {
+            repository.persistCard(MenuMapper.toEntity(cards.get(i), roomId, i));
         }
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_ACTION_CARDS, scopeId(roomId), null);
-        // ceiling amendment rule 4 (invariant 2 extended): a property-scope
-        // card set is also validated against every room that INHERITS it (no
-        // own card rows) — a local room opt-out of the target strands the
-        // card there. Applied, then validated in the same transaction.
         if (roomId == null) {
-            List<ApiErrorDetail> stranded = new ArrayList<>();
-            Set<Long> reportedCardIds = new HashSet<>();
-            for (Long inheritingRoom : roomControl.allRoomIds()) {
-                if (repository.cardsOf(inheritingRoom).isEmpty()) {
-                    collectStrandedCards(inheritingRoom, stranded, reportedCardIds);
-                }
-            }
-            if (!stranded.isEmpty()) {
-                throw ApiErrors.conflict("target-disabled",
-                        "A card targets a menu item that is disabled in a room inheriting the property's cards"
-                                + " (invariant 2) — nothing was changed",
-                        stranded);
-            }
+            requireActiveWhereInherited(CARD, this::cards);
         }
         return cardDtos(roomId);
+    }
+
+    // -------------------------------------------------------------- widgets
+
+    /** The scope's OWN rows — a room answers its own set, possibly empty. */
+    @Transactional
+    public List<WidgetConfigDto> getWidgets(Long roomId) {
+        if (roomId != null) {
+            roomControl.requireExists(roomId);
+        }
+        return widgetDtos(roomId);
+    }
+
+    @Transactional
+    public List<WidgetConfigDto> putWidgets(Long roomId, List<WidgetConfigDto> widgets) {
+        if (roomId != null) {
+            roomControl.requireExists(roomId);
+        }
+        requireNoNull(widgets);
+        validateChoice(roomId, WIDGET,
+                widgets.stream().map(dto -> new Chosen(WIDGET, null, dto.getModule(), dto.getWidget())).toList(),
+                names(moduleHostControl.homeWidgets(), HomeWidget::key));
+        repository.deleteWidgetsOf(roomId);
+        for (int i = 0; i < widgets.size(); i++) {
+            repository.persistWidget(MenuMapper.toEntity(widgets.get(i), roomId, i));
+        }
+        auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_WIDGETS, scopeId(roomId), null);
+        if (roomId == null) {
+            requireActiveWhereInherited(WIDGET, this::widgets);
+        }
+        return widgetDtos(roomId);
     }
 
     // ------------------------------------------------------------ guest reads
 
     /**
-     * Guest-read resolution (REQ-417): the room's resolved menu. Resolved-ENABLED items only —
+     * Guest-read resolution: the room's resolved menu. Resolved-ENABLED items only —
      * through {@link #enabled}, THE ceiling implementation, never
      * re-implemented; icon/sort/label resolve per-field room → property →
      * catalogue (labels per language, so every offered language always
@@ -230,7 +286,7 @@ public class MenuControl {
         List<MenuItemDefinitionTranslation> catalogueLabels = repository.definitionTranslations();
         List<GuestMenuItem> items = new ArrayList<>();
         for (MenuItemDefinition definition : repository.catalogue()) {
-            if (!enabled(roomId, definition.key)) {
+            if (!enabled(propertyConfigs, roomConfigs, definition.key)) {
                 continue;
             }
             MenuItemConfig roomConfig = configOf(roomConfigs, definition.key);
@@ -265,20 +321,21 @@ public class MenuControl {
     }
 
     /**
-     * Guest-read (REQ-420): the card set the room RESOLVES to — its own rows
-     * WHOLESALE, else the property's (REQ-308, the settled rule). RAW
-     * templates: {@code GuestControl} resolves them per offered language
-     * against the active stay. Not HTTP-mapped.
+     * Guest-read: the card set the room RESOLVES to — its own rows WHOLESALE,
+     * else the property's. {@code GuestControl} adds what the modules say about
+     * them. Not HTTP-mapped.
      */
     @Transactional
     public List<ActionCardDto> guestResolvedCards(long roomId) {
-        List<ActionCardConfig> cards = repository.cardsOf(roomId);
-        if (cards.isEmpty()) {
-            cards = repository.cardsOf(null);
-        }
-        List<ActionCardConfigTranslation> translations = repository
-                .cardTranslationsOf(cards.stream().map(c -> c.id).toList());
-        return cards.stream().map(card -> MenuMapper.toDto(card, translations)).toList();
+        List<ActionCardDto> own = cardDtos(roomId);
+        return own.isEmpty() ? cardDtos(null) : own;
+    }
+
+    /** The same for the widgets. */
+    @Transactional
+    public List<WidgetConfigDto> guestResolvedWidgets(long roomId) {
+        List<WidgetConfigDto> own = widgetDtos(roomId);
+        return own.isEmpty() ? widgetDtos(null) : own;
     }
 
     private static MenuItemConfig configOf(List<MenuItemConfig> configs, String menuItemKey) {
@@ -315,15 +372,32 @@ public class MenuControl {
     }
 
     private List<ActionCardDto> cardDtos(Long roomId) {
-        List<ActionCardConfig> cards = repository.cardsOf(roomId);
-        List<ActionCardConfigTranslation> translations = repository
-                .cardTranslationsOf(cards.stream().map(c -> c.id).toList());
-        return cards.stream().map(card -> MenuMapper.toDto(card, translations)).toList();
+        return repository.cardsOf(roomId).stream().map(MenuMapper::toDto).toList();
+    }
+
+    private List<WidgetConfigDto> widgetDtos(Long roomId) {
+        return repository.widgetsOf(roomId).stream().map(MenuMapper::toDto).toList();
+    }
+
+    private List<Chosen> cards(Long roomId) {
+        return repository.cardsOf(roomId).stream()
+                .map(card -> new Chosen(CARD, card.id, card.moduleKey, card.cardKey)).toList();
+    }
+
+    private List<Chosen> widgets(Long roomId) {
+        return repository.widgetsOf(roomId).stream()
+                .map(widget -> new Chosen(WIDGET, widget.id, widget.moduleKey, widget.widgetKey)).toList();
+    }
+
+    /** The room's own rows, none for the property scope. */
+    private List<MenuItemConfig> roomConfigs(Long roomId) {
+        return roomId == null ? List.of() : repository.configsOf(roomId);
     }
 
     private void validateConfigEntries(Long roomId, List<MenuItemConfigEntryDto> entries) {
         Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
         String mainLanguage = mainLanguage();
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> aboveCeiling = new ArrayList<>();
         for (MenuItemConfigEntryDto entry : entries) {
@@ -350,7 +424,7 @@ public class MenuControl {
             // ceiling amendment rule 2: a room cannot enable what the
             // property has disabled — the hotel doesn't offer it
             if (roomId != null && Boolean.TRUE.equals(entry.getEnabled())
-                    && !propertyEnabled(entry.getMenuItemKey())) {
+                    && !enabled(propertyConfigs, List.of(), entry.getMenuItemKey())) {
                 aboveCeiling.add(new ApiErrorDetail(
                         "'" + entry.getMenuItemKey() + "' is disabled at the property scope — the property is"
                                 + " the ceiling, a room cannot enable it")
@@ -367,57 +441,53 @@ public class MenuControl {
     private void validateCards(Long roomId, List<ActionCardDto> cards) {
         if (cards.size() > MAX_CARDS_PER_SCOPE) {
             throw ApiErrors.badRequest("too-many-cards",
-                    "A scope holds at most " + MAX_CARDS_PER_SCOPE + " action cards (invariant 1)");
+                    "A scope holds at most " + MAX_CARDS_PER_SCOPE + " action cards");
         }
-        Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
-        String mainLanguage = mainLanguage();
-        Set<Integer> sortIndexes = new HashSet<>();
-        List<ApiErrorDetail> templateOffenders = new ArrayList<>();
+        validateChoice(roomId, CARD,
+                cards.stream().map(dto -> new Chosen(CARD, null, dto.getModule(), dto.getCard())).toList(),
+                names(moduleHostControl.homeCards(), HomeCard::key));
+    }
+
+    /** Each offered, chosen once and of a section that is enabled in the scope. */
+    private void validateChoice(Long roomId, String kind, List<Chosen> choice, Set<String> offered) {
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
+        List<MenuItemConfig> roomConfigs = roomConfigs(roomId);
+        Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> disabledTargets = new ArrayList<>();
-        for (ActionCardDto card : cards) {
-            if (card.getSortIndex() == null || card.getSortIndex() < 0 || card.getSortIndex() > 3) {
-                throw ApiErrors.badRequest("invalid-sort-index", "sortIndex must be between 0 and 3 (invariant 1)");
+        for (Chosen chosen : choice) {
+            if (!offered.contains(chosen.name())) {
+                throw ApiErrors.badRequest("unknown-" + kind,
+                        "No module offers the " + kind + " '" + chosen.name() + "'");
             }
-            if (!sortIndexes.add(card.getSortIndex())) {
-                throw ApiErrors.badRequest("duplicate-sort-index",
-                        "sortIndex " + card.getSortIndex() + " is used twice in this scope (invariant 1)");
+            if (!seen.add(chosen.name())) {
+                throw ApiErrors.badRequest("duplicate-" + kind,
+                        "The " + kind + " '" + chosen.name() + "' is chosen twice");
             }
-            if (!catalogueKeys.contains(card.getTargetMenuItemKey())) {
-                throw ApiErrors.badRequest("unknown-menu-item",
-                        "Card target '" + card.getTargetMenuItemKey() + "' is not in the menu catalogue");
-            }
-            requireSupportedLanguageKeys(card.getTitle().keySet(), "title");
-            requireSupportedLanguageKeys(card.getDescription().keySet(), "description");
-            templateControl.requireMainLanguage("title", card.getTitle(), mainLanguage);
-            templateControl.requireMainLanguage("description", card.getDescription(), mainLanguage);
-            collectInvalidTemplates(card.getTitle(), "title", templateOffenders);
-            collectInvalidTemplates(card.getDescription(), "description", templateOffenders);
-            if (!enabled(roomId, card.getTargetMenuItemKey())) {
+            if (!enabled(propertyConfigs, roomConfigs, chosen.module())) {
                 disabledTargets.add(new ApiErrorDetail(
-                        "Card '" + titleOf(card) + "' targets '" + card.getTargetMenuItemKey()
-                                + "', which is disabled in scope " + scopeName(roomId))
+                        chosen.label() + " leads to a section that is disabled in scope " + scopeName(roomId))
                         .scope(scopeName(roomId))
-                        .reference(card.getTargetMenuItemKey()));
+                        .reference(chosen.module()));
             }
-        }
-        if (!templateOffenders.isEmpty()) {
-            throw ApiErrors.badRequest("unknown-placeholder",
-                    "A card template uses a placeholder that is unknown in its context", templateOffenders);
         }
         if (!disabledTargets.isEmpty()) {
             throw ApiErrors.conflict("target-disabled",
-                    "A card targets a menu item that is disabled in this scope (invariant 2)", disabledTargets);
+                    "A " + kind + " targets a menu item that is disabled in this scope (invariant 2)",
+                    disabledTargets);
         }
     }
 
-    private void collectInvalidTemplates(Map<String, String> localized, String field,
-            List<ApiErrorDetail> offenders) {
-        for (Map.Entry<String, String> entry : localized.entrySet()) {
-            for (String placeholder : templateControl.findInvalidPlaceholders(entry.getValue(),
-                    TemplateControl.ALL_PLACEHOLDERS)) {
-                offenders.add(new ApiErrorDetail(field + "." + entry.getKey() + " uses " + placeholder)
-                        .reference(placeholder));
-            }
+    /** The names of {@link Chosen} for everything the modules offer. */
+    private static <T> Set<String> names(Map<String, List<T>> offered, Function<T, String> keyOf) {
+        return offered.entrySet().stream()
+                .flatMap(entry -> entry.getValue().stream().map(offer -> entry.getKey() + "/" + keyOf.apply(offer)))
+                .collect(Collectors.toSet());
+    }
+
+    /** JSON {@code null} in a list passes the contract's validation. */
+    private static void requireNoNull(List<?> choice) {
+        if (choice.stream().anyMatch(java.util.Objects::isNull)) {
+            throw ApiErrors.badRequest("validation-failed", "The list must not contain null");
         }
     }
 
@@ -439,81 +509,69 @@ public class MenuControl {
     }
 
     /**
-     * Invariant 3 evidence for one scope: every card the scope RESOLVES to
-     * (its own rows, else the inherited property set) whose target is
-     * disabled in that scope's resolved menu. Each card is reported ONCE —
-     * in the first affected scope that strands it — matching the design's
-     * "every offending card and its scope": a property-level card inherited
-     * by several rooms is one offender, not one per room.
+     * A property set just stored also has to hold in every room that inherits it:
+     * a room's opt-out of a section would strand what leads there.
      */
-    private void collectStrandedCards(Long scopeRoomId, List<ApiErrorDetail> offenders, Set<Long> reportedCardIds) {
-        List<ActionCardConfig> cards = repository.cardsOf(scopeRoomId);
-        if (scopeRoomId != null && cards.isEmpty()) {
-            cards = repository.cardsOf(null); // wholesale inheritance (REQ-308)
+    private void requireActiveWhereInherited(String kind, Function<Long, List<Chosen>> chosenIn) {
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
+        List<ApiErrorDetail> stranded = new ArrayList<>();
+        Set<Chosen> reported = new HashSet<>();
+        for (Long room : roomControl.allRoomIds()) {
+            if (chosenIn.apply(room).isEmpty()) {
+                collectStranded(room, chosenIn, propertyConfigs, roomConfigs(room), stranded, reported);
+            }
         }
-        if (cards.isEmpty()) {
-            return;
+        if (!stranded.isEmpty()) {
+            throw ApiErrors.conflict("target-disabled",
+                    "A " + kind + " targets a menu item that is disabled in a room inheriting the property's "
+                            + kind + "s (invariant 2) — nothing was changed",
+                    stranded);
         }
-        List<ActionCardConfigTranslation> translations = repository
-                .cardTranslationsOf(cards.stream().map(c -> c.id).toList());
-        for (ActionCardConfig card : cards) {
-            if (!enabled(scopeRoomId, card.targetMenuItemKey) && reportedCardIds.add(card.id)) {
-                String title = translations.stream()
-                        .filter(t -> t.cardId.equals(card.id))
-                        .filter(t -> "de".equals(t.language))
-                        .map(t -> t.titleTemplate)
-                        .findFirst()
-                        .or(() -> translations.stream().filter(t -> t.cardId.equals(card.id))
-                                .map(t -> t.titleTemplate).findFirst())
-                        .orElse("(untitled)");
+    }
+
+    /**
+     * Invariant 3 evidence for one scope: everything the scope RESOLVES to (its
+     * own rows, else the inherited property set) whose section is disabled in
+     * that scope's resolved menu. Each is reported ONCE, in the first affected
+     * scope that strands it: a property-level card inherited by several rooms is
+     * one offender, not one per room.
+     */
+    private static void collectStranded(Long scopeRoomId, Function<Long, List<Chosen>> chosenIn,
+            List<MenuItemConfig> propertyConfigs, List<MenuItemConfig> roomConfigs, List<ApiErrorDetail> offenders,
+            Set<Chosen> reported) {
+        List<Chosen> resolved = chosenIn.apply(scopeRoomId);
+        if (scopeRoomId != null && resolved.isEmpty()) {
+            resolved = chosenIn.apply(null); // wholesale inheritance
+        }
+        for (Chosen chosen : resolved) {
+            if (!enabled(propertyConfigs, roomConfigs, chosen.module()) && reported.add(chosen)) {
                 offenders.add(new ApiErrorDetail(
-                        "Card '" + title + "' (id " + card.id + ") targets '" + card.targetMenuItemKey
-                                + "', which would be disabled in scope " + scopeName(scopeRoomId))
+                        chosen.label() + " leads to a section that would be disabled in scope "
+                                + scopeName(scopeRoomId))
                         .scope(scopeName(scopeRoomId))
-                        .reference(String.valueOf(card.id)));
+                        .reference(chosen.name()));
             }
         }
     }
 
     /**
-     * CEILING resolution (design amendment 2026-08-19, resolving review
-     * 🟡 #2): {@code enabled(room, k) = enabled(property, k) AND
+     * CEILING resolution: {@code enabled(room, k) = enabled(property, k) AND
      * room-override(k, default true)}. A property-level disable wins over any
-     * explicit room-level enable — room overrides are pure opt-outs.
-     * {@code enabled(property, k)} stays property row → catalogue default.
+     * explicit room-level enable — room overrides are pure opt-outs. Takes the
+     * rows, so that a caller asking for many keys reads them once.
+     *
+     * @param roomConfigs empty for the property scope
      */
-    private boolean enabled(Long scopeRoomId, String menuItemKey) {
-        if (MANDATORY_KEYS.contains(menuItemKey)) {
-            return true; // REQ-948: no row at any scope can take it away
-        }
-        boolean propertyEnabled = propertyEnabled(menuItemKey);
-        if (scopeRoomId == null || !propertyEnabled) {
-            return propertyEnabled;
-        }
-        return repository.configsOf(scopeRoomId).stream()
-                .filter(config -> config.menuItemKey.equals(menuItemKey))
-                .map(config -> config.enabled)
-                .filter(java.util.Objects::nonNull)
-                .findFirst()
-                .orElse(true);
+    private static boolean enabled(List<MenuItemConfig> propertyConfigs, List<MenuItemConfig> roomConfigs,
+            String menuItemKey) {
+        // no row at any scope can take a mandatory one away
+        return MANDATORY_KEYS.contains(menuItemKey)
+                || !disabledBy(propertyConfigs, menuItemKey) && !disabledBy(roomConfigs, menuItemKey);
     }
 
-    /** Property-scope resolution: property row → catalogue default (enabled). */
-    private boolean propertyEnabled(String menuItemKey) {
-        if (MANDATORY_KEYS.contains(menuItemKey)) {
-            return true; // REQ-948, and so the ceiling rules below never see it as disabled
-        }
-        return repository.configsOf(null).stream()
-                .filter(config -> config.menuItemKey.equals(menuItemKey))
-                .map(config -> config.enabled)
-                .filter(java.util.Objects::nonNull)
-                .findFirst()
-                .orElse(true);
-    }
-
-    private static String titleOf(ActionCardDto card) {
-        return card.getTitle().getOrDefault("de",
-                card.getTitle().values().stream().findFirst().orElse("(untitled)"));
+    private static boolean disabledBy(List<MenuItemConfig> configs, String menuItemKey) {
+        MenuItemConfig config = configOf(configs, menuItemKey);
+        return config != null && Boolean.FALSE.equals(config.enabled);
     }
 
     private static String scopeName(Long roomId) {

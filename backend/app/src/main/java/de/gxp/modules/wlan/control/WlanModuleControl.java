@@ -2,11 +2,14 @@ package de.gxp.modules.wlan.control;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
 import de.gxp.api.model.WlanModuleContentDto;
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.ModuleTexts;
@@ -18,7 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  * password are kept exactly as sent; no message here ever quotes them.
  */
 @ApplicationScoped
-public class WlanModuleControl implements SectionModule<WlanModuleContentDto> {
+public class WlanModuleControl implements SectionModule<WlanModuleContentDto>, HomeModule {
 
     private static final int MAX_SSID_BYTES = 32;
     private static final int MAX_PASSWORD_BYTES = 63;
@@ -57,6 +60,13 @@ public class WlanModuleControl implements SectionModule<WlanModuleContentDto> {
                 .password(content.getPassword())
                 .hidden(content.getHidden())
                 .note(note.isEmpty() ? note : context.resolve(note));
+    }
+
+    @Override
+    public List<HomeCard> cards() {
+        return List.of(new HomeCard("guest-wifi", "phosphorWifiHigh",
+                Map.of("de", "Gäste-WLAN", "en", "Guest Wi-Fi"),
+                Map.of("de", "Per QR-Code verbinden", "en", "Connect by QR code")));
     }
 
     public WlanModuleContentDto get() {

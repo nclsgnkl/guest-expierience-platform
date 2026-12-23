@@ -38,7 +38,7 @@ class ModuleRegistryTest {
     @Test
     void twoModulesClaimingOneKeyStopTheStartup() {
         IllegalStateException failure = assertThrows(IllegalStateException.class,
-                () -> new ModuleHostControl(List.of(MODULE, MODULE), null, null, null, null));
+                () -> new ModuleHostControl(List.of(MODULE, MODULE), null, null, null, null, null));
         assertTrue(failure.getMessage().contains("doppelt"), failure.getMessage());
     }
 }
