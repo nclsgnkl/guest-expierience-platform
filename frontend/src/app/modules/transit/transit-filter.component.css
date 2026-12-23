@@ -91,6 +91,8 @@
   text-overflow: ellipsis;
   font-size: var(--text-title);
   font-weight: var(--text-title-weight);
+  /* room for descenders, which would be cut off */
+  line-height: var(--text-title-line-height);
 }
 
 .filter__value--in {
