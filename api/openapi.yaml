@@ -89,14 +89,18 @@ tags:
       operation accepts any room, stay, device or property identifier, in
       path, query, header or body. Localized fields are language-keyed maps
       over exactly the property's offered languages, so a kiosk language
-      switch fetches nothing. Every JSON response carries a strong ETag and
-      answers 304 on If-None-Match — steady-state polling is 304s.
+      switch fetches nothing. The content document carries a strong ETag and
+      answers 304 on If-None-Match — steady-state polling is 304s. A
+      section's live data is separate and has no ETag.
   - name: manager-module-info
     description: >-
       Content of the info module (admin only). Each module has its own tag,
       paths and schemas in api/modules/.
   - name: manager-module-wlan
     description: Content of the wlan module, the guest WiFi (admin only).
+  - name: manager-module-transit
+    description: >-
+      The transit module's stops, stop search and departure preview (admin only).
 paths:
   /api/system/health:
     get:
@@ -411,7 +415,7 @@ paths:
       operationId: resetUserSecondFactor
       summary: Remove another account's second factor (admin reset) — its tokens are dropped
       description: >-
-        The documented recovery route (auth-hardening REQ-618): a colleague
+        The documented recovery route: a colleague
         on the LAN clears the lost factor and its recovery codes; the user
         then enrolls again on the LAN. The caller's OWN factor is refused
         (code `cannot-reset-self`) — that path is DELETE
@@ -1595,6 +1599,14 @@ paths:
     $ref: "./modules/info.yaml#/endpoint"
   /api/manager/modules/wlan:
     $ref: "./modules/wlan.yaml#/endpoint"
+  /api/manager/modules/transit:
+    $ref: "./modules/transit.yaml#/endpoint"
+  /api/manager/modules/transit/stops:
+    $ref: "./modules/transit.yaml#/stopsEndpoint"
+  /api/manager/modules/transit/preview:
+    $ref: "./modules/transit.yaml#/previewEndpoint"
+  /api/manager/modules/transit/timetable:
+    $ref: "./modules/transit.yaml#/timetableEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -1684,6 +1696,66 @@ paths:
           description: Missing, unknown or revoked device token.
         "404":
           description: Unknown or unreachable asset — deliberately the same answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/guest/modules/{key}/data:
+    get:
+      tags: [guest]
+      operationId: getGuestModuleData
+      summary: Live data of one section in the device's room
+      description: >-
+        Data that changes by itself, asked for while the section is open. The
+        key is the menu entry's; the object's shape is the module's own (the
+        schemas in api/modules/). The same 404 for a key that is unknown, has
+        no live data, is not in the room's menu or is not configured.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          description: >-
+            Narrows the data, one `name:value` per entry, each name once. Which
+            names a module knows and what their values mean is the module's own
+            (the schemas in api/modules/).
+          schema:
+            type: array
+            maxItems: 4
+            items:
+              type: string
+              maxLength: 200
+              pattern: "^[a-z][a-zA-Z0-9]{0,31}:.+$"
+      responses:
+        "200":
+          description: The module's current data.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: "ApiError: validation-failed, a filter the module does not accept."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or revoked device token.
+        "404":
+          description: Nothing to show for this key (module-data-not-found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: The module failed (module-data-unavailable); ask again later.
           content:
             application/json:
               schema:
@@ -2170,8 +2242,7 @@ components:
     AuditEntryDto:
       type: object
       description: >-
-        One audit row. Carries the NAME of a changed field, never a value
-        (constitution principle 3).
+        One audit row. Carries the NAME of a changed field, never a value.
       required: [id, occurredAt, address, viaProxy, action, entity]
       properties:
         id:

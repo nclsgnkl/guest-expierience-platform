@@ -20,6 +20,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- gtfs-realtime-bindings' classes are generated for this version and
+                 refuse to load on the older one the Quarkus BOM manages -->
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java</artifactId>
+                <version>4.34.0</version>
+            </dependency>
             <dependency>
                 <groupId>${quarkus.platform.group-id}</groupId>
                 <artifactId>${quarkus.platform.artifact-id}</artifactId>
@@ -69,6 +76,12 @@
                  deliberately un-added - one self-hosted box needs neither. -->
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-scheduler</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the protobuf classes of GTFS-realtime, for the departure screen -->
+            <groupId>org.mobilitydata</groupId>
+            <artifactId>gtfs-realtime-bindings</artifactId>
+            <version>0.2.0</version>
         </dependency>
         <dependency>
             <!-- allow-list name "quarkus-junit5": renamed to quarkus-junit in Quarkus 3.31
@@ -211,6 +224,12 @@
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                         <maven.home>${maven.home}</maven.home>
                     </systemPropertyVariables>
+                    <!-- An exported GXP_TRANSIT_* outranks %test; tests never
+                         leave the machine. -->
+                    <environmentVariables>
+                        <GXP_TRANSIT_STATIC_URL>http://127.0.0.1:1/latest.zip</GXP_TRANSIT_STATIC_URL>
+                        <GXP_TRANSIT_REALTIME_URL>http://127.0.0.1:1/realtime.pb</GXP_TRANSIT_REALTIME_URL>
+                    </environmentVariables>
                 </configuration>
             </plugin>
             <plugin>

@@ -1,12 +1,27 @@
-import { Component, input, provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  Component,
+  input,
+  provideZonelessChangeDetection,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, UrlSegment } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem, ResolvedPropertyConfig } from '../../core/content/property.model';
-import { GUEST_MODULES, type ModuleDefinition } from '../../core/modules/module-api';
+import { GuestLiveService } from '../../core/guest/guest-live.service';
+import {
+  GUEST_MODULES,
+  LIVE_WAITING,
+  type LiveNarrow,
+  type LiveQuery,
+  type LiveState,
+  type ModuleDefinition,
+} from '../../core/modules/module-api';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
 import { SectionHostComponent } from './section-host.component';
 
@@ -28,6 +43,24 @@ const NOTE_MODULE: ModuleDefinition = {
   parse: () => null,
   resolve: (content) => content,
   component: NoteModuleComponent,
+};
+
+@Component({
+  selector: 'app-live-module',
+  template: '{{ content().note }}: {{ live().data ?? "waiting" }}',
+})
+class LiveModuleComponent {
+  readonly content = input.required<{ note: string }>();
+  readonly live = input.required<LiveState>();
+  readonly narrow = input.required<LiveNarrow>();
+}
+
+const LIVE_MODULE: ModuleDefinition = {
+  key: 'umgebung',
+  parse: () => null,
+  resolve: (content) => content,
+  component: LiveModuleComponent,
+  live: { parse: (data) => data },
 };
 
 function item(id: string, route: string, module: object | null): ResolvedMenuItem {
@@ -55,8 +88,32 @@ const TEST_PROPERTY = {
   home: null,
 } satisfies ResolvedPropertyConfig;
 
+const property = signal<ResolvedPropertyConfig>(TEST_PROPERTY);
+
 class MockPropertyContentService {
-  readonly property = signal<ResolvedPropertyConfig>(TEST_PROPERTY).asReadonly();
+  readonly property = property.asReadonly();
+  moduleContent(id: string) {
+    return property().menuItems.find((entry) => entry.id === id)?.module ?? null;
+  }
+}
+
+/** Records who is being polled: `open` counts up, `close` marks it ended. */
+class MockLiveService {
+  readonly sessions: {
+    key: string;
+    closed: boolean;
+    state: WritableSignal<LiveState>;
+    query: LiveQuery;
+  }[] = [];
+  open(key: string, _source: unknown, _content: string, query: LiveQuery) {
+    const session = { key, closed: false, state: signal<LiveState>(LIVE_WAITING), query };
+    this.sessions.push(session);
+    return {
+      state: session.state.asReadonly(),
+      narrow: (next: LiveQuery) => (session.query = next),
+      close: () => (session.closed = true),
+    };
+  }
 }
 
 function segmentsOf(path: string): UrlSegment[] {
@@ -73,7 +130,8 @@ function renderAtUrl(path: string) {
     providers: [
       provideZonelessChangeDetection(),
       { provide: PropertyContentService, useClass: MockPropertyContentService },
-      { provide: GUEST_MODULES, useValue: [NOTE_MODULE] },
+      { provide: GUEST_MODULES, useValue: [NOTE_MODULE, LIVE_MODULE] },
+      { provide: GuestLiveService, useClass: MockLiveService },
       {
         provide: PREFERENCE_GATEWAY,
         useValue: {
@@ -89,11 +147,103 @@ function renderAtUrl(path: string) {
   const fixture = TestBed.createComponent(SectionHostComponent);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
-  return { fixture, element, url, text: () => element.textContent ?? '' };
+  const live = TestBed.inject(GuestLiveService) as unknown as MockLiveService;
+  return { fixture, element, url, live, text: () => element.textContent ?? '' };
 }
 
 describe('SectionHostComponent', () => {
-  beforeEach(() => TestBed.resetTestingModule());
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    property.set(TEST_PROPERTY);
+  });
+
+  const withLive = (note = 'Haltestelle') => ({
+    ...TEST_PROPERTY,
+    menuItems: [
+      item('home', '', null),
+      item('info', '/info', { note: 'Meeresrauschen-77' }),
+      item('umgebung', '/umgebung', { note }),
+    ],
+  });
+
+  it('passes a module’s query on until the section is left', async () => {
+    property.set(withLive());
+    const { fixture, url, live } = renderAtUrl('/umgebung');
+    const narrow = fixture.debugElement
+      .query(By.directive(LiveModuleComponent))
+      .componentInstance.narrow() as LiveNarrow;
+
+    narrow({ to: 'hbf' });
+    await fixture.whenStable();
+    expect(live.sessions[0]!.query).toEqual({ to: 'hbf' });
+
+    // new content opens a new session, for the same choice
+    property.set(withLive('Bahnhof'));
+    await fixture.whenStable();
+    expect(live.sessions[1]!.query).toEqual({ to: 'hbf' });
+
+    url.next(segmentsOf('/info'));
+    await fixture.whenStable();
+    url.next(segmentsOf('/umgebung'));
+    await fixture.whenStable();
+    expect(live.sessions.at(-1)!.query).toEqual({});
+  });
+
+  it('polls a live module only while its screen is shown', async () => {
+    property.set(withLive());
+    const { fixture, url, live, text } = renderAtUrl('/info');
+    expect(live.sessions).toHaveLength(0);
+
+    url.next(segmentsOf('/umgebung'));
+    await fixture.whenStable();
+    expect(live.sessions.map((session) => session.key)).toEqual(['umgebung']);
+    expect(text()).toContain('Haltestelle: waiting');
+
+    live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
+    await fixture.whenStable();
+    expect(text()).toContain('Haltestelle: bald');
+
+    /* A content poll replaces every object but not the module: no restart. */
+    property.set(withLive());
+    await fixture.whenStable();
+    expect(live.sessions).toHaveLength(1);
+    expect(live.sessions[0]!.closed).toBe(false);
+
+    url.next(segmentsOf('/info'));
+    await fixture.whenStable();
+    expect(live.sessions[0]!.closed).toBe(true);
+    expect(text()).toContain('Meeresrauschen-77');
+  });
+
+  it('starts afresh when the module content changes', async () => {
+    property.set(withLive());
+    const { fixture, live, text } = renderAtUrl('/umgebung');
+    await fixture.whenStable();
+    live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
+    await fixture.whenStable();
+
+    property.set(withLive('Bahnhof'));
+    await fixture.whenStable();
+
+    expect(live.sessions).toHaveLength(2);
+    expect(live.sessions[0]!.closed).toBe(true);
+    expect(live.sessions[1]!.closed).toBe(false);
+    expect(text()).toContain('Bahnhof: waiting');
+  });
+
+  it('stops polling when the screen is left or the section loses its content', async () => {
+    property.set(withLive());
+    const left = renderAtUrl('/umgebung');
+    await left.fixture.whenStable();
+    property.set(TEST_PROPERTY);
+    await left.fixture.whenStable();
+    expect(left.live.sessions[0]!.closed).toBe(true);
+
+    property.set(withLive());
+    await left.fixture.whenStable();
+    left.fixture.destroy();
+    expect(left.live.sessions[1]!.closed).toBe(true);
+  });
 
   it('renders the section title and the module screen with its content', () => {
     const { element, text } = renderAtUrl('/info');

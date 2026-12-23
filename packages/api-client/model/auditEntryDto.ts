@@ -10,7 +10,7 @@
 
 
 /**
- * One audit row. Carries the NAME of a changed field, never a value (constitution principle 3).
+ * One audit row. Carries the NAME of a changed field, never a value.
  */
 export interface AuditEntryDto { 
     id: number;

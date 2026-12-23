@@ -1,0 +1,56 @@
+<p class="picker__heading">{{ texts().pickFrom }}</p>
+<div class="picker__days">
+  @for (entry of near(); track entry.day) {
+    <button
+      type="button"
+      class="picker__button picker__day"
+      [attr.aria-pressed]="day() === entry.day"
+      (click)="tapDay(entry.day)"
+    >
+      {{ entry.label }}
+    </button>
+  }
+  <button
+    type="button"
+    class="picker__button picker__more"
+    [class.picker__more--chosen]="other()"
+    [attr.aria-expanded]="showLater()"
+    (click)="unfold()"
+  >
+    @if (other(); as chosenDay) {
+      {{ chosenDay.full }}
+    } @else {
+      {{ texts().otherDay }}
+    }
+    <ng-icon name="phosphorCaretDown" aria-hidden="true" />
+  </button>
+</div>
+@if (showLater()) {
+  <div class="picker__later">
+    @for (entry of later(); track entry.day) {
+      <button
+        type="button"
+        class="picker__button picker__date"
+        [attr.aria-pressed]="day() === entry.day"
+        (click)="tapDay(entry.day)"
+      >
+        <span>{{ entry.weekday }}</span>
+        <span>{{ entry.date }}</span>
+      </button>
+    }
+  </div>
+}
+<div class="picker__slots">
+  @for (slot of slots(); track slot.time) {
+    <button
+      type="button"
+      class="picker__button picker__slot"
+      [disabled]="!slot.open"
+      [attr.aria-pressed]="from() === slot.value"
+      (click)="chosen.emit(slot.value)"
+    >
+      {{ slot.time }}
+    </button>
+  }
+</div>
+<p class="picker__hint">{{ texts().pickHint }}</p>

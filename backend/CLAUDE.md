@@ -12,10 +12,11 @@ Java 21 + Quarkus + Maven, imperative (no reactive).
   Only entities and repositories touch JPA/Panache. Architecture tests in
   `de.gxp.architecture` enforce this.
 - Controls take and return generated DTOs; mappers are hand-written.
-- Section modules: `de.gxp.modules.<key>.{boundary,control}`, contract in
+- Section modules: `de.gxp.modules.<key>.{boundary,control,entity}`, contract in
   `api/modules/<key>.yaml`; `de.gxp.modulespi` and `de.gxp.modulehost` are the
   core side. The core never references a module; a module uses only the SPI, its
-  own generated types and `ApiErrors`. The host stores module content.
+  own generated types and `ApiErrors`. The host stores module content; a module
+  may also own database tables.
 
 ## Contract-first
 - `api/openapi.yaml` is the source of truth; `packages/api-client/` is

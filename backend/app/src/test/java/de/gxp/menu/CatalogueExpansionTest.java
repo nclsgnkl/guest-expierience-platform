@@ -65,8 +65,8 @@ class CatalogueExpansionTest {
     // ------------------------------------------------------------ the catalogue
 
     @Test
-    void theAddedEntryFollowsTheFiveOriginalSections() {
-        assertEquals(List.of("home", "info", "umgebung", "smart-home", "services", ADDED_KEY),
+    void theAddedEntriesFollowTheFiveOriginalSections() {
+        assertEquals(List.of("home", "info", "umgebung", "smart-home", "services", ADDED_KEY, "transit"),
                 catalogueKeys(ManagerFixtures.login()));
     }
 
@@ -139,7 +139,7 @@ class CatalogueExpansionTest {
                     .body(List.of())
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(200);
-            session().body("menu.items", hasSize(6));
+            session().body("menu.items", hasSize(7));
         } finally {
             MenuFixtures.restoreCatalogueOptOut(entityManager);
         }

@@ -92,6 +92,8 @@ names the variable and the ≥ 8 rule.
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
 - `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
+- `GXP_TRANSIT_STATIC_URL`, `GXP_TRANSIT_REALTIME_URL` — optional; see
+  "Departures".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -163,6 +165,52 @@ Revocation is **immediate**: the token is dead on the device's very next
 request (verification reads the row every time — no grace window, no cache).
 Deleting a room with active devices is a `409` naming them; revoke or
 re-pair first. No device operation ever returns token material.
+
+## Departures (`transit`)
+
+The departure screen is calculated on the box from the open GTFS timetable of
+[gtfs.de](https://gtfs.de/) — kiosks never load anything, and nothing about the
+property or its stops is sent. The data comes from
+[DELFI e.V.](https://www.delfi.de/) and is licensed
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Delays and
+cancellations come from the matching
+[realtime feed](https://gtfs.de/de/realtime/),
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The screen
+names sources and licences and says that the data is filtered. Change that line
+with the source.
+
+- `GXP_TRANSIT_STATIC_URL` — the whole address of the GTFS archive; default the
+  gtfs.de local transport feed of Germany.
+- `GXP_TRANSIT_REALTIME_URL` — the whole address of the GTFS-realtime feed that
+  belongs to that archive (same ids); default gtfs.de. Its trip updates must
+  name `trip_id` and `start_date`.
+- Realtime is fetched only while someone views departures, at most every two
+  minutes: about 7 MB each time, so up to some 200 MB per hour of viewing.
+  Without it the screen shows the timetable.
+- The box loads nothing until a stop is searched or stored. A load is about
+  300 MB of download, needs 1 GB of free disk space for it (the file is deleted
+  afterwards), takes about two minutes on a Raspberry Pi 5 with a fast line and
+  keeps about 100 MB in the database, up to about 300 MB with 8 busy stops
+  (the backend then uses up to about 1 GB of memory). It happens after the first
+  search, after every change of which stops are stored (not of their order), and
+  at night when the source has something newer.
+- A load takes at most 40,000 trips and a million stop times for all stops
+  together. Eight stops in a city centre come to about two thirds of that.
+
+To set it up, as a manager:
+
+1. `PUT /api/manager/modules/transit` with `{"region":"Regensburg"}` (optional,
+   ranks nearby hits first).
+2. `GET /api/manager/modules/transit/stops?query=…`. The first time this answers
+   `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
+   load has ended, or why it failed. Send up to 8 chosen hits back unchanged,
+   the default stop first: `PUT` with `{"region":"…","stops":[{…},{…}]}`. That
+   loads the timetable once more.
+3. When `GET …/transit/timetable` shows `builtAt`, check
+   `GET /api/manager/modules/transit/preview`. `stopsWithoutData` names the
+   stops the timetable has nothing for.
+4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
+   the `transit` entry and `PUT` the whole list back (it replaces all entries).
 
 ## API documentation
 
@@ -409,9 +457,10 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 ### The dev seed (`%dev` only)
 
-A fresh `quarkus:dev` database is seeded by `de.gxp.devseed.DevDataSeeder`
+A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), an active stay on room `1` and one paired device whose bearer token is the
+overflows), the departure screen for three stops in Pentling, an active
+stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
 ```
@@ -434,6 +483,23 @@ The Angular dev server picks the same literal up from
 `quarkus:dev` render a paired, occupied kiosk with zero manual pairing.
 Re-seeding is idempotent (keyed on the dev device row), so nothing you edit
 via the manager API is ever overwritten by a restart.
+
+### Departures in development
+
+The seed stores three stops and enables the screen, and dev mode reads the gtfs.de
+feeds, so it shows real departures; the first view loads the whole feed.
+`GXP_TRANSIT_STATIC_URL` and `GXP_TRANSIT_REALTIME_URL` name other sources.
+Start the two processes in two terminals, from the repository root:
+
+```bash
+cd backend/app && ./mvnw quarkus:dev
+```
+
+```bash
+cd frontend && npx ng serve   # first time on a checkout: npm ci before it
+```
+
+Then open `http://localhost:4200/transit`.
 
 ## Changing the API contract
 
@@ -466,8 +532,8 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup
-docker compose exec db pg_dump -U gxp -d gxp --format=custom > gxp-backup.dump
+# Backup (the timetable is left out: the box loads it again)
+docker compose exec db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 
 # Restore (into a fresh, running db service)

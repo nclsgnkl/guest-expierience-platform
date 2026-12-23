@@ -1,0 +1,366 @@
+# Contract fragment of the `transit` module, referenced from ../openapi.yaml.
+# No $ref back into the root file: the generator would copy the schema under a
+# new name. Error bodies are the shared ApiError.
+endpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: getTransitModuleContent
+    summary: Read the departure settings
+    description: Nothing stored yet answers without region and stops.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitModuleContentDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable); replace it.
+  put:
+    tags: [manager-module-transit]
+    operationId: updateTransitModuleContent
+    summary: Replace the departure settings
+    description: >-
+      The region (a place name) only ranks the stop search. The stops are
+      search results, sent back as received, in the order to show them; the
+      first is the default. Two entries with the same name within 500 m are
+      refused. A changed set of stops starts loading their timetable, a new
+      order does not. Without stops the guest screen shows the placeholder. To
+      search within a region, save it first.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TransitModuleContentDto"
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitModuleContentDto"
+      "400":
+        description: "ApiError: validation-failed or invalid-text."
+      "401":
+        description: Missing, unknown or expired token.
+
+stopsEndpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: searchTransitStops
+    summary: Search stops by name
+    description: >-
+      Searches the stops of the loaded timetable; every word of the query must
+      be in the name. Hits near the stored region rank first. At most 10
+      results. Without a loaded timetable the box starts loading one.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: query
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+    responses:
+      "200":
+        description: Matching stops, best first.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/TransitStopDto"
+      "400":
+        description: "ApiError: validation-failed."
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable).
+      "503":
+        description: >-
+          ApiError: the timetable is being loaded, try again later
+          (transit-timetable-loading).
+
+previewEndpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: getTransitPreview
+    summary: The departures of all stored stops, as guests get them
+    description: >-
+      Calculated from the loaded timetable. Without `asOf` there is nothing to
+      show.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Coming departures of all stored stops in one list.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitLiveDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "404":
+        description: "ApiError: no stop is stored (transit-stop-missing)."
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable).
+
+timetableEndpoint:
+  get:
+    tags: [manager-module-transit]
+    operationId: getTransitTimetableStatus
+    summary: How the loading of the timetable stands
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The state of the timetable.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitTimetableStatusDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable).
+
+components:
+  schemas:
+    TransitModuleContentDto:
+      title: TransitModuleContentDto
+      type: object
+      properties:
+        region:
+          type: [string, "null"]
+          description: Place name the stop search prefers.
+          maxLength: 100
+        stops:
+          type: array
+          maxItems: 8
+          description: The default first.
+          items:
+            $ref: "#/components/schemas/TransitStopDto"
+    TransitStopDto:
+      title: TransitStopDto
+      type: object
+      required: [name, lat, lon]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        area:
+          type: [string, "null"]
+          description: Distance to the region, to tell equal names apart.
+          maxLength: 200
+    TransitLiveDto:
+      title: TransitLiveDto
+      type: object
+      description: >-
+        On the guest data path three filters narrow `departures`, which holds
+        the next 30 of what is left. `stops:<key>,<key>` picks the stops by
+        their `key`, without it the first one; an unknown or repeated key is
+        refused. `from:2026-12-24T14:30` is a start time on the stop's wall
+        clock, on a full or half hour, from yesterday (which counts as now) to
+        the seventh day ahead. `to:<station>` is one of `destinations`: the
+        trips that end there or call there on the way. The guest content lists
+        the stops as `stops`, each with `key` and `name`, the default first.
+      required: [serverTime, loading, stops, departures, destinations]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+          description: The box's clock when it answered.
+        loading:
+          type: boolean
+          description: >-
+            A load of the timetable is running: without `asOf` the departures may
+            still come.
+        asOf:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When the departures were calculated; absent or null when there is
+            nothing to show, as when none of the picked stops has data.
+        timeZone:
+          type: [string, "null"]
+          description: IANA time zone of the stops.
+        stops:
+          type: array
+          description: >-
+            Every stored stop in the stored order, whatever the filters.
+          items:
+            $ref: "#/components/schemas/TransitStopLinesDto"
+        departures:
+          type: array
+          description: >-
+            Departures until the later of their scheduled and expected time,
+            ordered by expected time: those that left early come first.
+          items:
+            $ref: "#/components/schemas/TransitDepartureDto"
+        destinations:
+          type: array
+          description: >-
+            The stations where the trips of the picked stops end in the coming
+            days, whatever `from` and `to`.
+          items:
+            $ref: "#/components/schemas/TransitDestinationDto"
+    TransitStopLinesDto:
+      title: TransitStopLinesDto
+      type: object
+      required: [key, lines]
+      properties:
+        key:
+          type: string
+          description: >-
+            Names the stored stop, as in the guest content. Stays as long as the
+            stop is stored as it is.
+        lines:
+          type: array
+          description: >-
+            The lines leaving there in the coming days, in natural order; empty
+            when unknown.
+          items:
+            type: string
+    TransitDestinationDto:
+      title: TransitDestinationDto
+      type: object
+      required: [station, names]
+      properties:
+        station:
+          type: string
+          description: The `station` of TransitCallDto.
+        names:
+          type: array
+          minItems: 1
+          description: The names trips end under there, the most complete first.
+          items:
+            type: string
+    TransitDepartureDto:
+      title: TransitDepartureDto
+      type: object
+      required: [id, stop, line, mode, destination, destinationStation, scheduled, expected, realtime, cancelled, endsEarly, stops]
+      properties:
+        id:
+          type: string
+          description: Stays the same across refreshes.
+        stop:
+          type: string
+          description: The `key` of the stored stop it leaves from.
+        line:
+          type: string
+        mode:
+          type: string
+          description: Mode of transport, e.g. BUS or REGIONAL_RAIL.
+        destination:
+          type: string
+          description: The last stop of the trip that it still serves.
+        destinationStation:
+          type: string
+          description: The `station` of the destination, see TransitCallDto.
+        scheduled:
+          type: string
+          format: date-time
+        expected:
+          type: string
+          format: date-time
+          description: The realtime departure, else the scheduled one.
+        realtime:
+          type: boolean
+          description: >-
+            Whether realtime says how late this departure is, "not at all"
+            included. False: nothing is known and `expected` is the timetable's.
+        cancelled:
+          type: boolean
+        endsEarly:
+          type: boolean
+          description: Realtime says the trip ends before its planned last stop.
+        platform:
+          type: [string, "null"]
+        stops:
+          type: array
+          description: The further way of this trip; empty when unknown.
+          items:
+            $ref: "#/components/schemas/TransitCallDto"
+    TransitCallDto:
+      title: TransitCallDto
+      type: object
+      required: [name, station, scheduled, time]
+      properties:
+        name:
+          type: string
+        station:
+          type: string
+          description: >-
+            Key of the station the stop belongs to: the parent station's id,
+            else one made of the stop's name. Stops with the same key are one
+            place, even under different names. Valid for one timetable build only, never
+            store it.
+        scheduled:
+          type: string
+          format: date-time
+          description: The arrival by the timetable.
+        time:
+          type: string
+          format: date-time
+          description: The realtime arrival, else the scheduled one.
+    TransitTimetableStatusDto:
+      title: TransitTimetableStatusDto
+      type: object
+      required: [loading, stopsWithoutData]
+      properties:
+        loading:
+          type: boolean
+          description: A load is running.
+        builtAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When the timetable of the stored stops was built; null when none of
+            them has data, the departures are then unavailable.
+        validUntil:
+          type: [string, "null"]
+          format: date-time
+          description: Until when that timetable is shown.
+        checkedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the source was last asked successfully.
+        error:
+          type: [string, "null"]
+          description: >-
+            Why the last load failed: download-failed, feed-too-large,
+            insufficient-space, feed-invalid, stop-missing (the timetable knows
+            none of the stored stops) or import-failed.
+        stopsWithoutData:
+          type: array
+          description: Names of the stored stops the timetable has no data for.
+          items:
+            type: string

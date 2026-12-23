@@ -1,9 +1,7 @@
 @if (module(); as active) {
   <div class="section-host">
     <h1 class="section-host__title">{{ label() }}</h1>
-    <ng-container
-      *ngComponentOutlet="active.component; inputs: { content: active.content }"
-    ></ng-container>
+    <ng-container *ngComponentOutlet="active.component; inputs: active.inputs"></ng-container>
   </div>
 } @else {
   <!-- Nothing to show for this section, or a route the delivered menu does not

@@ -1,6 +1,8 @@
 package de.gxp.guest.boundary;
 
 import java.io.File;
+import java.util.List;
+import java.util.Map;
 
 import de.gxp.api.GuestApi;
 import de.gxp.api.model.GuestContent;
@@ -31,6 +33,11 @@ public class GuestResource implements GuestApi {
     @Override
     public GuestContent getGuestContent(String ifNoneMatch) {
         return guestControl.content(ifNoneMatch);
+    }
+
+    @Override
+    public Map<String, Object> getGuestModuleData(String key, List<String> filter) {
+        return guestControl.moduleData(key, filter);
     }
 
     @Override

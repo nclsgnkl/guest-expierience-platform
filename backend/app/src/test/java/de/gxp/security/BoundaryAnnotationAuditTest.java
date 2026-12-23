@@ -18,8 +18,7 @@ import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 
 /**
- * REQ-332, as amended 2026-08-24 (constitution v1.6.0 — authorization moved
- * from the Control to the Boundary). Makes the {@code backend/CLAUDE.md}
+ * Makes the {@code backend/CLAUDE.md}
  * convention mechanical: EVERY public method of every {@code *Resource} class
  * in {@code de.gxp.*} resolves to exactly ONE of {@code @PermitAll} /
  * {@code @RolesAllowed(...)} — carried by the method itself, or inherited from
@@ -64,6 +63,7 @@ class BoundaryAnnotationAuditTest {
             "de.gxp.guest.boundary.GuestResource",
             "de.gxp.menu.boundary.MenuResource",
             "de.gxp.modules.info.boundary.InfoModuleResource",
+            "de.gxp.modules.transit.boundary.TransitModuleResource",
             "de.gxp.modules.wlan.boundary.WlanModuleResource",
             "de.gxp.property.boundary.PropertyResource",
             "de.gxp.room.boundary.RoomResource",

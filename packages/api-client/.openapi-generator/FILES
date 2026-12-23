@@ -10,6 +10,7 @@ api/managerAuth.service.ts
 api/managerDevices.service.ts
 api/managerMenu.service.ts
 api/managerModuleInfo.service.ts
+api/managerModuleTransit.service.ts
 api/managerModuleWlan.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
@@ -73,6 +74,14 @@ model/stayStatus.ts
 model/systemHealth.ts
 model/systemInfo.ts
 model/systemReadiness.ts
+model/transitCallDto.ts
+model/transitDepartureDto.ts
+model/transitDestinationDto.ts
+model/transitLiveDto.ts
+model/transitModuleContentDto.ts
+model/transitStopDto.ts
+model/transitStopLinesDto.ts
+model/transitTimetableStatusDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
 model/wlanModuleContentDto.ts

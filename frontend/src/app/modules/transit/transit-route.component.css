@@ -1,0 +1,175 @@
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+h2,
+p,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route__title {
+  font-size: var(--text-body);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-body-line-height);
+  color: var(--color-text-secondary);
+}
+
+.route__trip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.route__line {
+  flex: none;
+  width: 5.5rem;
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.route__to {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.route__destination {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-title);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line-height);
+}
+
+.route__mode,
+.route__from {
+  font-size: var(--text-body);
+  line-height: var(--text-body-line-height);
+  color: var(--color-text-secondary);
+}
+
+.route__from {
+  margin-top: calc(-1 * var(--space-2));
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.route__stop,
+.route__departs,
+.route__early,
+.route__cancelled {
+  font-weight: var(--text-title-weight);
+  color: var(--color-text-primary);
+}
+
+.route__departs--late {
+  color: var(--color-status-warning);
+}
+
+.route__departs--early,
+.route__early,
+.route__call-early {
+  color: var(--color-status-early);
+}
+
+.route__cancelled {
+  color: var(--color-status-danger);
+}
+
+.route__unknown {
+  font-size: var(--text-body-lg);
+  line-height: var(--text-body-lg-line-height);
+}
+
+.route__calls {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+}
+
+/* Time and stop; below a changed time the timetable's, below the stop "early". */
+.route__call {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-2);
+  font-size: var(--text-body-lg);
+  line-height: var(--text-title-line-height);
+}
+
+.route__call-times,
+.route__call-stop {
+  display: flex;
+  flex-direction: column;
+}
+
+.route__call-times {
+  flex: none;
+  min-width: 3.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.route__call-stop {
+  min-width: 0;
+}
+
+.route__call-time,
+.route__call-early {
+  font-weight: var(--text-title-weight);
+}
+
+.route__call-name {
+  overflow-wrap: anywhere;
+}
+
+.route__call-planned {
+  color: var(--color-text-secondary);
+}
+
+.route__call--late .route__call-time {
+  color: var(--color-status-warning);
+}
+
+.route__call--early .route__call-time {
+  color: var(--color-status-early);
+}
+
+.route__call--sought {
+  border-radius: var(--radius-md);
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-weight: var(--text-title-weight);
+}
+
+/* The status colours do not hold on the solid bar; struck time and word remain. */
+.route__call.route__call--sought span,
+.route__call.route__call--sought s {
+  color: inherit;
+}

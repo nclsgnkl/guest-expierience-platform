@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * T-23 (REQ-332): anyone on the guest WiFi gets a 401 challenge — one
+ * Anyone on the guest WiFi gets a 401 challenge — one
  * endpoint per manager Resource, anonymous. (Wrong/expired-token variants
  * are covered in {@code AuthResourceTest}.)
  *
@@ -36,7 +36,9 @@ class ManagerSurfaceDeniedTest {
                 "/api/manager/devices",         // DeviceAdminResource
                 "/api/manager/modules/info",    // InfoModuleResource
                 "/api/manager/modules/wlan",    // WlanModuleResource
-                "/api/system/info",             // SystemResource (REQ-432)
+                "/api/manager/modules/transit", // TransitModuleResource
+                "/api/manager/modules/transit/timetable",
+                "/api/system/info",             // SystemResource
                 "/api/guest/content");          // GuestResource (device role)
     }
 

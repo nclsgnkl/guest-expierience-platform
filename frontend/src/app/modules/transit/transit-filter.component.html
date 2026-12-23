@@ -1,0 +1,136 @@
+<div class="filter">
+  @if (targets().length > 1 || picked()) {
+    <div
+      class="filter__control"
+      [class.filter__control--set]="picked()"
+      [appEasedWidth]="picked()?.label ?? texts().direction"
+    >
+      <button
+        #directionButton="cdkOverlayOrigin"
+        cdkOverlayOrigin
+        type="button"
+        class="filter__open filter__open--direction"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="open() === 'direction'"
+        (click)="toggle('direction')"
+      >
+        <ng-icon name="phosphorMapPin" aria-hidden="true" />
+        <!-- a new label is a new element, which fades in -->
+        @for (label of [picked()?.label ?? texts().direction]; track label) {
+          @if (picked()) {
+            <span class="filter__value filter__value--named" animate.enter="filter__value--in">
+              <span class="filter__name">{{ texts().direction }}</span>
+              <span class="filter__chosen">{{ label }}</span>
+            </span>
+          } @else {
+            <span class="filter__value" animate.enter="filter__value--in">{{ label }}</span>
+          }
+        }
+        <ng-icon class="filter__caret" name="phosphorCaretDown" aria-hidden="true" />
+      </button>
+      @if (picked()) {
+        <button
+          type="button"
+          class="filter__clear filter__clear--direction"
+          [attr.aria-label]="texts().removeDirection"
+          (click)="pick(null)"
+        >
+          <ng-icon name="phosphorX" aria-hidden="true" />
+        </button>
+      }
+    </div>
+
+    <ng-template
+      cdkConnectedOverlay
+      [cdkConnectedOverlayOrigin]="directionButton"
+      [cdkConnectedOverlayOpen]="open() === 'direction'"
+      [cdkConnectedOverlayOffsetY]="8"
+      [cdkConnectedOverlayPush]="true"
+      [cdkConnectedOverlayViewportMargin]="8"
+      [cdkConnectedOverlayHasBackdrop]="true"
+      cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+      (backdropClick)="close()"
+      (overlayKeydown)="escape($event)"
+      (detach)="close()"
+    >
+      <div
+        class="filter__popover filter__popover--direction"
+        role="dialog"
+        cdkTrapFocus
+        cdkTrapFocusAutoCapture
+        [attr.aria-label]="texts().direction"
+      >
+        <p class="filter__heading">{{ texts().direction }}</p>
+        <div class="filter__options">
+          @for (target of targets(); track target.station) {
+            <button
+              type="button"
+              class="filter__option"
+              [attr.aria-pressed]="picked()?.station === target.station"
+              (click)="pick(target)"
+            >
+              <span class="filter__option-label">{{ target.label }}</span>
+              @if (picked()?.station === target.station) {
+                <ng-icon name="phosphorCheck" aria-hidden="true" />
+              }
+            </button>
+          }
+        </div>
+      </div>
+    </ng-template>
+  }
+
+  <div class="filter__control" [class.filter__control--set]="from()" [appEasedWidth]="fromText()">
+    <button
+      #fromButton="cdkOverlayOrigin"
+      cdkOverlayOrigin
+      type="button"
+      class="filter__open filter__open--from"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="open() === 'from'"
+      (click)="toggle('from')"
+    >
+      <ng-icon name="phosphorClock" aria-hidden="true" />
+      @for (label of [fromText()]; track label) {
+        <span class="filter__value" animate.enter="filter__value--in">{{ label }}</span>
+      }
+      <ng-icon class="filter__caret" name="phosphorCaretDown" aria-hidden="true" />
+    </button>
+    @if (from()) {
+      <button
+        type="button"
+        class="filter__clear filter__clear--from"
+        [attr.aria-label]="texts().backToNow"
+        (click)="start(null)"
+      >
+        <ng-icon name="phosphorX" aria-hidden="true" />
+      </button>
+    }
+  </div>
+
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="fromButton"
+    [cdkConnectedOverlayOpen]="open() === 'from'"
+    [cdkConnectedOverlayOffsetY]="8"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="8"
+    [cdkConnectedOverlayHasBackdrop]="true"
+    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    (backdropClick)="close()"
+    (overlayKeydown)="escape($event)"
+    (detach)="close()"
+  >
+    <app-transit-from-picker
+      role="dialog"
+      cdkTrapFocus
+      cdkTrapFocusAutoCapture
+      [attr.aria-label]="texts().pickFrom"
+      [texts]="texts()"
+      [from]="from()"
+      [now]="now()"
+      [timeZone]="timeZone()"
+      (chosen)="start($event)"
+    />
+  </ng-template>
+</div>

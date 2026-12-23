@@ -1,0 +1,229 @@
+package de.gxp.modules.transit.control;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import de.gxp.api.model.TransitLiveDto;
+import de.gxp.api.model.TransitModuleContentDto;
+import de.gxp.api.model.TransitStopDto;
+import de.gxp.api.model.TransitTimetableStatusDto;
+import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.modulespi.LiveDataModule;
+import de.gxp.modulespi.ModuleContentStore;
+import de.gxp.modulespi.ModuleContext;
+import de.gxp.modulespi.NightlyModule;
+import jakarta.enterprise.context.ApplicationScoped;
+
+/**
+ * Control: the {@code transit} module, the next departures at the property's
+ * stops, from a timetable the box loads itself. No request waits for that load;
+ * one waits briefly for realtime.
+ */
+@ApplicationScoped
+public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto>, NightlyModule {
+
+    private static final int MIN_QUERY_LENGTH = 2;
+    /** The nightly check was missed when the last one is older than this. */
+    private static final Duration CHECK_OVERDUE_AFTER = Duration.ofHours(36);
+
+    private final ModuleContentStore contents;
+    private final TimetableStore timetables;
+    private final TimetableLoader loader;
+    private final RealtimeLoader realtime;
+    private final AnswerCache<Departures.Board> answers = new AnswerCache<>();
+
+    TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader,
+            RealtimeLoader realtime) {
+        this.contents = contents;
+        this.timetables = timetables;
+        this.loader = loader;
+        this.realtime = realtime;
+    }
+
+    @Override
+    public String key() {
+        return "transit";
+    }
+
+    @Override
+    public Class<TransitModuleContentDto> contentClass() {
+        return TransitModuleContentDto.class;
+    }
+
+    @Override
+    public int schemaVersion() {
+        return 1;
+    }
+
+    @Override
+    public Object guestView(TransitModuleContentDto content, ModuleContext context) {
+        List<TransitStopDto> stops = stops(content);
+        return stops.isEmpty() ? null : Map.of("stops", stops.stream()
+                .map(stop -> Map.of("key", TimetableStore.key(stop), "name", stop.getName()))
+                .toList());
+    }
+
+    @Override
+    public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
+        List<TransitStopDto> stops = stops(content);
+        return stops.isEmpty() ? null : departures(stops, DepartureFilter.of(filter, keys(stops)));
+    }
+
+    @Override
+    public void runNightly() {
+        if (!storedStops().isEmpty() && !loader.recentlyFailed()) {
+            loader.request(this::storedStops, false);
+        }
+    }
+
+    public TransitModuleContentDto get() {
+        return contents.read(this).orElseGet(TransitModuleContentDto::new);
+    }
+
+    public TransitModuleContentDto replace(TransitModuleContentDto content) {
+        if (content.getRegion() != null && content.getRegion().isBlank()) {
+            content.setRegion(null);
+        }
+        requireNoNul("region", content.getRegion());
+        List<TransitStopDto> stops = stops(content);
+        validate(stops);
+        content.setStops(stops);
+        contents.write(this, content);
+        if (stops.isEmpty()) {
+            // first: a run that ends in between is then removed as well
+            loader.stopsChanged(this::storedStops, () -> false);
+            timetables.removeTimetable();
+        } else {
+            loader.stopsChanged(this::storedStops, () -> !timetables.state().filteredFor(stops));
+        }
+        return content;
+    }
+
+    public List<TransitStopDto> search(String query) {
+        String text = query.strip();
+        if (text.length() < MIN_QUERY_LENGTH) {
+            throw ApiErrors.badRequest("validation-failed",
+                    "query needs at least " + MIN_QUERY_LENGTH + " characters");
+        }
+        TimetableStore.State state = timetables.state();
+        boolean empty = state.indexBuiltAt() == null;
+        if (empty || overdue(state)) {
+            loader.request(this::storedStops, false);
+        }
+        if (empty) {
+            throw ApiErrors.serviceUnavailable("transit-timetable-loading",
+                    "The timetable is being loaded; search again in a few minutes");
+        }
+        return GtfsStops.search(timetables, text, get().getRegion()).stream()
+                .map(hit -> new TransitStopDto()
+                        .name(hit.name())
+                        .lat(hit.lat())
+                        .lon(hit.lon())
+                        .area(hit.distance() == null ? null : distance(hit.distance())))
+                .toList();
+    }
+
+    public TransitLiveDto preview() {
+        List<TransitStopDto> stops = stops(get());
+        if (stops.isEmpty()) {
+            throw ApiErrors.notFound("transit-stop-missing", "No stop is stored yet");
+        }
+        return departures(stops, DepartureFilter.all(keys(stops)));
+    }
+
+    public TransitTimetableStatusDto status() {
+        // before the state: a run that has ended has stored it
+        boolean loading = loader.loading();
+        TimetableStore.State state = timetables.state();
+        List<TransitStopDto> stops = stops(get());
+        StopTimetable timetable = timetables.timetable(state, stops);
+        List<String> without = stops.stream()
+                .filter(stop -> timetable == null || !timetable.serves(TimetableStore.key(stop)))
+                .map(TransitStopDto::getName)
+                .toList();
+        Instant builtAt = without.size() < stops.size() ? state.timetableBuiltAt() : null;
+        return new TransitTimetableStatusDto()
+                .loading(loading)
+                .builtAt(utc(builtAt))
+                .validUntil(builtAt == null ? null : utc(builtAt.plus(Departures.MAX_FEED_AGE)))
+                .checkedAt(utc(state.checkedAt()))
+                .error(state.error())
+                .stopsWithoutData(new ArrayList<>(without));
+    }
+
+    /**
+     * The departures of the picked stops: what is stored, with realtime where there
+     * is some, and a load in the background when the timetable is missing or old.
+     */
+    private TransitLiveDto departures(List<TransitStopDto> stops, DepartureFilter filter) {
+        TimetableStore.State state = timetables.state();
+        if ((!state.filteredFor(stops) || overdue(state)) && !loader.recentlyFailed()) {
+            loader.request(this::storedStops, false);
+        }
+        // before the state is read again: a run that has ended has stored it
+        boolean loading = loader.loading();
+        state = timetables.state();
+        StopTimetable timetable = timetables.timetable(state, stops);
+        Departures.Board board = answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
+            Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
+            return Departures.board(timetable, runs, Instant.now());
+        });
+        return Departures.answer(board, keys(stops), filter, Instant.now()).loading(loading);
+    }
+
+    private static List<String> keys(List<TransitStopDto> stops) {
+        return stops.stream().map(TimetableStore::key).toList();
+    }
+
+    private List<TransitStopDto> storedStops() {
+        return stops(get());
+    }
+
+    private static List<TransitStopDto> stops(TransitModuleContentDto content) {
+        return content.getStops() == null ? new ArrayList<>() : content.getStops();
+    }
+
+    private static boolean overdue(TimetableStore.State state) {
+        return state.checkedAt() == null || state.checkedAt().isBefore(Instant.now().minus(CHECK_OVERDUE_AFTER));
+    }
+
+    private static String distance(int metres) {
+        return metres < 1000 ? metres + " m" : String.format(Locale.GERMANY, "%.1f km", metres / 1000.0);
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return instant == null ? null : instant.truncatedTo(ChronoUnit.MILLIS).atOffset(ZoneOffset.UTC);
+    }
+
+    /** The contract bounds lengths, ranges and the number; what it cannot express is checked here. */
+    private static void validate(List<TransitStopDto> stops) {
+        for (int i = 0; i < stops.size(); i++) {
+            TransitStopDto stop = stops.get(i);
+            if (stop == null) {
+                throw ApiErrors.badRequest("validation-failed", "stops must not contain null");
+            }
+            if (stop.getName().isBlank()) {
+                throw ApiErrors.badRequest("validation-failed", "stops.name must not be blank");
+            }
+            requireNoNul("stops.name", stop.getName());
+            requireNoNul("stops.area", stop.getArea());
+            if (stops.subList(0, i).stream().anyMatch(earlier -> GtfsStops.same(earlier, stop))) {
+                throw ApiErrors.badRequest("validation-failed", "stops must not hold the same stop twice");
+            }
+        }
+    }
+
+    /** PostgreSQL's jsonb cannot hold U+0000. */
+    private static void requireNoNul(String field, String value) {
+        if (value != null && value.indexOf('\0') >= 0) {
+            throw ApiErrors.badRequest("invalid-text", field + " must not contain the character U+0000");
+        }
+    }
+}

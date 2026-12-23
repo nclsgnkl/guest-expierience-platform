@@ -1,0 +1,331 @@
+:host {
+  display: contents;
+}
+
+/* Takes what the section frame leaves; only the lists scroll. */
+.transit {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.transit p,
+.transit ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transit button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.transit button:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: -2px;
+}
+
+.transit__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-6);
+}
+
+/* With the switch the heading stays on one line: it is cut, the warning is not. */
+.transit__head--switch {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.transit__head--switch .transit__stale {
+  flex: none;
+  height: calc(var(--text-board) * var(--text-board-line-height));
+}
+
+.transit__stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-body-lg);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-body-lg-line-height);
+  color: var(--color-status-warning);
+}
+
+.transit__panel {
+  background: var(--color-surface-glass);
+  border: var(--border-glass);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: var(--blur-glass);
+}
+
+.transit__filter-space {
+  height: var(--size-touch-board);
+}
+
+/* The two panels. They stay; what is in them comes and goes. */
+.transit__board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-4);
+}
+
+/* One cell: what leaves and what comes lie on top of each other. */
+.transit__main,
+.transit__route {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
+}
+
+.transit__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.transit__layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* What leaves does not take the taps meant for what has come. */
+.transit__layer:has(> .transit__out) {
+  pointer-events: none;
+}
+
+.transit__layer > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* After the old one has left. */
+.transit__in {
+  animation: transit-in var(--motion-duration-medium) var(--motion-ease-out)
+    var(--motion-duration-short) both;
+}
+
+.transit__out {
+  animation: transit-out var(--motion-duration-short) var(--motion-ease-in) both;
+}
+
+@keyframes transit-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+}
+
+@keyframes transit-out {
+  to {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+.transit__message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+}
+
+.transit p.transit__message {
+  padding: var(--space-6);
+}
+
+.transit__list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+}
+
+.transit ul.transit__list {
+  padding: var(--space-3);
+}
+
+.transit__item + .transit__item {
+  border-top: 1px solid var(--color-divider);
+}
+
+.transit__row {
+  width: 100%;
+  min-height: 5.25rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+}
+
+.transit__row[aria-pressed='true'] {
+  border-color: var(--color-text-primary);
+  background: var(--fill-row-selected);
+}
+
+.transit__line {
+  flex: none;
+  width: 5.5rem;
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.transit__trip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.transit__destination {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+}
+
+.transit__meta {
+  font-size: var(--text-body-lg);
+  line-height: var(--text-title-line-height);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.transit__when {
+  flex: none;
+  min-width: 10.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.transit__time {
+  font-size: var(--text-h1);
+  font-weight: var(--text-h1-weight);
+  line-height: var(--text-h1-line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.transit__detail {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-body-lg);
+  line-height: var(--text-body-lg-line-height);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The colour of the departure time: none without realtime. Never colour alone:
+ * "on time", "early" and a cancellation say so, a changed time strikes the old
+ * one through.
+ */
+.transit__row--on-time .transit__time,
+.transit__row--on-time .transit__clock,
+.transit__on-time {
+  color: var(--color-status-success);
+}
+
+.transit__row--late .transit__time,
+.transit__row--late .transit__clock,
+.transit__arrival--late {
+  color: var(--color-status-warning);
+}
+
+.transit__row--early .transit__time,
+.transit__row--early .transit__clock,
+.transit__early,
+.transit__arrival--early {
+  color: var(--color-status-early);
+}
+
+.transit__row--cancelled .transit__time {
+  color: var(--color-status-danger);
+}
+
+.transit__row--on-time .transit__clock,
+.transit__row--late .transit__clock,
+.transit__row--early .transit__clock,
+.transit__on-time,
+.transit__early,
+.transit__arrival--late,
+.transit__arrival--early {
+  font-weight: var(--text-title-weight);
+}
+
+/*
+ * Left early: listed until the planned time, all of it grey. A colour and an
+ * outlined badge, not opacity, so that it stays readable.
+ */
+.transit__row--gone .transit__destination,
+.transit__row--gone .transit__time,
+.transit__row--gone .transit__early,
+.transit__row--gone .transit__arrival {
+  color: var(--color-text-secondary);
+}
+
+.transit__row--gone .transit__line {
+  background: transparent;
+  color: var(--color-text-secondary);
+  box-shadow: inset 0 0 0 2px var(--color-text-secondary);
+}
+
+.transit__row--cancelled .transit__destination {
+  text-decoration: line-through;
+}
+
+.transit__row--cancelled .transit__line {
+  opacity: 0.55;
+}
+
+.transit__route {
+  flex: none;
+  width: 21rem;
+}
+
+.transit__way {
+  display: flex;
+  flex-direction: column;
+}
+
+.transit__sources {
+  font-size: var(--text-label);
+  line-height: var(--text-label-line-height);
+  color: var(--color-text-secondary);
+}

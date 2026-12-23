@@ -24,7 +24,52 @@ export interface ModuleDefinition<
   resolve(content: TAuthored, text: (value: Localized<string>) => string): TResolved;
   /** Renders the resolved content, which it receives as its `content` input. */
   readonly component: Type<unknown>;
+  /**
+   * Only for data that changes by itself: the app fetches it while the section
+   * is shown and hands the component a `live` input (`LiveState`) and a
+   * `narrow` input (`LiveNarrow`) to ask for part of it.
+   */
+  readonly live?: LiveSource;
 }
+
+export interface LiveSource<TData = unknown> {
+  /** The untrusted answer → what the screen reads, or `null`. Never throws and never logs. */
+  parse(data: unknown): TData | null;
+  /** True while the server is still getting the data: it is asked again shortly, until it is not. */
+  pending?(data: TData): boolean;
+}
+
+export interface LiveState<TData = unknown> {
+  /** The last readable answer. */
+  readonly data: TData | null;
+  /**
+   * When `data` arrived, by this device's clock (epoch ms). Without `data`: set
+   * once the server said there is nothing to show.
+   */
+  readonly receivedAt: number | null;
+  /** The last request did not bring a readable answer. */
+  readonly failed: boolean;
+  /** The server is still getting the data: what is held says nothing final. */
+  readonly pending?: boolean;
+  /** What `data` was asked with, when narrowed. */
+  readonly query?: LiveQuery;
+}
+
+/** What a module narrows its live data to; names and values are the module's own. */
+export type LiveQuery = Readonly<Record<string, string>>;
+
+/** Asks for the live data narrowed like this from now on; `{}` for all of it. */
+export type LiveNarrow = (query: LiveQuery) => void;
+
+export function sameQuery(one: LiveQuery = {}, other: LiveQuery = {}): boolean {
+  const names = Object.keys(one);
+  return (
+    names.length === Object.keys(other).length && names.every((name) => one[name] === other[name])
+  );
+}
+
+/** No answer yet. */
+export const LIVE_WAITING: LiveState<never> = { data: null, receivedAt: null, failed: false };
 
 /** The modules this build ships, provided by the application config. */
 export const GUEST_MODULES = new InjectionToken<readonly ModuleDefinition[]>('GUEST_MODULES');

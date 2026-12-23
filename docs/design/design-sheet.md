@@ -159,23 +159,23 @@ mehr der Seitenhintergrund, sondern die Glasfüllung.
 
 ### Status 📋 — teilweise realisiert
 
-Aus v1 übernommen. Zwei der fünf Werte sind inzwischen als Token realisiert;
-die übrigen drei sind weiterhin nirgends eingesetzt und werden spätestens für
-Smart-Home-Zustände und Fehlermeldungen gebraucht.
+Aus v1 übernommen. Alle fünf Werte sind inzwischen als Token realisiert.
+Success, Danger und Info sind je Thema
+abgewandelt, die Werte stehen in [`tokens.md`](tokens.md).
 
 ```text
-Success  #46D38A   📋 noch nicht verwendet
+Success  #46D38A   ✅ realisiert 2026-12-23 als --color-status-success
 Warning  #F8B84E   ✅ realisiert 2026-08-27 als --color-status-warning
-Danger   #F26666   📋 noch nicht verwendet — die Rolle für destruktive Aktionen
-Info     #67B8FF   📋 noch nicht verwendet
+Danger   #F26666   ✅ realisiert 2026-12-23 als --color-status-danger (Ausfall); auch für destruktive Aktionen
+Info     #67B8FF   ✅ realisiert 2026-12-23 als --color-status-early (verfrühte Abfahrt)
 Offline  #A79DBA   ✅ realisiert 2026-08-20 als --color-status-offline
 ```
 
 **Warning ist theme-abhängig, Offline nicht.** Der v1-Wert `#F8B84E` **ist** das
 dunkle Thema (unverändert als `--status-warning-dark-raw`); für das helle Thema
-ist derselbe Farbton (37°) auf `#895806` abgedunkelt, weil der Originalwert auf
+ist derselbe Farbton (37°) auf `#7c4f05` abgedunkelt, weil der Originalwert auf
 den hellen Glasflächen nicht trägt. Beide Werte sind absichtlich
-**textfähig** gemessen (hell 4.64 / 5.17, dunkel 5.63 / 4.86 auf Glas) — ein
+**textfähig** gemessen (hell 5.39 / 6.02, dunkel 5.63 / 4.86 auf Glas) — ein
 dekoratives Glyph bräuchte das nicht, aber genau diese Abkürzung hat
 `--color-status-offline` seinen dauerhaften Vermerk *"nie als Textfarbe"*
 eingebracht. Es ist eine **Vordergrundrolle** (Text, Glyph, Rahmen), nie eine

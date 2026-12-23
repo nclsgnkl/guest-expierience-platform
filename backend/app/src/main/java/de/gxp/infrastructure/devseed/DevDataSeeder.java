@@ -128,6 +128,19 @@ public class DevDataSeeder {
              "note": {"de": "Der Router steht im Flur.", "en": "The router is in the hallway."}}
             """;
 
+    /**
+     * Real stops as the stop search returns them, so that dev shows their real
+     * departures.
+     */
+    private static final String TRANSIT_CONTENT = """
+            {"region": "Regensburg",
+             "stops": [
+               {"name": "Pentling Ortsmitte", "lat": 48.983204, "lon": 12.058365},
+               {"name": "Pentling Hölkeringer Straße", "lat": 48.980793, "lon": 12.062048},
+               {"name": "Pentling Ahornstraße", "lat": 48.986683, "lon": 12.05832}
+             ]}
+            """;
+
     private final EntityManager entityManager;
 
     DevDataSeeder(EntityManager entityManager) {
@@ -213,10 +226,12 @@ public class DevDataSeeder {
                     .executeUpdate();
         }
         seedTestMenuEntries();
-        enableWifiEntry();
+        enableEntry("wlan");
+        enableEntry("transit");
         seedActionCards();
         seedModuleContent("info", INFO_CONTENT);
         seedModuleContent("wlan", WLAN_CONTENT);
+        seedModuleContent("transit", TRANSIT_CONTENT);
     }
 
     /** No config row: absence means enabled. */
@@ -244,10 +259,11 @@ public class DevDataSeeder {
                 .executeUpdate();
     }
 
-    /** V8 ships the entry disabled; a dev kiosk shows it. */
-    private void enableWifiEntry() {
+    /** For entries a migration ships disabled; a dev kiosk shows them. */
+    private void enableEntry(String key) {
         entityManager.createNativeQuery("update menu_item_config set enabled = true"
-                + " where room_id is null and menu_item_key = 'wlan'")
+                + " where room_id is null and menu_item_key = :key")
+                .setParameter("key", key)
                 .executeUpdate();
     }
 

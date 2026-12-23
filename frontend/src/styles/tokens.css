@@ -87,9 +87,12 @@
   --surface-glass-raw: rgb(255 246 240 / 0.6);
   --surface-glass-border-raw: rgb(255 255 255 / 0.4);
   --surface-menu-raw: rgb(255 246 240 / 0.4);
+  --surface-popover-raw: rgb(255 244 242 / 0.97);
   --surface-glass-dark-raw: rgb(246 240 255 / 0.14);
   --surface-glass-border-dark-raw: rgb(255 255 255 / 0.14);
   --surface-menu-dark-raw: rgb(246 240 255 / 0.09);
+  --surface-popover-dark-raw: rgb(66 40 56 / 0.97);
+  --surface-selected-dark-raw: rgb(6 3 14 / 0.4);
 
   /* Status palette (design-sheet.md 📋, first value realised 2026-08-20 —
      docs/design/tokens.md -> In-house tokens). Warning follows it 2026-08-27
@@ -99,8 +102,17 @@
      is that hue darkened to a working lightness. Dark raw values are new
      primitives, never overrides (frontend/CLAUDE.md -> Appearance & language). */
   --status-offline-raw: #a79dba;
-  --status-warning-raw: #895806;
+  --status-warning-raw: #7c4f05;
   --status-warning-dark-raw: #f9b84e;
+  /* Success and danger: the hues of the same palette's Success #46D38A and
+     Danger #F26666, darkened for light and, for danger, lightened for dark. */
+  --status-success-raw: #0f6638;
+  --status-success-dark-raw: #5fdc9c;
+  --status-danger-raw: #9e1b1b;
+  --status-danger-dark-raw: #ffabab;
+  /* Early: the hue of the palette's Info #67B8FF, darkened and lightened alike. */
+  --status-early-raw: #0b4a91;
+  --status-early-dark-raw: #a3d3ff;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -115,6 +127,8 @@
   --color-surface-glass: var(--surface-glass-raw);
   --color-surface-glass-border: var(--surface-glass-border-raw);
   --color-surface-menu: var(--surface-menu-raw);
+  /* Popovers over a list with text: all but opaque. */
+  --color-surface-popover: var(--surface-popover-raw);
   /* Hairline separators. A role, not a primitive: the status bar's divider
      has to survive the theme flip, and mixing the ink role's own primitive
      with `transparent` keeps it tied to the palette's warmth instead of
@@ -132,10 +146,10 @@
   --color-status-offline: var(--status-offline-raw);
 
   /* Warning status — a FOREGROUND role: text, glyph or border. NEVER a
-     surface fill: #895806 as a background would fail any dark text placed on
+     surface fill: #7c4f05 as a background would fail any dark text placed on
      it, and a tinted warning surface, if it is ever needed, is a second
      token. Unlike --color-status-offline it IS text-capable, deliberately and
-     from the start — measured on glass at 4.64 over --mesh-6 and 5.17 over
+     from the start — measured on glass at 5.39 over --mesh-6 and 6.02 over
      --mesh-8 (light), 5.63 over --night-6 and 4.86 over --night-8 (dark), all
      above 4.5:1 — so the role can later move onto a title or a border with no
      re-measurement. That is the lesson of the offline role's permanent "never
@@ -147,10 +161,21 @@
      the glyph names WHAT is wrong, the colour says THAT it matters. */
   --color-status-warning: var(--status-warning-raw);
 
+  /* Success and danger status — FOREGROUND roles like warning, text-capable
+     (docs/design/tokens.md). First use: the departure time on time, cancelled. */
+  --color-status-success: var(--status-success-raw);
+  --color-status-danger: var(--status-danger-raw);
+  --color-status-early: var(--status-early-raw);
+
   /* QR code: dark on light in BOTH themes — scanners expect it, so
      [data-theme='dark'] deliberately leaves these alone. */
   --color-qr-foreground: var(--ink-900);
   --color-qr-background: var(--ink-on-dark);
+
+  /* Solid high-contrast badge (departure line numbers, the chosen filter);
+     inverts with the theme. */
+  --color-badge-background: var(--ink-900);
+  --color-badge-text: var(--ink-on-dark);
 
   /* Mesh background roles (REQ-103). The 16 gradient layers and the base
      colour behind them are semantic roles, not primitives, so the theme axis
@@ -213,6 +238,10 @@
     rgb(255 243 250 / 0.5) 92.116%
   );
 
+  /* The chosen row of a list that carries coloured text. In the dark theme the
+     menu pill lightens too much for it (3.4:1), so there the row darkens. */
+  --fill-row-selected: var(--gradient-menu-active);
+
   /* Typography */
   --font-family-base: 'Plus Jakarta Sans', sans-serif;
 
@@ -260,6 +289,11 @@
   --text-h1-weight: 800;
   --text-h1-line-height: 1.1;
 
+  /* Departure board: what is read from across the hallway. */
+  --text-board: 1.375rem;
+  --text-board-weight: 800;
+  --text-board-line-height: 1.2;
+
   /* Spacing (4px scale) */
   --space-1: 0.25rem;
   --space-2: 0.375rem;
@@ -289,6 +323,8 @@
      else; inflating this one token to compensate would break its
      relationship with the type and spacing around it (02-design.md §9.1). */
   --size-touch-min: 2.75rem;
+  /* Controls of a module screen: at 1024 x 768 the minimum above is 35px. */
+  --size-touch-board: 3.75rem;
   --size-icon-tile: 3.5rem;
 
   /* Icon glyph sizes. 2026-08-18: replaced a single --size-icon-glyph
@@ -341,6 +377,22 @@
      aspect-[24/24] glyph-size bug above -- a Figma value mis-derived in the
      spec, not an implementation mistake. */
   --size-heading: 24.375rem;
+  --size-spinner: 2.75rem;
+
+  /* Motion (docs/design/tokens.md -> In-house tokens). */
+  --motion-duration-short: 150ms;
+  --motion-duration-medium: 250ms;
+  --motion-duration-spin: 900ms;
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Changes apply at once. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-short: 0ms;
+    --motion-duration-medium: 0ms;
+  }
 }
 
 /* Theme axis (docs/design/tokens.md -> Implementation): a `data-theme`
@@ -363,6 +415,8 @@
      sidebar); dark's weakest text role measures 5.42 (REQ-104). */
   --color-text-primary: var(--ink-050);
   --color-text-secondary: var(--ink-300);
+  --color-badge-background: var(--ink-050);
+  --color-badge-text: var(--ink-900);
   /* --color-text-on-dark is unchanged: it means "on a saturated brand fill",
      which is saturated in both themes. */
 
@@ -371,6 +425,7 @@
   --color-surface-glass: var(--surface-glass-dark-raw);
   --color-surface-glass-border: var(--surface-glass-border-dark-raw);
   --color-surface-menu: var(--surface-menu-dark-raw);
+  --color-surface-popover: var(--surface-popover-dark-raw);
 
   /* A hairline on a dark surface is a light one. 22%, not 25%: white on dark
      carries further, the same reason the glass border drops from 0.4 to
@@ -382,6 +437,9 @@
      darkened derivation (see the primitives). --color-status-offline stays
      theme-stable beside it, unchanged. */
   --color-status-warning: var(--status-warning-dark-raw);
+  --color-status-success: var(--status-success-dark-raw);
+  --color-status-danger: var(--status-danger-dark-raw);
+  --color-status-early: var(--status-early-dark-raw);
 
   /* Same colour, same -74.707deg axis, same 9:5 stop ratio as light, scaled
      to 20% alpha. */
@@ -390,6 +448,8 @@
     rgb(255 243 250 / 0.18) 7.717%,
     rgb(255 243 250 / 0.1) 92.116%
   );
+
+  --fill-row-selected: var(--surface-selected-dark-raw);
 
   /* The active nav glyph (REQ-023). The light brand stops measure 2.23 and
      1.60 against the dark pill -- the violet half all but disappears. The

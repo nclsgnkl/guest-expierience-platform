@@ -1,6 +1,7 @@
 package de.gxp.infrastructure.devseed;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
+import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -45,6 +47,9 @@ class DevDataSeederTest {
             Map<String, String> overrides = new java.util.HashMap<>();
             // Fresh dev DB → the FirstUserSeeder needs a first-start password.
             overrides.put("gxp.admin.password", "dev-seed-test-password-1");
+            // Never the real feeds, which are the dev defaults.
+            overrides.put("gxp.transit.static-url", "http://127.0.0.1:1/latest.zip");
+            overrides.put("gxp.transit.realtime-url", "http://127.0.0.1:1/realtime.pb");
             String mainUrl = System.getProperty("quarkus.datasource.jdbc.url");
             if (mainUrl == null) {
                 // Dev Services box: own database name keeps the %test DB seedless.
@@ -83,10 +88,10 @@ class DevDataSeederTest {
                 .body("property.brand.primary", equalTo("#f45aa8"))
                 .body("property.brand.primaryDeep", equalTo("#cc49af"))
                 .body("property.brand.secondary", equalTo("#8a5cf6"))
-                // the release catalogue plus the seed's test entries, wlan
-                // switched on: overflow and the popover are the default
-                // dev experience
-                .body("menu.items", hasSize(13))
+                // the release catalogue plus the seed's test entries, wlan and
+                // transit switched on: overflow and the popover are the
+                // default dev experience
+                .body("menu.items", hasSize(14))
                 .body("standby.headline.de", equalTo("Meine Unterkunft"));
 
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
@@ -98,6 +103,21 @@ class DevDataSeederTest {
                 .body("home.subtitle.de", equalTo("Schön, dass ihr da seid"))
                 .body("home.actionCards[0].icon", equalTo("phosphorKey"))
                 .body("home.actionCards[0].title.de", equalTo("Check-Out"));
+    }
+
+    @Test
+    void storesThreeStopsTheManagerApiAccepts() {
+        String token = ManagerFixtures.login(ManagerFixtures.USERNAME, "dev-seed-test-password-1");
+        Map<String, Object> content = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/modules/transit")
+                .then().statusCode(200)
+                .body("stops.name", contains("Pentling Ortsmitte", "Pentling Hölkeringer Straße",
+                        "Pentling Ahornstraße"))
+                .extract().path("$");
+
+        given().header("Authorization", "Bearer " + token).contentType("application/json").body(content)
+                .when().put("/api/manager/modules/transit")
+                .then().statusCode(200);
     }
 
     /** GPath to the `info` catalogue item — by key, never by position. */
@@ -146,6 +166,19 @@ class DevDataSeederTest {
     }
 
     @Test
+    void seedsTheStopTheDepartureScreenShows() {
+        given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("menu.items.find { it.key == 'transit' }.module.stops[0].name", equalTo("Pentling Ortsmitte"));
+
+        given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
+                .when().get("/api/guest/modules/transit/data")
+                .then().statusCode(200)
+                .body("departures", hasSize(0));
+    }
+
+    @Test
     void reseedingIsAFullNoOp() {
         long devices = scalar("select count(*) from device");
         long stays = scalar("select count(*) from stay");
@@ -154,7 +187,7 @@ class DevDataSeederTest {
         long enabledConfigs = scalar(PROPERTY_SCOPE_ENABLED);
 
         // Arrange a developer turning one section off after the first seed.
-        // Without it this case could not fail: enableWifiEntry() is an
+        // Without it this case could not fail: enableEntry() is an
         // idempotent UPDATE … SET enabled = true, so the count below is
         // identical whether or not it ran. The row is chosen key-free via
         // min(id) — the assertion needs no particular key.
@@ -174,7 +207,7 @@ class DevDataSeederTest {
                     "module content seed must be idempotent");
             assertEquals(enabledConfigs - 1, scalar(PROPERTY_SCOPE_ENABLED),
                     "re-seeding must not re-enable what a developer turned off — the"
-                            + " wlan enablement sits inside the devDeviceExists()"
+                            + " enablement sits inside the devDeviceExists()"
                             + " early return");
         } finally {
             // Restore the exact row, so the other case in this class still sees
