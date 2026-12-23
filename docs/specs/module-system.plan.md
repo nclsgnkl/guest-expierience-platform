@@ -67,7 +67,9 @@ Notlösung, klein halten: `GuestLiveService.held` bleibt die einzige Quelle und 
 - [x] Tests: neuer Aufenthalt, Umzug des Aufenthalts, entfallene Linie, Haltestelle vom Betreiber entfernt (Gastwert, Startwert, beide), Haltestellenwechsel mit teils/keinen gemeinsamen Linien und zurück, Linie passt nicht zur Haltestelle → 400, nur eine Haltestelle, unzulässige/zu große Werte, zwei Geräte, Laden und Speichern offline, Rückkehr nach 3 min dreht ungespeichert zurück, dann scrollt die Spalte, Fokus nie auf der Rückseite. Im Browser je Bild Winkel und Höhe aufzeichnen, beim Öffnen und bei allen drei Arten des Schließens: Zwischenwinkel zwischen 180° und 0° und Zwischenhöhen kommen vor, der Endzustand allein genügt nicht; bei wenig Bewegung keine.
 
 ## 8. Sprünge zwischen Modulen
-- [ ] `<app-module-link>` in `core/modules/` auf der Übergabe aus Block 7; „Zurück“ über die Browser-Historie, nur nach diesen Sprüngen. Sichtbar, sobald das Ziel im Menü des Zimmers steht. Tests mit Testmodulen: Ziel inaktiv, Ziel ohne Inhalt → Platzhalter, ungültige Auswahl, Ziel lädt noch, Kette A→B→C.
+- [x] `<app-module-link>` in `core/modules/` auf der Übergabe aus Block 7; „Zurück“ über die Browser-Historie, nur nach diesen Sprüngen. Sichtbar, sobald das Ziel im Menü des Zimmers steht. Tests mit Testmodulen: Ziel inaktiv, Ziel ohne Inhalt → Platzhalter, ungültige Auswahl, Ziel lädt noch, Kette A→B→C.
 
 ## 9. Abschluss
-- [ ] Im Browser messen (beide Größen, hell/dunkel); Modulvertrag in `frontend/CLAUDE.md` und `backend/CLAUDE.md`; in `backend/README.md` unter „Permanent stays“ ergänzen: Widget-Werte der Gäste bleiben dauerhaft und gehen späteren Startwerten vor; nur ein neu angelegter Aufenthalt beginnt wieder mit den Startwerten; „Check-out“ dort nicht wählen; Review; diese Datei löschen.
+- [x] Modulvertrag in `frontend/CLAUDE.md` und `backend/CLAUDE.md`; in `backend/README.md` unter „Permanent stays“ ergänzen: Widget-Werte der Gäste bleiben dauerhaft und gehen späteren Startwerten vor; nur ein neu angelegter Aufenthalt beginnt wieder mit den Startwerten; „Check-out“ dort nicht wählen.
+- [x] Gegen das echte Backend im Browser: Karten, Widget, Einstellungen, Sprung, Linienfilter, Box aus und wieder an, Verlängerung, Gästewechsel, Aufenthaltsende ohne Box.
+- [ ] Im Browser messen (beide Größen, hell/dunkel; „Zurück“ ist gemessen); Review; diese Datei löschen.
