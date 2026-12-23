@@ -40,6 +40,7 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   nächsten Ansehen nach.
 - Scheitert das Laden oder kennt der neue Stand keine der Haltestellen, gilt der bisherige
   weiter. Fehlen nur einige, werden die übrigen aktualisiert, die fehlenden sind ohne Daten.
+  Ohne Daten ist auch eine Haltestelle, deren Steige alle schon zu einer früheren gehören.
 - Ein Fahrplan gilt höchstens 30 Tage. Hat keine gewählte Haltestelle gültige Daten, heißt es
   „Abfahrten gerade nicht verfügbar“.
 - Echtzeit wird höchstens alle 2 Minuten geholt, nur solange jemand zusieht und eine Fahrt

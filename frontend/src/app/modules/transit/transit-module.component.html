@@ -1,6 +1,6 @@
 <div class="transit">
   <div class="transit__head">
-    <p class="transit__stop">{{ content().stopName }}</p>
+    <p class="transit__stop">{{ content().stops[0]!.name }}</p>
     @if (stale(); as warning) {
       <p class="transit__stale" role="status">
         <ng-icon name="phosphorWifiSlash" aria-hidden="true" />{{ warning }}

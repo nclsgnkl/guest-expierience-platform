@@ -170,7 +170,7 @@ class DevDataSeederTest {
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
-                .body("menu.items.find { it.key == 'transit' }.module.stopName", equalTo("Pentling Ortsmitte"));
+                .body("menu.items.find { it.key == 'transit' }.module.stops[0].name", equalTo("Pentling Ortsmitte"));
 
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/modules/transit/data")

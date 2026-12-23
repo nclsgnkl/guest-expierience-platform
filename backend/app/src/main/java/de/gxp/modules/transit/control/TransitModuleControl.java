@@ -65,13 +65,15 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     @Override
     public Object guestView(TransitModuleContentDto content, ModuleContext context) {
         List<TransitStopDto> stops = stops(content);
-        return stops.isEmpty() ? null : Map.of("stopName", stops.getFirst().getName());
+        return stops.isEmpty() ? null : Map.of("stops", stops.stream()
+                .map(stop -> Map.of("key", TimetableStore.key(stop), "name", stop.getName()))
+                .toList());
     }
 
     @Override
     public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
         List<TransitStopDto> stops = stops(content);
-        return stops.isEmpty() ? null : departures(stops, DepartureFilter.of(filter));
+        return stops.isEmpty() ? null : departures(stops, DepartureFilter.of(filter, keys(stops)));
     }
 
     @Override
@@ -133,7 +135,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         if (stops.isEmpty()) {
             throw ApiErrors.notFound("transit-stop-missing", "No stop is stored yet");
         }
-        return departures(stops, DepartureFilter.NONE);
+        return departures(stops, DepartureFilter.all(keys(stops)));
     }
 
     public TransitTimetableStatusDto status() {
@@ -141,21 +143,23 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         boolean loading = loader.loading();
         TimetableStore.State state = timetables.state();
         List<TransitStopDto> stops = stops(get());
-        Instant builtAt = stops.stream().anyMatch(state::hasDataFor) ? state.timetableBuiltAt() : null;
+        StopTimetable timetable = timetables.timetable(state, stops);
+        List<String> without = stops.stream()
+                .filter(stop -> timetable == null || !timetable.serves(TimetableStore.key(stop)))
+                .map(TransitStopDto::getName)
+                .toList();
+        Instant builtAt = without.size() < stops.size() ? state.timetableBuiltAt() : null;
         return new TransitTimetableStatusDto()
                 .loading(loading)
                 .builtAt(utc(builtAt))
                 .validUntil(builtAt == null ? null : utc(builtAt.plus(Departures.MAX_FEED_AGE)))
                 .checkedAt(utc(state.checkedAt()))
                 .error(state.error())
-                .stopsWithoutData(new ArrayList<>(stops.stream()
-                        .filter(stop -> !state.hasDataFor(stop))
-                        .map(TransitStopDto::getName)
-                        .toList()));
+                .stopsWithoutData(new ArrayList<>(without));
     }
 
     /**
-     * The departures of the first stop: what is stored, with realtime where there
+     * The departures of the picked stops: what is stored, with realtime where there
      * is some, and a load in the background when the timetable is missing or old.
      */
     private TransitLiveDto departures(List<TransitStopDto> stops, DepartureFilter filter) {
@@ -163,12 +167,16 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         if ((!state.filteredFor(stops) || overdue(state)) && !loader.recentlyFailed()) {
             loader.request(this::storedStops, false);
         }
-        StopTimetable timetable = state.hasDataFor(stops.getFirst()) ? timetables.timetable(state, stops) : null;
+        StopTimetable timetable = timetables.timetable(state, stops);
         Departures.Board board = answers.answer(timetable, realtime.heard(), Instant.now(), () -> {
             Map<Departures.RunId, Departures.Run> runs = realtime.runs(timetable, Instant.now());
             return Departures.board(timetable, runs, Instant.now());
         });
-        return Departures.answer(board, filter, Instant.now());
+        return Departures.answer(board, keys(stops), filter, Instant.now());
+    }
+
+    private static List<String> keys(List<TransitStopDto> stops) {
+        return stops.stream().map(TimetableStore::key).toList();
     }
 
     private List<TransitStopDto> storedStops() {

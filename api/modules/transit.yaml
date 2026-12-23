@@ -98,7 +98,7 @@ previewEndpoint:
   get:
     tags: [manager-module-transit]
     operationId: getTransitPreview
-    summary: The departures of the default stop, as guests get them
+    summary: The departures of all stored stops, as guests get them
     description: >-
       Calculated from the loaded timetable. Without `asOf` there is nothing to
       show.
@@ -106,7 +106,7 @@ previewEndpoint:
       - bearerAuth: []
     responses:
       "200":
-        description: Coming departures of the first stored stop.
+        description: Coming departures of all stored stops in one list.
         content:
           application/json:
             schema:
@@ -184,12 +184,15 @@ components:
       title: TransitLiveDto
       type: object
       description: >-
-        On the guest data path two filters narrow `departures`, which holds the
-        next 30 of what is left. `from:2026-12-24T14:30` is a start time on the
-        stop's wall clock, on a full or half hour, from yesterday (which counts
-        as now) to the seventh day ahead. `to:<station>` is one of
-        `destinations`: the trips that end there or call there on the way.
-      required: [serverTime, departures, destinations]
+        On the guest data path three filters narrow `departures`, which holds
+        the next 30 of what is left. `stops:<key>,<key>` picks the stops by
+        their `key`, without it the first one; an unknown or repeated key is
+        refused. `from:2026-12-24T14:30` is a start time on the stop's wall
+        clock, on a full or half hour, from yesterday (which counts as now) to
+        the seventh day ahead. `to:<station>` is one of `destinations`: the
+        trips that end there or call there on the way. The guest content lists
+        the stops as `stops`, each with `key` and `name`, the default first.
+      required: [serverTime, stops, departures, destinations]
       properties:
         serverTime:
           type: string
@@ -198,10 +201,18 @@ components:
         asOf:
           type: [string, "null"]
           format: date-time
-          description: When the departures were calculated; absent or null when there is nothing to show.
+          description: >-
+            When the departures were calculated; absent or null when there is
+            nothing to show, as when none of the picked stops has data.
         timeZone:
           type: [string, "null"]
-          description: IANA time zone of the stop.
+          description: IANA time zone of the stops.
+        stops:
+          type: array
+          description: >-
+            Every stored stop in the stored order, whatever the filters.
+          items:
+            $ref: "#/components/schemas/TransitStopLinesDto"
         departures:
           type: array
           description: >-
@@ -212,10 +223,27 @@ components:
         destinations:
           type: array
           description: >-
-            The stations where the trips of the coming days end, whatever the
-            filters.
+            The stations where the trips of the picked stops end in the coming
+            days, whatever `from` and `to`.
           items:
             $ref: "#/components/schemas/TransitDestinationDto"
+    TransitStopLinesDto:
+      title: TransitStopLinesDto
+      type: object
+      required: [key, lines]
+      properties:
+        key:
+          type: string
+          description: >-
+            Names the stored stop, as in the guest content. Stays as long as the
+            stop is stored as it is.
+        lines:
+          type: array
+          description: >-
+            The lines leaving there in the coming days, in natural order; empty
+            when unknown.
+          items:
+            type: string
     TransitDestinationDto:
       title: TransitDestinationDto
       type: object
@@ -233,11 +261,14 @@ components:
     TransitDepartureDto:
       title: TransitDepartureDto
       type: object
-      required: [id, line, mode, destination, destinationStation, scheduled, expected, realtime, cancelled, endsEarly, stops]
+      required: [id, stop, line, mode, destination, destinationStation, scheduled, expected, realtime, cancelled, endsEarly, stops]
       properties:
         id:
           type: string
           description: Stays the same across refreshes.
+        stop:
+          type: string
+          description: The `key` of the stored stop it leaves from.
         line:
           type: string
         mode:

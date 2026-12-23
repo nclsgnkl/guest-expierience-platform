@@ -12,6 +12,8 @@ export interface Call {
 
 export interface Departure {
   readonly id: string;
+  /** Key of the stored stop it leaves from. */
+  readonly stop: string;
   readonly line: string;
   readonly mode: string;
   readonly destination: string;

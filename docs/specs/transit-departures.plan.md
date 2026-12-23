@@ -31,11 +31,11 @@ Behaviour: `transit-departures.md`. Look: variant A of `/tmp/gxp-mockups/transit
 - [x] Tests: add, remove, reorder, partly and wholly unknown, failed load keeps the old stops.
 
 ## Block 2: backend, guest data (with the minimal frontend parse)
-- [ ] Guest view `stops: [{key, name}]`; live answer `stops: [{key, lines}]` (all stops, sorted
+- [x] Guest view `stops: [{key, name}]`; live answer `stops: [{key, lines}]` (all stops, sorted
       naturally), departures carry `stop`; preview merges all stops.
-- [ ] `stops` filter; destinations of the selected stops; no `asOf` when none of them has data.
-- [ ] Frontend parses the new view and answer and shows the first stop as today.
-- [ ] Tests: filter rejects, merge order, same trip twice, adjacent configured stops, one missing.
+- [x] `stops` filter; destinations of the selected stops; no `asOf` when none of them has data.
+- [x] Frontend parses the new view and answer and shows the first stop as today.
+- [x] Tests: filter rejects, merge order, same trip twice, adjacent configured stops, one missing.
 
 ## Block 3: kiosk, choosing
 - [ ] Heading switch (two or more stops) with overlay as in the filters; also while loading or

@@ -45,7 +45,7 @@ class TimetableImportTest {
 
         StopTimetable timetable = read(feed).orElseThrow();
 
-        assertEquals(Set.of("st", "p1", "p2"), timetable.stopIds());
+        assertEquals(Set.of("st", "p1", "p2"), timetable.owners().keySet());
         assertEquals(List.of("t1", "t2"), timetable.trips().stream().map(StopTimetable.Trip::id).toList());
         assertEquals(List.of(3, 7),
                 timetable.trips().get(1).calls().stream().map(StopTimetable.Call::sequence).toList());

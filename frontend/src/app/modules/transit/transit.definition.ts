@@ -3,8 +3,20 @@ import type { Call, Departure, Destination } from './departures';
 import { TransitModuleComponent } from './transit-module.component';
 import { TRANSIT_TEXTS, type TransitTexts } from './transit.texts';
 
+/** A stored stop; `key` is what its departures and lines go by. */
+export interface TransitStop {
+  readonly key: string;
+  readonly name: string;
+}
+
 export interface TransitContent {
-  readonly stopName: string;
+  /** At least one; the first is the default. */
+  readonly stops: readonly TransitStop[];
+}
+
+export interface StopLines {
+  readonly key: string;
+  readonly lines: readonly string[];
 }
 
 export interface TransitScreen extends TransitContent {
@@ -17,20 +29,43 @@ export interface Board {
   /** `null`: there is nothing to show. */
   readonly asOf: number | null;
   readonly timeZone: string | null;
+  /** Every stored stop, whatever the answer is narrowed to. */
+  readonly stops: readonly StopLines[];
   readonly departures: readonly Departure[];
   /** Whatever the answer is narrowed to, the same. */
   readonly destinations: readonly Destination[];
-}
-
-function parse(view: unknown): TransitContent | null {
-  const stopName = (view as { stopName?: unknown } | null | undefined)?.stopName;
-  return typeof stopName === 'string' && stopName.trim() !== '' ? { stopName } : null;
 }
 
 type Fields = Record<string, unknown>;
 
 function fields(value: unknown): Fields | null {
   return typeof value === 'object' && value !== null ? (value as Fields) : null;
+}
+
+function stop(value: unknown): TransitStop | null {
+  const entry = fields(value);
+  const key = entry?.['key'];
+  const name = entry?.['name'];
+  return typeof key === 'string' && typeof name === 'string' && name.trim() !== ''
+    ? { key, name }
+    : null;
+}
+
+function parse(view: unknown): TransitContent | null {
+  const list = fields(view)?.['stops'];
+  const stops = Array.isArray(list) ? list.map(stop) : [];
+  return stops.length > 0 && !stops.includes(null) ? { stops: stops as TransitStop[] } : null;
+}
+
+function stopLines(value: unknown): StopLines | null {
+  const entry = fields(value);
+  const key = entry?.['key'];
+  const lines = entry?.['lines'];
+  return typeof key === 'string' &&
+    Array.isArray(lines) &&
+    lines.every((line) => typeof line === 'string')
+    ? { key, lines: lines as string[] }
+    : null;
 }
 
 function instant(value: unknown): number | null {
@@ -70,11 +105,13 @@ function departure(value: unknown): Departure | null {
     return null;
   }
   const { id, line, mode, destination, destinationStation, realtime, cancelled, platform } = entry;
+  const from = entry['stop'];
   const scheduled = instant(entry['scheduled']);
   const expected = instant(entry['expected']);
-  const stops = Array.isArray(entry['stops']) ? entry['stops'].map(call) : null;
+  const way = Array.isArray(entry['stops']) ? entry['stops'].map(call) : null;
   if (
     typeof id !== 'string' ||
+    typeof from !== 'string' ||
     typeof line !== 'string' ||
     typeof mode !== 'string' ||
     typeof destination !== 'string' ||
@@ -83,13 +120,14 @@ function departure(value: unknown): Departure | null {
     typeof cancelled !== 'boolean' ||
     scheduled === null ||
     expected === null ||
-    stops === null ||
-    stops.includes(null)
+    way === null ||
+    way.includes(null)
   ) {
     return null;
   }
   return {
     id,
+    stop: from,
     line,
     mode,
     destination,
@@ -100,7 +138,7 @@ function departure(value: unknown): Departure | null {
     cancelled,
     endsEarly: entry['endsEarly'] === true,
     platform: typeof platform === 'string' ? platform : null,
-    stops: stops as Call[],
+    stops: way as Call[],
   };
 }
 
@@ -120,17 +158,26 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
   parse(data) {
     const answer = fields(data);
     const serverTime = instant(answer?.['serverTime']);
+    const served = answer?.['stops'];
     const list = answer?.['departures'];
     const ends = answer?.['destinations'];
-    if (answer === null || serverTime === null || !Array.isArray(list) || !Array.isArray(ends)) {
+    if (
+      answer === null ||
+      serverTime === null ||
+      !Array.isArray(served) ||
+      !Array.isArray(list) ||
+      !Array.isArray(ends)
+    ) {
       return null;
     }
     const given = answer['asOf'];
     const asOf = instant(given);
+    const stops = served.map(stopLines);
     const departures = list.map(departure);
     const destinations = ends.map(destination);
     if (
       (given !== undefined && given !== null && asOf === null) ||
+      stops.includes(null) ||
       departures.includes(null) ||
       destinations.includes(null)
     ) {
@@ -140,6 +187,7 @@ export const TRANSIT_LIVE: LiveSource<Board> = {
       serverTime,
       asOf,
       timeZone: knownZone(answer['timeZone']),
+      stops: stops as StopLines[],
       departures: departures as Departure[],
       destinations: destinations as Destination[],
     };

@@ -5,9 +5,12 @@ import static de.gxp.modules.transit.control.GtfsFixture.LON;
 import static de.gxp.modules.transit.control.GtfsFixture.STOP;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -197,7 +200,7 @@ class TransitModuleTest {
     private void shownStop(String name) {
         given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
                 .then().statusCode(200)
-                .body(GUEST + ".stopName", equalTo(name));
+                .body(GUEST + ".stops[0].name", equalTo(name));
     }
 
     private void nightly() {
@@ -282,7 +285,7 @@ class TransitModuleTest {
         given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
                 .then().statusCode(200)
                 .body(GUEST, aMapWithSize(1))
-                .body(GUEST + ".stopName", equalTo(STOP));
+                .body(GUEST + ".stops.name", equalTo(List.of(STOP)));
         assertEquals(1, count("transit_trip"), "only the trips of the stop");
         assertEquals(3, count("transit_stop_time"));
         // the archive is not kept
@@ -605,7 +608,9 @@ class TransitModuleTest {
 
         // first now: there is nothing to show for it, and nothing newer to ask for
         putStops(apart(), stop(STOP, LAT)).statusCode(200);
-        unavailable();
+        unavailable().body("stops.lines", equalTo(List.of(List.of(), List.of("2"))));
+        // the other one is still there to be picked
+        narrowed("stops:" + keys().get(1)).statusCode(200).body("departures[0].line", equalTo("2"));
         TransitTables.awaitIdle(loader);
         assertEquals(2, server.requests.size());
     }
@@ -666,6 +671,57 @@ class TransitModuleTest {
         }
     }
 
+    /** The keys of the stored stops, as the kiosk gets them. */
+    private List<String> keys() {
+        return given().header("Authorization", "Bearer " + deviceToken).when().get("/api/guest/content")
+                .then().statusCode(200)
+                .extract().path(GUEST + ".stops.key");
+    }
+
+    @Test
+    void aGuestPicksStopsByTheirKeysAndOthersAreRefusedUnquoted() {
+        loaded(stop(STOP, LAT), apart());
+        List<String> keys = keys();
+        String markt = keys.get(0);
+        String apart = keys.get(1);
+
+        data().statusCode(200)
+                .body("stops.key", equalTo(keys))
+                .body("stops.lines", equalTo(List.of(List.of("1"), List.of("1"))))
+                .body("departures.stop.unique()", equalTo(List.of(markt)));
+        narrowed("stops:" + apart).statusCode(200)
+                .body("departures.stop.unique()", equalTo(List.of(apart)))
+                .body("destinations.names", equalTo(List.of(List.of(STOP))));
+        narrowed("stops:" + apart + "," + markt, "to:name:Müllerstraße").statusCode(200)
+                .body("destinations", hasSize(2))
+                .body("departures.stop.unique()", equalTo(List.of(markt)));
+        admin().when().get(PATH + "/preview").then().statusCode(200)
+                .body("departures.stop.unique()", containsInAnyOrder(markt, apart));
+
+        for (String refused : new String[] { "unknownkey", markt + ",unknownkey", markt + "," + markt,
+                markt + ",", "," + markt, markt + " " }) {
+            narrowed("stops:" + refused).statusCode(400)
+                    .body("code", equalTo("validation-failed"))
+                    .body(not(containsString("unknownkey")))
+                    .body(not(containsString(markt)));
+        }
+    }
+
+    @Test
+    void aStopWhosePlatformsAllBelongToAnEarlierOneHasNoData() {
+        // another name, the same station
+        Map<String, Object> platform = stop("Markt Steig B", 49.0002);
+
+        loaded(stop(STOP, LAT), platform);
+        status().body("stopsWithoutData", equalTo(List.of("Markt Steig B"))).body("builtAt", notNullValue());
+
+        // the earlier one has the claim, also without a load
+        loaded(platform, stop(STOP, LAT));
+        status().body("stopsWithoutData", equalTo(List.of(STOP)));
+        data().statusCode(200).body("asOf", notNullValue());
+        assertEquals(1, server.requests.size());
+    }
+
     private ValidatableResponse narrowed(String... filter) {
         return given().header("Authorization", "Bearer " + deviceToken)
                 .queryParam("filter", (Object[]) filter)
@@ -682,7 +738,7 @@ class TransitModuleTest {
         TransitLiveDto second = (TransitLiveDto) control.liveData(content, Map.of("to", "nowhere"));
 
         // computed once, whatever each viewer filters by
-        assertSame(first.getDestinations(), second.getDestinations());
+        assertSame(first.getStops().getFirst().getLines(), second.getStops().getFirst().getLines());
         // the kiosk sets its clock by this: never the time the answer was computed
         assertFalse(second.getServerTime().isBefore(first.getServerTime()));
     }

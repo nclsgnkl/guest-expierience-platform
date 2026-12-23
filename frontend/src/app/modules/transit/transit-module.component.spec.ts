@@ -12,6 +12,7 @@ const at = (minutes: number) => new Date(SERVER + minutes * 60_000).toISOString(
 
 const trip = (id: string, minutes: number, destination: string, ...stops: string[]) => ({
   id,
+  stop: 'ortsmitte',
   line: id.toUpperCase(),
   mode: 'BUS',
   destination,
@@ -62,6 +63,7 @@ function live(
     serverTime: at(0),
     asOf,
     timeZone: 'Europe/Berlin',
+    stops: [{ key: 'ortsmitte', lines: [] }],
     departures,
     destinations,
   });
@@ -80,7 +82,8 @@ describe('TransitModuleComponent', () => {
   function render(state: LiveState) {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const fixture = TestBed.createComponent(TransitModuleComponent);
-    const screen = TRANSIT_MODULE.resolve({ stopName: 'Ortsmitte' }, (value) => value['de']!);
+    const content = { stops: [{ key: 'ortsmitte', name: 'Ortsmitte' }] };
+    const screen = TRANSIT_MODULE.resolve(content, (value) => value['de']!);
     fixture.componentRef.setInput('content', screen);
     fixture.componentRef.setInput('live', state);
     const narrow = vi.fn<(query: LiveQuery) => void>();

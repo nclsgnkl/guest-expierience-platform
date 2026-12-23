@@ -98,7 +98,7 @@ export class ManagerModuleTransitService extends BaseService {
     }
 
     /**
-     * The departures of the default stop, as guests get them
+     * The departures of all stored stops, as guests get them
      * Calculated from the loaded timetable. Without &#x60;asOf&#x60; there is nothing to show.
      * @endpoint get /api/manager/modules/transit/preview
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

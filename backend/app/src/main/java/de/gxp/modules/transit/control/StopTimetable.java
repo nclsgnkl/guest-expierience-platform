@@ -1,6 +1,7 @@
 package de.gxp.modules.transit.control;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,9 +39,19 @@ record StopTimetable(String timeZone, long builtAt, Map<String, Set<String>> pla
         return platforms;
     }
 
-    /** The ids departures are calculated for: those of the first stop. */
-    Set<String> stopIds() {
-        return platforms.values().iterator().next();
+    /** The key of the stored stop each of the ids in {@link #platforms()} is one of. */
+    Map<String, String> owners() {
+        Map<String, String> owners = new HashMap<>();
+        platforms.forEach((key, ids) -> ids.forEach(id -> owners.put(id, key)));
+        return owners;
+    }
+
+    /**
+     * Whether departures can be told for the stored stop: not for one the feed
+     * does not know, nor for one whose platforms all belong to earlier stops.
+     */
+    boolean serves(String key) {
+        return !platforms.getOrDefault(key, Set.of()).isEmpty();
     }
 
     /**

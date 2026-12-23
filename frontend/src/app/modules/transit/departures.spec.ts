@@ -16,6 +16,7 @@ function departure(change: Partial<Departure> & { in?: number } = {}): Departure
   const time = NOW + (change.in ?? 5) * MINUTE;
   return {
     id: 'a',
+    stop: 'ortsmitte',
     line: '19',
     mode: 'BUS',
     destination: 'Hauptbahnhof',
