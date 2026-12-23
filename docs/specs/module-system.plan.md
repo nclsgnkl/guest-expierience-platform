@@ -37,7 +37,7 @@ Notlösung, klein halten: `GuestLiveService.held` bleibt die einzige Quelle und 
 - [ ] Tests: Box weg bei offenem Bereich (vor und nach 5 min, letzte Fahrt vorbei), bei gewähltem Filter, während eine Auswahl lädt, beim erneuten Öffnen, beim ersten Öffnen (nicht verfügbar), nach Neuladen; Modul-Fehler bei erreichbarer Box → keine Sperre, kein Hinweis; Rückkehr → Sperren weg, Auswahl, Zeile und Scrollstand bleiben. Aufenthalt endet offline (laufend und beim Start), Verlängerung vor dem Ausfall, direkter Gästewechsel ohne Leerstand, 401, Bereich abgeschaltet, Haltestelle geändert, altes Format, voller Speicher.
 
 ## 4. Rückkehr zur Startseite
-- [ ] Dienst in der Shell, Berührung startet neu, `staysOpen` hält an; setzt auch die nach Standby wiederhergestellte Adresse zurück. Ein Signal für die schon sichtbare Startseite nutzt Block 6. Tests: Einstellungen, Standby, Kopplung.
+- [x] Dienst in der Shell, Berührung startet neu, `staysOpen` hält an; setzt auch die nach Standby wiederhergestellte Adresse zurück. Ein Signal für die schon sichtbare Startseite nutzt Block 6. Tests: Einstellungen, Standby, Kopplung.
 
 ## 5. Karten aus Modulen
 - [ ] SPI-Karten für info („Check-out“) und wlan, Texte mit Platzhaltern; die Deklaration hängt nicht am Modul-Inhalt (der Host läuft heute nur über gespeicherte Inhalte), ausgeliefert wird nach Auswahl und aktivem Bereich; `GET /api/manager/home-catalogue`; `ActionCardDto` wird `{module, card}`, Listenfolge = Reihenfolge; Gast-Vertrag bleibt gleich.

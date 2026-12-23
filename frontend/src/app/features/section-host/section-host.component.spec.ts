@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem, ResolvedPropertyConfig } from '../../core/content/property.model';
 import { GuestLiveService } from '../../core/guest/guest-live.service';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -127,6 +128,13 @@ function segmentsOf(path: string): UrlSegment[] {
 const ANSWERED: LiveState = { data: 'bald', receivedAt: 1, failed: false };
 
 /** `held` is what the service still has when a live section opens. */
+/** How many sections hold back the return to Home. */
+let holds = 0;
+const hold = () => {
+  holds += 1;
+  return () => (holds -= 1);
+};
+
 function renderAtUrl(path: string, held: LiveState = LIVE_WAITING) {
   const url = new BehaviorSubject<UrlSegment[]>(segmentsOf(path));
 
@@ -136,9 +144,10 @@ function renderAtUrl(path: string, held: LiveState = LIVE_WAITING) {
       { provide: PropertyContentService, useClass: MockPropertyContentService },
       {
         provide: GUEST_MODULES,
-        useValue: [NOTE_MODULE, LIVE_MODULE, { ...LIVE_MODULE, key: 'wetter' }],
+        useValue: [NOTE_MODULE, LIVE_MODULE, { ...LIVE_MODULE, key: 'wetter', staysOpen: true }],
       },
       { provide: GuestLiveService, useClass: MockLiveService },
+      { provide: HomeReturnService, useValue: { hold } },
       {
         provide: PREFERENCE_GATEWAY,
         useValue: {
@@ -163,6 +172,7 @@ describe('SectionHostComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     property.set(TEST_PROPERTY);
+    holds = 0;
   });
 
   const withLive = (note = 'Haltestelle') => ({
@@ -242,6 +252,28 @@ describe('SectionHostComponent', () => {
 
     expect(text()).toContain('wetter-Label');
     expect(text()).toContain('Wird geladen …');
+  });
+
+  it('holds back the return to Home only while a module that stays open is shown', async () => {
+    property.set({
+      ...withLive(),
+      menuItems: [...withLive().menuItems, item('wetter', '/wetter', { note: 'Wetter' })],
+    });
+    const { fixture, url } = renderAtUrl('/umgebung', ANSWERED);
+    expect(holds).toBe(0);
+
+    url.next(segmentsOf('/wetter'));
+    await fixture.whenStable();
+    expect(holds).toBe(1);
+
+    url.next(segmentsOf('/umgebung'));
+    await fixture.whenStable();
+    expect(holds).toBe(0);
+
+    url.next(segmentsOf('/wetter'));
+    await fixture.whenStable();
+    fixture.destroy();
+    expect(holds).toBe(0);
   });
 
   it('starts afresh when the module content changes, without leaving the screen', async () => {

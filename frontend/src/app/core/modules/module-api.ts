@@ -30,6 +30,8 @@ export interface ModuleDefinition<
    * `narrow` input (`LiveNarrow`) to ask for part of it.
    */
   readonly live?: LiveSource;
+  /** The section stays open without a touch, instead of giving way to Home. */
+  readonly staysOpen?: boolean;
 }
 
 export interface LiveSource<TData = unknown> {

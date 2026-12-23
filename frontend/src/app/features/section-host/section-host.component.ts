@@ -13,6 +13,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem } from '../../core/content/property.model';
 import { GuestLiveService, type LiveSession } from '../../core/guest/guest-live.service';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -35,7 +36,8 @@ import { SectionPlaceholderComponent } from '../section-placeholder/section-plac
  * show, or a route the menu does not claim) is the placeholder. The `<h1>`
  * lives here because every module shares it. A module with live data also gets `live`, fetched as long
  * as its screen is shown and afresh when its content changes, and `narrow`,
- * whose query lasts until the section is left.
+ * whose query lasts until the section is left. One that `staysOpen` holds back
+ * the return to Home while it is shown.
  */
 @Component({
   selector: 'app-section-host',
@@ -119,6 +121,12 @@ export class SectionHostComponent {
     effect(() => {
       const query = this.query();
       this.session()?.session.narrow(query);
+    });
+    const homeReturn = inject(HomeReturnService);
+    effect((onCleanup) => {
+      if (this.definition()?.staysOpen) {
+        onCleanup(homeReturn.hold());
+      }
     });
   }
 }

@@ -15,6 +15,7 @@ import {
   LIVE_RETRY_MS,
   LIVE_TIMEOUT_MS,
 } from '../../core/guest/guest-live.service';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
 import { GUEST_MODULES } from '../../core/modules/module-api';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
@@ -90,6 +91,7 @@ describe('the departures section while data is missing', () => {
         provideGuestApi(),
         provideHttpClientTesting(),
         provideIcons(REGISTERED_ICONS),
+        { provide: HomeReturnService, useValue: {} },
         { provide: GUEST_MODULES, useValue: [TRANSIT_MODULE] },
         { provide: GuestDataService, useValue: { handleUnauthorized: vi.fn() } },
         {
