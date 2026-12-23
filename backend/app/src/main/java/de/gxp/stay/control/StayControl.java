@@ -125,6 +125,12 @@ public class StayControl {
         stay.appearance = appearance;
     }
 
+    /** The random key the kiosk recognises the stay by; not part of what managers see. */
+    @Transactional
+    public String guestKeyOf(long stayId) {
+        return require(stayId).guestKey.toString();
+    }
+
     /** What the guests of a stay set in their widgets, by {@code module/widget}; guest data, never logged. */
     @Transactional
     public Map<String, Map<String, List<String>>> widgetSettingsOf(long stayId) {

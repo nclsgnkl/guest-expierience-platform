@@ -206,8 +206,8 @@ without a limit, plus the start values of the widget's fields (`JSONB`).
 **`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
-language and theme override, status. At most one *active* stay per room at any
-instant.
+language and theme override, status, and a random key the kiosk tells stays apart
+by. At most one *active* stay per room at any instant.
 
 **`Asset`** — MIME type, byte size, dimensions, SHA-256, `BYTEA` payload, kind
 (`LOGO` | `ARTWORK`). The SHA-256 doubles as the strong ETag.

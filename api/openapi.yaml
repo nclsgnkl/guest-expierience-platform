@@ -2953,6 +2953,12 @@ components:
           description: >-
             Occupied only: the check-out. A kiosk that cannot reach the box
             turns itself vacant at that moment. A permanent stay ends in 9999.
+        stayKey:
+          type: string
+          description: >-
+            Occupied only: random, the same for as long as it is this stay, also
+            when it is extended, renamed or moved to another room. Only for
+            comparing; no endpoint accepts it.
         settings:
           $ref: "#/components/schemas/GuestSettings"
         preference:

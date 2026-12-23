@@ -137,7 +137,7 @@ public class GuestControl {
      * <p>Vacancy is expressed as ABSENCE, not as a second status code
      * (REQ-944/945): a vacant room answers 200 with the property-scoped half
      * intact and no {@code guestDisplayName}, no {@code stayEndsAt}, no
-     * {@code preference} and no {@code home}. Home's texts resolve against the active stay
+     * {@code stayKey}, no {@code preference} and no {@code home}. Home's texts resolve against the active stay
      * ({@code {stay.displayName}}, {@code {stay.checkOut|time}}), so there is
      * nothing honest to serve for a room with no stay. {@code home} itself is
      * mandatory ({@link MenuControl#MANDATORY_KEYS}), so an occupied room
@@ -187,6 +187,7 @@ public class GuestControl {
         if (stay != null) {
             content.guestDisplayName(stay.getDisplayName());
             content.stayEndsAt(stay.getCheckOut());
+            content.stayKey(stayControl.guestKeyOf(stay.getId()));
             content.preference(new GuestPreference()
                     .language(stay.getLanguage() == null ? null : stay.getLanguage().toString())
                     .appearance(stay.getAppearance() == null ? null : stay.getAppearance().toString()));

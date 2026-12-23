@@ -29,6 +29,10 @@ export interface GuestContent {
      * Occupied only: the check-out. A kiosk that cannot reach the box turns itself vacant at that moment. A permanent stay ends in 9999.
      */
     stayEndsAt?: string;
+    /**
+     * Occupied only: random, the same for as long as it is this stay, also when it is extended, renamed or moved to another room. Only for comparing; no endpoint accepts it.
+     */
+    stayKey?: string;
     settings: GuestSettings;
     preference?: GuestPreference;
     menu: GuestMenu;

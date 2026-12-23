@@ -75,7 +75,7 @@ class AuditCoverageTest {
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
             "list", "get", "getConfig", "getCards", "getWidgets", "getCatalogue", "guestView", "guestResolvedMenu",
-            "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
+            "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
             "asset", "ready", "info", "listDevices", "verifyToken",
             // kiosk / guest side writes (not manager mutations)
