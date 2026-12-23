@@ -3,7 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { GuestService, type GuestWidgetSettings } from '@gxp/api-client';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
 
-import type { SettingValues, WidgetSettings } from '../content/widget-settings';
+import type { Localized } from '../content/property.model';
+import type { SettingField, SettingValues, WidgetSettings } from '../content/widget-settings';
+import { texts } from './guest-content.mapper';
 import { FETCH_TIMEOUT_MS, GuestDataService, stayOf } from './guest-data.service';
 
 /** Loads and saves what the guest can set in a widget. Nothing here logs. */
@@ -60,21 +62,45 @@ export class WidgetSettingsService {
   }
 }
 
+const KINDS: readonly SettingField['kind'][] = ['toggle', 'single', 'multiple'];
+
+/** Throws unless all of it is as agreed: nothing catches what fails while it is drawn. */
 function toSettings({ fields, values }: GuestWidgetSettings): WidgetSettings {
   return {
-    fields: fields.map(({ name, kind, label, hint, dependsOn, choices }) => ({
-      name,
-      kind,
-      label,
-      hint: hint ?? null,
-      dependsOn: dependsOn ?? null,
+    fields: list(fields).map(({ name, kind, label, hint, dependsOn, choices }) => ({
+      name: string(name),
+      kind: KINDS.find((known) => known === kind) ?? malformed(),
+      label: text(label),
+      hint: hint == null ? null : text(hint),
+      dependsOn: dependsOn == null ? null : string(dependsOn),
       choices:
-        choices?.map((choice) => ({
-          value: choice.value,
-          label: choice.label,
-          availableFor: choice.availableFor ?? [],
-        })) ?? null,
+        choices == null
+          ? null
+          : list(choices).map((choice) => ({
+              value: string(choice.value),
+              label: text(choice.label),
+              availableFor: list(choice.availableFor ?? []).map(string),
+            })),
     })),
-    values,
+    values: Object.fromEntries(
+      Object.entries(values).map(([name, chosen]) => [name, list(chosen).map(string)]),
+    ),
   };
+}
+
+function malformed(): never {
+  throw new Error('widget settings are malformed');
+}
+
+function list<T>(value: readonly T[]): readonly T[] {
+  return Array.isArray(value) ? value : malformed();
+}
+
+function string(value: unknown): string {
+  return typeof value === 'string' ? value : malformed();
+}
+
+function text(value: unknown): Localized<string> {
+  const readable = texts(value);
+  return Object.keys(readable).length > 0 ? readable : malformed();
 }

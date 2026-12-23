@@ -90,10 +90,40 @@ describe('WidgetSettingsService', () => {
     });
   });
 
-  it('has none from an answer that is something else', async () => {
+  const label = { de: 'x' };
+  const field = { name: 'stop', kind: 'single', label, choices: [{ value: 'a', label }] };
+  const answer = (change: object, values: unknown = { stop: ['a'] }) => ({
+    fields: [{ ...field, ...change }],
+    values,
+  });
+
+  it.each([
+    ['something else', { nothing: 1 }],
+    ['nothing', null],
+    ['no list of fields', { fields: {}, values: {} }],
+    ['a field that is null', { fields: [null], values: {} }],
+    ['a field without a name', answer({ name: undefined })],
+    ['an unknown kind', answer({ kind: 'slider' })],
+    ['a field without a label', answer({ label: null })],
+    ['a label that is no text', answer({ label: { de: 7 } })],
+    ['a hint that is no text', answer({ hint: 'x' })],
+    ['choices that are no list', answer({ choices: 'a' })],
+    ['a choice that is null', answer({ choices: [null] })],
+    ['a choice without a label', answer({ choices: [{ value: 'a' }] })],
+    ['a choice for no list', answer({ choices: [{ value: 'a', label, availableFor: 'b' }] })],
+    ['no values', answer({}, null)],
+    ['a value that is no list', answer({}, { stop: 'a' })],
+    ['a list with something else', answer({}, { stop: [1] })],
+  ])('has none from an answer with %s', async (_, malformed) => {
     const loading = load();
-    http.expectOne(URL).flush({ nothing: 1 });
+    http.expectOne(URL).flush(malformed);
     expect(await loading).toBeNull();
+  });
+
+  it('reads the least a field needs', async () => {
+    const loading = load();
+    http.expectOne(URL).flush(answer({}));
+    expect(await loading).not.toBeNull();
   });
 
   it('replaces the values of all fields', async () => {

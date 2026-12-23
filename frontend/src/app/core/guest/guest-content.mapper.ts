@@ -302,7 +302,7 @@ function mapCard(card: GuestActionCard | null, index: number): ActionCard | null
 }
 
 /** The languages a text is really there in; none for an empty or unreadable one. */
-function texts(value: unknown): Localized<string> {
+export function texts(value: unknown): Localized<string> {
   const entries = typeof value === 'object' && value !== null ? Object.entries(value) : [];
   return Object.fromEntries(
     entries.filter((entry): entry is [string, string] => isText(entry[1])),
