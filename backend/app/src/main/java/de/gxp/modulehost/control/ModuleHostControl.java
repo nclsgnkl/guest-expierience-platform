@@ -3,6 +3,7 @@ package de.gxp.modulehost.control;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jboss.logging.Logger;
@@ -10,16 +11,19 @@ import org.jboss.logging.Logger;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulehost.entity.ModuleContent;
+import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.SectionModule;
 import io.quarkus.arc.All;
 import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.WebApplicationException;
 
 /**
- * Control: knows the modules and builds their guest views. Created at startup
+ * Control: knows the modules and builds their guest views and live data. Created at startup
  * so that two modules claiming one key stop the boot.
  */
 @ApplicationScoped
@@ -30,17 +34,19 @@ public class ModuleHostControl {
 
     private final Map<String, SectionModule<?>> modules = new LinkedHashMap<>();
     private final ModuleContentRepository repository;
+    private final ModuleContentControl contents;
     private final ModuleContentCodec codec;
     private final ObjectMapper mapper;
 
     ModuleHostControl(@All List<SectionModule<?>> discovered, ModuleContentRepository repository,
-            ModuleContentCodec codec, ObjectMapper mapper) {
+            ModuleContentControl contents, ModuleContentCodec codec, ObjectMapper mapper) {
         for (SectionModule<?> module : discovered) {
             if (modules.put(module.key(), module) != null) {
                 throw new IllegalStateException("two modules claim the key '" + module.key() + "'");
             }
         }
         this.repository = repository;
+        this.contents = contents;
         this.codec = codec;
         this.mapper = mapper;
     }
@@ -70,11 +76,42 @@ public class ModuleHostControl {
         return views;
     }
 
+    /**
+     * The live data of the module behind the key; empty unless that module has
+     * some and is configured. Not transactional, the module may call out: only
+     * reading the content is. A failing module answers {@code 503}.
+     */
+    public Optional<Map<String, Object>> liveData(String key) {
+        return modules.get(key) instanceof LiveDataModule<?> module ? live(module) : Optional.empty();
+    }
+
+    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module) {
+        try {
+            Optional<C> content;
+            try {
+                content = contents.read(module);
+            } catch (WebApplicationException unreadable) {
+                // for a guest the same as not configured, like in the guest content
+                LOG.warnf("Module '%s' has no live data: its content cannot be read", module.key());
+                return Optional.empty();
+            }
+            return content.map(module::liveData).map(this::wire);
+        } catch (Exception e) {
+            // caught here, or the server would log a message that may quote the content
+            LOG.warnf("Module '%s' gave no live data: %s", module.key(), e.getClass().getName());
+            throw ApiErrors.serviceUnavailable("module-data-unavailable", "The data is not available right now");
+        }
+    }
+
     /** Converted here so that a view that cannot be serialized fails alone, not the whole response. */
     private <C> Map<String, Object> view(SectionModule<C> module, ModuleContent row, ModuleContext context)
             throws Exception {
         Object view = module.guestView(codec.parse(module, row), context);
-        return view == null ? null : mapper.convertValue(view, new TypeReference<Map<String, Object>>() {
+        return view == null ? null : wire(view);
+    }
+
+    private Map<String, Object> wire(Object view) {
+        return mapper.convertValue(view, new TypeReference<Map<String, Object>>() {
         });
     }
 }

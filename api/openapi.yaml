@@ -89,8 +89,9 @@ tags:
       operation accepts any room, stay, device or property identifier, in
       path, query, header or body. Localized fields are language-keyed maps
       over exactly the property's offered languages, so a kiosk language
-      switch fetches nothing. Every JSON response carries a strong ETag and
-      answers 304 on If-None-Match — steady-state polling is 304s.
+      switch fetches nothing. The content document carries a strong ETag and
+      answers 304 on If-None-Match — steady-state polling is 304s. A
+      section's live data is separate and has no ETag.
   - name: manager-module-info
     description: >-
       Content of the info module (admin only). Each module has its own tag,
@@ -1693,6 +1694,46 @@ paths:
           description: Missing, unknown or revoked device token.
         "404":
           description: Unknown or unreachable asset — deliberately the same answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/guest/modules/{key}/data:
+    get:
+      tags: [guest]
+      operationId: getGuestModuleData
+      summary: Live data of one section in the device's room
+      description: >-
+        Data that changes by itself, asked for while the section is open. The
+        key is the menu entry's; the object's shape is the module's own (the
+        schemas in api/modules/). The same 404 for a key that is unknown, has
+        no live data, is not in the room's menu or is not configured.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The module's current data.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Missing, unknown or revoked device token.
+        "404":
+          description: Nothing to show for this key (module-data-not-found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: The module failed (module-data-unavailable); ask again later.
           content:
             application/json:
               schema:

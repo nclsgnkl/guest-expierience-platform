@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -276,6 +277,18 @@ public class GuestControl {
             throw ApiErrors.notFound("asset-not-found", "No such asset");
         }
         return assetControl.guestBinary(assetId, ifNoneMatch);
+    }
+
+    /**
+     * The live data of one section, only while the room's menu offers it. Not
+     * transactional: the module may call out. {@code key} comes from the guest
+     * and only selects.
+     */
+    public Map<String, Object> moduleData(String key) {
+        boolean offered = menuControl.guestResolvedMenu(roomId(), List.of()).stream()
+                .anyMatch(item -> item.getKey().equals(key));
+        return (offered ? moduleHostControl.liveData(key) : Optional.<Map<String, Object>>empty())
+                .orElseThrow(() -> ApiErrors.notFound("module-data-not-found", "No such data"));
     }
 
     /**

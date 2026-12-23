@@ -42,8 +42,8 @@ Result older than 12 h is dropped. Drop past departures (`expected` < now - 30 s
 - [x] Tests against a fake server (`com.sun.net.httpserver`), never the real API: search, save,
       parsing (delay, cancel, no route), cache/TTL, failure/stale/429, no contact, no token
 ### 2 Backend live path
-- [ ] SPI interface, host `liveData(key)`, guest endpoint in contract, `GuestControl`
-- [ ] Tests: 404 for disabled/unconfigured/unknown with zero outbound calls; admin token refused;
+- [x] SPI interface, host `liveData(key)`, guest endpoint in contract, `GuestControl`
+- [x] Tests: 404 for disabled/unconfigured/unknown with zero outbound calls; admin token refused;
       a throwing module does not leak content into logs
 ### 3 Frontend host support
 - [ ] `module-api`: optional `live.parse`; component input `live = {data, receivedAt, failed}`

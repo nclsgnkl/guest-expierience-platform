@@ -8,9 +8,9 @@ import de.gxp.api.model.TransitLiveDto;
 import de.gxp.api.model.TransitModuleContentDto;
 import de.gxp.api.model.TransitStopDto;
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
-import de.gxp.modulespi.SectionModule;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
@@ -19,7 +19,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  * called inside a database transaction.
  */
 @ApplicationScoped
-public class TransitModuleControl implements SectionModule<TransitModuleContentDto> {
+public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto> {
 
     private static final int MIN_QUERY_LENGTH = 2;
 
@@ -52,6 +52,12 @@ public class TransitModuleControl implements SectionModule<TransitModuleContentD
     public Object guestView(TransitModuleContentDto content, ModuleContext context) {
         TransitStopDto stop = content.getStop();
         return stop == null ? null : Map.of("stopName", stop.getName());
+    }
+
+    @Override
+    public Object liveData(TransitModuleContentDto content) {
+        TransitStopDto stop = content.getStop();
+        return stop == null ? null : cache.live(stop);
     }
 
     public TransitModuleContentDto get() {

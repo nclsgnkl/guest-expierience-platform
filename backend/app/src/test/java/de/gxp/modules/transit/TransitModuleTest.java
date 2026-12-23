@@ -18,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -70,6 +71,7 @@ class TransitModuleTest {
     private String token;
     private String deviceToken;
     private long auditMark;
+    private long roomId;
 
     @BeforeEach
     void seed() throws IOException {
@@ -77,7 +79,7 @@ class TransitModuleTest {
         token = ManagerFixtures.login();
         auditMark = ((Number) entityManager.createNativeQuery("select coalesce(max(id), 0) from audit_entry")
                 .getSingleResult()).longValue();
-        long roomId = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
+        roomId = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
                 .getSingleResult()).longValue();
         deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Transit-Kiosk");
         // the section ships disabled
@@ -197,6 +199,66 @@ class TransitModuleTest {
                 .body("departures[0].cancelled", equalTo(false));
     }
 
+    private ValidatableResponse data(String key) {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/modules/" + key + "/data")
+                .then();
+    }
+
+    private void sql(String statement) {
+        QuarkusTransaction.requiringNew()
+                .run(() -> entityManager.createNativeQuery(statement).executeUpdate());
+    }
+
+    @Test
+    void kiosksGetTheDeparturesAndTogetherAskOnce() {
+        String departure = Instant.now().plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS).toString();
+        service.answerSearchAndDepartures("""
+                {"stopTimes": [{"tripId": "t", "displayName": "17", "mode": "BUS", "headsign": "Regensburg",
+                                "place": {"departure": "%s", "tz": "Europe/Berlin"}}]}""".formatted(departure));
+        put(Map.of("stop", stop("kiosk-stop"))).statusCode(200);
+
+        IntStream.range(0, 20).parallel().forEach(call -> data("transit").statusCode(200));
+
+        given().header("Authorization", "Bearer " + deviceToken).queryParam("stopId", "somewhere-else")
+                .when().get("/api/guest/modules/transit/data")
+                .then().statusCode(200)
+                .body("serverTime", notNullValue())
+                .body("asOf", notNullValue())
+                .body("timeZone", equalTo("Europe/Berlin"))
+                .body("departures", hasSize(1))
+                .body("departures[0].line", equalTo("17"))
+                .body("departures[0].expected", equalTo(departure));
+        assertEquals(List.of("kiosk-stop"),
+                service.requests.stream().map(request -> request.parameters().get("stopId")).toList());
+    }
+
+    @Test
+    void thereIsNoDataForASectionTheRoomCannotShow() {
+        data("transit").statusCode(404).body("code", equalTo("module-data-not-found"));
+        put(Map.of("region", "Pentling")).statusCode(200);
+        data("transit").statusCode(404);
+        put(Map.of("stop", stop("hidden-stop"))).statusCode(200);
+
+        // no such section, and a section without live data
+        data("nope").statusCode(404).body("code", equalTo("module-data-not-found"));
+        data("info").statusCode(404).body("code", equalTo("module-data-not-found"));
+
+        sql("update module_content set schema_version = 99 where menu_item_key = 'transit'");
+        data("transit").statusCode(404);
+        sql("update module_content set schema_version = 1 where menu_item_key = 'transit'");
+
+        sql("insert into menu_item_config (menu_item_key, room_id, enabled) values ('transit', " + roomId
+                + ", false)");
+        data("transit").statusCode(404);
+
+        sql("delete from menu_item_config where menu_item_key = 'transit' and room_id is not null");
+        sql("update menu_item_config set enabled = false where menu_item_key = 'transit'");
+        data("transit").statusCode(404);
+
+        assertEquals(List.of(), service.requests);
+    }
+
     static Stream<Arguments> rejected() {
         return Stream.of(
                 Arguments.of("long region", Map.of("region", "x".repeat(101))),
@@ -248,6 +310,15 @@ class TransitModuleTest {
                 .when().get(PATH + "/stops").then().statusCode(403);
         given().header("Authorization", "Bearer " + deviceToken)
                 .when().get(PATH + "/preview").then().statusCode(403);
+        assertEquals(List.of(), service.requests);
+    }
+
+    @Test
+    void aManagerTokenGetsNoGuestData() {
+        put(Map.of("stop", stop("manager-stop"))).statusCode(200);
+
+        admin().when().get("/api/guest/modules/transit/data").then().statusCode(403);
+
         assertEquals(List.of(), service.requests);
     }
 }
