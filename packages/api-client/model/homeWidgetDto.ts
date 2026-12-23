@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { WidgetFieldDto } from './widgetFieldDto';
 
 
 /**
@@ -22,5 +23,9 @@ export interface HomeWidgetDto {
      * Raw title template per language.
      */
     title: { [key: string]: string; };
+    /**
+     * What can be set in it with the module\'s current content; empty without content, or when nothing can be set.
+     */
+    fields?: Array<WidgetFieldDto>;
 }
 

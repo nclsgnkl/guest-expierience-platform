@@ -190,6 +190,59 @@ class GuestContentTest {
     }
 
     @Test
+    void theStayKeyStaysWithTheStayAndIsNoOtherStays() {
+        content().body("stayKey", nullValue());
+        String admin = adminToken();
+        OffsetDateTime checkIn = OffsetDateTime.now().minusHours(1);
+        int stay = saveStay(admin, null, roomId, "Anna Schmidt", checkIn, checkIn.plusHours(3));
+        String key = content().body("stayKey", notNullValue()).extract().path("stayKey");
+
+        saveStay(admin, stay, roomId, "Anna Schmidt-Meyer", checkIn, checkIn.plusDays(3));
+        content().body("stayKey", equalTo(key));
+
+        int otherRoom = given().header("Authorization", "Bearer " + admin)
+                .contentType("application/json").body(Map.of("code", "stay-key", "displayName", "B"))
+                .when().post("/api/manager/rooms")
+                .then().statusCode(201).extract().path("id");
+        String otherDevice = DeviceFixtures.seedDevice(entityManager, otherRoom, "Stay-Key-Kiosk");
+        try {
+            saveStay(admin, stay, otherRoom, "Anna Schmidt", checkIn, checkIn.plusDays(3));
+            given().header("Authorization", "Bearer " + otherDevice).when().get("/api/guest/content")
+                    .then().statusCode(200).body("stayKey", equalTo(key));
+            content().body("stayKey", nullValue());
+        } finally {
+            saveStay(admin, stay, roomId, "Anna Schmidt", checkIn, checkIn.plusDays(3));
+            DeviceFixtures.deleteDevice(entityManager, otherDevice);
+            given().header("Authorization", "Bearer " + admin)
+                    .when().delete("/api/manager/rooms/" + otherRoom).then().statusCode(204);
+        }
+
+        // the next guest has the same name and follows without a gap
+        String etag = content().extract().header("ETag");
+        OffsetDateTime change = OffsetDateTime.now().minusSeconds(1);
+        saveStay(admin, stay, roomId, "Anna Schmidt", checkIn, change);
+        saveStay(admin, null, roomId, "Anna Schmidt", change, checkIn.plusDays(3));
+        given().header("Authorization", "Bearer " + deviceToken).header("If-None-Match", etag)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("guestDisplayName", equalTo("Anna Schmidt"))
+                .body("stayKey", notNullValue())
+                .body("stayKey", not(equalTo(key)));
+    }
+
+    /** @param stay {@code null} for a new one */
+    private static int saveStay(String admin, Integer stay, long room, String name, OffsetDateTime checkIn,
+            OffsetDateTime checkOut) {
+        var request = given().header("Authorization", "Bearer " + admin).contentType("application/json")
+                .body(Map.of("roomId", room, "displayName", name, "checkIn", checkIn.toString(),
+                        "checkOut", checkOut.toString(), "status", "BOOKED"))
+                .when();
+        return stay == null
+                ? request.post("/api/manager/stays").then().statusCode(201).extract().path("id")
+                : request.put("/api/manager/stays/" + stay).then().statusCode(200).extract().path("id");
+    }
+
+    @Test
     void aPropertyDisableCeilingsAnExplicitRoomEnable() {
         // The API itself refuses to create this state (the ceiling guards),
         // so seed it directly: an explicit room-level enable row AND a

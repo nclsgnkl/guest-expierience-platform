@@ -124,7 +124,8 @@ public class MenuControl {
         moduleHostControl.homeCards().forEach((module, cards) -> cards
                 .forEach(card -> catalogue.addCardsItem(MenuMapper.toDto(module, card))));
         moduleHostControl.homeWidgets().forEach((module, widgets) -> widgets
-                .forEach(widget -> catalogue.addWidgetsItem(MenuMapper.toDto(module, widget))));
+                .forEach(widget -> catalogue.addWidgetsItem(MenuMapper.toDto(module, widget,
+                        moduleHostControl.widgetFields(module, widget.key())))));
         return catalogue;
     }
 
@@ -253,6 +254,7 @@ public class MenuControl {
         validateChoice(roomId, WIDGET,
                 widgets.stream().map(dto -> new Chosen(WIDGET, null, dto.getModule(), dto.getWidget())).toList(),
                 names(moduleHostControl.homeWidgets(), HomeWidget::key));
+        validateStartValues(widgets);
         repository.deleteWidgetsOf(roomId);
         for (int i = 0; i < widgets.size(); i++) {
             repository.persistWidget(MenuMapper.toEntity(widgets.get(i), roomId, i));
@@ -446,6 +448,16 @@ public class MenuControl {
         validateChoice(roomId, CARD,
                 cards.stream().map(dto -> new Chosen(CARD, null, dto.getModule(), dto.getCard())).toList(),
                 names(moduleHostControl.homeCards(), HomeCard::key));
+    }
+
+    private void validateStartValues(List<WidgetConfigDto> widgets) {
+        for (WidgetConfigDto widget : widgets) {
+            if (widget.getSettings() != null && !widget.getSettings().isEmpty() && !moduleHostControl
+                    .requireValidSettings(widget.getModule(), widget.getWidget(), widget.getSettings())) {
+                throw ApiErrors.badRequest("value-not-offered", "The module '" + widget.getModule()
+                        + "' has no content yet, so nothing can be set in its widget");
+            }
+        }
     }
 
     /** Each offered, chosen once and of a section that is enabled in the scope. */

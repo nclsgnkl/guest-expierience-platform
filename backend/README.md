@@ -340,11 +340,13 @@ curl -s -X POST https://<host>/api/manager/login -H 'Content-Type: application/j
   re-enrol — or, with none left, have another admin reset your factor
   (`DELETE /api/manager/users/<id>/second-factor`) and enrol again on the
   LAN.
-- **The box's clock must be right.** TOTP is a function of time, and a
-  Raspberry Pi has **no battery-backed RTC**: remote login requires the box's
-  clock to be **NTP-synchronised**. A clock that regressed after a reboot
-  refuses every code (fail-closed; LAN logins are unaffected) until it
-  catches up.
+- **The box's clock must be right.** TOTP is a function of time. A Raspberry
+  Pi 5 has an RTC with a connector for a backup battery: with the battery
+  fitted the clock survives a power cut, and NTP only has to correct its
+  drift. **Without the battery, and on older Pis,** the clock is wrong after a
+  power cut until it is **NTP-synchronised**, which remote login then
+  requires. A clock that regressed after a reboot refuses every code
+  (fail-closed; LAN logins are unaffected) until it catches up.
 
 ### Trusted proxy (`GXP_TRUSTED_PROXY_ENABLED`, `GXP_TRUSTED_PROXY`)
 
@@ -609,6 +611,11 @@ five-digit year that still formats but is not what this convention intends.
   starts clean by construction. A permanent stay removes that reset — a
   kiosk's language/appearance choice persists indefinitely, which is
   probably what a single, stable household wants anyway.
+- **What guests set in a widget is never reset either**, and goes before start
+  values the manager sets later (`PUT /api/manager/widgets` and the room's
+  own). Only a newly created stay begins with the start values again.
+- **Don't choose the "Check-out" card in such a deployment**: it would name
+  the time of a check-out that never comes.
 - **Property text interpolating `{stay.checkOut|date}` or
   `{stay.checkOut|time}` renders the far-future date** (e.g.
   *"31.12.9999, 01:00"*) under this convention. This is a consequence to be

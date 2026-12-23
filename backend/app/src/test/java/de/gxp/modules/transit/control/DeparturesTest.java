@@ -106,7 +106,7 @@ class DeparturesTest {
                 List.of(MARKT, APART), NOW, GtfsZip.Limits.DEFAULT).orElseThrow();
         Departures.Board board = Departures.board(timetable, Map.of(), NOW);
 
-        TransitWidgetDto widget = Departures.widget(board, MARKT, NOW);
+        TransitWidgetDto widget = Departures.widget(board, MARKT, Set.of(), NOW);
 
         assertEquals(STOP, widget.getStop());
         assertEquals("Europe/Berlin", widget.getTimeZone());
@@ -116,10 +116,10 @@ class DeparturesTest {
                 widget.getDepartures().stream().map(departure -> departure.getLine() + " "
                         + departure.getDestination() + " " + departure.getScheduled()).toList());
         // the same board some seconds later: one has left
-        assertEquals("2026-12-23T08:00+01:00", Departures.widget(board, MARKT, NOW.plusSeconds(51))
+        assertEquals("2026-12-23T08:00+01:00", Departures.widget(board, MARKT, Set.of(), NOW.plusSeconds(51))
                 .getDepartures().getFirst().getScheduled().toString());
         assertEquals("2026-12-23T09:00+01:00",
-                Departures.widget(board, APART, NOW).getDepartures().getFirst().getScheduled().toString());
+                Departures.widget(board, APART, Set.of(), NOW).getDepartures().getFirst().getScheduled().toString());
     }
 
     @Test
@@ -129,12 +129,12 @@ class DeparturesTest {
                 "daily,1,1,1,1,1,1,1,20260101,20260201"), NOW);
 
         assertEquals(List.of(),
-                Departures.widget(Departures.board(ended, Map.of(), NOW), MARKT, NOW).getDepartures());
-        assertNull(Departures.widget(Departures.board(ended, Map.of(), NOW), UNKNOWN, NOW).getDepartures());
-        assertNull(Departures.widget(Departures.board(null, Map.of(), NOW), MARKT, NOW).getDepartures());
+                Departures.widget(Departures.board(ended, Map.of(), NOW), MARKT, Set.of(), NOW).getDepartures());
+        assertNull(Departures.widget(Departures.board(ended, Map.of(), NOW), UNKNOWN, Set.of(), NOW).getDepartures());
+        assertNull(Departures.widget(Departures.board(null, Map.of(), NOW), MARKT, Set.of(), NOW).getDepartures());
         // older than 30 days
         Instant late = NOW.plus(Duration.ofDays(31));
-        assertNull(Departures.widget(Departures.board(ended, Map.of(), late), MARKT, late).getDepartures());
+        assertNull(Departures.widget(Departures.board(ended, Map.of(), late), MARKT, Set.of(), late).getDepartures());
     }
 
     @Test

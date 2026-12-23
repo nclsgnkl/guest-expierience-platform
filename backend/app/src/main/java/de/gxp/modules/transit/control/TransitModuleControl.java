@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import de.gxp.api.model.TransitLiveDto;
 import de.gxp.api.model.TransitModuleContentDto;
@@ -21,6 +22,7 @@ import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.NightlyModule;
+import de.gxp.modulespi.WidgetField;
 import de.gxp.modulespi.WidgetModule;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -33,6 +35,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto>,
         WidgetModule<TransitModuleContentDto>, NightlyModule {
 
+    private static final String STOP_FIELD = "stop";
+    private static final String LINES_FIELD = "lines";
     private static final int MIN_QUERY_LENGTH = 2;
     /** The nightly check was missed when the last one is older than this. */
     private static final Duration CHECK_OVERDUE_AFTER = Duration.ofHours(36);
@@ -84,21 +88,46 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
 
     @Override
     public List<HomeWidget> widgets() {
-        return List.of(new HomeWidget("departures", Map.of("de", "Abfahrten", "en", "Departures")));
+        return List.of(new HomeWidget("departures", Map.of("de", "Abfahrten", "en", "Departures"), true));
     }
 
-    /** By the timetable only: a home screen is always open somewhere and would keep fetching realtime. */
+    /**
+     * The stop is a field even when only one is stored: a line chosen for a stop
+     * that is gone must not count for the one that is left.
+     */
     @Override
-    public Object widgetData(TransitModuleContentDto content, String widget) {
+    public List<WidgetField> widgetFields(TransitModuleContentDto content, String widget) {
         List<TransitStopDto> stops = stops(content);
         if (stops.isEmpty()) {
             return null;
         }
-        TransitStopDto stop = stops.getFirst();
+        Departures.Board board = planned(timetables.timetable(timetables.state(), stops));
+        return List.of(
+                new WidgetField(STOP_FIELD, WidgetField.Kind.SINGLE, Map.of("de", "Haltestelle", "en", "Stop"), null,
+                        null, stops.stream()
+                                .map(stop -> WidgetField.Choice.named(TimetableStore.key(stop), stop.getName(), null))
+                                .toList()),
+                new WidgetField(LINES_FIELD, WidgetField.Kind.MULTIPLE, Map.of("de", "Linien", "en", "Lines"),
+                        Map.of("de", "Keine gewählt: alle", "en", "None selected: all"), STOP_FIELD,
+                        Departures.stopsByLine(board, keys(stops)).entrySet().stream()
+                                .map(line -> WidgetField.Choice.named(line.getKey(), line.getKey(), line.getValue()))
+                                .toList()));
+    }
+
+    /** By the timetable only: a home screen is always open somewhere and would keep fetching realtime. */
+    @Override
+    public Object widgetData(TransitModuleContentDto content, String widget, Map<String, List<String>> values) {
+        List<TransitStopDto> stops = stops(content);
+        if (stops.isEmpty()) {
+            return null;
+        }
+        List<String> chosen = values.getOrDefault(STOP_FIELD, List.of());
+        TransitStopDto stop = stops.stream()
+                .filter(stored -> chosen.contains(TimetableStore.key(stored)))
+                .findFirst().orElse(stops.getFirst());
         Loaded loaded = loaded(stops);
-        Departures.Board board = planned.answer(loaded.timetable(), null, Instant.now(),
-                () -> Departures.board(loaded.timetable(), Map.of(), Instant.now()));
-        TransitWidgetDto answer = Departures.widget(board, stop, Instant.now());
+        TransitWidgetDto answer = Departures.widget(planned(loaded.timetable()), stop,
+                Set.copyOf(values.getOrDefault(LINES_FIELD, List.of())), Instant.now());
         return answer.loading(loaded.loading() && answer.getDepartures() == null);
     }
 
@@ -197,6 +226,11 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         // before the state is read again: a run that has ended has stored it
         boolean loading = loader.loading();
         return new Loaded(timetables.timetable(timetables.state(), stops), loading);
+    }
+
+    private Departures.Board planned(StopTimetable timetable) {
+        return planned.answer(timetable, null, Instant.now(),
+                () -> Departures.board(timetable, Map.of(), Instant.now()));
     }
 
     /** The departures of the picked stops, with realtime where there is some. */

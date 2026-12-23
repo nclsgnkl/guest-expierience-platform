@@ -201,11 +201,13 @@ Resolution order: room row → property row → catalogue default.
 per scope. Icon and texts are the module's.
 
 **`WidgetConfig`** — the same for the home screen's widgets, with `widget_key` and
-without a limit.
+without a limit, plus the start values of the widget's fields (JSON).
+
+**`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
-language and theme override, status. At most one *active* stay per room at any
-instant.
+language and theme override, status, and a random key the kiosk tells stays apart
+by. At most one *active* stay per room at any instant.
 
 **`Asset`** — MIME type, byte size, dimensions, SHA-256, `BYTEA` payload, kind
 (`LOGO` | `ARTWORK`). The SHA-256 doubles as the strong ETag.
@@ -271,6 +273,7 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 |---|---|---|
 | `GET` | `/api/guest/content` | Room, property, brand primitives, logo asset id, resolved settings config, the stay's raw preference override, **occupancy state**, guest display name when occupied, the resolved menu and the standby texts — and, for an occupied room, the nested `home` (headline, subtitle, paragraph, artwork asset id, 0–4 resolved action cards, the chosen widgets). Merged from the retired `/api/guest/session` + `/api/guest/screens/home` by `guest-payload-consolidation`, 2026-08-27 |
 | `GET` | `/api/guest/widgets/{module}/{widget}/data` | Live data of one chosen widget |
+| `GET`, `PUT` | `/api/guest/widgets/{module}/{widget}/settings` | What the guest can set in it and the values that apply; stored on the active stay |
 | `GET` | `/api/guest/assets/{id}` | Binary, strong ETag, long `Cache-Control` |
 
 Every guest response carries an `ETag`; the kiosk polls with `If-None-Match` and
@@ -326,7 +329,8 @@ The auth model, as built:
   login without a code is answered `401 second-factor-required` *before* the
   password is verified and is not counted; with a code, password and factor
   are verified together. On the LAN the code fields are ignored. TOTP depends
-  on the box's clock (no RTC on a Pi) — remote login requires NTP.
+  on the box's clock: a Pi 5 with a backup battery on its RTC keeps it through a
+  power cut; without the battery, or on an older Pi, remote login requires NTP.
 - **Append-only audit trail** (`de.gxp.audit`, `audit_entry`): when, actor,
   attributed address, via-proxy, action, entity, entity id, field — **no value
   column exists**. Every manager mutation records explicitly in its own

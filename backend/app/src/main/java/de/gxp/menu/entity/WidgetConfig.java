@@ -1,5 +1,6 @@
 package de.gxp.menu.entity;
 
+import de.gxp.infrastructure.json.FieldValues;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -30,4 +31,8 @@ public class WidgetConfig {
 
     @Column(name = "widget_key", nullable = false)
     public String widgetKey;
+
+    /** Start values as {@link FieldValues}, {@code {}} without any. */
+    @Column(nullable = false)
+    String settings;
 }

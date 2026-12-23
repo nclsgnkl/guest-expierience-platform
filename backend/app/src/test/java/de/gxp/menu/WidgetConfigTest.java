@@ -29,6 +29,8 @@ class WidgetConfigTest {
 
     private static final String PROPERTY = "/api/manager/widgets";
     private static final Map<String, String> DEPARTURES = Map.of("module", "transit", "widget", "departures");
+    private static final List<?> STORED = List.of(
+            Map.of("module", "transit", "widget", "departures", "settings", Map.of()));
     private static final List<?> TRANSIT_OFF = List.of(Map.of("menuItemKey", "transit", "enabled", false));
 
     @Inject
@@ -72,17 +74,17 @@ class WidgetConfigTest {
 
         get("/api/manager/home-catalogue").statusCode(200)
                 .body("widgets", equalTo(List.of(Map.of("module", "transit", "widget", "departures",
-                        "title", Map.of("de", "Abfahrten", "en", "Departures")))));
+                        "title", Map.of("de", "Abfahrten", "en", "Departures"), "fields", List.of()))));
     }
 
     @Test
     void aRoomsOwnSetIsStoredBesideThePropertysAndCanBeCleared() {
-        put(PROPERTY, List.of(DEPARTURES)).statusCode(200).body("$", equalTo(List.of(DEPARTURES)));
+        put(PROPERTY, List.of(DEPARTURES)).statusCode(200).body("$", equalTo(STORED));
         get(room + "/widgets").statusCode(200).body("$", hasSize(0));
 
         put(room + "/widgets", List.of(DEPARTURES)).statusCode(200);
         put(PROPERTY, List.of()).statusCode(200);
-        get(room + "/widgets").statusCode(200).body("$", equalTo(List.of(DEPARTURES)));
+        get(room + "/widgets").statusCode(200).body("$", equalTo(STORED));
         get(PROPERTY).statusCode(200).body("$", hasSize(0));
 
         put(room + "/widgets", List.of()).statusCode(200);
@@ -99,6 +101,9 @@ class WidgetConfigTest {
                         List.of(Map.of("module", "spa", "widget", "departures")), "unknown-widget"),
                 Arguments.of("the same widget twice", List.of(DEPARTURES, DEPARTURES), "duplicate-widget"),
                 Arguments.of("no widget", List.of(Map.of("module", "transit")), "validation-failed"),
+                Arguments.of("start values before the module has content",
+                        List.of(Map.of("module", "transit", "widget", "departures",
+                                "settings", Map.of("stop", List.of("a")))), "value-not-offered"),
                 Arguments.of("null", Arrays.asList(DEPARTURES, null), "validation-failed"));
     }
 
@@ -109,7 +114,7 @@ class WidgetConfigTest {
 
         put(PROPERTY, widgets).statusCode(400).body("code", equalTo(code));
 
-        get(PROPERTY).statusCode(200).body("$", equalTo(List.of(DEPARTURES)));
+        get(PROPERTY).statusCode(200).body("$", equalTo(STORED));
     }
 
     @Test

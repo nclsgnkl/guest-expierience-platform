@@ -18,5 +18,9 @@ export interface WidgetConfigDto {
      */
     module: string;
     widget: string;
+    /**
+     * Start values for the fields the home catalogue lists for the widget. A guest\'s own values go first. May be left out; always answered, empty without any.
+     */
+    settings?: { [key: string]: Array<string>; };
 }
 
