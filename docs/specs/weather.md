@@ -19,10 +19,11 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
   im Verlauf, sonst stehen dort die nächsten 24 Stunden: Temperatur, Wetterlage und Risiko in
   Schritten von zwei Stunden, jeweils die schwerere Lage und das höhere Risiko. Nach dem Verlassen
   gilt wieder heute.
-- Das Symbol eines Tages ist die schwerste Lage, die zwischen 6 und 22 Uhr mindestens drei Stunden
-  herrscht, Gewitter und gefrierender Regen schon ab einer, sonst die häufigste Bewölkung. Heute
-  zählen für Symbol, Risiko und Wind nur die Stunden, die noch kommen, für Höchst- und Tiefstwert der
-  ganze Tag. Kennt die Box dessen Anfang nicht, fehlt der betroffene Wert.
+- Das Symbol eines Tages ist der schwerste Niederschlag, der zwischen 6 und 22 Uhr zusammen mit
+  schwererem mindestens drei Stunden fällt (dauern nur Schnee und Regen zusammen so lange:
+  Schneeregen), Gewitter und gefrierender Regen schon ab einer, sonst Nebel ab drei Stunden, sonst
+  die häufigste Bewölkung. Heute zählen für Symbol, Risiko und Wind nur die Stunden, die noch kommen,
+  für Höchst- und Tiefstwert der ganze Tag. Kennt die Box dessen Anfang nicht, fehlt der betroffene Wert.
 - Das Widget „Wetter heute“ zeigt jetzt, Höchst- und Tiefstwert und vier Schritte alle drei Stunden ab
   der nächsten vollen Stunde, auch über Mitternacht: Temperatur zu dieser Stunde, schwerste Lage der
   drei Stunden ab dort. Den Hinweis zeigt es nur, wenn Niederschlag beginnt oder aufhört. Ort, Tage,

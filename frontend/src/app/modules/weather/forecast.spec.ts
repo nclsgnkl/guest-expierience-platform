@@ -272,6 +272,35 @@ describe('days', () => {
     expect(symbol(spell(3, 8, 'snow'))).toBe('clear');
   });
 
+  it('count the hours of heavier precipitation for the lighter', () => {
+    const wet = (...conditions: Condition[]) =>
+      symbol({
+        ...spell(6, 22, 'overcast'),
+        ...Object.fromEntries(conditions.map((one, i) => [8 + i, one])),
+      });
+
+    expect(wet('drizzle', 'drizzle', 'rain', 'rain')).toBe('drizzle');
+    expect(wet('drizzle', 'rain', 'showers', 'heavy-rain')).toBe('rain');
+    expect(wet('drizzle', 'drizzle', 'rain', 'rain', 'rain')).toBe('rain');
+    expect(wet('heavy-rain', 'drizzle', 'drizzle')).toBe('drizzle');
+    expect(wet('rain', 'rain')).toBe('overcast');
+    expect(wet('rain', 'drizzle')).toBe('overcast');
+    expect(wet('snow', 'rain')).toBe('overcast');
+    expect(wet('drizzle', 'drizzle', 'thunderstorm')).toBe('thunderstorm');
+    expect(wet('freezing-rain')).toBe('freezing-rain');
+    // fog is no precipitation
+    expect(wet('fog', 'fog', 'rain', 'rain')).toBe('overcast');
+    expect(wet('fog', 'fog', 'fog', 'rain', 'rain')).toBe('fog');
+  });
+
+  it('show sleet when only snow and rain together last three hours', () => {
+    expect(symbol({ ...spell(8, 10, 'snow'), ...spell(10, 12, 'rain') })).toBe('sleet');
+    expect(symbol({ ...spell(8, 10, 'snow'), 10: 'drizzle' })).toBe('sleet');
+    expect(symbol({ ...spell(8, 10, 'snow'), 10: 'sleet' })).toBe('sleet');
+    expect(symbol({ ...spell(8, 10, 'snow'), ...spell(10, 13, 'rain') })).toBe('rain');
+    expect(symbol({ ...spell(8, 11, 'snow'), ...spell(11, 14, 'rain') })).toBe('snow');
+  });
+
   it('show the most frequent cloud cover otherwise, of two the heavier', () => {
     expect(symbol({ ...spell(6, 15, 'cloudy'), ...spell(15, 17, 'rain') })).toBe('cloudy');
     expect(symbol(spell(6, 14, 'overcast'))).toBe('overcast');
@@ -298,7 +327,7 @@ describe('days', () => {
   it('have a symbol until midnight', () => {
     expect(symbol(spell(23, 24, 'rain'), 23)).toBe('rain');
     // two hours each of the four left, none lasting and no cloud cover
-    expect(symbol({ ...spell(18, 20, 'rain'), ...spell(20, 22, 'drizzle') }, 18)).toBe('rain');
+    expect(symbol({ ...spell(18, 20, 'rain'), ...spell(20, 22, 'fog') }, 18)).toBe('rain');
   });
 
   it('have no high and low when hours of the day are not known', () => {

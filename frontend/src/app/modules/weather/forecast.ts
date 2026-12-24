@@ -71,6 +71,7 @@ const NAMED_RISK = 10;
 
 const weight = (condition: Condition) => CONDITIONS.indexOf(condition);
 const isWet = (condition: Condition) => weight(condition) >= weight('drizzle');
+const isFrozen = (condition: Condition) => condition === 'sleet' || condition === 'snow';
 const isCloudCover = (condition: Condition) => weight(condition) <= weight('overcast');
 
 /** The box's time, carried forward by this device's clock. */
@@ -226,22 +227,32 @@ export function days(forecast: Forecast, now: number): readonly Day[] {
   });
 }
 
-/** The heaviest that lasts, else the most frequent cloud cover; of two as frequent, the heavier. */
+/**
+ * The heaviest precipitation that lasts, lighter hours made up by heavier ones; else fog that lasts,
+ * else the most frequent cloud cover; of two as frequent, the heavier.
+ */
 function dayCondition(hours: readonly Hour[]): Condition | null {
   const known = hours.map((hour) => hour.condition).filter((condition) => condition !== null);
-  const count = (one: Condition) => known.filter((condition) => condition === one).length;
-  const enough = Math.min(LASTING_HOURS, known.length);
-  const present = CONDITIONS.filter((condition) => known.includes(condition));
-  const lasting = present.filter(
-    (condition) =>
-      !isCloudCover(condition) &&
-      (condition === 'thunderstorm' || condition === 'freezing-rain' || count(condition) >= enough),
-  );
-  if (lasting.length > 0) {
-    return lasting.at(-1)!;
+  const worst = heaviest(known);
+  if (worst === 'thunderstorm' || worst === 'freezing-rain') {
+    return worst;
   }
+  const enough = Math.min(LASTING_HOURS, known.length);
+  const wet = known.filter(isWet).sort((a, b) => weight(b) - weight(a));
+  // of the hours from the heaviest down, the one that completes the three
+  const lasting = wet[enough - 1];
+  if (lasting) {
+    // Snow is no heavier rain: rain that lasts only together with snow would hide it.
+    const lastingRain = wet.filter((condition) => !isFrozen(condition))[enough - 1];
+    return isFrozen(lasting) || lasting === lastingRain ? lasting : 'sleet';
+  }
+  const count = (one: Condition) => known.filter((condition) => condition === one).length;
+  if (known.length > 0 && count('fog') >= enough) {
+    return 'fog';
+  }
+  const present = CONDITIONS.filter((condition) => known.includes(condition));
   const cloudCover = present.filter(isCloudCover);
-  // a few hours of one kind of weather after another leave no cloud cover to name
+  // a few hours of fog and precipitation leave no cloud cover to name
   return (cloudCover.length > 0 ? cloudCover : present).reduce<Condition | null>(
     (most, one) => (most === null || count(one) >= count(most) ? one : most),
     null,

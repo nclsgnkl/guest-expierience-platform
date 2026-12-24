@@ -295,7 +295,9 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function dayOf(D, d) {
   const all = D.hours.slice(d * 24, d * 24 + 24), left = d ? all : all.slice(D.hour), day = all.slice(Math.max(6, d ? 0 : D.hour), 22), awake = day.length ? day : left;
   const count = (c) => awake.filter((h) => h.c === c).length;
-  const hit = [...RANK].reverse().find((c) => RANK.indexOf(c) > 3 && count(c) >= (['THUNDER', 'FREEZING'].includes(c) ? 1 : Math.min(3, awake.length)));
+  const enough = Math.min(3, awake.length), frozen = (c) => c === 'SLEET' || c === 'SNOW';
+  const wet = awake.map((h) => h.c).filter((c) => WET.has(c)).sort((a, b) => RANK.indexOf(b) - RANK.indexOf(a)), lasting = wet[enough - 1];
+  const hit = ['THUNDER', 'FREEZING'].includes(wet[0]) ? wet[0] : lasting ? (frozen(lasting) || lasting === wet.filter((c) => !frozen(c))[enough - 1] ? lasting : 'SLEET') : count('FOG') >= enough ? 'FOG' : undefined;
   return { c: hit ?? RANK.slice(0, 4).reduce((a, b) => count(b) >= count(a) ? b : a), high: Math.max(...all.map((h) => h.t)), low: Math.min(...all.map((h) => h.t)), p: Math.max(...left.map((h) => h.p)), wind: Math.max(...left.map((h) => h.w)) };
 }
 /* Im Widget nur, was sich ändert: Die jetzige Lage steht dort schon darüber. */
