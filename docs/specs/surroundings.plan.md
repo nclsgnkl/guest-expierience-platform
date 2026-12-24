@@ -2,7 +2,8 @@
 
 Behaviour: `surroundings.md`. Layout approved: `docs/design/assets/surroundings/`. Precedents: `transit` (big download), `weather`.
 Module key `umgebung`: in the catalogue since `V2`, enabled, `/umgebung`. No new menu row.
-Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as they are. `pmtiles` and `osmium-tool` only cut test fixtures.
+Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as they are. `pmtiles` only cuts test fixtures;
+tests of the places write their own small PBF files.
 ## Approach
 - Map: range requests to the newest Protomaps build (`builds.json` names it), as `pmtiles extract` does: about 160 requests, 130 MB, 30 s.
   Centre rounded to 0.1°, so 7 km more each: 32 km to z15, 57 km to z13, 257 km to z8. Kiosks never call the source.
@@ -13,10 +14,9 @@ Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as the
 - The kiosk gets every place in one answer (at most 900 + 100, about 150 characters each plus notes; the kiosk stores 500,000),
   filters by itself, and asks for tiles one by one with the device token. The core asks again every 30 s: same answer, no redraw.
 ## Block 0: spike, throw away
-- [ ] MapLibre 6 in a current Chromium on whatever tablet is at hand: panning with 1,000 markers, enlarging, memory after an hour.
-      The kiosk device, chosen later, must have WebGL2: MapLibre has no other renderer
-- [ ] Missing detailed tiles fall back to the coarser ring, else one source per ring. Labels in the shipped font without `glyphs`,
-      else ship glyph files. Lazy `import()` keeps the initial bundle under 1 MB (library 1.0 MB, worker 0.5 MB, served by the box)
+- [x] MapLibre 6 in a current Chromium: panning with 1,000 markers, enlarging. The kiosk device, chosen later, must have WebGL2:
+      MapLibre has no other renderer
+- [x] Coarser ring for missing tiles, labels in the shipped font, lazy `import()` (library 1.0 MB, worker 0.5 MB): results in blocks 4 and 6
 ## Block 1: map on the box (backend)
 - [x] Migration: tiles, places, state of each. PMTiles v3 reader: header, directories, Hilbert ids, neighbouring ranges in one request
 - [x] Loader for both parts: own thread, one run at a time, each part replaced in one transaction, state running/finished/failed.
@@ -41,6 +41,7 @@ Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as the
 - [ ] SPI: a module names the images it uses, so that guests may fetch them and they cannot be deleted; asset kind `PLACE`, at most 1600 px
 - [ ] SPI and guest endpoint for files of a module (tiles): device role, version in the path, long private cache. `core/modules/`:
       image by id, address plus header for module files; the token itself stays in the core
+- [ ] A missing tile answers 404: with 204 its area stays blank. Tiles are stored gzip-compressed: send `Content-Encoding: gzip` or unpack
 - Tests: image of another module or none → 404, tile without token → 401, delete guard
 ## Block 5: section without the map (kiosk)
 - [ ] Design doc from the mock-ups. To draw: badge "Partner der Unterkunft". To change: recommended first, not "nächste zuerst";
@@ -51,6 +52,11 @@ Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as the
 - Tests: malformed answer, today's hours after midnight, recommended first in every filter, last of 1,000 places, position kept after
   "Zur Liste" and a new answer, filter change closes the place, no data with and without own places, offline, both languages, leaving
 ## Block 6: map (kiosk)
+- [ ] Set-up: detect support with `canvas.getContext('webgl2')` before the `import()`, plus `try/catch` around the constructor. Ship
+      `maplibre-gl-worker.mjs` as an asset and call `setWorkerUrl`; no `maplibre-gl.css`, a few own rules suffice
+- [ ] One source with `sparse: true` falls back to the coarser ring; free zooming keeps the zoom limit per ring too. No glyph files:
+      `text-font: ['Plus Jakarta Sans Bold', 'Plus Jakarta Sans']`, `name:de` first, other characters come from the system font
+- [ ] Places and clusters are map layers; HTML markers only for the property, the chosen place and recommendations
 - [ ] Small map: light and dark style from our tokens, home marker, clusters, selection in both directions, section per filter
       from the nearest places within 25 km only. For a chosen place outside the detailed map it zooms no closer than its ring allows
 - [ ] Enlarged: the same map resized, never a second one; info card, "Details", "Zur Liste"; an open place stays chosen.
@@ -59,7 +65,8 @@ Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as the
   normal view after leaving enlarged (menu, 3-minute return), no WebGL2
 - [ ] Browser check at 1024 × 768 and 1280 × 832: normal, place, enlarged, no map; light/dark, de/en, box switched off
 ## Block 7: finish
-- [ ] Open item before rollout, once the device is chosen: repeat block 0 and the browser check on it, memory over days
+- [ ] Open item before rollout, once the device is chosen: repeat block 0 (1,000 markers, enlarging, memory after an hour)
+      and the browser check on that real tablet, memory over days
 - [ ] `module-system.md`: drop "Karten- und POI-Modul" from *Nicht enthalten*; `module-content.md`: add `umgebung`, images;
       `offline-and-staleness.md`: map parts, images; `backend/README.md`: sources, sizes, backup without tiles; `DevDataSeeder`; delete this plan
 
