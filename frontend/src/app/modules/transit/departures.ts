@@ -61,6 +61,8 @@ export interface Destination {
   readonly station: string;
   /** The names trips end under there, the most complete first. */
   readonly names: readonly string[];
+  /** The lines that get there from the chosen stops; `null`: an earlier answer, which did not say. */
+  readonly lines: readonly string[] | null;
 }
 
 /** A station the filter offers. */

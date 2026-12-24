@@ -10,6 +10,12 @@ export const TRANSIT_TEXTS = {
   /** The filter by where the trips get. */
   direction: { de: 'Richtung', en: 'Direction' },
   removeDirection: { de: 'Richtung entfernen', en: 'Remove direction' },
+  /** On top of a list that the other of the two filters narrows. */
+  onlyDirections: {
+    de: 'Nur Richtungen der Linie {line}',
+    en: 'Only directions of line {line}',
+  },
+  onlyLines: { de: 'Nur Linien Richtung {direction}', en: 'Only lines towards {direction}' },
   /** The filter by start time, unset and set. */
   fromNow: { de: 'Ab jetzt', en: 'From now' },
   fromAt: { de: 'Ab {day}, {time}', en: 'From {day}, {time}' },
@@ -34,6 +40,8 @@ export const TRANSIT_TEXTS = {
   /** The stop switch in the heading, with two or more stored stops. */
   stops: { de: 'Haltestellen', en: 'Stops' },
   allStops: { de: 'Alle Haltestellen', en: 'All stops' },
+  /** In place of the lines of a stop the timetable does not know. */
+  noData: { de: 'Keine Daten', en: 'No data' },
   keepOne: {
     de: 'Mindestens eine Haltestelle bleibt gewählt.',
     en: 'At least one stop stays selected.',

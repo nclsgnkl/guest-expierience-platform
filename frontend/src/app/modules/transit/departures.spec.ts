@@ -187,8 +187,8 @@ describe('toRow', () => {
 describe('the direction filter', () => {
   it('offers each station under the most complete of its names, sorted', () => {
     const offered = targets([
-      { station: 'n', names: ['Nordheim'] },
-      { station: 'bf', names: ['Musterstadt Bahnhof', 'Bahnhof'] },
+      { station: 'n', names: ['Nordheim'], lines: null },
+      { station: 'bf', names: ['Musterstadt Bahnhof', 'Bahnhof'], lines: null },
     ]);
 
     expect(offered.map((target) => [target.station, target.label])).toEqual([
@@ -198,10 +198,12 @@ describe('the direction filter', () => {
   });
 
   it('finds the chosen station again when a new timetable renumbers the keys', () => {
-    const chosen = targets([{ station: '1', names: ['Bahnhof'] }])[0]!;
-    const north = { station: '1', names: ['Nordheim'] };
+    const chosen = targets([{ station: '1', names: ['Bahnhof'], lines: null }])[0]!;
+    const north = { station: '1', names: ['Nordheim'], lines: null };
 
-    expect(findAgain(targets([north, { station: '2', names: ['Bahnhof'] }]), chosen)).toBe('2');
+    expect(
+      findAgain(targets([north, { station: '2', names: ['Bahnhof'], lines: null }]), chosen),
+    ).toBe('2');
     expect(findAgain(targets([north]), chosen)).toBeNull();
   });
 });

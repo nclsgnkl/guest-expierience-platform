@@ -21,6 +21,8 @@ export class TransitStopsComponent {
   /** At least one, the default first. */
   readonly stops = input.required<readonly TransitStop[]>();
   readonly lines = input.required<readonly StopLines[]>();
+  /** Keys of the stops that say so in place of their lines. */
+  readonly withoutData = input<readonly string[]>([]);
   /** Keys of the chosen stops, at least one. */
   readonly selected = input.required<readonly string[]>();
   /** Without the box: what is chosen stays, except for the first stop unless `firstLocked`. */

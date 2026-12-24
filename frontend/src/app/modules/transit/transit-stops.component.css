@@ -232,6 +232,12 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.stops__no-data {
+  font-size: var(--text-body);
+  line-height: var(--text-body-line-height);
+  color: var(--color-text-secondary);
+}
+
 button:disabled .stops__line {
   background: none;
   color: inherit;
