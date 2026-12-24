@@ -10,6 +10,12 @@ export const TRANSIT_TEXTS = {
   /** The filter by where the trips get. */
   direction: { de: 'Richtung', en: 'Direction' },
   removeDirection: { de: 'Richtung entfernen', en: 'Remove direction' },
+  /** On top of a list that the other of the two filters narrows. */
+  onlyDirections: {
+    de: 'Nur Richtungen der Linie {line}',
+    en: 'Only directions of line {line}',
+  },
+  onlyLines: { de: 'Nur Linien Richtung {direction}', en: 'Only lines towards {direction}' },
   /** The filter by start time, unset and set. */
   fromNow: { de: 'Ab jetzt', en: 'From now' },
   fromAt: { de: 'Ab {day}, {time}', en: 'From {day}, {time}' },

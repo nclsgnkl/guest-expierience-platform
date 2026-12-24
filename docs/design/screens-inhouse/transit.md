@@ -23,13 +23,18 @@ rest of the content area, blocks `--space-4` apart:
      gewählt.“, which turns `--color-status-warning` and shakes when the last box is tapped, and
      „Fertig“. The name shows only that stop and closes; boxes and „Alle“ leave it open.
 2. **Filters:** three pills, `--size-touch-board` high: "Linie" (`phosphorBus`, only with two or
-   more lines), "Richtung" (`phosphorMapPin`, only with two or more destination stations) and "Ab
-   jetzt" (`phosphorClock`), each with a caret. A set one is solid (`--color-badge-*`), says its
-   choice ("Linie" or "Richtung" small above the name; "Ab heute, 14:30", "Ab Fr., 25.12., 08:00")
+   more lines), "Richtung" (`phosphorMapPin`, only with two or more destination stations; both
+   counted before the other narrows them) and "Ab jetzt" (`phosphorClock`), each with a caret. A set
+   one is solid (`--color-badge-*`), says its choice ("Linie" or "Richtung" small above the name; "Ab heute, 14:30", "Ab Fr., 25.12., 08:00")
    and has a `phosphorX` behind a hairline that removes it. They always stay in one row: a line's
    name is cut with "…" at `12rem`, the station's at `22rem` or earlier when the row is full; the
    start time never is.
    Their popovers open below, on `--color-surface-popover`; a tap outside or Escape closes.
+   - **Linked:** with a line set, "Richtung" lists only its directions, and the other way round. A
+     hint under the popover's heading says so ("Nur Richtungen der Linie 19", "Nur Linien Richtung
+     Hauptbahnhof"; `--text-body`, `--color-text-secondary`, long names wrap). It stays put while the
+     list scrolls, is no option, and describes the dialog to a screen reader. Where the answer does
+     not say what goes together, the list is whole and has no hint.
    - **Line** (`26rem`): the lines of the chosen stops in natural order (2 before 10), otherwise as
      the direction; long names wrap.
    - **Direction** (`26rem`): the stations alphabetically, one row each, under the longest of

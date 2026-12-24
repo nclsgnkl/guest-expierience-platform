@@ -82,6 +82,11 @@ function runsAt(line: string, stops: LinesOfStops): boolean | null {
   return stops.includes(null) ? null : false;
 }
 
+/** Whether `line` gets to the station, any does for `null`; `null` when the answer does not say. */
+function gets(line: string | null, { lines }: Target): boolean | null {
+  return line === null || (lines && lines.includes(line));
+}
+
 /**
  * The `transit` module's screen (`docs/design/screens-inhouse/transit.md`): the
  * next departures of the chosen stops, filters by line, direction and start
@@ -178,28 +183,63 @@ export class TransitModuleComponent {
 
   protected readonly targets = computed(() => targets(this.board()?.destinations ?? []));
 
-  /** The answer is for the chosen stops, all of which have data: it has all their stations. */
-  private readonly stationsKnown = computed(
+  /** The answer is for the chosen stops: its stations and their lines are theirs. */
+  private readonly stationsHere = computed(
     () =>
       (this.board()?.asOf ?? null) !== null &&
-      this.live().query?.['stops'] === queryOf({ ...BASIC, stops: this.choice() })['stops'] &&
-      !this.linesHere().includes(null),
+      this.live().query?.['stops'] === queryOf({ ...BASIC, stops: this.choice() })['stops'],
   );
 
-  /** The chosen direction; `null` is all, where it drops when the station is gone. */
+  /** All of them have data as well: it has all their stations. */
+  private readonly stationsKnown = computed(
+    () => this.stationsHere() && !this.linesHere().includes(null),
+  );
+
+  /**
+   * The chosen direction; `null` is all, where it drops when the station is gone
+   * or the chosen line does not get there.
+   */
   protected readonly picked = linkedSignal<
-    { offered: readonly Target[]; known: boolean },
+    { offered: readonly Target[]; known: boolean; line: string | null },
     Target | null
   >({
-    source: () => ({ offered: this.targets(), known: this.stationsKnown() }),
-    computation: ({ offered, known }, previous) => {
+    source: () => ({ offered: this.targets(), known: this.stationsKnown(), line: this.line() }),
+    computation: ({ offered, known, line }, previous) => {
       const chosen = previous?.value ?? null;
       if (chosen === null) {
         return null;
       }
       const station = findAgain(offered, chosen);
-      return offered.find((target) => target.station === station) ?? (known ? null : chosen);
+      const target = offered.find((target) => target.station === station);
+      if (!known) {
+        return target ?? chosen;
+      }
+      return target && gets(line, target) !== false ? target : null;
     },
+  });
+
+  /**
+   * The stations the chosen line gets to. `null` without one, or when the answer
+   * cannot tell: the line may only run at a stop without data.
+   */
+  protected readonly matchingTargets = computed(() => {
+    const line = this.line();
+    const targets = this.targets();
+    if (line === null || !this.stationsHere() || !targets.some((target) => gets(line, target))) {
+      return null;
+    }
+    const picked = this.picked();
+    return targets.filter((target) => gets(line, target) || target === picked);
+  });
+
+  /** The lines that get to the chosen station; `null` as for the stations. */
+  protected readonly matchingLines = computed(() => {
+    const picked = this.picked();
+    if (!picked?.lines || !this.stationsHere() || !this.targets().includes(picked)) {
+      return null;
+    }
+    const chosen = this.line();
+    return this.lineNames().filter((line) => gets(line, picked) || line === chosen);
   });
 
   /**
@@ -264,12 +304,14 @@ export class TransitModuleComponent {
       if (nothing && (failed || this.offline() || this.old())) {
         return 'unavailable';
       }
-      // a stop whose timetable is being loaded may turn out to have the line or station
+      // a stop whose timetable is being loaded may turn out to have the line or station, or both
       const line = this.line();
       const picked = this.picked();
       const open =
         (line !== null && runsAt(line, this.linesHere()) === null) ||
-        (picked !== null && !this.stationsKnown() && !this.targets().includes(picked));
+        (picked !== null &&
+          !this.stationsKnown() &&
+          (!this.targets().includes(picked) || gets(line, picked) === false));
       return nothing && pending && open ? 'loading' : 'ready';
     }
     return pending || (receivedAt === null && !failed) ? 'loading' : 'unavailable';

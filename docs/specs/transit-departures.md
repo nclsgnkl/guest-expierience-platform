@@ -30,15 +30,19 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 - Abfahrten verschwinden nach der späteren von Plan- und gemeldeter Zeit. Ein zu früh
   abgefahrener Bus bleibt bis zur Planzeit ausgegraut und ist nicht vorausgewählt.
 - Filter „Linie“ (ab zwei Linien), ganz links: genau eine der Linien an den gewählten Haltestellen;
-  gleichnamige verschiedener Verkehrsmittel gelten als eine. Die Ziele unter „Richtung“ hängen nicht
-  davon ab.
+  gleichnamige verschiedener Verkehrsmittel gelten als eine.
 - Filter „Richtung“ (ab zwei Zielen): Endstationen der nächsten sieben Tage an den gewählten
   Haltestellen, gleichnamige oder zu einer Station gehörende Halte als ein Ziel. Er zeigt auch
   Fahrten, die dort nur halten, mit Ankunft.
+- Ist „Linie“ oder „Richtung“ gesetzt, bietet der andere Filter nur, was in den nächsten Tagen laut
+  Fahrplan dazu passt, auch bei bloßem Halt, und sagt das oben in der Liste („Nur Richtungen der
+  Linie 19“). „Ab jetzt“ ändert die Listen nicht; ob ein Filter erscheint, richtet sich nach der
+  ungekürzten.
 - Filter „Ab jetzt“: Startzeit bis sieben Tage voraus zur halben Stunde; erreicht, gilt „jetzt“.
 - Die Filter gelten zusammen. Sie bleiben beim Wechsel der Haltestellen, Linie und Richtung nur,
-  wenn es sie dort gibt, also auch nicht, wenn dort in den nächsten Tagen nichts fährt. Hat eine
-  gewählte Haltestelle noch keine Daten, bleiben sie, bis das feststeht. Sie sind einzeln
+  wenn es sie dort gibt, also auch nicht, wenn dort in den nächsten Tagen nichts fährt. Gibt es
+  beide, aber keine Fahrt dazu, bleibt nur die Linie. Hat eine gewählte Haltestelle noch keine
+  Daten, bleiben sie, bis das feststeht. Ein neuer Fahrplan wirkt ebenso. Sie sind einzeln
   entfernbar und beginnen nach dem Verlassen neu. Passt keine Fahrt, sagt der Bildschirm das.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
 - Das Widget zeigt Namen und nächste 3 Abfahrten genau einer Haltestelle mit Linie, Ziel und

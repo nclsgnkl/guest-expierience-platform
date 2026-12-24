@@ -129,11 +129,13 @@ function destination(value: unknown): Destination | null {
   const entry = fields(value);
   const station = entry?.['station'];
   const names = entry?.['names'];
+  const lines = entry?.['lines'] ?? null;
   return typeof station === 'string' &&
     Array.isArray(names) &&
     names.length > 0 &&
-    names.every((name) => typeof name === 'string')
-    ? { station, names: names as string[] }
+    names.every((name) => typeof name === 'string') &&
+    (lines === null || (Array.isArray(lines) && lines.every((line) => typeof line === 'string')))
+    ? { station, names: names as string[], lines: lines as string[] | null }
     : null;
 }
 
