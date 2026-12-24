@@ -125,7 +125,7 @@ describe('WidgetColumnComponent', () => {
     version.set('v2');
     admit();
   });
-  /** What was turned, from and to which angle. */
+  /** What was turned, from and to which angle, or `reversed` on the way. */
   const turns: string[][] = [];
   let endTurn: () => void;
   const navigateByUrl = vi.fn();
@@ -370,14 +370,15 @@ describe('WidgetColumnComponent', () => {
       Element.prototype.animate = vi.fn(function (this: Element, keyframes) {
         turns.push((keyframes as Keyframe[]).map(({ transform }) => String(transform)));
         const finished = new Promise<void>((resolve) => (endTurn = resolve));
-        return { finished, cancel: () => undefined } as unknown as Animation;
+        const reverse = () => turns.push(['reversed']);
+        return { finished, reverse, cancel: () => undefined } as unknown as Animation;
       });
     });
 
     afterEach(() => Reflect.deleteProperty(Element.prototype, 'animate'));
 
-    /** Two widgets, the first with its settings open. */
-    async function openSettings(answer: object = SETTINGS) {
+    /** Two widgets, the first with its settings opened, but not there yet. */
+    async function tapSettings() {
       const column = await open('live', 'list');
       await column.answer('one');
       const [frame, other] = column.element.querySelectorAll('app-widget-frame');
@@ -391,12 +392,22 @@ describe('WidgetColumnComponent', () => {
         await column.settle();
       };
       await tap('T-live: Einstellungen');
-      http.expectOne(SETTINGS_URL).flush(answer);
-      await column.settle();
+      const request = http.expectOne(SETTINGS_URL);
       return {
         ...column,
         button,
         tap,
+        request,
+        async arrive(answer: object = SETTINGS, status = 200) {
+          request.flush(answer, { status, statusText: 'x' });
+          await column.settle();
+        },
+        async endTurn() {
+          endTurn();
+          await column.settle();
+        },
+        loading: () => frame!.querySelector('.settings__loading') !== null,
+        status: () => frame!.querySelector('.widget__status')!.textContent!.trim(),
         side: () => frame!.querySelector<HTMLElement>('app-widget-settings'),
         front: () => frame!.querySelector<HTMLElement>('.widget__front')!,
         other: other as HTMLElement,
@@ -410,7 +421,13 @@ describe('WidgetColumnComponent', () => {
       };
     }
 
-    it('open once they are there, the other side and the other widgets inert', async () => {
+    async function openSettings(answer: object = SETTINGS) {
+      const column = await tapSettings();
+      await column.arrive(answer);
+      return column;
+    }
+
+    it('open with the other side and the other widgets inert', async () => {
       const column = await openSettings();
 
       expect(column.side()!.textContent).toContain('Haltestelle');
@@ -501,18 +518,119 @@ describe('WidgetColumnComponent', () => {
       expect(column.notice()).toBeNull();
     });
 
-    it('stay closed with a notice when they cannot be had', async () => {
-      const column = await open('live');
-      await column.answer('one');
-      column.element
-        .querySelector<HTMLElement>('button[aria-label="T-live: Einstellungen"]')!
-        .click();
-      http.expectOne(SETTINGS_URL).flush({}, { status: 503, statusText: 'x' });
+    const UNAVAILABLE = 'Einstellungen gerade nicht verfügbar';
+
+    it('turn at once and only once, whatever the network does', async () => {
+      moving = true;
+      const column = await tapSettings();
+      expect(turns).toEqual([['rotateY(0deg)', 'rotateY(180deg)']]);
+
+      await column.tap('T-live: Einstellungen');
+      http.expectNone(SETTINGS_URL);
+      expect(turns).toHaveLength(1);
+    });
+
+    it('show that they load until they are there, with a way to close', async () => {
+      moving = true;
+      const column = await tapSettings();
+      expect(column.status()).toBe('');
+      await column.endTurn();
+      expect(column.side()!.inert).toBe(false);
+      expect(column.front().inert).toBe(true);
+      expect(column.side()!.textContent).toContain('T-live');
+      expect(column.loading()).toBe(true);
+      expect(column.status()).toBe('Wird geladen …');
+      expect(document.activeElement).toBe(column.side());
+
+      await column.settle(2_000);
+      await column.arrive();
+      expect(column.loading()).toBe(false);
+      expect(column.status()).toBe('');
+      expect(column.button('Halt a').getAttribute('aria-checked')).toBe('true');
+      expect(turns).toHaveLength(1);
+    });
+
+    it('come in during the turn, usable once it has ended', async () => {
+      moving = true;
+      const column = await tapSettings();
+      await column.settle(300);
+      await column.arrive();
+      expect(column.loading()).toBe(false);
+      expect(column.button('Halt a')).toBeDefined();
+      expect(column.side()!.inert).toBe(true);
+
+      await column.endTurn();
+      expect(column.side()!.inert).toBe(false);
+      expect(turns).toHaveLength(1);
+    });
+
+    it('turn back with a notice when they cannot be had', async () => {
+      moving = true;
+      const column = await tapSettings();
+      await column.endTurn();
+      await column.arrive({}, 503);
+      expect(turns.at(-1)).toEqual(['rotateY(180deg)', 'rotateY(0deg)']);
+      await column.endTurn();
+
+      expect(column.side()).toBeNull();
+      expect(column.notice()).toBe(UNAVAILABLE);
+      expect(column.status()).toBe(UNAVAILABLE);
+      expect(document.activeElement).toBe(column.button('T-live: Einstellungen'));
+    });
+
+    it('turn back from halfway when that shows during the turn', async () => {
+      moving = true;
+      const column = await tapSettings();
+      await column.arrive({}, 503);
+      expect(turns.slice(1)).toEqual([['reversed']]);
+      await column.endTurn();
+
+      expect(column.side()).toBeNull();
+      expect(column.front().inert).toBe(false);
+      expect(column.notice()).toBe(UNAVAILABLE);
+
+      await column.tap('T-live: Einstellungen');
+      expect(turns.at(-1)).toEqual(['rotateY(0deg)', 'rotateY(180deg)']);
+    });
+
+    it('can be closed while they load; the late answer then changes nothing', async () => {
+      const column = await tapSettings();
+      await column.tap('Fertig');
+      expect(column.side()).toBeNull();
+      http.expectNone({ url: SETTINGS_URL, method: 'PUT' });
+
+      await column.tap('T-live: Einstellungen');
+      const second = http.match(SETTINGS_URL).at(-1)!;
+      await column.arrive({}, 503);
+      expect(column.side()).not.toBeNull();
+      expect(column.loading()).toBe(true);
+      expect(column.notice()).toBeNull();
+
+      second.flush(SETTINGS);
       await column.settle();
+      expect(column.button('Halt a')).toBeDefined();
+    });
+
+    it('turn back when the box is gone while they load; the late answer changes nothing', async () => {
+      const column = await tapSettings();
+      connection.set('STALE');
+      await column.settle();
+      expect(column.side()).toBeNull();
+      expect(column.notice()).toBe(UNAVAILABLE);
+
+      await column.arrive();
+      expect(column.side()).toBeNull();
+    });
+
+    it('stay gone with the guest who opened them, also when they arrive late', async () => {
+      moving = true;
+      const column = await tapSettings();
+      admit('ben');
+      await column.settle();
+      await column.arrive();
+      await column.endTurn();
       expect(column.element.querySelector('app-widget-settings')).toBeNull();
-      expect(column.element.querySelector('.widget__notice')!.textContent).toContain(
-        'Einstellungen gerade nicht verfügbar',
-      );
+      expect(column.view.classList).not.toContain('widget-column__view--held');
     });
 
     it('stay closed while the box does not know the lines: saving would delete them', async () => {
@@ -638,6 +756,22 @@ describe('WidgetColumnComponent', () => {
       expect(side()).toBeNull();
       expect(column.view.scrollTop).toBe(0);
       http.expectNone({ url: SETTINGS_URL, method: 'PUT' });
+    });
+
+    it('turns back settings that still load', async () => {
+      version.set('v1');
+      const column = await open('live', 'list', 'broken', 'source');
+      await column.answer('one');
+      column.element
+        .querySelector<HTMLElement>('button[aria-label="T-live: Einstellungen"]')!
+        .click();
+      await column.settle();
+
+      reset();
+      await column.settle();
+      http.expectOne(SETTINGS_URL).flush(SETTINGS);
+      await column.settle();
+      expect(column.element.querySelector('app-widget-settings')).toBeNull();
     });
 
     it('does nothing at the top', async () => {

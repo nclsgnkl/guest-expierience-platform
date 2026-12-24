@@ -1,11 +1,12 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideIcons } from '@ng-icons/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PropertyContentService } from '../../../core/content/property-content.service';
 import type { SettingField, WidgetSettings } from '../../../core/content/widget-settings';
 import { REGISTERED_ICONS } from '../../../core/icons/registered-icons';
+import { LOADING_DELAY_MS, LOADING_MIN_MS } from '../../../core/modules/loading-spinner.component';
 import { PREFERENCE_GATEWAY } from '../../../core/preferences/preference-gateway';
 import { WidgetSettingsComponent } from './widget-settings.component';
 
@@ -56,7 +57,9 @@ describe('WidgetSettingsComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  function open(fields: SettingField[], values: WidgetSettings['values']) {
+  afterEach(() => vi.useRealTimers());
+
+  function open(fields: SettingField[] | null, values: WidgetSettings['values']) {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -70,7 +73,7 @@ describe('WidgetSettingsComponent', () => {
     });
     const fixture = TestBed.createComponent(WidgetSettingsComponent);
     fixture.componentRef.setInput('title', 'Abfahrten');
-    fixture.componentRef.setInput('settings', { fields, values });
+    fixture.componentRef.setInput('settings', fields && { fields, values });
     fixture.componentInstance.done.subscribe(done);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -185,6 +188,40 @@ describe('WidgetSettingsComponent', () => {
 
     expect(side.chosen()).toEqual(['Ortsmitte', '7']);
     expect(side.buttons().filter((button) => !button.disabled)).toEqual([side.named('Fertig')]);
+  });
+
+  it('hands over nothing while the settings load, and until a shown spinner has had its time', () => {
+    vi.useFakeTimers();
+    const side = open(null, {});
+    side.tap('Fertig');
+    expect(done).toHaveBeenLastCalledWith(null);
+
+    vi.advanceTimersByTime(LOADING_DELAY_MS + 100);
+    side.fixture.componentRef.setInput('settings', {
+      fields: [STOP],
+      values: { stop: ['Arkaden'] },
+    });
+    side.fixture.detectChanges();
+    expect(side.text()).toContain('Wird geladen …');
+    side.tap('Fertig');
+    expect(done).toHaveBeenLastCalledWith(null);
+
+    vi.advanceTimersByTime(LOADING_MIN_MS);
+    side.fixture.detectChanges();
+    expect(side.text()).not.toContain('Wird geladen …');
+    expect(side.chosen()).toEqual(['Arkaden']);
+  });
+
+  it('shows settings that come in quickly at once', () => {
+    vi.useFakeTimers();
+    const side = open(null, {});
+    vi.advanceTimersByTime(LOADING_DELAY_MS - 100);
+    side.fixture.componentRef.setInput('settings', {
+      fields: [STOP],
+      values: { stop: ['Arkaden'] },
+    });
+    side.fixture.detectChanges();
+    expect(side.chosen()).toEqual(['Arkaden']);
   });
 
   it('follows the language', () => {

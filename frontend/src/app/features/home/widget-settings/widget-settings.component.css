@@ -7,6 +7,8 @@
   border: var(--border-glass);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-widget);
+  /* takes the focus when it is up, but no key leads here */
+  outline: none;
 }
 
 .settings__head {
@@ -45,11 +47,36 @@
   mask-image: none;
 }
 
+.settings__fields--loading {
+  display: grid;
+  align-content: center;
+}
+
 .settings__inner {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--space-3) var(--space-5) var(--space-4);
+}
+
+/* In case they come in while this side can be seen already. */
+.settings__fields:not(.settings__fields--loading) > .settings__inner {
+  animation: appear var(--motion-duration-medium) var(--motion-ease-out);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* As in the front of a widget. */
+.settings__loading {
+  --size-spinner: 1.75rem;
+  gap: var(--space-3);
+  font-size: var(--text-body);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line-height);
 }
 
 .settings__label,
