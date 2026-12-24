@@ -9,6 +9,11 @@ import { GuestDataService } from './guest-data.service';
 
 const STATE_ROUTES = ['/pairing', '/standby', '/connection'];
 
+/** Whether `url` is one of the screens outside the app: pairing, standby, no connection. */
+export function isStateRoute(url: string): boolean {
+  return STATE_ROUTES.some((route) => url.startsWith(route));
+}
+
 /**
  * Runtime state → route, both directions (guest-frontend-integration
  * REQ-509/517/520): the poll flips occupancy, a 401 wipes the token, the
@@ -20,7 +25,7 @@ const STATE_ROUTES = ['/pairing', '/standby', '/connection'];
  * Returning to the app restores the route the guest was on when the state
  * screen took over (OCCUPIED → previous route restored) — a standby episode
  * during a 30 s vacancy blip must not dump a guest from /einstellungen back
- * to Home.
+ * to Home. After a longer absence it does start at Home (`forgetRoute`).
  *
  * Instantiated by `App`'s constructor; one effect for the app's lifetime.
  */
@@ -41,7 +46,7 @@ export class GuestStateRoutingService {
       )
       .subscribe((event) => {
         const url = event.urlAfterRedirects;
-        if (!STATE_ROUTES.some((route) => url.startsWith(route))) {
+        if (!isStateRoute(url)) {
           this.lastShellUrl = url;
         }
       });
@@ -53,7 +58,7 @@ export class GuestStateRoutingService {
 
       untracked(() => {
         const current = this.router.url;
-        const onStateRoute = STATE_ROUTES.some((route) => current.startsWith(route));
+        const onStateRoute = isStateRoute(current);
         if (unpaired) {
           if (!current.startsWith('/pairing')) {
             void this.router.navigateByUrl('/pairing');
@@ -77,5 +82,10 @@ export class GuestStateRoutingService {
         }
       });
     });
+  }
+
+  /** The next return to the app starts at Home. */
+  forgetRoute(): void {
+    this.lastShellUrl = '/';
   }
 }

@@ -16,6 +16,29 @@
 - Section modules live in `modules/<key>/`; only `modules/index.ts` names them.
   A module imports only its own folder, `core/modules/` and libraries.
 
+## Section modules
+The contract is `ModuleDefinition` in `core/modules/module-api.ts`; the backend
+half is in `backend/CLAUDE.md`. Only the screen is required.
+- **Screen:** draw the content only; title, "loading", "not available", "nothing
+  set up" and "Zurück" are the core's.
+- **Readiness:** `ready` is true as soon as part of the data is usable. From then
+  on the core never replaces the screen: what loads or is missing later the module
+  shows in place, with `loading-spinner.component.ts`.
+- **Stored data:** the core stores the answer to the basic view (no query) and
+  hands it out while `live.offline`. `parse` therefore reads answers of earlier
+  versions, and the module drops what is out of date by the clock. A control whose
+  choice is `locked()` is `disabled`; the module adds no offline notice.
+- **Cards** need nothing here. **Widgets:** component and height under the key the
+  box uses. Their content is no touch target, a list in them carries
+  `appWidgetList`, and settings come from the box alone, which answers with
+  data that fits them.
+- **Links:** `<app-module-link>` on a screen, never in a widget. A target
+  has an entry in `JumpParams`; what it takes it checks in `parseParams`, and a
+  removed or unknown choice opens it as usual. No codes or passwords in
+  it, and never log it.
+- **`staysOpen`** only for a screen that is watched without a touch; it switches
+  off the return to Home after 3 minutes.
+
 ## Layout
 - The host element is the flex item, not the template root: use
   `:host { display: contents }` or `none` where needed.

@@ -33,12 +33,7 @@
    1.125rem the glyph sits just under the label's own 1.1375rem line box, so
    the pill's height stays label-driven and does not move at all: measured
    28.19px at 1280x832 and 22.94px at 1024x768, identical to the dot's to
-   0.00px. Neither height fits the 20px/16px figure in connection.md, and
-   nothing here needs to: that clearance is the status bar's drop to Home's
-   *heading ink*, measured in the heading column, and the pill is 562px
-   (1280) / 447px (1024) clear of that column horizontally. It hangs over the
-   widget column, which is empty by design in both directions, so it collides
-   with nothing (connection.md -> "The staleness pill"). The colour rides on
+   0.00px. Home's widget column starts below it (`appNotice`). The colour rides on
    the `ng-icon` host, which is a template element — the injected `<svg>` is
    not (frontend/CLAUDE.md -> Icons) and inherits `currentColor`. Decorative:
    the text carries the information. */

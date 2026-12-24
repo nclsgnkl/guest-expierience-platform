@@ -6,6 +6,7 @@ import { GuestDataService } from '../../core/guest/guest-data.service';
 import { StalenessService } from '../../core/guest/staleness.service';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
+import { NoticeDirective } from '../notice-space';
 
 /**
  * The discreet staleness hint (guest-frontend-integration REQ-519; spec:
@@ -26,7 +27,7 @@ import { PreferencesService } from '../../core/preferences/preferences.service';
  */
 @Component({
   selector: 'app-staleness-pill',
-  imports: [NgIcon],
+  imports: [NgIcon, NoticeDirective],
   templateUrl: './staleness-pill.component.html',
   styleUrl: './staleness-pill.component.css',
 })

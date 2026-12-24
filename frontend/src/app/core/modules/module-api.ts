@@ -30,6 +30,29 @@ export interface ModuleDefinition<
    * `narrow` input (`LiveNarrow`) to ask for part of it.
    */
   readonly live?: LiveSource;
+  /**
+   * What the section was opened with by a jump (`JumpParams`), untrusted → what
+   * the component receives as its `params` input, or `null` to open as usual.
+   */
+  parseParams?(params: unknown): object | null;
+  /** The section stays open without a touch, instead of giving way to Home. */
+  readonly staysOpen?: boolean;
+  /** What the module offers for Home's widget column, by the key the server names it with. */
+  readonly widgets?: Readonly<Record<string, WidgetDefinition>>;
+}
+
+/**
+ * The inside of a widget; the app draws its frame. It gets the module's resolved
+ * content as `content` and, with live data of its own, `live` (`LiveState`). A
+ * list in it that scrolls carries `appWidgetList`.
+ */
+export interface WidgetDefinition {
+  readonly component: Type<unknown>;
+  /** Of the whole widget, in rem; the column cuts it to its own. */
+  readonly height: number;
+  readonly live?: LiveSource;
+  /** What the jump into the section hands over (`JumpParams`), from the data shown. */
+  jumpParams?(data: unknown): object | null;
 }
 
 export interface LiveSource<TData = unknown> {
@@ -37,6 +60,11 @@ export interface LiveSource<TData = unknown> {
   parse(data: unknown): TData | null;
   /** True while the server is still getting the data: it is asked again shortly, until it is not. */
   pending?(data: TData): boolean;
+  /**
+   * Whether the screen can be used with this: until the first such answer the app
+   * shows "loading" or "not available" in its place. Without it: not `pending`.
+   */
+  ready?(data: TData): boolean;
 }
 
 export interface LiveState<TData = unknown> {
@@ -49,10 +77,17 @@ export interface LiveState<TData = unknown> {
   readonly receivedAt: number | null;
   /** The last request did not bring a readable answer. */
   readonly failed: boolean;
-  /** The server is still getting the data: what is held says nothing final. */
+  /** The server is still getting the data: what `data` lacks may still come. */
   readonly pending?: boolean;
   /** What `data` was asked with, when narrowed. */
   readonly query?: LiveQuery;
+  /**
+   * Only in a widget and without `data`: what the guest has just set in it, by
+   * the field's name, while the data for it is on its way.
+   */
+  readonly chosen?: Readonly<Record<string, readonly string[]>>;
+  /** The box cannot be reached: `data` is the last answer, and choices may be `locked`. */
+  readonly offline?: boolean;
 }
 
 /** What a module narrows its live data to; names and values are the module's own. */
@@ -66,6 +101,15 @@ export function sameQuery(one: LiveQuery = {}, other: LiveQuery = {}): boolean {
   return (
     names.length === Object.keys(other).length && names.every((name) => one[name] === other[name])
   );
+}
+
+/**
+ * Whether a choice that leads to `query` needs the box while it cannot be
+ * reached: only the basic view (`{}`) is kept on the kiosk. Its control is then
+ * `disabled`; `global.css` has the look (*Locked controls*).
+ */
+export function locked(live: LiveState, query: LiveQuery): boolean {
+  return live.offline === true && !sameQuery(query);
 }
 
 /** No answer yet. */

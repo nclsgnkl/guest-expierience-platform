@@ -1,11 +1,15 @@
 import {
+  phosphorArrowLeft,
   phosphorArrowRight,
   phosphorBus,
   phosphorCar,
   phosphorCaretDown,
   phosphorCheck,
+  phosphorCheckSquare,
   phosphorCircle,
+  phosphorCircleDashed,
   phosphorClock,
+  phosphorCloudSlash,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,
@@ -19,9 +23,12 @@ import {
   phosphorMapPin,
   phosphorMoon,
   phosphorPersonSimpleHike,
+  phosphorRadioButton,
   phosphorRecycle,
   phosphorShoppingBag,
+  phosphorSquare,
   phosphorSun,
+  phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,
   phosphorX,
@@ -73,20 +80,27 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *   - `phosphorDotsThree` — the sidebar's overflow trigger, app chrome rather
  *     than wire content (02-design.md §7.1).
  *
- * `phosphorX` removes a filter on a module screen.
+ * `phosphorX` removes a filter on a module screen; `phosphorCloudSlash` stands
+ * where a module has nothing to show right now, `phosphorCircleDashed` where a
+ * widget's section has nothing set up yet. The radio, square and warning glyphs
+ * belong to a widget's settings.
  *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
  * the connection screen's offline glyph, and a Wi-Fi page marked with a
  * struck-out Wi-Fi symbol reads as "no connection".
  */
 export const REGISTERED_ICONS = {
+  phosphorArrowLeft,
   phosphorArrowRight,
   phosphorBus,
   phosphorCar,
   phosphorCaretDown,
   phosphorCheck,
+  phosphorCheckSquare,
   phosphorCircle,
+  phosphorCircleDashed,
   phosphorClock,
+  phosphorCloudSlash,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,
@@ -100,10 +114,13 @@ export const REGISTERED_ICONS = {
   phosphorMapPin,
   phosphorMoon,
   phosphorPersonSimpleHike,
+  phosphorRadioButton,
   phosphorRecycle,
   phosphorShoppingBag,
   phosphorSparkleFill,
+  phosphorSquare,
   phosphorSun,
+  phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,
   phosphorX,

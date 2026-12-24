@@ -2,13 +2,17 @@ package de.gxp.stay.control;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.json.FieldValues;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
+import de.gxp.stay.entity.GuestWidgetSettings;
 import de.gxp.stay.entity.Stay;
 import de.gxp.stay.entity.StayMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -93,33 +97,73 @@ public class StayControl {
     }
 
     /**
-     * The guest preference write (REQ-424): whole-record, anchored on the
-     * ACTIVE stay — a new stay starts clean by construction. Values arrive
-     * pre-validated against the offered sets ({@code GuestControl}'s named
-     * 400); a vacant room is the named 409 — the kiosk's fire-and-forget
-     * write treats that as normal.
+     * The guest's preference, the whole record: on the ACTIVE stay, so that a new one
+     * starts clean. The values arrive validated against what the property offers.
      *
-     * <p>The pre-validation is on the caller only because {@code validate()}
-     * reaches {@code PropertyControl.requireOffered}, which used to be
-     * {@code @RolesAllowed("admin")} and would have thrown under the guest's
-     * device identity — so this write bypasses {@code validate()} and
-     * {@code GuestControl} re-implements the offered-set check. <b>That
-     * blocker is gone</b> (constitution v1.6.0, 2026-08-24: authorization
-     * lives on the Boundary, Controls carry no annotations): this method may
-     * now call {@code requireOffered} itself and the duplicate can go. Left
-     * standing deliberately — the two checks raise different named 400s
-     * ({@code value-not-offered} here, contract-declared, versus
-     * {@code language-not-offered}) and take different types, so the fold is
-     * its own delegation, not a drive-by of the annotation move.
+     * @param stayKey see {@link #lockActive}
      */
     @Transactional
-    public void writePreference(long roomId, String language, String appearance) {
-        Stay stay = repository.activeOf(roomId, Instant.now());
+    public void writePreference(long roomId, String stayKey, String language, String appearance) {
+        Stay stay = lockActive(roomId, stayKey);
+        stay.language = language;
+        stay.appearance = appearance;
+    }
+
+    /** The random key the kiosk recognises the stay by and sends with a guest's choice; managers never see it. */
+    @Transactional
+    public String guestKeyOf(long stayId) {
+        return require(stayId).guestKey.toString();
+    }
+
+    /** What the guests of a stay set in their widgets, by {@code module/widget}; guest data, never logged. */
+    @Transactional
+    public Map<String, Map<String, List<String>>> widgetSettingsOf(long stayId) {
+        Map<String, Map<String, List<String>>> settings = new TreeMap<>();
+        for (GuestWidgetSettings row : repository.widgetSettingsOf(stayId)) {
+            settings.put(row.moduleKey + "/" + row.widgetKey, new TreeMap<>(FieldValues.read(row.settings)));
+        }
+        return settings;
+    }
+
+    /**
+     * Replaces what is set in one widget for the ACTIVE stay; the values arrive validated.
+     *
+     * @param stayKey see {@link #lockActive}
+     */
+    @Transactional
+    public void writeWidgetSettings(long roomId, String stayKey, String module, String widget,
+            Map<String, List<String>> values) {
+        Stay stay = lockActive(roomId, stayKey);
+        GuestWidgetSettings row = repository.widgetSettingsOf(stay.id).stream()
+                .filter(stored -> stored.moduleKey.equals(module) && stored.widgetKey.equals(widget))
+                .findFirst().orElse(null);
+        if (row == null) {
+            row = new GuestWidgetSettings();
+            row.stayId = stay.id;
+            row.moduleKey = module;
+            row.widgetKey = widget;
+            row.settings = FieldValues.write(values);
+            repository.persistWidgetSettings(row);
+        } else {
+            row.settings = FieldValues.write(values); // the same again writes nothing
+        }
+    }
+
+    /**
+     * The room's active stay, for a write by its guest.
+     *
+     * @param stayKey of the stay the kiosk showed when the guest chose. It only guards:
+     *                what the guest before chose must not land in the next stay.
+     */
+    private Stay lockActive(long roomId, String stayKey) {
+        Stay stay = repository.lockActiveOf(roomId, Instant.now());
         if (stay == null) {
             throw ApiErrors.conflict("room-vacant", "The room has no active stay");
         }
-        stay.language = language;
-        stay.appearance = appearance;
+        if (!stay.guestKey.toString().equals(stayKey)) {
+            throw ApiErrors.conflict("stay-changed", "The room has another stay by now");
+        }
+        return stay;
     }
 
     private Stay require(Long stayId) {

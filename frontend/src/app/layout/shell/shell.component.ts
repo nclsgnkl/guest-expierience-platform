@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
 import { GuestAssetService } from '../../core/guest/guest-asset.service';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { StalenessBannerComponent } from '../staleness-banner/staleness-banner.component';
 import { StalenessPillComponent } from '../staleness-pill/staleness-pill.component';
@@ -60,6 +61,8 @@ export class ShellComponent {
   });
 
   constructor() {
+    // runs from here on, also while a state screen has replaced the shell
+    inject(HomeReturnService);
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),

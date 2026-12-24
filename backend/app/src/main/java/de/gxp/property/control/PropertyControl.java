@@ -145,11 +145,11 @@ public class PropertyControl {
             throw ApiErrors.badRequest("default-not-offered",
                     "defaultAppearance must be contained in the offered appearances");
         }
-        validateLanguageKeys(dto);
+        validateLanguages(dto);
         validateTemplates(dto);
     }
 
-    private void validateLanguageKeys(PropertyDto dto) {
+    private void validateLanguages(PropertyDto dto) {
         Map<String, Map<String, String>> localizedFields = Map.of(
                 "heroSubtitle", dto.getHeroSubtitle(),
                 "headline", dto.getHeadline(),
@@ -163,6 +163,7 @@ public class PropertyControl {
                             field.getKey() + " uses unsupported language key '" + key + "' (v1: de, en)");
                 }
             }
+            templateControl.requireMainLanguage(field.getKey(), field.getValue(), dto.getMainLanguage().toString());
         }
     }
 

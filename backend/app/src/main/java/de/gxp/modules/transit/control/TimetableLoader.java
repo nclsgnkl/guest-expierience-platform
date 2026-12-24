@@ -35,6 +35,7 @@ class TimetableLoader {
 
     private static final String DEFAULT_URL = "https://download.gtfs.de/germany/nv_free/latest.zip";
     private static final Duration RETRY_AFTER = Duration.ofHours(1);
+    private static final Duration MAX_RETRY_AFTER = Duration.ofDays(1);
     private static final String TEMP_PREFIX = "gxp-gtfs-";
     /** Older than any download may take: left behind by a run that was killed. */
     private static final Duration ORPHANED_AFTER = Duration.ofHours(2);
@@ -46,7 +47,11 @@ class TimetableLoader {
     private final ExecutorService executor;
     private boolean running;
     private boolean again;
-    private volatile Instant failedAt;
+    private volatile Failure failure;
+
+    /** @param retryAfter how long to hold back what nobody asked for */
+    private record Failure(Instant at, Duration retryAfter) {
+    }
 
     TimetableLoader(TimetableStore store,
             @ConfigProperty(name = "gxp.transit.static-url") Optional<String> url,
@@ -74,15 +79,14 @@ class TimetableLoader {
     }
 
     /** Whether to hold back a run nobody asked for. */
-    boolean recentlyFailed() {
-        Instant failed = failedAt;
-        Instant now = Instant.now();
+    boolean recentlyFailed(Instant now) {
+        Failure last = failure;
         // a failure later than now means the clock went back
-        return failed != null && !now.isBefore(failed) && now.isBefore(failed.plus(RETRY_AFTER));
+        return last != null && !now.isBefore(last.at()) && now.isBefore(last.at().plus(last.retryAfter()));
     }
 
     void forgetFailure() {
-        failedAt = null;
+        failure = null;
     }
 
     /**
@@ -106,6 +110,7 @@ class TimetableLoader {
      * That is asked while no run can switch over.
      */
     synchronized void stopsChanged(Supplier<List<TransitStopDto>> stops, BooleanSupplier behind) {
+        forgetFailure();
         if (running || behind.getAsBoolean()) {
             request(stops, true);
         }
@@ -134,19 +139,19 @@ class TimetableLoader {
     private void run(Supplier<List<TransitStopDto>> configured) {
         try {
             load(configured.get());
-            failedAt = null;
+            forgetFailure();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (FeedException e) {
-            fail(e.code, e.getMessage());
+            fail(e.code, e.getMessage(), "feed-too-large".equals(e.code));
         } catch (GtfsException e) {
-            fail("feed-invalid", e.getMessage());
+            fail("feed-invalid", e.getMessage(), true);
         } catch (IOException e) {
-            fail("feed-invalid", e.getClass().getSimpleName());
+            fail("feed-invalid", e.getClass().getSimpleName(), true);
         } catch (RuntimeException | Error e) {
             // an Error too, above all out of memory: without a failure it would be tried again at once
             // the class only: a message may quote the feed or the stored content
-            fail("import-failed", e.getClass().getSimpleName());
+            fail("import-failed", e.getClass().getSimpleName(), true);
         }
     }
 
@@ -184,8 +189,15 @@ class TimetableLoader {
         }
     }
 
-    private void fail(String code, String reason) {
-        failedAt = Instant.now();
+    /**
+     * @param downloaded in vain: the same build will hardly do better, so each time in a
+     *                   row it waits twice as long. Without internet it does not.
+     */
+    private void fail(String code, String reason, boolean downloaded) {
+        Failure last = failure;
+        Duration wait = last == null ? RETRY_AFTER
+                : downloaded ? last.retryAfter().multipliedBy(2) : last.retryAfter();
+        failure = new Failure(Instant.now(), wait.compareTo(MAX_RETRY_AFTER) < 0 ? wait : MAX_RETRY_AFTER);
         LOG.warnf("Timetable load failed: %s (%s)", code, reason);
         try {
             store.failed(code);

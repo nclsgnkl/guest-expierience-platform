@@ -1,0 +1,46 @@
+@if (view() !== 'ready') {
+  <ng-container [ngTemplateOutlet]="message" [ngTemplateOutletContext]="{ $implicit: view() }" />
+} @else if (look() === 'section') {
+  <ng-container *ngComponentOutlet="definition().component; inputs: inputs()"></ng-container>
+} @else {
+  <ng-container
+    [appIsolatedOutlet]="definition().component"
+    [inputs]="inputs()"
+    #outlet="isolatedOutlet"
+  />
+  @if (outlet.broken()) {
+    <ng-container [ngTemplateOutlet]="message" />
+  }
+}
+
+<ng-template #message let-state>
+  <div
+    class="module-view"
+    [class.module-view--section]="look() === 'section'"
+    [class.module-view--widget]="look() !== 'section'"
+    [class.module-view--low]="look() === 'low-widget'"
+  >
+    @switch (state) {
+      @case ('loading') {
+        <app-loading-spinner class="module-view__message" role="status">
+          {{ t('module.loading') }}
+        </app-loading-spinner>
+      }
+      @case ('empty') {
+        <div class="module-view__message module-view__message--empty">
+          <ng-icon name="phosphorCircleDashed" size="var(--size-spinner)" aria-hidden="true" />
+          <p>{{ t('widget.empty') }}</p>
+        </div>
+      }
+      @default {
+        <div class="module-view__message" role="status">
+          <ng-icon name="phosphorCloudSlash" size="var(--size-spinner)" aria-hidden="true" />
+          <p>{{ t('module.unavailable') }}</p>
+          @if (look() === 'section') {
+            <p class="module-view__hint">{{ t('module.unavailable.hint') }}</p>
+          }
+        </div>
+      }
+    }
+  </div>
+</ng-template>

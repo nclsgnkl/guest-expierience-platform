@@ -11,7 +11,8 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 - Ein Modul gehört zu genau einem Menüeintrag und ein Menüeintrag zu höchstens einem Modul.
   Es gibt `info`, `wlan` und `transit` (`transit-departures.md`); Home ist Teil des Kerns und kein
   Modul.
-- Jedes Modul bestimmt Inhaltsstruktur, Verhalten und Design selbst.
+- Jedes Modul bestimmt Inhaltsstruktur, Verhalten und Design selbst. Was es darüber hinaus mit
+  dem Kern teilt (Laden, Startseite, Sprünge), steht in `module-system.md`.
 - Ob ein Bereich sichtbar ist und wo er steht, bestimmt allein die Menükonfiguration.
 - Ein fehlerhaftes Modul wird weggelassen, der Rest der App läuft weiter. Ein Bereich ohne
   Modul oder ohne Inhalt zeigt den Platzhalter.
@@ -44,7 +45,7 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 
 ## Nicht enthalten
 - Keine Manager-Oberfläche.
-- Keine abweichenden Inhalte je Zimmer oder Aufenthalt.
+- Keine abweichenden Modul-Inhalte je Zimmer oder Aufenthalt.
 - Die Plattform richtet das WLAN nicht ein und prüft die Zugangsdaten nicht.
 - Kein Nachladen von Modulen zur Laufzeit; Module werden mit der App ausgeliefert.
 

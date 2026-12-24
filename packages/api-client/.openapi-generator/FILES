@@ -47,6 +47,12 @@ model/guestRoom.ts
 model/guestSettings.ts
 model/guestSettingsEntry.ts
 model/guestStandby.ts
+model/guestWidget.ts
+model/guestWidgetSettings.ts
+model/guestWidgetSettingsUpdate.ts
+model/homeCardDto.ts
+model/homeCatalogueDto.ts
+model/homeWidgetDto.ts
 model/infoModuleContentDto.ts
 model/infoModuleRowDto.ts
 model/languageCode.ts
@@ -82,8 +88,13 @@ model/transitModuleContentDto.ts
 model/transitStopDto.ts
 model/transitStopLinesDto.ts
 model/transitTimetableStatusDto.ts
+model/transitWidgetDepartureDto.ts
+model/transitWidgetDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
+model/widgetChoiceDto.ts
+model/widgetConfigDto.ts
+model/widgetFieldDto.ts
 model/wlanModuleContentDto.ts
 param.ts
 provide-api.ts

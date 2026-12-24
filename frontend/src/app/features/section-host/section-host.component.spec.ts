@@ -7,13 +7,15 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, UrlSegment } from '@angular/router';
+import { ActivatedRoute, Router, UrlSegment, type Navigation } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PropertyContentService } from '../../core/content/property-content.service';
 import type { ResolvedMenuItem, ResolvedPropertyConfig } from '../../core/content/property.model';
 import { GuestLiveService } from '../../core/guest/guest-live.service';
+import { HomeReturnService } from '../../core/home-return/home-return.service';
+import { jumpWith } from '../../core/modules/jump';
 import {
   GUEST_MODULES,
   LIVE_WAITING,
@@ -63,6 +65,23 @@ const LIVE_MODULE: ModuleDefinition = {
   live: { parse: (data) => data },
 };
 
+@Component({ template: 'opened with {{ params()?.place ?? "nothing" }}' })
+class JumpModuleComponent {
+  readonly content = input.required<object>();
+  readonly params = input<{ place: string } | null>(null);
+}
+
+const JUMP_MODULE: ModuleDefinition = {
+  key: 'karte',
+  parse: () => null,
+  resolve: (content) => content,
+  component: JumpModuleComponent,
+  parseParams(params) {
+    const { place } = params as { place: string };
+    return place.length > 1 ? { place } : null; // throws without one
+  },
+};
+
 function item(id: string, route: string, module: object | null): ResolvedMenuItem {
   return { id, label: `${id}-Label`, icon: 'phosphorCircle', route, module };
 }
@@ -99,6 +118,8 @@ class MockPropertyContentService {
 
 /** Records who is being polled: `open` counts up, `close` marks it ended. */
 class MockLiveService {
+  readonly epoch = signal(0);
+  held = LIVE_WAITING as LiveState;
   readonly sessions: {
     key: string;
     closed: boolean;
@@ -106,7 +127,7 @@ class MockLiveService {
     query: LiveQuery;
   }[] = [];
   open(key: string, _source: unknown, _content: string, query: LiveQuery) {
-    const session = { key, closed: false, state: signal<LiveState>(LIVE_WAITING), query };
+    const session = { key, closed: false, state: signal(this.held), query };
     this.sessions.push(session);
     return {
       state: session.state.asReadonly(),
@@ -123,15 +144,34 @@ function segmentsOf(path: string): UrlSegment[] {
     .map((part) => new UrlSegment(part, {}));
 }
 
-function renderAtUrl(path: string) {
+const ANSWERED: LiveState = { data: 'bald', receivedAt: 1, failed: false };
+
+/** `held` is what the service still has when a live section opens. */
+/** How many sections hold back the return to Home. */
+let holds = 0;
+const hold = () => {
+  holds += 1;
+  return () => (holds -= 1);
+};
+
+function renderAtUrl(path: string, held: LiveState = LIVE_WAITING, params?: unknown) {
   const url = new BehaviorSubject<UrlSegment[]>(segmentsOf(path));
 
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
       { provide: PropertyContentService, useClass: MockPropertyContentService },
-      { provide: GUEST_MODULES, useValue: [NOTE_MODULE, LIVE_MODULE] },
+      {
+        provide: GUEST_MODULES,
+        useValue: [
+          NOTE_MODULE,
+          LIVE_MODULE,
+          { ...LIVE_MODULE, key: 'wetter', staysOpen: true },
+          JUMP_MODULE,
+        ],
+      },
       { provide: GuestLiveService, useClass: MockLiveService },
+      { provide: HomeReturnService, useValue: { hold } },
       {
         provide: PREFERENCE_GATEWAY,
         useValue: {
@@ -144,6 +184,12 @@ function renderAtUrl(path: string) {
     ],
   });
 
+  if (params !== undefined) {
+    vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
+      extras: jumpWith({ params, back: false, epoch: 0 }),
+    } as Navigation);
+  }
+  (TestBed.inject(GuestLiveService) as unknown as MockLiveService).held = held;
   const fixture = TestBed.createComponent(SectionHostComponent);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
@@ -155,6 +201,7 @@ describe('SectionHostComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     property.set(TEST_PROPERTY);
+    holds = 0;
   });
 
   const withLive = (note = 'Haltestelle') => ({
@@ -166,9 +213,31 @@ describe('SectionHostComponent', () => {
     ],
   });
 
+  describe('opened by a jump', () => {
+    beforeEach(() =>
+      property.set({ ...TEST_PROPERTY, menuItems: [item('karte', '/karte', { any: 1 })] }),
+    );
+
+    it.each([
+      ['what it brought', { place: 'See' }, 'opened with See'],
+      ['nothing the module can use', { place: '' }, 'opened with nothing'],
+      ['something else altogether', 42, 'opened with nothing'],
+      ['nothing', undefined, 'opened with nothing'],
+    ])('gives the module %s', (_, params, text) => {
+      expect(renderAtUrl('/karte', LIVE_WAITING, params).text()).toContain(text);
+    });
+
+    it('starts as usual for the next guest', async () => {
+      const { fixture, live, text } = renderAtUrl('/karte', LIVE_WAITING, { place: 'See' });
+      live.epoch.set(1);
+      await fixture.whenStable();
+      expect(text()).toContain('opened with nothing');
+    });
+  });
+
   it('passes a module’s query on until the section is left', async () => {
     property.set(withLive());
-    const { fixture, url, live } = renderAtUrl('/umgebung');
+    const { fixture, url, live } = renderAtUrl('/umgebung', ANSWERED);
     const narrow = fixture.debugElement
       .query(By.directive(LiveModuleComponent))
       .componentInstance.narrow() as LiveNarrow;
@@ -189,6 +258,21 @@ describe('SectionHostComponent', () => {
     expect(live.sessions.at(-1)!.query).toEqual({});
   });
 
+  it('gives the next guest a view of its own, without the choice of the one before', async () => {
+    property.set(withLive());
+    const { fixture, live } = renderAtUrl('/umgebung', ANSWERED);
+    const view = () => fixture.debugElement.query(By.directive(LiveModuleComponent));
+    const before = view().componentInstance as LiveModuleComponent;
+    before.narrow()({ to: 'hbf' });
+    await fixture.whenStable();
+
+    live.epoch.set(1);
+    await fixture.whenStable();
+
+    expect(view().componentInstance).not.toBe(before);
+    expect(live.sessions.at(-1)!.query).toEqual({});
+  });
+
   it('polls a live module only while its screen is shown', async () => {
     property.set(withLive());
     const { fixture, url, live, text } = renderAtUrl('/info');
@@ -197,7 +281,7 @@ describe('SectionHostComponent', () => {
     url.next(segmentsOf('/umgebung'));
     await fixture.whenStable();
     expect(live.sessions.map((session) => session.key)).toEqual(['umgebung']);
-    expect(text()).toContain('Haltestelle: waiting');
+    expect(text()).toContain('Wird geladen …');
 
     live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
     await fixture.whenStable();
@@ -215,12 +299,54 @@ describe('SectionHostComponent', () => {
     expect(text()).toContain('Meeresrauschen-77');
   });
 
-  it('starts afresh when the module content changes', async () => {
+  it('shows what is held at once', () => {
     property.set(withLive());
-    const { fixture, live, text } = renderAtUrl('/umgebung');
+
+    expect(renderAtUrl('/umgebung', ANSWERED).text()).toContain('Haltestelle: bald');
+  });
+
+  it('starts another module with its own loading, whatever the last one had', async () => {
+    property.set({
+      ...withLive(),
+      menuItems: [...withLive().menuItems, item('wetter', '/wetter', { note: 'Wetter' })],
+    });
+    const { fixture, url, live, text } = renderAtUrl('/umgebung', ANSWERED);
+
+    live.held = LIVE_WAITING;
+    url.next(segmentsOf('/wetter'));
     await fixture.whenStable();
-    live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
+
+    expect(text()).toContain('wetter-Label');
+    expect(text()).toContain('Wird geladen …');
+  });
+
+  it('holds back the return to Home only while a module that stays open is shown', async () => {
+    property.set({
+      ...withLive(),
+      menuItems: [...withLive().menuItems, item('wetter', '/wetter', { note: 'Wetter' })],
+    });
+    const { fixture, url } = renderAtUrl('/umgebung', ANSWERED);
+    expect(holds).toBe(0);
+
+    url.next(segmentsOf('/wetter'));
     await fixture.whenStable();
+    expect(holds).toBe(1);
+
+    url.next(segmentsOf('/umgebung'));
+    await fixture.whenStable();
+    expect(holds).toBe(0);
+
+    url.next(segmentsOf('/wetter'));
+    await fixture.whenStable();
+    fixture.destroy();
+    expect(holds).toBe(0);
+  });
+
+  it('starts afresh when the module content changes, without leaving the screen', async () => {
+    property.set(withLive());
+    const { fixture, live, text } = renderAtUrl('/umgebung', ANSWERED);
+    await fixture.whenStable();
+    live.held = LIVE_WAITING;
 
     property.set(withLive('Bahnhof'));
     await fixture.whenStable();

@@ -1,0 +1,68 @@
+<header #head class="settings__head">
+  <h2 class="settings__title">{{ title() }}</h2>
+</header>
+<div class="settings__fields" [class.settings__fields--long]="long()" appWidgetList>
+  <div #inner class="settings__inner">
+    @for (entry of fields(); track entry.field.name) {
+      @if (entry.symbols; as symbols) {
+        <div
+          [attr.role]="entry.field.kind === 'single' ? 'radiogroup' : 'group'"
+          [attr.aria-label]="entry.label"
+        >
+          <p class="settings__label">{{ entry.label }}</p>
+          @if (entry.field.kind === 'multiple') {
+            <p class="settings__hint">{{ entry.hint }}</p>
+          }
+          <div class="settings__choices" [class.settings__choices--short]="entry.short">
+            @for (choice of entry.choices; track choice.value) {
+              <button
+                type="button"
+                class="settings__choice lock-surface"
+                [attr.role]="entry.field.kind === 'single' ? 'radio' : 'checkbox'"
+                [attr.aria-checked]="choice.on"
+                [disabled]="locked()"
+                (click)="choose(entry.field, choice.value)"
+              >
+                @if (!entry.short) {
+                  <ng-icon
+                    [name]="choice.on ? symbols.on : symbols.off"
+                    size="var(--size-icon-xs)"
+                    aria-hidden="true"
+                  />
+                }
+                {{ choice.label }}
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="settings__toggle"
+          role="switch"
+          [attr.aria-checked]="entry.on"
+          [disabled]="locked()"
+          (click)="choose(entry.field, 'true')"
+        >
+          {{ entry.label }}
+          <span class="settings__switch lock-surface"></span>
+        </button>
+      }
+    }
+  </div>
+</div>
+<footer #foot class="settings__foot">
+  <button
+    type="button"
+    class="settings__done"
+    [attr.aria-label]="t('widget.settings.done')"
+    [attr.aria-busy]="saving()"
+    (click)="finish()"
+  >
+    @if (saving()) {
+      <app-loading-spinner class="settings__saving" />
+    } @else {
+      {{ t('widget.settings.done') }}
+    }
+  </button>
+</footer>

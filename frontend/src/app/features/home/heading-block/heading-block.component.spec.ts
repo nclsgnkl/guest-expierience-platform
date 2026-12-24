@@ -37,6 +37,7 @@ const TEST_PROPERTY = {
     paragraph: 'Test-Absatz.',
     artworkAssetId: null,
     cards: [],
+    widgets: [],
   },
 } satisfies ResolvedPropertyConfig;
 

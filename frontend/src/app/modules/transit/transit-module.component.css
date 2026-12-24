@@ -31,34 +31,6 @@
   outline-offset: -2px;
 }
 
-.transit__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-6);
-}
-
-/* With the switch the heading stays on one line: it is cut, the warning is not. */
-.transit__head--switch {
-  flex-wrap: nowrap;
-  align-items: flex-start;
-}
-
-.transit__head--switch .transit__stale {
-  flex: none;
-  height: calc(var(--text-board) * var(--text-board-line-height));
-}
-
-.transit__stale {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-body-lg);
-  font-weight: var(--text-title-weight);
-  line-height: var(--text-body-lg-line-height);
-  color: var(--color-status-warning);
-}
-
 .transit__panel {
   background: var(--color-surface-glass);
   border: var(--border-glass);

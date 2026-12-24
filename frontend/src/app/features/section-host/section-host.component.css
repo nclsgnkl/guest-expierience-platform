@@ -27,3 +27,24 @@
   font-weight: var(--text-h1-weight);
   line-height: var(--text-h1-line-height);
 }
+
+/* Without offsets it stays at the top left of the content, where the free band
+   above the title is, and moves nothing. */
+.section-back {
+  position: absolute;
+  z-index: 1;
+  height: max(var(--size-touch-min), 44px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  border: var(--border-glass);
+  border-radius: 999px;
+  background: var(--color-surface-glass);
+  backdrop-filter: var(--blur-glass);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}

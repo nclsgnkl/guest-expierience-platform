@@ -45,7 +45,9 @@
     <button
       type="button"
       class="picker__button picker__slot"
-      [disabled]="!slot.open"
+      [class.picker__slot--past]="!slot.open"
+      [class.lock-surface]="slot.open"
+      [disabled]="!slot.open || (locked() && from() !== slot.value)"
       [attr.aria-pressed]="from() === slot.value"
       (click)="chosen.emit(slot.value)"
     >

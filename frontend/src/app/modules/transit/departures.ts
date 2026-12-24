@@ -29,9 +29,20 @@ export interface Departure {
   readonly stops: readonly Call[];
 }
 
-export const STALE_AFTER_MS = 5 * 60_000;
-export const MAX_AGE_MS = 12 * 60 * 60_000;
-const GONE_AFTER_MS = 30_000;
+/** What realtime said longer ago than this no longer holds. */
+export const REALTIME_MAX_AGE_MS = 5 * 60_000;
+/** A departure is listed this long after its time. */
+export const GONE_AFTER_MS = 30_000;
+
+/** The departure as the timetable has it; that it was cancelled still holds. */
+export function asPlanned(departure: Departure): Departure {
+  return {
+    ...departure,
+    expected: departure.scheduled,
+    realtime: false,
+    stops: departure.stops.map((stop) => ({ ...stop, time: stop.scheduled })),
+  };
+}
 
 /** What is listed: until the later of the planned and the expected time. */
 export function upcoming(departures: readonly Departure[], now: number): readonly Departure[] {
@@ -75,6 +86,13 @@ export function findAgain(targets: readonly Target[], chosen: Target): string | 
   );
   const found = named.find((target) => target.station === chosen.station) ?? named[0];
   return found?.station ?? null;
+}
+
+/** The lines of several stops as one list, 2 before 10. One without a name cannot be asked for. */
+export function lineNames(stops: readonly (readonly string[])[]): readonly string[] {
+  return [...new Set(stops.flat())]
+    .filter((line) => line !== '')
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
 /** Times as they are at the stop, whatever the device's own zone. */
@@ -191,8 +209,6 @@ export function toRow(
   texts: TransitTexts,
   /** Key of the chosen station. */
   sought: string | null = null,
-  /** The answer is old: what it says to be on time may no longer be. */
-  stale = false,
   /** Name of the stop it leaves from, to say instead of the mode. */
   from: string | null = null,
 ): Row {
@@ -230,7 +246,7 @@ export function toRow(
     planned: cancelled || change ? format.clock(scheduled) : null,
     clock: !cancelled && soon ? actual : null,
     change: cancelled ? null : change,
-    onTime: !gone && !cancelled && !change && realtime && !stale,
+    onTime: !gone && !cancelled && !change && realtime,
     cancelled,
     gone,
   };

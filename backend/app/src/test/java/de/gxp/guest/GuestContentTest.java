@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.OffsetDateTime;
@@ -179,6 +180,69 @@ class GuestContentTest {
     }
 
     @Test
+    void theContentSaysWhenTheStayEndsOnlyWhileThereIsOne() {
+        content().body("stayEndsAt", nullValue());
+
+        OffsetDateTime checkOut = createActiveStay(adminToken());
+
+        String stayEndsAt = content().extract().path("stayEndsAt");
+        assertEquals(checkOut.toInstant(), OffsetDateTime.parse(stayEndsAt).toInstant());
+    }
+
+    @Test
+    void theStayKeyStaysWithTheStayAndIsNoOtherStays() {
+        content().body("stayKey", nullValue());
+        String admin = adminToken();
+        OffsetDateTime checkIn = OffsetDateTime.now().minusHours(1);
+        int stay = saveStay(admin, null, roomId, "Anna Schmidt", checkIn, checkIn.plusHours(3));
+        String key = content().body("stayKey", notNullValue()).extract().path("stayKey");
+
+        saveStay(admin, stay, roomId, "Anna Schmidt-Meyer", checkIn, checkIn.plusDays(3));
+        content().body("stayKey", equalTo(key));
+
+        int otherRoom = given().header("Authorization", "Bearer " + admin)
+                .contentType("application/json").body(Map.of("code", "stay-key", "displayName", "B"))
+                .when().post("/api/manager/rooms")
+                .then().statusCode(201).extract().path("id");
+        String otherDevice = DeviceFixtures.seedDevice(entityManager, otherRoom, "Stay-Key-Kiosk");
+        try {
+            saveStay(admin, stay, otherRoom, "Anna Schmidt", checkIn, checkIn.plusDays(3));
+            given().header("Authorization", "Bearer " + otherDevice).when().get("/api/guest/content")
+                    .then().statusCode(200).body("stayKey", equalTo(key));
+            content().body("stayKey", nullValue());
+        } finally {
+            saveStay(admin, stay, roomId, "Anna Schmidt", checkIn, checkIn.plusDays(3));
+            DeviceFixtures.deleteDevice(entityManager, otherDevice);
+            given().header("Authorization", "Bearer " + admin)
+                    .when().delete("/api/manager/rooms/" + otherRoom).then().statusCode(204);
+        }
+
+        // the next guest has the same name and follows without a gap
+        String etag = content().extract().header("ETag");
+        OffsetDateTime change = OffsetDateTime.now().minusSeconds(1);
+        saveStay(admin, stay, roomId, "Anna Schmidt", checkIn, change);
+        saveStay(admin, null, roomId, "Anna Schmidt", change, checkIn.plusDays(3));
+        given().header("Authorization", "Bearer " + deviceToken).header("If-None-Match", etag)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("guestDisplayName", equalTo("Anna Schmidt"))
+                .body("stayKey", notNullValue())
+                .body("stayKey", not(equalTo(key)));
+    }
+
+    /** @param stay {@code null} for a new one */
+    private static int saveStay(String admin, Integer stay, long room, String name, OffsetDateTime checkIn,
+            OffsetDateTime checkOut) {
+        var request = given().header("Authorization", "Bearer " + admin).contentType("application/json")
+                .body(Map.of("roomId", room, "displayName", name, "checkIn", checkIn.toString(),
+                        "checkOut", checkOut.toString(), "status", "BOOKED"))
+                .when();
+        return stay == null
+                ? request.post("/api/manager/stays").then().statusCode(201).extract().path("id")
+                : request.put("/api/manager/stays/" + stay).then().statusCode(200).extract().path("id");
+    }
+
+    @Test
     void aPropertyDisableCeilingsAnExplicitRoomEnable() {
         // The API itself refuses to create this state (the ceiling guards),
         // so seed it directly: an explicit room-level enable row AND a
@@ -199,15 +263,7 @@ class GuestContentTest {
     void homeTemplatesResolvePerLanguageInThePropertyTimezoneAndNoBracesLeaveTheServer() {
         String token = adminToken();
         OffsetDateTime checkOut = createActiveStay(token);
-        // the PRD's acceptance card — checkout |time per language locale
-        given().header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorKey", "targetMenuItemKey", "info",
-                        "title", Map.of("de", "Bis {stay.checkOut|time} Uhr am Abreisetag",
-                                "en", "Until {stay.checkOut|time} on departure day"),
-                        "description", Map.of("de", "Für {stay.displayName}", "en", "For {stay.displayName}"))))
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(200);
+        put(token, "/api/manager/action-cards", List.of(Map.of("module", "info", "card", "check-out")));
         try {
             String expectedDe = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
                     .withLocale(Locale.forLanguageTag("de-DE")).withZone(PROPERTY_TZ)
@@ -218,9 +274,10 @@ class GuestContentTest {
             String body = content()
                     .body("home.headline.de", equalTo("Willkommen, Anna Schmidt!")) // seed greeting resolved
                     .body("home.actionCards", hasSize(1))
-                    .body("home.actionCards[0].title.de", equalTo("Bis " + expectedDe + " Uhr am Abreisetag"))
-                    .body("home.actionCards[0].title.en", equalTo("Until " + expectedEn + " on departure day"))
-                    .body("home.actionCards[0].description.de", equalTo("Für Anna Schmidt"))
+                    .body("home.actionCards[0].icon", equalTo("phosphorKey"))
+                    .body("home.actionCards[0].title", equalTo(Map.of("de", "Check-out", "en", "Check-out")))
+                    .body("home.actionCards[0].description.de", equalTo("Bis " + expectedDe + " Uhr am Abreisetag"))
+                    .body("home.actionCards[0].description.en", equalTo("By " + expectedEn + " on departure day"))
                     .body("home.actionCards[0].targetKey", equalTo("info"))
                     .body("home.actionCards[0].targetRoute", equalTo("/info"))
                     .extract().asString();
@@ -234,6 +291,49 @@ class GuestContentTest {
                     .when().put("/api/manager/action-cards")
                     .then().statusCode(200);
         }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aTextLeftEmptyInTheRoomsLanguageFallsBackToTheMainLanguage() {
+        String token = adminToken();
+        String original = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/property")
+                .then().statusCode(200).extract().asString();
+        createActiveStay(token);
+        try {
+            putRoom(token, Map.of("code", "1", "displayName", "Zimmer 1", "defaultLanguage", "en"));
+            // the English headline gives the other fields an empty English text
+            Map<String, Object> property = io.restassured.path.json.JsonPath.from(original).getMap("$");
+            ((Map<String, Object>) property.get("headline")).put("en", "Welcome!");
+            ((Map<String, Object>) property.get("standbyMessage")).put("en", "  ");
+            put(token, "/api/manager/property", property);
+            put(token, "/api/manager/menu-config", List.of(
+                    Map.of("menuItemKey", "info", "label", Map.of("de", "Hausinfo", "en", ""))));
+
+            content()
+                    .body("settings.defaultLanguage", equalTo("en"))
+                    .body("home.headline.en", equalTo("Welcome!"))
+                    .body("home.subtitle.en", equalTo("Herzlich willkommen"))
+                    .body("standby.message.en", equalTo("Herzlich willkommen"))
+                    // the catalogue has an English label
+                    .body("menu.items[1].label", equalTo(Map.of("de", "Hausinfo", "en", "Info")));
+        } finally {
+            put(token, "/api/manager/menu-config", List.of());
+            put(token, "/api/manager/property", original);
+            putRoom(token, Map.of("code", "1", "displayName", "Zimmer 1"));
+        }
+    }
+
+    private void putRoom(String token, Object body) {
+        put(token, "/api/manager/rooms/" + roomId, body);
+    }
+
+    private static void put(String token, String path, Object body) {
+        given().header("Authorization", "Bearer " + token)
+                .contentType("application/json").body(body)
+                .when().put(path)
+                .then().statusCode(200);
     }
 
     @Test

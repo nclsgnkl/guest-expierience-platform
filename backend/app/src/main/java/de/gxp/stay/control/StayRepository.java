@@ -3,9 +3,11 @@ package de.gxp.stay.control;
 import java.time.Instant;
 import java.util.List;
 
+import de.gxp.stay.entity.GuestWidgetSettings;
 import de.gxp.stay.entity.Stay;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 
 /**
  * Control (data access) — package-private data access for stays. It lives in
@@ -31,6 +33,26 @@ class StayRepository implements PanacheRepository<Stay> {
     Stay activeOf(long roomId, Instant now) {
         return find("roomId = ?1 and status = 'BOOKED' and checkIn <= ?2 and checkOut > ?2", roomId, now)
                 .firstResult();
+    }
+
+    /**
+     * The same, held until the transaction ends: whoever writes below the stay
+     * waits for the one before, and the stay cannot be moved or deleted meanwhile.
+     */
+    Stay lockActiveOf(long roomId, Instant now) {
+        return find("roomId = ?1 and status = 'BOOKED' and checkIn <= ?2 and checkOut > ?2", roomId, now)
+                .withLock(LockModeType.PESSIMISTIC_WRITE)
+                .firstResult();
+    }
+
+    List<GuestWidgetSettings> widgetSettingsOf(long stayId) {
+        return getEntityManager()
+                .createQuery("select s from GuestWidgetSettings s where s.stayId = :stayId", GuestWidgetSettings.class)
+                .setParameter("stayId", stayId).getResultList();
+    }
+
+    void persistWidgetSettings(GuestWidgetSettings settings) {
+        getEntityManager().persist(settings);
     }
 
     /**

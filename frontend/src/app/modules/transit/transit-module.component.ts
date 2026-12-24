@@ -9,22 +9,24 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { NgIcon } from '@ng-icons/core';
 
 import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
+import type { JumpParams } from '../../core/modules/jump';
 import {
   LIVE_WAITING,
+  locked,
   sameQuery,
   type LiveNarrow,
   type LiveQuery,
   type LiveState,
 } from '../../core/modules/module-api';
 import {
-  MAX_AGE_MS,
-  STALE_AFTER_MS,
+  REALTIME_MAX_AGE_MS,
+  asPlanned,
   clockTime,
   findAgain,
   hasLeft,
+  lineNames,
   stopTime,
   targets,
   toRow,
@@ -41,6 +43,25 @@ import type { Board, StopLines, TransitScreen, TransitStop } from './transit.def
 /** How often countdowns move on between two answers. */
 const TICK_MS = 10_000;
 
+/** What the guest can choose; everything `null` is the basic view. */
+interface Choice {
+  readonly stops: readonly string[] | null;
+  readonly line: string | null;
+  readonly from: string | null;
+  readonly picked: Target | null;
+}
+
+const BASIC: Choice = { stops: null, line: null, from: null, picked: null };
+
+function queryOf({ stops, line, from, picked }: Choice): LiveQuery {
+  return {
+    ...(stops !== null && { stops: stops.join(',') }),
+    ...(line !== null && { line }),
+    ...(from !== null && { from }),
+    ...(picked !== null && { to: picked.station }),
+  };
+}
+
 /** The wanted keys that are still stored, in list order; `null` for the default. */
 function choiceOf(
   stops: readonly TransitStop[],
@@ -50,17 +71,27 @@ function choiceOf(
   return kept.length === 0 || (kept.length === 1 && kept[0] === stops[0]!.key) ? null : kept;
 }
 
+/** The lines of each of some stops; `null` for one without data. */
+type LinesOfStops = readonly (readonly string[] | null)[];
+
+/** Whether `line` runs at these stops; `null` while one without data may still have it. */
+function runsAt(line: string, stops: LinesOfStops): boolean | null {
+  if (stops.some((lines) => lines?.includes(line))) {
+    return true;
+  }
+  return stops.includes(null) ? null : false;
+}
+
 /**
  * The `transit` module's screen (`docs/design/screens-inhouse/transit.md`): the
- * next departures of the chosen stops, filters by direction and start time, and
- * the way of the chosen trip. The server narrows: it only sends the next
- * departures.
+ * next departures of the chosen stops, filters by line, direction and start
+ * time, and the way of the chosen trip. The server narrows: it only sends the
+ * next departures.
  */
 @Component({
   selector: 'app-transit-module',
   imports: [
     LoadingSpinnerComponent,
-    NgIcon,
     TransitFilterComponent,
     TransitRouteComponent,
     TransitStopsComponent,
@@ -72,6 +103,8 @@ export class TransitModuleComponent {
   readonly content = input.required<TransitScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
   readonly narrow = input<LiveNarrow>(() => undefined);
+  /** The stop to begin with, when a jump named one. */
+  readonly params = input<JumpParams['transit'] | null>(null);
 
   private readonly tick = signal(0);
 
@@ -95,68 +128,118 @@ export class TransitModuleComponent {
   /** The guest's stops; `null` is the default, the first stored one. */
   private readonly choice = linkedSignal<readonly TransitStop[], readonly string[] | null>({
     source: () => this.content().stops,
-    computation: (stops, previous) => choiceOf(stops, previous?.value ?? null),
+    computation: (stops, previous) => {
+      const params = untracked(this.params);
+      return choiceOf(stops, previous ? previous.value : params && [params.stop]);
+    },
   });
 
   protected readonly selectedStops = computed(
     () => this.choice() ?? [this.content().stops[0]!.key],
   );
 
-  /** The lines of the stops, kept while an answer has none. */
+  /** The lines of the stops, kept while an answer knows none. */
   protected readonly lines = linkedSignal<readonly StopLines[], readonly StopLines[]>({
     source: () => this.board()?.stops ?? [],
     computation: (stops, previous) =>
-      stops.some((stop) => stop.lines.length > 0) ? stops : (previous?.value ?? []),
+      stops.some((stop) => stop.lines !== null) ? stops : (previous?.value ?? []),
+  });
+
+  private readonly linesHere = computed(() => this.linesAt(this.selectedStops()));
+
+  /** The chosen line; `null` is all, where it drops when it does not run at the chosen stops. */
+  protected readonly line = linkedSignal<(line: string) => boolean | null, string | null>({
+    source: () => {
+      const stops = this.linesHere();
+      return (line) => runsAt(line, stops);
+    },
+    computation: (runs, previous) => {
+      const line = previous?.value ?? null;
+      return line !== null && runs(line) === false ? null : line;
+    },
+  });
+
+  /** The chosen one is among them even while its stop has no data. */
+  protected readonly lineNames = computed(() => {
+    const line = this.line();
+    return lineNames([
+      ...this.linesHere().map((lines) => lines ?? []),
+      line === null ? [] : [line],
+    ]);
   });
 
   protected readonly targets = computed(() => targets(this.board()?.destinations ?? []));
 
+  /** The answer is for the chosen stops, all of which have data: it has all their stations. */
+  private readonly stationsKnown = computed(
+    () =>
+      (this.board()?.asOf ?? null) !== null &&
+      this.live().query?.['stops'] === queryOf({ ...BASIC, stops: this.choice() })['stops'] &&
+      !this.linesHere().includes(null),
+  );
+
   /** The chosen direction; `null` is all, where it drops when the station is gone. */
   protected readonly picked = linkedSignal<
-    { offered: readonly Target[]; answered: boolean },
+    { offered: readonly Target[]; known: boolean },
     Target | null
   >({
-    // an answer without `asOf` says nothing about the stations
-    source: () => ({
-      offered: this.targets(),
-      answered: (this.board()?.asOf ?? null) !== null,
-    }),
-    computation: ({ offered, answered }, previous) => {
+    source: () => ({ offered: this.targets(), known: this.stationsKnown() }),
+    computation: ({ offered, known }, previous) => {
       const chosen = previous?.value ?? null;
-      if (chosen === null || !answered) {
-        return chosen;
+      if (chosen === null) {
+        return null;
       }
       const station = findAgain(offered, chosen);
-      return offered.find((target) => target.station === station) ?? null;
+      return offered.find((target) => target.station === station) ?? (known ? null : chosen);
     },
   });
 
-  /** The chosen start time; `null` is now, where it returns once reached. */
-  protected readonly from = linkedSignal<number, string | null>({
-    source: this.now,
-    computation: (now, previous) => {
+  /**
+   * The chosen start time; `null` is now, where it returns once reached. Without
+   * the box it stays: its departures are the ones there are.
+   */
+  protected readonly from = linkedSignal<{ now: number; offline: boolean }, string | null>({
+    source: () => ({ now: this.now(), offline: this.offline() }),
+    computation: ({ now, offline }, previous) => {
       const from = previous?.value ?? null;
       const zone = untracked(this.timeZone);
+      if (offline) {
+        return from;
+      }
       return from !== null && zone !== null && !reached(from, now, zone) ? from : null;
     },
   });
 
-  private readonly query = computed<LiveQuery>(
-    () => {
-      const stops = this.choice();
-      const from = this.from();
-      const to = this.picked()?.station;
-      return {
-        ...(stops !== null && { stops: stops.join(',') }),
-        ...(from !== null && { from }),
-        ...(to !== undefined && { to }),
-      };
-    },
-    { equal: sameQuery },
-  );
+  private readonly chosen = computed<Choice>(() => ({
+    stops: this.choice(),
+    line: this.line(),
+    from: this.from(),
+    picked: this.picked(),
+  }));
+
+  private readonly query = computed(() => queryOf(this.chosen()), { equal: sameQuery });
+
+  protected readonly offline = computed(() => this.live().offline === true);
+
+  /** Which single step back leads to the basic view: only that works without the box. */
+  protected readonly locks = computed(() => {
+    const lockedAfter = (change: Partial<Choice>) =>
+      locked(this.live(), queryOf({ ...this.chosen(), ...change }));
+    const line = this.line();
+    const first = this.linesAt([this.content().stops[0]!.key]);
+    const dropsLine = line !== null && runsAt(line, first) === false;
+    return {
+      firstStop: lockedAfter({ stops: null, ...(dropsLine && { line: null }) }),
+      allLines: lockedAfter({ line: null }),
+      allDirections: lockedAfter({ picked: null }),
+      now: lockedAfter({ from: null }),
+    };
+  });
 
   /** Whether a filter is set; the choice of stops is none. */
-  protected readonly filtered = computed(() => this.from() !== null || this.picked() !== null);
+  protected readonly filtered = computed(
+    () => this.line() !== null || this.from() !== null || this.picked() !== null,
+  );
 
   protected readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
     const { receivedAt, failed, pending, query } = this.live();
@@ -167,11 +250,19 @@ export class TransitModuleComponent {
     if (another || !sameQuery(query, this.query())) {
       return failed ? 'unavailable' : 'loading';
     }
-    const asOf = this.board()?.asOf;
-    if (asOf !== undefined && asOf !== null && this.now() - asOf <= MAX_AGE_MS) {
-      // old data with nothing left to catch says nothing about what is still coming
+    if (this.age() !== null) {
+      // an old answer with nothing left to catch says nothing about what is still coming
       const nothing = this.departures().every((departure) => hasLeft(departure, this.now()));
-      return nothing && this.outdated(asOf) ? 'unavailable' : 'ready';
+      if (nothing && (failed || this.offline() || this.old())) {
+        return 'unavailable';
+      }
+      // a stop whose timetable is being loaded may turn out to have the line or station
+      const line = this.line();
+      const picked = this.picked();
+      const open =
+        (line !== null && runsAt(line, this.linesHere()) === null) ||
+        (picked !== null && !this.stationsKnown() && !this.targets().includes(picked));
+      return nothing && pending && open ? 'loading' : 'ready';
     }
     return pending || (receivedAt === null && !failed) ? 'loading' : 'unavailable';
   });
@@ -185,24 +276,21 @@ export class TransitModuleComponent {
     stopTime(this.content().texts.locale, this.board()?.timeZone ?? null),
   );
 
-  /** The line that warns of old data, or `null`. */
-  protected readonly stale = computed(() => {
-    const asOf = this.board()?.asOf;
-    if (this.view() !== 'ready' || asOf === undefined || asOf === null) {
-      return null;
-    }
-    return this.outdated(asOf)
-      ? this.content().texts.stale.replace('{time}', this.format().clock(asOf))
-      : null;
+  /** How old the departures are; `null` without any answer about them. */
+  private readonly age = computed(() => {
+    const asOf = this.board()?.asOf ?? null;
+    return asOf === null ? null : this.now() - asOf;
   });
 
-  private readonly departures = computed(() =>
-    upcoming(this.board()?.departures ?? [], this.now()),
-  );
+  private readonly old = computed(() => (this.age() ?? 0) > REALTIME_MAX_AGE_MS);
+
+  private readonly departures = computed(() => {
+    const departures = this.board()?.departures ?? [];
+    return upcoming(this.old() ? departures.map(asPlanned) : departures, this.now());
+  });
 
   protected readonly rows = computed(() => {
     const texts = this.content().texts;
-    const stale = this.stale() !== null;
     const sought = this.picked()?.station ?? null;
     // with several stops chosen, each row says where it leaves
     const several = this.selectedStops().length > 1;
@@ -213,7 +301,6 @@ export class TransitModuleComponent {
         this.format(),
         texts,
         sought,
-        stale,
         several ? this.stopName(departure.stop) : null,
       ),
     );
@@ -273,11 +360,36 @@ export class TransitModuleComponent {
   constructor() {
     const timer = setInterval(() => this.tick.update((ticks) => ticks + 1), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    this.returnToAnswered();
     effect(() => this.narrow()(this.query()));
   }
 
-  private outdated(asOf: number): boolean {
-    return this.live().failed || this.now() - asOf > STALE_AFTER_MS;
+  /** A choice the box no longer answers gives way to the one that is on the kiosk. */
+  private returnToAnswered(): void {
+    // before the first answer: the basic view, also after a jump to another stop
+    let answered: { chosen: Choice; tapped: string | null } = {
+      chosen: BASIC,
+      tapped: null,
+    };
+    effect(() => {
+      const { data, query } = this.live();
+      const chosen = this.chosen();
+      const tapped = this.tapped();
+      if (data !== null && sameQuery(query, this.query())) {
+        answered = { chosen, tapped };
+      } else if (locked(this.live(), this.query())) {
+        // the basic view is not given up: it is about to arrive from what is kept
+        this.choice.set(answered.chosen.stops);
+        this.line.set(answered.chosen.line);
+        this.from.set(answered.chosen.from);
+        this.picked.set(answered.chosen.picked);
+        this.tapped.set(answered.tapped);
+      }
+    });
+  }
+
+  private linesAt(keys: readonly string[]): LinesOfStops {
+    return keys.map((key) => this.lines().find((stop) => stop.key === key)?.lines ?? null);
   }
 
   private stopName(key: string): string | null {
@@ -286,6 +398,11 @@ export class TransitModuleComponent {
 
   protected chooseStops(keys: readonly string[]): void {
     this.choice.set(choiceOf(this.content().stops, keys));
+    this.tapped.set(null);
+  }
+
+  protected pickLine(line: string | null): void {
+    this.line.set(line);
     this.tapped.set(null);
   }
 

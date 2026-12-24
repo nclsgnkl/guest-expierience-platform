@@ -600,7 +600,7 @@ function collect() {
       false,
     ),
     cardRow: box(document.querySelector('.home-content__cards')),
-    widgets: box(document.querySelector('.home-content__widgets')),
+    widgets: box(document.querySelector('app-widget-column')),
     cards: [...document.querySelectorAll('.action-card')].map((c, ci) => {
       const title = c.querySelector('.action-card__header');
       const desc = c.querySelector('.action-card__description');

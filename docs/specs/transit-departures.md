@@ -28,40 +28,57 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   verspätet, blau „früher“, rot bei Ausfall. Ankunft und Halte tragen nur Gelb und Blau.
 - Abfahrten verschwinden nach der späteren von Plan- und gemeldeter Zeit. Ein zu früh
   abgefahrener Bus bleibt bis zur Planzeit ausgegraut und ist nicht vorausgewählt.
+- Filter „Linie“ (ab zwei Linien), ganz links: genau eine der Linien an den gewählten Haltestellen;
+  gleichnamige verschiedener Verkehrsmittel gelten als eine. Die Ziele unter „Richtung“ hängen nicht
+  davon ab.
 - Filter „Richtung“ (ab zwei Zielen): Endstationen der nächsten sieben Tage an den gewählten
   Haltestellen, gleichnamige oder zu einer Station gehörende Halte als ein Ziel. Er zeigt auch
   Fahrten, die dort nur halten, mit Ankunft.
 - Filter „Ab jetzt“: Startzeit bis sieben Tage voraus zur halben Stunde; erreicht, gilt „jetzt“.
-- Beide Filter bleiben beim Wechsel der Haltestellen (Richtung nur, solange es das Ziel dort
-  gibt), sind einzeln entfernbar und beginnen nach dem Verlassen neu. Passt keine Fahrt, sagt
-  der Bildschirm das.
+- Die Filter gelten zusammen. Sie bleiben beim Wechsel der Haltestellen, Linie und Richtung nur,
+  wenn es sie dort gibt, also auch nicht, wenn dort in den nächsten Tagen nichts fährt. Hat eine
+  gewählte Haltestelle noch keine Daten, bleiben sie, bis das feststeht. Sie sind einzeln
+  entfernbar und beginnen nach dem Verlassen neu. Passt keine Fahrt, sagt der Bildschirm das.
 - Deutsch/Englisch, hell/dunkel; die Seite scrollt nicht, nur die Listen.
+- Das Widget zeigt Namen und nächste 3 Abfahrten genau einer Haltestelle mit Linie, Ziel und
+  Uhrzeit, als „Planzeit“ gekennzeichnet: ohne Echtzeit, also auch ohne Ausfälle. Einstellbar sind
+  die Haltestelle (ab zwei gespeicherten; Startwert ohne Vorgabe ist die erste) und deren Linien
+  (mehrere, keine gewählt heißt alle). Der Sprung in den Bereich öffnet dort dieselbe Haltestelle,
+  ohne Linienauswahl; gibt es sie nicht mehr, gilt die erste.
 - Die Box lädt den Fahrplan und behält die Fahrten der gewählten Haltestellen: neu nach Änderung
-  der Auswahl (nicht der Reihenfolge) und bei neuem Stand in der Nacht. Versäumtes holt sie beim
-  nächsten Ansehen nach.
+  der Auswahl (nicht der Reihenfolge) und bei neuem Stand in der Nacht. Versäumtes holt sie
+  nach, sobald jemand Bereich oder Widget ansieht, nach einem Fehler frühestens in einer Stunde;
+  war der Fahrplan geladen, aber unbrauchbar, jedes Mal doppelt so spät, höchstens nach einem Tag.
 - Scheitert das Laden oder kennt der neue Stand keine der Haltestellen, gilt der bisherige
   weiter. Fehlen nur einige, werden die übrigen aktualisiert, die fehlenden sind ohne Daten.
   Ohne Daten ist auch eine Haltestelle, deren Steige alle schon zu einer früheren gehören.
-- Ein Fahrplan gilt höchstens 30 Tage. Hat keine gewählte Haltestelle gültige Daten, bleibt die
-  Ladeanzeige, solange die Box den Fahrplan lädt; sonst heißt es „Abfahrten gerade nicht
-  verfügbar“.
-- Echtzeit wird höchstens alle 2 Minuten geholt, nur solange jemand zusieht und eine Fahrt
-  ansteht. Ohne brauchbare (offline, älter als 5 Minuten, unpassend) gilt still die Planzeit.
-- Erreicht der Kiosk die Box nicht, warnt er nach 5 Minuten mit dem Stand und zeigt nichts grün;
-  nach 12 Stunden, ohne kommende Fahrt oder bei unbeantworteter Auswahl „nicht verfügbar“.
+- Ein Fahrplan gilt höchstens 30 Tage. Hat keine gewählte Haltestelle gültige Daten, heißt es
+  „lädt“, solange die Box einen Fahrplan holt, sonst „gerade nicht verfügbar“. Hat eine andere
+  welche, bleibt der Bereich dabei bedienbar, sodass der Gast wechseln kann.
+- Echtzeit wird höchstens alle 2 Minuten geholt, nur solange jemand den Bereich offen hat
+  und eine Fahrt ansteht, nie für das Widget. Ohne brauchbare (offline, älter als 5 Minuten,
+  unpassend) gilt still die Planzeit.
+- Bekommt der Kiosk keine neuen Abfahrten, zeigt er die letzten weiter; abgefahrene
+  verschwinden. Nach 5 Minuten gilt auch hier still die Planzeit, ohne Verspätung und Grün; ein
+  gemeldeter Ausfall bleibt stehen. Ist keine Fahrt übrig, heißt es „gerade nicht verfügbar“,
+  nie „keine Abfahrten“.
+- Ist die Box nicht erreichbar, sind Haltestellen, „Linie“, „Richtung“ und „Ab jetzt“ gesperrt. Entfernen
+  lässt sich ein Filter nur, wenn das zur Grundansicht führt;
+  auch der Sprung aus dem Widget öffnet dann die Grundansicht.
 - Quelle: offene Daten von gtfs.de (Fahrplan aus DELFI, CC BY 4.0; Echtzeit CC BY-SA 4.0),
   Adressen änderbar, auf dem Bildschirm genannt. Nur die Box lädt, erst nach Suche oder
   Speichern, und überträgt nichts über Gäste, Unterkunft oder Haltestellen.
 
 ## Nicht enthalten
-Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, gemerkte oder
-zimmerabhängige Auswahl, Fernverkehr, Karte, Störungsmeldungen, Fußweg, Zugangsdaten für
-Datenquellen, Manager-Oberfläche.
+Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, im Bereich
+gemerkte oder zimmerabhängige Auswahl, Fernverkehr, Karte, Störungsmeldungen, Fußweg,
+Zugangsdaten für Datenquellen, Manager-Oberfläche.
 
 ## Entscheidungen
 - Offene Daten selbst auswerten: Die Bedingungen der Auskunftsdienste passen nicht zu einem
   verkauften Produkt, und die Box bleibt schlank.
-- Gefiltert wird nach Ziel und Zeit, nicht nach Linien: Gäste fragen „wohin“ und „wann“.
+- Der Bereich filtert nach Linie, Ziel und Zeit: Gäste fragen „wohin“ und „wann“ oder kennen
+  ihre Linie. Mehrere Linien zugleich gibt es nur im Widget, um die gewohnten im Blick zu behalten.
 - Gleiche Fahrten werden nicht zusammengefasst: Der Gast wählt, wo er einsteigt.
 - „Pünktlich“ nur mit Echtzeit. Verfrühungen gelten wie gemeldet; nur Verspätungen über
   12 Stunden werden verworfen.

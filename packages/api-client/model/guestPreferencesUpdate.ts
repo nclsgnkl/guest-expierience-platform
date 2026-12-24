@@ -13,6 +13,10 @@
  * Whole-record write mirroring the kiosk\'s StoredPreferences — an absent/null field means \"follow the defaults\".
  */
 export interface GuestPreferencesUpdate { 
+    /**
+     * From the content the guest had on screen.
+     */
+    stayKey: string;
     language?: string;
     appearance?: string;
 }

@@ -24,8 +24,7 @@
   justify-content: center;
   gap: var(--space-1);
   flex-shrink: 0;
-  width: var(--size-panel);
-  min-width: var(--size-panel);
+  width: var(--size-home-card);
   min-height: var(--size-panel);
   padding: var(--space-6) var(--space-5);
   background: var(--color-surface-glass);
@@ -68,16 +67,7 @@
 }
 
 .action-card__header {
-  /* Titles never wrap (REQ-009): the title box is 162px (--size-panel 196
-     minus 2x --border-glass 1px minus 2x --space-5 16px) and the original
-     "Haus & Funktionen" needed 167px of advance width at --text-title — it
-     fits in Figma, which does not re-wrap a fixed text frame, and did not fit
-     in a browser, which first pushed that card's text out of line with the
-     other three and then, once nowrap landed, ellipsized it. Resolved
-     2026-08-18 by renaming the copy to "Smart Home" (config, not CSS); the
-     box is unchanged. Truncation stays as the fallback: card copy is
-     property-authored config, so an over-long title fails visibly rather than
-     silently reflowing the row (02-design.md -> "Text must not wrap"). */
+  /* One line, so that the texts of all cards stay level. */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

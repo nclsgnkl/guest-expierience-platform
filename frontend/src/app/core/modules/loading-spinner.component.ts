@@ -49,7 +49,7 @@ export function spinning(loading: () => boolean): Signal<boolean> {
     .spinner {
       width: var(--size-spinner);
       height: var(--size-spinner);
-      border: 0.25rem solid var(--color-divider);
+      border: max(0.1875rem, var(--size-spinner) / 11) solid var(--color-divider);
       border-top-color: var(--color-text-primary);
       border-radius: 50%;
       animation: turn var(--motion-duration-spin) linear infinite;

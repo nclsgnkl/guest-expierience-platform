@@ -13,10 +13,11 @@ import type { PreferenceGateway, StoredPreferences } from './preference-gateway'
  * optimistic update, coalescing, bounded retry) lives untouched in
  * `PreferencesService`; this class is deliberately dumb:
  *
- *   - `save()` → `PUT /api/guest/preferences`, the whole record.
- *     `400`/`409 room-vacant` are **silent-normal** (resolved, not retried):
- *     a vacant room simply has no stay to anchor the choice on, and the
- *     screen keeps the choice locally as designed. A `401` triggers the
+ *   - `save()` → `PUT /api/guest/preferences`, the whole record; nothing
+ *     without a stay to anchor it on. `400` and `409` are **silent-normal**
+ *     (resolved, not retried). With `409` the guest it belongs to has left:
+ *     the content is fetched at once, and with the new stay the choice goes
+ *     from the screen, too. A `401` triggers the
  *     kiosk-wide wipe (REQ-509) and resolves — retrying a dead token is
  *     noise. Anything else rejects, so `PreferencesService`'s bounded retry
  *     applies.
@@ -37,18 +38,26 @@ export class HttpPreferenceGateway implements PreferenceGateway {
     return Promise.resolve(this.guestData.preferenceOverride());
   }
 
-  async save(value: StoredPreferences): Promise<void> {
+  async save(value: StoredPreferences, stay: string | null): Promise<void> {
+    if (stay === null) {
+      return;
+    }
     try {
       await firstValueFrom(
         this.api.putGuestPreferences({
+          stayKey: stay,
           language: value.language,
           appearance: value.appearance,
         }),
       );
     } catch (error) {
       if (error instanceof HttpErrorResponse) {
-        if (error.status === 400 || error.status === 409) {
-          return; // silent-normal (vacant room / rejected value) — REQ-518
+        if (error.status === 400) {
+          return;
+        }
+        if (error.status === 409) {
+          void this.guestData.refreshAnew();
+          return;
         }
         if (error.status === 401) {
           this.guestData.handleUnauthorized();

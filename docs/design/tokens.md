@@ -401,14 +401,8 @@ Normalised first (see the half-pixel note under "Scale"), then converted.
 | `--size-panel` | `12.25rem` | 196 | 392 | Glass panel (square) |
 | `--size-heading` | `24.375rem` | 390 | 780 | Heading block width — **see the correction below** |
 
-> ⚠️ **`--size-widget-col` removed, 2026-08-18.** It used to sit in this table
-> at `13.75rem` (220 CSS / 443 raw). The widget column is `flex: 1` in Figma and
-> in the implementation, so a fixed width was never referenced by anything and
-> the token was deleted from `frontend/src/styles/tokens.css`. The 220px figure
-> survives only as the value the column happens to measure at the 1280 × 832
-> design size (~~measured: 224px~~ — **measured 220px since 2026-08-29**, see
-> the `--size-sidebar` deviation below: the column is what absorbs the rail's
-> extra 4px, and 224 → 220 is that whole cost) — not as something to set.
+> ⚠️ **`--size-widget-col` is an in-house token** (below), not Figma's: there the
+> column is `flex: 1` and measures 443 raw.
 >
 > ⚠️ **`--size-heading` — halving correction, 2026-08-18.** It shipped as
 > `48.75rem` (780px), which is the **raw Figma value**, not the CSS one. Every
@@ -496,29 +490,9 @@ Normalised first (see the half-pixel note under "Scale"), then converted.
 > inside the viewport with the grid not scrolling. **0 overflowing, 0
 > truncated, 0 clamped labels, 200 × NO-SCROLL OK.**
 >
-> **Who actually pays the 4px — nobody visible (measured 2026-08-29,
-> re-measured after the review of the same day).** "The content area is 4px
-> narrower" is true of `.shell__content` and misleading about everything
-> inside it, and the owner weighed `+0.5rem` against exactly that sentence.
-> Both reference viewports, the two `--size-sidebar` values compared in one
-> live render:
->
-> | at 1280 × 832 | `6.25rem` | `6.5rem` |
-> |---|---|---|
-> | `.shell__content` | 1076 | **1072** |
-> | `.home-content__screen` (heading + card row) | 820 | **820 — unchanged** |
-> | `--size-heading` (the headline column) | 390 | **390 — unchanged** |
-> | `.home-content__widgets` (the empty reserved column) | 224 | **220** |
->
-> At 1024 × 768 the same comparison reads 860.81 → 857.63, 655.97 → 655.97,
-> and the widget column 179.25 → **176.06**. The card row is sized by its four
-> cards and the heading column by `--size-heading`; the widget column is
-> `flex: 1` and absorbs the whole difference. So the price of `+0.25rem` was
-> 4px of a column that is **empty by design** (see `--size-widget-col` above),
-> and the price of the rejected `+0.5rem` would have been 8px of it — not 8px
-> of anything a guest can see. Recorded because the rejection was made on the
-> other reading; **it is not an argument for reopening the decision**, which
-> the owner took and which shipped.
+> On Home, four cards, `--space-5` and `--size-widget-col` fill the content area
+> exactly (756 + 16 + 300 = 1072): a wider rail needs narrower cards or a
+> narrower column.
 >
 > **`--size-sidebar` has a third consumer, and it is not in the list above.**
 > Besides `.sidebar` and the grid of `.sidebar-overflow`, the escalated
@@ -584,6 +558,14 @@ broken record.
 | `--size-icon-xs` | `1.125rem` (18px) | — | Status-bar glyphs (globe, sun/moon) beside a `0.875rem` label | Sized against the label, one step below `--size-icon-sm` (24px) |
 | `--size-icon-caret` | `0.75rem` (12px) | — | The disclosure chevron after a status-bar glyph | Subordinate to the glyph it follows, so the pair reads as one control |
 | `--size-sidebar-label-inset` | `0.0625rem` (1px) | — | How far the rail label stops short of its item's edge on each side (`sidebar.component.css`), so the ink is not flush against the active pill's border | Nothing corroborates it — **it is an owner decision of 2026-08-29**, chosen against the measurement in the `--size-sidebar` note above: 2px was wanted, 2px and even 1px broke `Einstellungen` at the old width, and 1px at `--size-sidebar: 6.5rem` is the compromise the owner took. Measured clearance ink-to-label-edge afterwards, `Einstellungen`: 4.5px per side at 1280 × 832 (both weights), 2.91px inactive and **1.41px active** at 1024 × 768 |
+| `--size-widget-col` | `18.75rem` (300px) | — | Home's widget column ([`screens-inhouse/module-system.md`](screens-inhouse/module-system.md), as are the next seven) | Owner decision: at 220px long destinations were cut off and too small to read at 1024 × 768 |
+| `--size-home-card` | `11.25rem` (180px) | — | Width of Home's action cards; their height stays `--size-panel` | What four cards leave beside the widget column. `--size-panel` itself is unchanged, other screens derive widths from it |
+| `--color-surface-widget` | light `color-mix(in srgb, var(--color-surface-glass) 80%, white)`; dark `color-mix(in srgb, color-mix(in srgb, var(--surface-popover-dark-raw) 92%, white) 90%, transparent)` | — | Front of a widget | The glass is too thin over the artwork: small text falls below 4.5 : 1 |
+| `--border-disabled` | `0.09375rem dashed var(--color-text-secondary)` | — | Outline of a locked control ([`screens-inhouse/module-system.md`](screens-inhouse/module-system.md) → *Without the box*) | Recognisable without colour |
+| `--color-disabled-fill` | `color-mix(in srgb, var(--color-text-primary) 10%, transparent)` | — | What is chosen in a locked control | The solid badge colour looks active |
+| `--shadow-widget` | `0 4px 20px 0`, light `rgb(44 31 74 / 0.1)`, dark `rgb(6 3 14 / 0.4)` | — | Widgets | `--shadow-panel`, shorter: the column cuts it off at the top |
+| `--motion-flip` | `450ms`, `0ms` under `prefers-reduced-motion` | — | A widget turning to its settings and back | Half a turn in 350ms (*Page Transition*) is not recognisable as one |
+| `--ease-flip` | `cubic-bezier(0.65, 0, 0.35, 1)` | — | The same | *Easing* starts so fast that the turn is over before it is seen |
 | `--text-status` | `0.875rem` (14px) | 700 / 1.3 | The language trigger's short label | Reuses `--text-body`'s size at label weight |
 | `--text-clock` | `1.125rem` (18px) | 700 / 1.3 | The clock | Reuses `--text-title` / `--text-body-lg`'s size |
 | `--text-h1` | `2rem` (32px) | 800 / 1.1 | Screen title — one step below `--text-display`; first used by Settings | `design-sheet.md` → *Type Scale*, H1 32 / ExtraBold 800 / 1.1 (📋 there, built here) |

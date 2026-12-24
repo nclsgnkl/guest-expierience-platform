@@ -4,8 +4,10 @@ import java.util.List;
 
 import de.gxp.api.ManagerMenuApi;
 import de.gxp.api.model.ActionCardDto;
+import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.menu.control.MenuControl;
 import jakarta.annotation.security.RolesAllowed;
 
@@ -29,6 +31,11 @@ public class MenuResource implements ManagerMenuApi {
     }
 
     @Override
+    public HomeCatalogueDto getHomeCatalogue() {
+        return menuControl.getHomeCatalogue();
+    }
+
+    @Override
     public List<MenuItemDefinitionDto> getMenuCatalogue() {
         return menuControl.getCatalogue();
     }
@@ -46,6 +53,16 @@ public class MenuResource implements ManagerMenuApi {
     @Override
     public List<MenuItemConfigEntryDto> getRoomMenuConfig(Long roomId) {
         return menuControl.getConfig(roomId);
+    }
+
+    @Override
+    public List<WidgetConfigDto> getRoomWidgets(Long roomId) {
+        return menuControl.getWidgets(roomId);
+    }
+
+    @Override
+    public List<WidgetConfigDto> getWidgets() {
+        return menuControl.getWidgets(null);
     }
 
     @Override
@@ -67,5 +84,15 @@ public class MenuResource implements ManagerMenuApi {
     public List<MenuItemConfigEntryDto> updateRoomMenuConfig(Long roomId,
             List<MenuItemConfigEntryDto> menuItemConfigEntryDto) {
         return menuControl.putConfig(roomId, menuItemConfigEntryDto);
+    }
+
+    @Override
+    public List<WidgetConfigDto> updateRoomWidgets(Long roomId, List<WidgetConfigDto> widgetConfigDto) {
+        return menuControl.putWidgets(roomId, widgetConfigDto);
+    }
+
+    @Override
+    public List<WidgetConfigDto> updateWidgets(List<WidgetConfigDto> widgetConfigDto) {
+        return menuControl.putWidgets(null, widgetConfigDto);
     }
 }

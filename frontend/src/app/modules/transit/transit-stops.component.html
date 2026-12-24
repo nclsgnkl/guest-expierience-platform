@@ -8,10 +8,13 @@
     class="stops__switch"
     aria-haspopup="dialog"
     [attr.aria-expanded]="open()"
+    [disabled]="switchLocked()"
     (click)="show()"
   >
     <span class="stops__name stops__name--cut">{{ label() }}</span>
-    <span class="stops__caret" aria-hidden="true"><ng-icon name="phosphorCaretDown" /></span>
+    <span class="stops__caret lock-surface lock-surface--glass" aria-hidden="true"
+      ><ng-icon name="phosphorCaretDown"
+    /></span>
   </button>
 
   <ng-template
@@ -39,10 +42,11 @@
         class="stops__all"
         role="checkbox"
         [attr.aria-checked]="all() ? 'true' : selected().length > 1 ? 'mixed' : 'false'"
+        [disabled]="blocked(toggledAll())"
         (click)="toggleAll()"
       >
         <span class="stops__cell" aria-hidden="true">
-          <span class="stops__box"><ng-icon name="phosphorCheck" /></span>
+          <span class="stops__box lock-surface"><ng-icon name="phosphorCheck" /></span>
         </span>
         {{ texts().allStops }}
       </button>
@@ -55,11 +59,19 @@
               role="checkbox"
               [attr.aria-checked]="selected().includes(stop.key)"
               [attr.aria-label]="stop.name"
+              [disabled]="blocked(toggled(stop.key))"
               (click)="toggle(stop.key)"
             >
-              <span class="stops__box" aria-hidden="true"><ng-icon name="phosphorCheck" /></span>
+              <span class="stops__box lock-surface" aria-hidden="true">
+                <ng-icon name="phosphorCheck" />
+              </span>
             </button>
-            <button type="button" class="stops__only" (click)="only(stop.key)">
+            <button
+              type="button"
+              class="stops__only"
+              [disabled]="blocked([stop.key])"
+              (click)="only(stop.key)"
+            >
               <span class="stops__title">{{ stop.name }}</span>
               <span class="stops__lines">
                 @for (line of linesByStop().get(stop.key) ?? []; track line) {

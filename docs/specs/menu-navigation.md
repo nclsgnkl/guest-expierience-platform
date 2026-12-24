@@ -8,7 +8,7 @@ Jede Unterkunft schaltet aus einem Katalog die Bereiche frei, die sie anbietet.
 - "Einstellungen" ist fester Bestandteil der Oberfläche und kein Katalogeintrag.
 - Menü wird pro Feld aufgelöst: Zimmer → Unterkunft → Katalog. Was die Unterkunft abschaltet, kann kein Zimmer einschalten.
 - "Home" ist immer aktiv.
-- Ein Bereich, auf den eine Aktionskarte zeigt, lässt sich nicht abschalten.
+- Ein Bereich, zu dem eine ausgewählte Aktionskarte oder ein Widget gehört, lässt sich nicht abschalten.
 
 ## Entscheidungen
 - Neue Katalogeinträge kommen auf laufenden Unterkünften deaktiviert an, damit ein Update keinen Gast-Bildschirm verändert.

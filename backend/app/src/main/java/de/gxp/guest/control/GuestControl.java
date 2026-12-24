@@ -8,10 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
@@ -28,6 +28,9 @@ import de.gxp.api.model.GuestRoom;
 import de.gxp.api.model.GuestSettings;
 import de.gxp.api.model.GuestSettingsEntry;
 import de.gxp.api.model.GuestStandby;
+import de.gxp.api.model.GuestWidget;
+import de.gxp.api.model.GuestWidgetSettings;
+import de.gxp.api.model.GuestWidgetSettingsUpdate;
 import de.gxp.api.model.OccupancyState;
 import de.gxp.api.model.PropertyDto;
 import de.gxp.api.model.RoomDto;
@@ -36,6 +39,8 @@ import de.gxp.asset.control.AssetControl;
 import de.gxp.auth.control.AuthControl;
 import de.gxp.menu.control.MenuControl;
 import de.gxp.modulehost.control.ModuleHostControl;
+import de.gxp.modulespi.HomeCard;
+import de.gxp.modulespi.HomeWidget;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
@@ -53,12 +58,12 @@ import jakarta.ws.rs.core.Response;
 /**
  * Control — the guest read model (REQ-416..426): the ONE place where
  * cross-feature composition is expected, deliberately read-only (spec §4)
- * plus the single stay-anchored preference write. Its Boundary
+ * plus the stay-anchored writes of preference and widget settings. Its Boundary
  * ({@code de.gxp.guest.boundary.GuestResource}) is
  * {@code @RolesAllowed("device")} class-wide, and
  * every method here derives the room EXCLUSIVELY from the authenticated device
- * identity — no method takes a room, stay, device or property parameter
- * (REQ-411, principle 4 verbatim).
+ * identity — no method takes a room, stay, device or property parameter. The
+ * stay key in a write only guards it.
  *
  * <p>Resolution is NEVER re-implemented (REQ-417): the menu ceiling lives in
  * {@link MenuControl}, occupancy in {@link StayControl}, templates in
@@ -131,8 +136,8 @@ public class GuestControl {
      *
      * <p>Vacancy is expressed as ABSENCE, not as a second status code
      * (REQ-944/945): a vacant room answers 200 with the property-scoped half
-     * intact and no {@code guestDisplayName}, no {@code preference} and no
-     * {@code home}. Home's texts resolve against the active stay
+     * intact and no {@code guestDisplayName}, no {@code stayEndsAt}, no
+     * {@code stayKey}, no {@code preference} and no {@code home}. Home's texts resolve against the active stay
      * ({@code {stay.displayName}}, {@code {stay.checkOut|time}}), so there is
      * nothing honest to serve for a room with no stay. {@code home} itself is
      * mandatory ({@link MenuControl#MANDATORY_KEYS}), so an occupied room
@@ -143,7 +148,9 @@ public class GuestControl {
     public GuestContent content(String ifNoneMatch) {
         long roomId = roomId();
         StayDto stay = stayControl.activeStayOf(roomId);
-        EntityTag etag = new EntityTag(contentVersion.stampFor(roomId, stay));
+        Map<String, Map<String, List<String>>> widgetSettings = stay == null
+                ? Map.of() : stayControl.widgetSettingsOf(stay.getId());
+        EntityTag etag = new EntityTag(contentVersion.stampFor(roomId, stay, widgetSettings));
         if (ifNoneMatch != null && etag.getValue().equals(ifNoneMatch.replace("\"", ""))) {
             throw new WebApplicationException(Response.notModified(etag).build());
         }
@@ -179,10 +186,12 @@ public class GuestControl {
                         .message(resolveLocalized(property.getStandbyMessage(), property, null, languages)));
         if (stay != null) {
             content.guestDisplayName(stay.getDisplayName());
+            content.stayEndsAt(stay.getCheckOut());
+            content.stayKey(stayControl.guestKeyOf(stay.getId()));
             content.preference(new GuestPreference()
                     .language(stay.getLanguage() == null ? null : stay.getLanguage().toString())
                     .appearance(stay.getAppearance() == null ? null : stay.getAppearance().toString()));
-            content.home(home(property, room, stay, menu, roomId, languages));
+            content.home(home(property, room, stay, menu, roomId, languages, widgetSettings));
         }
 
         CacheControl cacheControl = new CacheControl();
@@ -225,20 +234,24 @@ public class GuestControl {
      * braces ever leave the server. Artwork falls back room → property.
      */
     private GuestHome home(PropertyDto property, RoomDto room, StayDto stay, List<GuestMenuItem> menu,
-            long roomId, List<String> languages) {
+            long roomId, List<String> languages, Map<String, Map<String, List<String>>> widgetSettings) {
         List<GuestActionCard> cards = new ArrayList<>();
-        for (ActionCardDto card : menuControl.guestResolvedCards(roomId)) {
+        Map<String, List<HomeCard>> offered = moduleHostControl.homeCards();
+        for (ActionCardDto chosen : menuControl.guestResolvedCards(roomId)) {
             GuestMenuItem target = menu.stream()
-                    .filter(item -> item.getKey().equals(card.getTargetMenuItemKey()))
+                    .filter(item -> item.getKey().equals(chosen.getModule()))
                     .findFirst().orElse(null);
-            if (target == null) {
-                continue; // an impossible stranded card (invariants 2/3) — defensive skip, never a 500
+            HomeCard card = offered.getOrDefault(chosen.getModule(), List.of()).stream()
+                    .filter(offer -> offer.key().equals(chosen.getCard()))
+                    .findFirst().orElse(null);
+            if (target == null || card == null) {
+                continue; // the section is not active here, or the module does not offer the card
             }
             cards.add(new GuestActionCard()
-                    .icon(card.getIcon())
-                    .title(resolveLocalized(card.getTitle(), property, stay, languages))
-                    .description(resolveLocalized(card.getDescription(), property, stay, languages))
-                    .targetKey(card.getTargetMenuItemKey())
+                    .icon(card.icon())
+                    .title(resolveLocalized(card.title(), property, stay, languages))
+                    .description(resolveLocalized(card.description(), property, stay, languages))
+                    .targetKey(target.getKey())
                     .targetRoute(target.getRoute()));
         }
         return new GuestHome()
@@ -247,7 +260,37 @@ public class GuestControl {
                 .paragraph(resolveLocalized(property.getParagraph(), property, stay, languages))
                 .artworkAssetId(room.getArtworkAssetId() != null
                         ? room.getArtworkAssetId() : property.getArtworkAssetId())
-                .actionCards(cards);
+                .actionCards(cards)
+                .widgets(activeWidgets(roomId, menu).stream()
+                        .map(active -> new GuestWidget()
+                                .module(active.module())
+                                .widget(active.widget().key())
+                                .title(resolveLocalized(active.widget().title(), property, stay, languages))
+                                .settingsVersion(active.widget().settings()
+                                        ? GuestContentVersion.settingsVersion(active.start(),
+                                                widgetSettings.getOrDefault(active.name(), Map.of()))
+                                        : null))
+                        .toList());
+    }
+
+    /** @param start the manager's values for its fields */
+    private record ActiveWidget(String module, HomeWidget widget, Map<String, List<String>> start) {
+
+        String name() {
+            return module + "/" + widget.key();
+        }
+    }
+
+    /** The room's chosen widgets that a module still offers and whose section is in its menu. */
+    private List<ActiveWidget> activeWidgets(long roomId, List<GuestMenuItem> menu) {
+        Set<String> active = menu.stream().map(GuestMenuItem::getKey).collect(Collectors.toSet());
+        Map<String, List<HomeWidget>> offered = moduleHostControl.homeWidgets();
+        return menuControl.guestResolvedWidgets(roomId).stream()
+                .filter(chosen -> active.contains(chosen.getModule()))
+                .flatMap(chosen -> offered.getOrDefault(chosen.getModule(), List.of()).stream()
+                        .filter(offer -> offer.key().equals(chosen.getWidget()))
+                        .map(offer -> new ActiveWidget(chosen.getModule(), offer, chosen.getSettings())))
+                .toList();
     }
 
     /**
@@ -292,10 +335,69 @@ public class GuestControl {
     }
 
     /**
+     * The data of one widget, only while the room's home screen shows it; like
+     * {@link #moduleData} otherwise.
+     */
+    public Map<String, Object> widgetData(String module, String widget) {
+        long roomId = roomId();
+        ActiveWidget shown = shownWidget(roomId, module, widget);
+        StayDto stay = stayControl.activeStayOf(roomId);
+        return moduleHostControl.widgetData(module, widget, shown.start(),
+                stay == null ? Map.of() : guestSettings(stay, shown))
+                .orElseThrow(GuestControl::noWidget);
+    }
+
+    /** What the guest can set in one shown widget. Not transactional: the module is asked. */
+    public GuestWidgetSettings widgetSettings(String module, String widget) {
+        long roomId = roomId();
+        ActiveWidget shown = shownWidget(roomId, module, widget);
+        StayDto stay = requireStay(roomId);
+        return moduleHostControl.widgetSettings(module, widget, shown.start(), guestSettings(stay, shown))
+                .orElseThrow(GuestControl::noWidget);
+    }
+
+    /**
+     * Stores what the guest set in one shown widget. Not transactional: the module
+     * is asked first, and the write looks the stay up again under its lock. Only there
+     * the stay key is compared.
+     */
+    public void writeWidgetSettings(String module, String widget, GuestWidgetSettingsUpdate update) {
+        long roomId = roomId();
+        shownWidget(roomId, module, widget);
+        requireStay(roomId);
+        if (!moduleHostControl.requireValidSettings(module, widget, update.getValues())) {
+            throw noWidget();
+        }
+        stayControl.writeWidgetSettings(roomId, update.getStayKey(), module, widget, update.getValues());
+    }
+
+    private ActiveWidget shownWidget(long roomId, String module, String widget) {
+        return activeWidgets(roomId, menuControl.guestResolvedMenu(roomId, List.of())).stream()
+                .filter(active -> active.module().equals(module) && active.widget().key().equals(widget))
+                .findFirst().orElseThrow(GuestControl::noWidget);
+    }
+
+    private static WebApplicationException noWidget() {
+        return ApiErrors.notFound("widget-data-not-found", "No such data");
+    }
+
+    private StayDto requireStay(long roomId) {
+        StayDto stay = stayControl.activeStayOf(roomId);
+        if (stay == null) {
+            throw ApiErrors.conflict("room-vacant", "The room has no active stay");
+        }
+        return stay;
+    }
+
+    private Map<String, List<String>> guestSettings(StayDto stay, ActiveWidget widget) {
+        return stayControl.widgetSettingsOf(stay.getId()).getOrDefault(widget.name(), Map.of());
+    }
+
+    /**
      * The guest preference write (REQ-424): whole record, both fields
      * nullable (null = follow the defaults), validated against the property's
      * offered sets (the named 400), landed on the ACTIVE stay via
-     * {@link StayControl} (vacant → its named 409).
+     * {@link StayControl} (vacant or another stay by now → its named 409).
      *
      * <p>The offered-set check below DUPLICATES {@code PropertyControl}'s
      * {@code requireOffered}. It exists only because {@code requireOffered}
@@ -325,7 +427,7 @@ public class GuestControl {
             throw ApiErrors.badRequest("value-not-offered",
                     "appearance is not in the property's offered set");
         }
-        stayControl.writePreference(roomId, update.getLanguage(), update.getAppearance());
+        stayControl.writePreference(roomId, update.getStayKey(), update.getLanguage(), update.getAppearance());
     }
 
     // ------------------------------------------------------------ internals
@@ -360,7 +462,7 @@ public class GuestControl {
      * Resolves one raw template map into a localized map over EXACTLY the
      * offered languages (REQ-420/426): checkout time/date in the property
      * timezone, each language's configured locale. A language the manager
-     * has not filled in falls back to the main language's template, and to
+     * has not filled in, or left empty, falls back to the main language's template, and to
      * any authored one if the main language changed after saving — the
      * kiosk must always find every offered key (REQ-426), and honest
      * untranslated text beats a hole.
@@ -378,13 +480,11 @@ public class GuestControl {
         }
         ZoneId timezone = ZoneId.of(property.getTimezone());
         for (String language : languages) {
-            String template = templates.get(language);
-            if (template == null) {
-                template = templates.get(property.getMainLanguage().toString());
-            }
-            if (template == null) {
-                template = templates.values().stream().filter(Objects::nonNull).findFirst().orElse(null);
-            }
+            String template = Stream.concat(
+                    Stream.of(language, property.getMainLanguage().toString()).map(templates::get),
+                    templates.values().stream())
+                    .filter(text -> !TemplateControl.missing(text))
+                    .findFirst().orElse(null);
             if (template == null) {
                 continue;
             }

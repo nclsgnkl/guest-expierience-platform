@@ -3,10 +3,12 @@ package de.gxp.guest;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -201,6 +203,42 @@ class GuestEtagTest {
     }
 
     @Test
+    void aMovedCheckOutAndItsPassingInvalidateTheStamp() {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC).withNano(0);
+        int stayId = given().header("Authorization", "Bearer " + adminToken)
+                .contentType("application/json")
+                .body(stay(now.plusHours(3)))
+                .when().post("/api/manager/stays")
+                .then().statusCode(201).extract().path("id");
+        String etag = content(null).header("ETag");
+
+        given().header("Authorization", "Bearer " + adminToken)
+                .contentType("application/json")
+                .body(stay(now.plusDays(2)))
+                .when().put("/api/manager/stays/" + stayId)
+                .then().statusCode(200);
+        Response extended = content(etag);
+        assertEquals(200, extended.statusCode());
+        assertEquals(now.plusDays(2).toInstant(),
+                OffsetDateTime.parse(extended.<String>path("stayEndsAt")).toInstant());
+
+        // over without a request of a manager, as when the clock passes the check-out
+        QuarkusTransaction.requiringNew().run(() -> entityManager
+                .createNativeQuery("update stay set check_out = now() where id = :id")
+                .setParameter("id", stayId)
+                .executeUpdate());
+        Response over = content(extended.header("ETag"));
+        assertEquals(200, over.statusCode());
+        assertEquals("VACANT", over.path("occupancy"));
+        assertNull(over.path("stayEndsAt"));
+    }
+
+    private Map<String, Object> stay(OffsetDateTime checkOut) {
+        return Map.of("roomId", roomId, "displayName", "Anna", "status", "BOOKED",
+                "checkIn", checkOut.minusDays(10).toString(), "checkOut", checkOut.toString());
+    }
+
+    @Test
     void twoRoomsNeverShareAStamp() {
         // REQ-947, failure mode two. Both rooms are vacant and inherit the
         // same property-scoped content, so everything the two payloads carry
@@ -245,11 +283,12 @@ class GuestEtagTest {
                 .setParameter("in", OffsetDateTime.now().minusHours(1))
                 .setParameter("out", OffsetDateTime.now().plusDays(1))
                 .executeUpdate());
-        String etag = content(null).header("ETag");
+        Response before = content(null);
+        String etag = before.header("ETag");
 
         given().header("Authorization", "Bearer " + deviceToken)
                 .contentType("application/json")
-                .body(Map.of("language", "en", "appearance", "dark"))
+                .body(Map.of("stayKey", before.path("stayKey"), "language", "en", "appearance", "dark"))
                 .when().put("/api/guest/preferences")
                 .then().statusCode(204);
 

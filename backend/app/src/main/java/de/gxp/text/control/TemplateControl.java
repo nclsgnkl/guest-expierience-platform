@@ -7,10 +7,12 @@ import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.gxp.infrastructure.http.ApiErrors;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
@@ -48,6 +50,19 @@ public class TemplateControl {
     /** Everything a template may draw from at resolution time. */
     public record TemplateContext(String propertyName, String stayDisplayName, Instant checkOut,
             ZoneId timezone, Locale locale) {
+    }
+
+    /** Whether a language has no text of its own: an empty one counts as none. */
+    public static boolean missing(String text) {
+        return text == null || text.isBlank();
+    }
+
+    /** Answers {@code 400 missing-main-language} unless the field has a text in the main language. */
+    public void requireMainLanguage(String field, Map<String, String> localized, String mainLanguage) {
+        if (missing(localized.get(mainLanguage))) {
+            throw ApiErrors.badRequest("missing-main-language",
+                    field + " needs a text in the main language '" + mainLanguage + "'");
+        }
     }
 
     /**

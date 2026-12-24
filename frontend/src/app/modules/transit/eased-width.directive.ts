@@ -1,9 +1,6 @@
 import { Directive, ElementRef, afterRenderEffect, inject, input } from '@angular/core';
 
-function milliseconds(time: string): number {
-  const value = parseFloat(time) || 0;
-  return time.trim().endsWith('ms') ? value : value * 1000;
-}
+import { easeOut } from '../../core/modules/motion';
 
 /**
  * Eases the element from its old width to its new one when what it says
@@ -28,14 +25,9 @@ export class EasedWidthDirective {
       if (from === null || from === width || !element.animate) {
         return;
       }
-      const style = getComputedStyle(element);
-      // zero under reduced motion
-      const duration = milliseconds(style.getPropertyValue('--motion-duration-medium'));
-      if (duration > 0) {
-        running = element.animate([{ width: `${from}px` }, { width: `${width}px` }], {
-          duration,
-          easing: style.getPropertyValue('--motion-ease-out').trim() || 'ease-out',
-        });
+      const timing = easeOut(element);
+      if (timing) {
+        running = element.animate([{ width: `${from}px` }, { width: `${width}px` }], timing);
       }
     });
   }

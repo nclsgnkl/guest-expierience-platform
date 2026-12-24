@@ -7,6 +7,7 @@ import { GuestDataService } from '../../core/guest/guest-data.service';
 import { StalenessService } from '../../core/guest/staleness.service';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
+import { NoticeDirective } from '../notice-space';
 
 /**
  * The escalated staleness hint (guest-payload-consolidation REQ-952,
@@ -30,7 +31,7 @@ import { PreferencesService } from '../../core/preferences/preferences.service';
  */
 @Component({
   selector: 'app-staleness-banner',
-  imports: [NgIcon],
+  imports: [NgIcon, NoticeDirective],
   templateUrl: './staleness-banner.component.html',
   styleUrl: './staleness-banner.component.css',
 })

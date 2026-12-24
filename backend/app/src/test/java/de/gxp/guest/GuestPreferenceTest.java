@@ -63,7 +63,20 @@ class GuestPreferenceTest {
                 .then().statusCode(201);
     }
 
-    private io.restassured.response.Response putPreferences(Map<String, Object> body) {
+    private String stayKey() {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/content")
+                .then().statusCode(200).extract().path("stayKey");
+    }
+
+    private io.restassured.response.Response putPreferences(Map<String, Object> preferences) {
+        String key = stayKey();
+        return putPreferences(key == null ? "of-no-stay" : key, preferences);
+    }
+
+    private io.restassured.response.Response putPreferences(String stayKey, Map<String, Object> preferences) {
+        Map<String, Object> body = new HashMap<>(preferences);
+        body.put("stayKey", stayKey);
         return given().header("Authorization", "Bearer " + deviceToken)
                 .contentType("application/json").body(body)
                 .when().put("/api/guest/preferences")
@@ -109,5 +122,36 @@ class GuestPreferenceTest {
         var response = putPreferences(Map.of("language", "en"));
         org.junit.jupiter.api.Assertions.assertEquals(409, response.statusCode());
         org.junit.jupiter.api.Assertions.assertEquals("room-vacant", response.path("code"));
+    }
+
+    @Test
+    void whatTheGuestBeforeChoseDoesNotLandInTheNextStay() {
+        createActiveStay();
+        String before = stayKey();
+        QuarkusTransaction.requiringNew().run(() -> entityManager
+                .createNativeQuery("update stay set check_out = now() - interval '1 second' where room_id = :id")
+                .setParameter("id", roomId).executeUpdate());
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                "insert into stay (room_id, display_name, check_in, check_out, status)"
+                        + " values (:id, 'Gast', now(), now() + interval '1 hour', 'BOOKED')")
+                .setParameter("id", roomId).executeUpdate());
+
+        var response = putPreferences(before, Map.of("language", "en", "appearance", "dark"));
+
+        org.junit.jupiter.api.Assertions.assertEquals(409, response.statusCode());
+        org.junit.jupiter.api.Assertions.assertEquals("stay-changed", response.path("code"));
+        given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("preference.language", nullValue())
+                .body("preference.appearance", nullValue());
+    }
+
+    @Test
+    void withoutTheStayItBelongsToNothingIsWritten() {
+        createActiveStay();
+        var response = putPreferences(null, Map.of("language", "en"));
+        org.junit.jupiter.api.Assertions.assertEquals(400, response.statusCode());
+        org.junit.jupiter.api.Assertions.assertEquals("validation-failed", response.path("code"));
     }
 }

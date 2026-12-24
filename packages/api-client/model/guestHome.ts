@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { GuestWidget } from './guestWidget';
 import { GuestActionCard } from './guestActionCard';
 
 
@@ -28,5 +29,9 @@ export interface GuestHome {
      */
     artworkAssetId?: number;
     actionCards: Array<GuestActionCard>;
+    /**
+     * The chosen widgets of active sections, in order. One whose menu item carries no `module` has nothing to show yet: the kiosk says so without asking for its data. Always sent; missing only in content a kiosk stored before there were widgets.
+     */
+    widgets?: Array<GuestWidget>;
 }
 

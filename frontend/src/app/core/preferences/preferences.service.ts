@@ -73,6 +73,9 @@ export class PreferencesService {
   private writeInFlight = false;
   private dirty = false;
 
+  /** The stay the overrides belong to; they only ever change together. */
+  private stay: string | null = null;
+
   /** The property's option lists, needed to validate any incoming value. */
   private readonly config = signal<PropertySettingsConfig | null>(null);
   private readonly defaults = signal<PreferenceDefaults>(FALLBACK_DEFAULTS);
@@ -177,6 +180,20 @@ export class PreferencesService {
   }
 
   /**
+   * The key of the stay on screen, `null` without a guest. With another one it goes back
+   * to the defaults, with nothing left to store for the next guest.
+   */
+  belongTo(stay: string | null): void {
+    if (stay === this.stay) {
+      return;
+    }
+    this.stay = stay;
+    this.dirty = false;
+    this.languageOverride.set(null);
+    this.appearanceOverride.set(null);
+  }
+
+  /**
    * Applies a stored record **per setting, and only while that setting's
    * override is still `null`** (REQ-126 b) — no extra "dirty" flag exists,
    * because a non-null override already means exactly "a choice is in
@@ -253,7 +270,8 @@ export class PreferencesService {
     if (appearance !== null) {
       record.appearance = appearance;
     }
-    await this.attempt(() => this.gateway.save(record));
+    const stay = this.stay; // the same with every attempt, whoever is there by then
+    await this.attempt(() => this.gateway.save(record, stay));
   }
 
   /** Bounded retry with the configured backoff, then silent surrender. */

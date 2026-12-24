@@ -76,3 +76,10 @@ function install(name: 'localStorage' | 'sessionStorage'): void {
 
 install('localStorage');
 install('sessionStorage');
+
+/** jsdom has no layout and so no `ResizeObserver`; this one never reports. */
+globalThis.ResizeObserver ??= class implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};

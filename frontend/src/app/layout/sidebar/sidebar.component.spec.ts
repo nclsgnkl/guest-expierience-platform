@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideIcons } from '@ng-icons/core';
@@ -11,6 +11,7 @@ import {
 } from '@ng-icons/phosphor-icons/regular';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { HomeReturnService } from '../../core/home-return/home-return.service';
 import { PREFERENCE_GATEWAY } from '../../core/preferences/preference-gateway';
 
 import type { ResolvedMenuItem } from '../../core/content/property.model';
@@ -37,6 +38,7 @@ describe('SidebarComponent', () => {
       imports: [SidebarComponent],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: HomeReturnService, useValue: { timeouts: signal(0) } },
         provideIcons({ phosphorHouse, phosphorInfo, phosphorGearSix }),
         /* The component resolves its chrome strings through TranslationService,
            which reaches PreferencesService and therefore the gateway token —
@@ -178,6 +180,7 @@ describe('SidebarComponent — overflow', () => {
       imports: [SidebarComponent],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: HomeReturnService, useValue: { timeouts: signal(0) } },
         provideIcons({
           phosphorHouse,
           phosphorInfo,

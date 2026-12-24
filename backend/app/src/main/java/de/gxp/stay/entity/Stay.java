@@ -1,6 +1,7 @@
 package de.gxp.stay.entity;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +50,10 @@ public class Stay {
     public String language;
 
     public String appearance;
+
+    /** What a kiosk recognises the stay by: the id would tell how many there were. */
+    @Column(name = "guest_key", nullable = false, updatable = false)
+    public UUID guestKey = UUID.randomUUID();
 
     @Column(nullable = false)
     String status;

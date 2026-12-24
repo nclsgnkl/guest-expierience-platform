@@ -18,6 +18,22 @@ Java 21 + Quarkus + Maven, imperative (no reactive).
   own generated types and `ApiErrors`. The host stores module content; a module
   may also own database tables.
 
+## Section modules
+The Javadoc in `de.gxp.modulespi` is the contract; the kiosk's half is in
+`frontend/CLAUDE.md`. `SectionModule` is required, the rest is added as needed:
+`LiveDataModule`, `HomeModule` (cards), `WidgetModule`, `NightlyModule`.
+- What a room is offered and can set comes only from here; the kiosk just shows
+  it. A new card or widget is only offered: a manager has to choose it.
+- Keys of cards, widgets and fields and the values of choices are stored: renaming
+  one loses what was chosen. Values name things by themselves, not by an id that
+  changes with the next import.
+- `guestView` and live data are stored on the kiosk until the stay ends: nothing in
+  them that the guest may not see, nothing that reaches beyond the room.
+- While the module is still getting its data, the answer says so (`loading`), so
+  that the kiosk waits instead of showing "not available".
+- "Not known yet" and "none" differ, in live data as in the choices of a field
+  (`null` and empty): what the guest chose is kept in the first case only.
+
 ## Contract-first
 - `api/openapi.yaml` is the source of truth; `packages/api-client/` is
   generated, committed, never hand-edited. Change contract → `./mvnw verify` →

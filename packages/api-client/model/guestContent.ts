@@ -25,6 +25,14 @@ export interface GuestContent {
      * Occupied only — a vacant room serves no stay-derived value.
      */
     guestDisplayName?: string;
+    /**
+     * Occupied only: the check-out. A kiosk that cannot reach the box turns itself vacant at that moment. A permanent stay ends in 9999.
+     */
+    stayEndsAt?: string;
+    /**
+     * Occupied only: random, the same for as long as it is this stay, also when it is extended, renamed or moved to another room. The kiosk sends it with what a guest sets, so that nothing of one guest lands in the stay of the next. It selects no stay or room and grants nothing.
+     */
+    stayKey?: string;
     settings: GuestSettings;
     preference?: GuestPreference;
     menu: GuestMenu;

@@ -26,6 +26,18 @@ public class ModuleTextControl implements ModuleTexts {
         this.templateControl = templateControl;
     }
 
+    /** Whether a template a module brings along can be shown to every guest. */
+    boolean usable(Map<String, String> texts) {
+        return complete(texts) && SUPPORTED_LANGUAGES.stream().map(texts::get)
+                .allMatch(text -> templateControl
+                        .findInvalidPlaceholders(text, TemplateControl.ALL_PLACEHOLDERS).isEmpty());
+    }
+
+    /** The same for a text without placeholders. */
+    boolean complete(Map<String, String> texts) {
+        return texts != null && SUPPORTED_LANGUAGES.stream().map(texts::get).noneMatch(TemplateControl::missing);
+    }
+
     @Override
     public void requireValid(Map<String, Map<String, String>> fields, int maxLength) {
         String mainLanguage = propertyControl.guestView().getMainLanguage().toString();

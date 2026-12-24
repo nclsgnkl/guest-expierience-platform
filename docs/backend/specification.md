@@ -196,15 +196,18 @@ row with `room_id IS NULL` is the house default, row with `room_id` set is the
 room override. Fields: enabled, sort index, label override, icon override.
 Resolution order: room row → property row → catalogue default.
 
-**`ActionCardConfig`** — same two-scope shape. Sort index `0..3`, icon override,
-title template, description template, and `target_menu_item_key` referencing the
-catalogue. **Several cards may target the same menu item** — the existing mock
-data already does this (`check-out` and `wichtige-infos` both point at `info`),
-so do not add a unique constraint.
+**`ActionCardConfig`** — same two-scope shape. Sort index `0..3`, `module_key`
+(a catalogue key, the section the card leads to) and `card_key`, each card once
+per scope. Icon and texts are the module's.
+
+**`WidgetConfig`** — the same for the home screen's widgets, with `widget_key` and
+without a limit, plus the start values of the widget's fields (JSON).
+
+**`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
-language and theme override, status. At most one *active* stay per room at any
-instant.
+language and theme override, status, and a random key the kiosk tells stays apart
+by. At most one *active* stay per room at any instant.
 
 **`Asset`** — MIME type, byte size, dimensions, SHA-256, `BYTEA` payload, kind
 (`LOGO` | `ARTWORK`). The SHA-256 doubles as the strong ETag.
@@ -216,7 +219,7 @@ pairing and never again), created/last-seen/revoked timestamps.
 room the manager assigned when confirming.
 
 **Translations** — one child table per translatable entity
-(`property_translation`, `action_card_translation`, `menu_item_config_translation`,
+(`property_translation`, `menu_item_config_translation`,
 …), keyed by owner + language. **Not** a generic key/value table: typed columns
 keep validation and the manager UI honest. In v1 each parent simply has one
 child row.
@@ -224,11 +227,11 @@ child row.
 ### Invariants the backend enforces
 
 1. At most **4** action cards per scope; `sort_index` unique within a scope.
-2. An action card's `target_menu_item_key` must exist in the catalogue **and**
-   be enabled in the resolved menu for that scope.
-3. Disabling a menu item that a card still targets is **rejected** (`409`) with a
-   message naming the offending cards. Silently dropping the card would lose the
-   manager's work; silently keeping it would put a dead tile on a kiosk.
+2. An action card or widget must be offered by its module, and its section must be
+   enabled in the resolved menu for that scope.
+3. Disabling a menu item that a card or widget still targets is **rejected** (`409`)
+   with a message naming the offenders. Silently dropping them would lose the
+   manager's work; silently keeping them would put a dead tile on a kiosk.
 4. Exactly one `Property` row.
 5. No overlapping stays for the same room.
 6. Asset uploads are capped in size and restricted to an allow-list of image
@@ -268,7 +271,9 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `/api/guest/content` | Room, property, brand primitives, logo asset id, resolved settings config, the stay's raw preference override, **occupancy state**, guest display name when occupied, the resolved menu and the standby texts — and, for an occupied room, the nested `home` (headline, subtitle, paragraph, artwork asset id, 0–4 resolved action cards). Merged from the retired `/api/guest/session` + `/api/guest/screens/home` by `guest-payload-consolidation`, 2026-08-27 |
+| `GET` | `/api/guest/content` | Room, property, brand primitives, logo asset id, resolved settings config, the stay's raw preference override, **occupancy state**, guest display name when occupied, the resolved menu and the standby texts — and, for an occupied room, the nested `home` (headline, subtitle, paragraph, artwork asset id, 0–4 resolved action cards, the chosen widgets). Merged from the retired `/api/guest/session` + `/api/guest/screens/home` by `guest-payload-consolidation`, 2026-08-27 |
+| `GET` | `/api/guest/widgets/{module}/{widget}/data` | Live data of one chosen widget |
+| `GET`, `PUT` | `/api/guest/widgets/{module}/{widget}/settings` | What the guest can set in it and the values that apply; stored on the active stay |
 | `GET` | `/api/guest/assets/{id}` | Binary, strong ETag, long `Cache-Control` |
 
 Every guest response carries an `ETag`; the kiosk polls with `If-None-Match` and
@@ -324,7 +329,8 @@ The auth model, as built:
   login without a code is answered `401 second-factor-required` *before* the
   password is verified and is not counted; with a code, password and factor
   are verified together. On the LAN the code fields are ignored. TOTP depends
-  on the box's clock (no RTC on a Pi) — remote login requires NTP.
+  on the box's clock: a Pi 5 with a backup battery on its RTC keeps it through a
+  power cut; without the battery, or on an older Pi, remote login requires NTP.
 - **Append-only audit trail** (`de.gxp.audit`, `audit_entry`): when, actor,
   attributed address, via-proxy, action, entity, entity id, field — **no value
   column exists**. Every manager mutation records explicitly in its own

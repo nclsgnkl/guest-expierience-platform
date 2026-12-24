@@ -7,6 +7,8 @@ import java.util.Map;
 import de.gxp.api.GuestApi;
 import de.gxp.api.model.GuestContent;
 import de.gxp.api.model.GuestPreferencesUpdate;
+import de.gxp.api.model.GuestWidgetSettings;
+import de.gxp.api.model.GuestWidgetSettingsUpdate;
 import de.gxp.guest.control.GuestControl;
 import jakarta.annotation.security.RolesAllowed;
 
@@ -41,7 +43,23 @@ public class GuestResource implements GuestApi {
     }
 
     @Override
+    public Map<String, Object> getGuestWidgetData(String module, String widget) {
+        return guestControl.widgetData(module, widget);
+    }
+
+    @Override
     public void putGuestPreferences(GuestPreferencesUpdate guestPreferencesUpdate) {
         guestControl.writePreferences(guestPreferencesUpdate);
+    }
+
+    @Override
+    public GuestWidgetSettings getGuestWidgetSettings(String module, String widget) {
+        return guestControl.widgetSettings(module, widget);
+    }
+
+    @Override
+    public void putGuestWidgetSettings(String module, String widget,
+            GuestWidgetSettingsUpdate guestWidgetSettingsUpdate) {
+        guestControl.writeWidgetSettings(module, widget, guestWidgetSettingsUpdate);
     }
 }

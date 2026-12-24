@@ -5,6 +5,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import de.gxp.api.model.StayDto;
@@ -19,7 +22,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  * tag every guest JSON 200 hashed the response BYTES, so every steady-state
  * {@code 304} still cost a full resolve plus a serialize.
  *
- * <p>Five terms, all cheap:
+ * <p>Six terms, all cheap:
  * <ul>
  * <li><b>bootId</b> — a {@link UUID} fixed at construction. Covers everything
  * that changes content without writing a row: migrations, seeders, the
@@ -36,6 +39,8 @@ import jakarta.enterprise.context.ApplicationScoped;
  * nothing at all: the CLOCK-driven occupancy transitions (check-in and
  * check-out just happen) and the guest's own preference write, which is
  * legitimately not a manager mutation.</li>
+ * <li><b>widget settings</b> — what the guests of the stay set, likewise not
+ * a manager mutation.</li>
  * <li><b>refresh bucket</b> — see {@link #STAMP_REFRESH_SECONDS}.</li>
  * </ul>
  */
@@ -44,7 +49,7 @@ class GuestContentVersion {
 
     /**
      * The stamp changes at least this often, and that is <b>not</b> padding —
-     * it is the bound on every invalidation the other four terms can miss.
+     * it is the bound on every invalidation the other terms can miss.
      *
      * <p>Two holes exist and neither closes by inspection:
      * <ol>
@@ -80,12 +85,18 @@ class GuestContentVersion {
         this.auditControl = auditControl;
     }
 
-    /** The stamp for one room's content, {@code stay} being its active stay or null. */
-    String stampFor(long roomId, StayDto stay) {
+    /**
+     * The stamp for one room's content.
+     *
+     * @param stay           the active stay or null
+     * @param widgetSettings what its guests set, by widget
+     */
+    String stampFor(long roomId, StayDto stay, Map<String, Map<String, List<String>>> widgetSettings) {
         String stamp = bootId
                 + '|' + auditControl.latestSequence()
                 + '|' + roomId
                 + '|' + fingerprintOf(stay)
+                + '|' + widgetSettings
                 + '|' + Instant.now().getEpochSecond() / STAMP_REFRESH_SECONDS;
         return sha256Hex(stamp);
     }
@@ -105,6 +116,11 @@ class GuestContentVersion {
                 + ":" + stay.getCheckOut().toInstant().toEpochMilli()
                 + ":" + stay.getLanguage()
                 + ":" + stay.getAppearance();
+    }
+
+    /** Changes with the values; they themselves cannot be read from it. */
+    static String settingsVersion(Map<String, List<String>> start, Map<String, List<String>> guest) {
+        return sha256Hex(new TreeMap<>(start) + "|" + new TreeMap<>(guest));
     }
 
     private static String sha256Hex(String value) {

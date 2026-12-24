@@ -58,8 +58,9 @@ tags:
       Menu catalogue (read-only, Flyway-seeded — deliberately no write
       operation), per-scope menu configuration (per-field inheritance room →
       property → catalogue default) and per-scope action cards (whole-set
-      replace, 0–4). The structurally fixed settings entry (einstellungen) is
-      NOT part of the catalogue — it is app chrome a manager must not disable.
+      replace, 0–4) and widgets (whole-set replace, no limit). The
+      structurally fixed settings entry (einstellungen) is NOT part of the
+      catalogue — it is app chrome a manager must not disable.
   - name: manager-stays
     description: Stays; "active" is derived from the clock, never stored.
   - name: manager-assets
@@ -653,6 +654,8 @@ paths:
         Validates the IANA timezone, hex brand colors, defaults contained in
         their offered sets, language codes (de/en in v1), referenced asset
         kinds and every template field against its allowed placeholder set.
+        Every text needs a version in the main language; another language left
+        empty falls back to it.
       security:
         - bearerAuth: []
       requestBody:
@@ -834,6 +837,24 @@ paths:
                   $ref: "#/components/schemas/MenuItemDefinitionDto"
         "401":
           description: Missing, unknown or expired token.
+  /api/manager/home-catalogue:
+    get:
+      tags: [manager-menu]
+      operationId: getHomeCatalogue
+      summary: Read what the modules offer for the home screen (read-only)
+      description: >-
+        Independent of stored content and of which sections are enabled.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The offers, by module.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeCatalogueDto"
+        "401":
+          description: Missing, unknown or expired token.
   /api/manager/menu-config:
     get:
       tags: [manager-menu]
@@ -877,8 +898,9 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, or an entry that disables
-            or re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, a label without the main
+            language (missing-main-language), or an entry that disables or
+            re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -887,9 +909,9 @@ paths:
           description: Missing, unknown or expired token.
         "409":
           description: >-
-            Disabling would strand action cards (invariant 3) — every
-            offending card and its scope is listed in details; nothing is
-            silently dropped.
+            Disabling would strand action cards or widgets, chosen or
+            inherited (menu-item-on-home-screen) — every one of them and its
+            scope is listed in details; nothing is silently dropped.
           content:
             application/json:
               schema:
@@ -945,8 +967,9 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, or an entry that disables
-            or re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, a label without the main
+            language (missing-main-language), or an entry that disables or
+            re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -960,7 +983,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Disabling would strand action cards (invariant 3).
+          description: >-
+            Disabling would strand action cards or widgets, chosen or
+            inherited (menu-item-on-home-screen).
           content:
             application/json:
               schema:
@@ -1011,8 +1036,8 @@ paths:
                   $ref: "#/components/schemas/ActionCardDto"
         "400":
           description: >-
-            Invariant 1 (more than 4 cards / duplicate sortIndex), unknown
-            target key, or invalid template.
+            More than 4 cards (too-many-cards), a card no module offers
+            (unknown-card) or the same card twice (duplicate-card).
           content:
             application/json:
               schema:
@@ -1020,7 +1045,9 @@ paths:
         "401":
           description: Missing, unknown or expired token.
         "409":
-          description: A target is disabled in this scope (invariant 2).
+          description: >-
+            A card's section is disabled in this scope or in a room that
+            inherits the set (target-disabled).
           content:
             application/json:
               schema:
@@ -1081,7 +1108,9 @@ paths:
                 items:
                   $ref: "#/components/schemas/ActionCardDto"
         "400":
-          description: Invariant 1, unknown target key, or invalid template.
+          description: >-
+            More than 4 cards (too-many-cards), a card no module offers
+            (unknown-card) or the same card twice (duplicate-card).
           content:
             application/json:
               schema:
@@ -1095,7 +1124,146 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: A target is disabled in this scope (invariant 2).
+          description: >-
+            A card's section is disabled in this room, or with an empty set that
+            of one it then inherits (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/widgets:
+    get:
+      tags: [manager-menu]
+      operationId: getWidgets
+      summary: Read the property-scope widgets
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The property scope's widgets, in order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WidgetConfigDto"
+        "401":
+          description: Missing, unknown or expired token.
+    put:
+      tags: [manager-menu]
+      operationId: updateWidgets
+      summary: Replace the property-scope widget set wholesale
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/WidgetConfigDto"
+      responses:
+        "200":
+          description: The stored widgets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WidgetConfigDto"
+        "400":
+          description: >-
+            A widget no module offers (unknown-widget), the same widget twice
+            (duplicate-widget), a start value that is not offered
+            (value-not-offered) or does not fit its field (validation-failed).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "409":
+          description: >-
+            A widget's section is disabled in this scope or in a room that inherits the set
+            (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/widgets:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      tags: [manager-menu]
+      operationId: getRoomWidgets
+      summary: Read a room scope's own widgets
+      description: >-
+        Returns the room's OWN choice (possibly empty). A room with at least
+        one widget replaces the property set wholesale on the kiosk.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room scope's own widgets, in order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WidgetConfigDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags: [manager-menu]
+      operationId: updateRoomWidgets
+      summary: Replace a room scope's widget set wholesale
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/WidgetConfigDto"
+      responses:
+        "200":
+          description: The stored widgets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WidgetConfigDto"
+        "400":
+          description: >-
+            A widget no module offers (unknown-widget), the same widget twice
+            (duplicate-widget), a start value that is not offered
+            (value-not-offered) or does not fit its field (validation-failed).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            A widget's section is disabled in this room, or with an empty set
+            that of one it then inherits (target-disabled).
           content:
             application/json:
               schema:
@@ -1760,6 +1928,157 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/guest/widgets/{module}/{widget}/data:
+    get:
+      tags: [guest]
+      operationId: getGuestWidgetData
+      summary: Live data of one widget on the home screen of the device's room
+      description: >-
+        The object's shape is the module's own (the schemas in api/modules/).
+        The same 404 for a widget that is unknown, not chosen for the room, of a
+        section that is not active or of a module that is not configured.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: module
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The widget's current data.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          description: Missing, unknown or revoked device token.
+        "404":
+          description: Nothing to show for this widget (widget-data-not-found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: The module failed (module-data-unavailable); ask again later.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/guest/widgets/{module}/{widget}/settings:
+    parameters:
+      - name: module
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: widget
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [guest]
+      operationId: getGuestWidgetSettings
+      summary: What the guest can set in one widget, and the values that apply
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The fields and their values; no fields when there is nothing to set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestWidgetSettings"
+        "401":
+          description: Missing, unknown or revoked device token.
+        "404":
+          description: As for the widget's data (widget-data-not-found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: The room is vacant (room-vacant).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: The module failed (module-data-unavailable); ask again later.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags: [guest]
+      operationId: putGuestWidgetSettings
+      summary: Replace what the guest set in one widget
+      description: >-
+        Replaces all of it for the active stay; of two devices in the room the
+        later one wins. Send every field that `GET` lists, also one the screen
+        hides because it offers a single choice: a field left out follows the
+        manager's start value again, and one that depends on it then takes no
+        value.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestWidgetSettingsUpdate"
+      responses:
+        "204":
+          description: Stored on the active stay.
+        "400":
+          description: >-
+            A value is not offered, or not with the value sent for the field it
+            depends on (value-not-offered); an unknown field, a value twice,
+            null, not exactly one value for a single choice, or no `stayKey`
+            (validation-failed). Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or revoked device token.
+        "404":
+          description: As for the widget's data (widget-data-not-found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            The room is vacant (room-vacant), or its stay is another one than
+            the `stayKey` sent (stay-changed). Nothing was changed; sending it
+            again is no use, the content has changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: >-
+            The body is larger than 64 KB or does not state its length
+            (body-too-large).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: The module failed (module-data-unavailable); try again later.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/guest/preferences:
     put:
       tags: [guest]
@@ -1782,7 +2101,9 @@ paths:
         "204":
           description: Stored on the active stay.
         "400":
-          description: A value is outside the property's offered set (value-not-offered).
+          description: >-
+            A value is outside the property's offered set (value-not-offered),
+            or there is no `stayKey` (validation-failed).
           content:
             application/json:
               schema:
@@ -1790,7 +2111,18 @@ paths:
         "401":
           description: Missing, unknown or revoked device token.
         "409":
-          description: The room is vacant (room-vacant) — there is no stay to write on.
+          description: >-
+            The room is vacant (room-vacant), or its stay is another one than
+            the `stayKey` sent (stay-changed). Nothing was changed; sending it
+            again is no use, the content has changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: >-
+            The body is larger than 64 KB or does not state its length
+            (body-too-large).
           content:
             application/json:
               schema:
@@ -2171,30 +2503,142 @@ components:
           $ref: "#/components/schemas/LocalizedText"
     ActionCardDto:
       type: object
-      required: [sortIndex, icon, targetMenuItemKey, title, description]
+      description: >-
+        A chosen card, one of the home catalogue. It leads to its module's
+        section, which must be enabled in the scope. The list's order is the
+        order on the home screen.
+      required: [module, card]
       properties:
-        id:
-          type: integer
-          format: int64
-          readOnly: true
-        sortIndex:
-          type: integer
-          minimum: 0
-          maximum: 3
+        module:
+          type: string
+          description: The module's menu item key.
+        card:
+          type: string
+    WidgetConfigDto:
+      type: object
+      description: >-
+        A chosen widget, one of the home catalogue. Its module's section must
+        be enabled in the scope. The list's order is the order on the home
+        screen.
+      required: [module, widget]
+      properties:
+        module:
+          type: string
+          description: The module's menu item key.
+        widget:
+          type: string
+        settings:
+          description: >-
+            Start values for the fields the home catalogue lists for the widget.
+            A guest's own values go first. May be left out; always
+            answered, empty without any.
+          $ref: "#/components/schemas/WidgetValues"
+    WidgetValues:
+      type: object
+      description: >-
+        The values of a widget's fields by the field's name, always as a list: a
+        toggle holds `true` or nothing, a single choice one value, a multiple
+        choice any number.
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    WidgetFieldDto:
+      type: object
+      description: Something that can be set in a widget. Texts carry both languages, de and en.
+      required: [name, kind, label]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [toggle, single, multiple]
+        label:
+          $ref: "#/components/schemas/LocalizedText"
+        hint:
+          description: >-
+            For a multiple choice, what choosing nothing means. Absent or null
+            when the module does not say.
+          $ref: "#/components/schemas/LocalizedText"
+        dependsOn:
+          type: [string, "null"]
+          description: >-
+            The name of an earlier single choice that decides which choices there
+            are; absent or null for a field of its own.
+        choices:
+          type: [array, "null"]
+          description: >-
+            Empty for a toggle, and when there is nothing to choose. Absent or null
+            while the box does not know the choices: the settings cannot be opened
+            then, because saving would delete what was chosen.
+          items:
+            $ref: "#/components/schemas/WidgetChoiceDto"
+    WidgetChoiceDto:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          description: A proper name reads the same in both languages.
+          $ref: "#/components/schemas/LocalizedText"
+        availableFor:
+          type: [array, "null"]
+          description: >-
+            In a dependent field the values of the other one with which there is
+            this choice; else absent or null.
+          items:
+            type: string
+    HomeCatalogueDto:
+      type: object
+      required: [cards, widgets]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeCardDto"
+        widgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeWidgetDto"
+    HomeCardDto:
+      type: object
+      description: A card a module offers; icon and texts are the module's.
+      required: [module, card, icon, title, description]
+      properties:
+        module:
+          type: string
+          description: The menu item key of the module and of the section it leads to.
+        card:
+          type: string
         icon:
           type: string
-          minLength: 1
-        targetMenuItemKey:
-          type: string
-          description: >-
-            Must exist in the catalogue and be enabled in this card's scope.
-            Deliberately not unique — several cards may target the same item.
         title:
           description: Raw title template per language.
           $ref: "#/components/schemas/LocalizedText"
         description:
           description: Raw description template per language.
           $ref: "#/components/schemas/LocalizedText"
+    HomeWidgetDto:
+      type: object
+      description: A widget a module offers.
+      required: [module, widget, title]
+      properties:
+        module:
+          type: string
+          description: The menu item key of the module and of the section it leads to.
+        widget:
+          type: string
+        title:
+          description: Raw title template per language.
+          $ref: "#/components/schemas/LocalizedText"
+        fields:
+          type: array
+          description: >-
+            What can be set in it with the module's current content; empty
+            without content, or when nothing can be set.
+          items:
+            $ref: "#/components/schemas/WidgetFieldDto"
     RoomDto:
       type: object
       required: [code, displayName]
@@ -2270,10 +2714,10 @@ components:
             recovery-codes-regenerate.
         entity:
           type: string
-          description: user, property, room, stay, asset, menu-config, action-cards, device, module-content.
+          description: user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content.
         entityId:
           type: string
-          description: The entity's id, the username, or "property" for a property-scope menu/card replace.
+          description: The entity's id, the username, or "property" for a property-scope menu/card/widget replace.
         field:
           type: string
           description: Name of the changed field (update rows only).
@@ -2297,7 +2741,7 @@ components:
     ApiError:
       description: >-
         Shared error shape. code is machine-usable (e.g.
-        menu-item-targeted-by-cards, stay-overlap, asset-in-use,
+        menu-item-on-home-screen, stay-overlap, asset-in-use,
         unknown-placeholder); details carries one entry per offending
         item where a list is needed. Extended additively only.
       type: object
@@ -2518,6 +2962,19 @@ components:
         guestDisplayName:
           type: string
           description: Occupied only — a vacant room serves no stay-derived value.
+        stayEndsAt:
+          type: string
+          format: date-time
+          description: >-
+            Occupied only: the check-out. A kiosk that cannot reach the box
+            turns itself vacant at that moment. A permanent stay ends in 9999.
+        stayKey:
+          type: string
+          description: >-
+            Occupied only: random, the same for as long as it is this stay, also
+            when it is extended, renamed or moved to another room. The kiosk sends
+            it with what a guest sets, so that nothing of one guest lands in the
+            stay of the next. It selects no stay or room and grants nothing.
         settings:
           $ref: "#/components/schemas/GuestSettings"
         preference:
@@ -2545,6 +3002,53 @@ components:
           type: string
         targetRoute:
           type: string
+    GuestWidget:
+      type: object
+      required: [module, widget, title]
+      properties:
+        module:
+          type: string
+          description: The `key` of the module's menu item, where the widget leads.
+        widget:
+          type: string
+          description: Names the widget within its module.
+        title:
+          description: RESOLVED per offered language — never a raw template.
+          $ref: "#/components/schemas/LocalizedText"
+        settingsVersion:
+          type: [string, "null"]
+          description: >-
+            Changes whenever the guest's values or the start values do, so that
+            every device in the room asks for the data again. Absent or null for
+            a widget without settings.
+    GuestWidgetSettings:
+      type: object
+      required: [fields, values]
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/WidgetFieldDto"
+        values:
+          description: >-
+            The values that apply, for every field: the guest's, else the start
+            value, else the first of a single choice or nothing. Values no
+            longer offered are missing. A multiple choice that depends on another
+            field also lists what was chosen but is only offered with another
+            value of that field; it counts once that value is chosen.
+          $ref: "#/components/schemas/WidgetValues"
+    GuestWidgetSettingsUpdate:
+      type: object
+      required: [stayKey, values]
+      properties:
+        stayKey:
+          type: string
+          description: From the content the guest had on screen.
+        values:
+          $ref: "#/components/schemas/WidgetValues"
+    # answered by getGuestWidgetData, which leaves the shape to the module
+    TransitWidgetDto:
+      $ref: "./modules/transit.yaml#/components/schemas/TransitWidgetDto"
     GuestHome:
       type: object
       required: [headline, subtitle, paragraph, actionCards]
@@ -2565,12 +3069,25 @@ components:
           maxItems: 4
           items:
             $ref: "#/components/schemas/GuestActionCard"
+        widgets:
+          type: array
+          description: >-
+            The chosen widgets of active sections, in order. One whose menu item
+            carries no `module` has nothing to show yet: the kiosk says so
+            without asking for its data. Always sent; missing only in content a
+            kiosk stored before there were widgets.
+          items:
+            $ref: "#/components/schemas/GuestWidget"
     GuestPreferencesUpdate:
       type: object
       description: >-
         Whole-record write mirroring the kiosk's StoredPreferences — an
         absent/null field means "follow the defaults".
+      required: [stayKey]
       properties:
+        stayKey:
+          type: string
+          description: From the content the guest had on screen.
         language:
           type: string
         appearance:
@@ -2589,4 +3106,4 @@ components:
           description: Affected scope — "property" or "room:{id}".
         reference:
           type: string
-          description: Machine-usable reference (card id, key, stay id, …).
+          description: Machine-usable reference (module/card, key, stay id, …).

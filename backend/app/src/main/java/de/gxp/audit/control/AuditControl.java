@@ -70,9 +70,13 @@ public class AuditControl {
     public static final String ENTITY_ASSET = "asset";
     public static final String ENTITY_MENU_CONFIG = "menu-config";
     public static final String ENTITY_ACTION_CARDS = "action-cards";
+    public static final String ENTITY_WIDGETS = "widgets";
     public static final String ENTITY_DEVICE = "device";
     public static final String ENTITY_MODULE_CONTENT = "module-content";
-    /** The entity id of the property scope for {@code menu-config} / {@code action-cards} (rooms use their id). */
+    /**
+     * The entity id of the property scope for {@code menu-config} / {@code action-cards} / {@code widgets} (rooms
+     * use their id).
+     */
     public static final String PROPERTY_SCOPE = "property";
 
     /** D22: default 50, at most 200 — the contract carries the same bounds. */

@@ -155,6 +155,7 @@ class PermanentStayTest {
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
                 .body("occupancy", equalTo("OCCUPIED"))
+                .body("stayEndsAt", equalTo(CHECK_OUT))
                 .body("home", notNullValue())
                 .body("home.headline.de", containsString("9999"))
                 .extract().response();
@@ -170,7 +171,7 @@ class PermanentStayTest {
         // 7. PUT /api/guest/preferences succeeds — NOT 409 room-vacant
         given().header("Authorization", "Bearer " + deviceToken)
                 .contentType("application/json")
-                .body(Map.of("language", "en", "appearance", "dark"))
+                .body(Map.of("stayKey", content.path("stayKey"), "language", "en", "appearance", "dark"))
                 .when().put("/api/guest/preferences")
                 .then().statusCode(204);
 

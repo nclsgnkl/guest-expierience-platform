@@ -1,0 +1,39 @@
+<div class="departures">
+  <p class="departures__stop">{{ stop() }}</p>
+  @if (view() === 'ready' || view() === 'loading') {
+    <p class="departures__heads">
+      <span>{{ content().texts.lineAndDestination }}</span>
+      <span>{{ content().texts.planned }}</span>
+    </p>
+  }
+  @switch (view()) {
+    @case ('ready') {
+      <ul class="departures__list" [class.departures--new]="reloaded()">
+        @for (row of rows(); track $index) {
+          <li class="departures__row">
+            <span class="departures__line">{{ row.line }}</span>
+            <span class="departures__when">
+              @if (row.day) {
+                <span class="departures__day">{{ row.day }}</span>
+              }
+              <span class="departures__time">{{ row.time }}</span>
+            </span>
+            <span class="departures__destination">{{ row.destination }}</span>
+          </li>
+        }
+      </ul>
+    }
+    @case ('loading') {
+      <app-loading-spinner
+        class="departures__waiting"
+        role="status"
+        [attr.aria-label]="content().texts.loading"
+      />
+    }
+    @default {
+      <p class="departures__message" [class.departures--new]="reloaded()" role="status">
+        {{ view() === 'none' ? content().texts.noneSelected : content().texts.widgetUnavailable }}
+      </p>
+    }
+  }
+</div>

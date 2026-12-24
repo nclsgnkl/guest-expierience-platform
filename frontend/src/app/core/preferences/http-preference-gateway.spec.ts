@@ -19,10 +19,12 @@ import type { StoredPreferences } from './preference-gateway';
  */
 describe('HttpPreferenceGateway', () => {
   const handleUnauthorized = vi.fn();
+  const refreshAnew = vi.fn(async () => undefined);
   let preferenceOverride: StoredPreferences | null = null;
 
   beforeEach(() => {
     handleUnauthorized.mockReset();
+    refreshAnew.mockClear();
     preferenceOverride = null;
     TestBed.configureTestingModule({
       providers: [
@@ -34,7 +36,11 @@ describe('HttpPreferenceGateway', () => {
         HttpPreferenceGateway,
         {
           provide: GuestDataService,
-          useValue: { preferenceOverride: () => preferenceOverride, handleUnauthorized },
+          useValue: {
+            preferenceOverride: () => preferenceOverride,
+            handleUnauthorized,
+            refreshAnew,
+          },
         },
       ],
     });
@@ -47,28 +53,37 @@ describe('HttpPreferenceGateway', () => {
   }
 
   it('save() PUTs the whole record to /api/guest/preferences', async () => {
-    const pending = gateway().save({ language: 'en', appearance: 'dark' });
+    const pending = gateway().save({ language: 'en', appearance: 'dark' }, 'stay-anna');
 
     const request = TestBed.inject(HttpTestingController).expectOne('/api/guest/preferences');
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ language: 'en', appearance: 'dark' });
+    expect(request.request.body).toEqual({
+      stayKey: 'stay-anna',
+      language: 'en',
+      appearance: 'dark',
+    });
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     await expect(pending).resolves.toBeUndefined();
   });
 
-  it('409 room-vacant is silent-normal — resolves, nothing retried, nothing surfaced', async () => {
-    const pending = gateway().save({ language: 'en' });
+  it('sends nothing without a stay', async () => {
+    await expect(gateway().save({ language: 'en' }, null)).resolves.toBeUndefined();
+  });
+
+  it('409 resolves, so nothing is retried, and fetches the content at once', async () => {
+    const pending = gateway().save({ language: 'en' }, 'stay-anna');
     TestBed.inject(HttpTestingController)
       .expectOne('/api/guest/preferences')
-      .flush({ code: 'room-vacant' }, { status: 409, statusText: 'Conflict' });
+      .flush({ code: 'stay-changed' }, { status: 409, statusText: 'Conflict' });
 
     await expect(pending).resolves.toBeUndefined();
+    expect(refreshAnew).toHaveBeenCalledOnce();
     expect(handleUnauthorized).not.toHaveBeenCalled();
   });
 
   it('400 is silent-normal too', async () => {
-    const pending = gateway().save({ language: 'xx' });
+    const pending = gateway().save({ language: 'xx' }, 'stay-anna');
     TestBed.inject(HttpTestingController)
       .expectOne('/api/guest/preferences')
       .flush({}, { status: 400, statusText: 'Bad Request' });
@@ -77,7 +92,7 @@ describe('HttpPreferenceGateway', () => {
   });
 
   it('401 hands off to the kiosk-wide wipe and resolves (no doomed retry)', async () => {
-    const pending = gateway().save({ language: 'en' });
+    const pending = gateway().save({ language: 'en' }, 'stay-anna');
     TestBed.inject(HttpTestingController)
       .expectOne('/api/guest/preferences')
       .flush({}, { status: 401, statusText: 'Unauthorized' });
@@ -87,7 +102,7 @@ describe('HttpPreferenceGateway', () => {
   });
 
   it('a 5xx rejects, so PreferencesService applies its bounded retry', async () => {
-    const pending = gateway().save({ language: 'en' });
+    const pending = gateway().save({ language: 'en' }, 'stay-anna');
     TestBed.inject(HttpTestingController)
       .expectOne('/api/guest/preferences')
       .flush({}, { status: 503, statusText: 'Service Unavailable' });

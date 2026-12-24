@@ -2,258 +2,207 @@ package de.gxp.menu;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.ValidatableResponse;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 
-/**
- * T-20: whole-set replace,
- * invariant 1 (0–4, unique sort), invariant 2 (unknown target 400 /
- * disabled-in-scope 409), template validation, and two cards sharing one
- * target (the shipped frontend data's shape). Card sets are cleared again.
- */
+/** Choosing cards from what the modules offer: the sets of both scopes and what is refused. */
 @QuarkusTest
 class ActionCardTest {
+
+    private static final String PROPERTY_CARDS = "/api/manager/action-cards";
+    private static final Map<String, String> CHECK_OUT = Map.of("module", "info", "card", "check-out");
+    private static final Map<String, String> GUEST_WIFI = Map.of("module", "wlan", "card", "guest-wifi");
 
     @Inject
     EntityManager entityManager;
 
-    /** Replacing the property-scope config deletes V8's opt-out row. */
+    private String token;
+
+    @BeforeEach
+    void enableWlan() {
+        token = ManagerFixtures.login();
+        MenuFixtures.enableWlan(entityManager);
+    }
+
     @AfterEach
-    void restoreCatalogueOptOut() {
-        MenuFixtures.restoreCatalogueOptOut(entityManager);
+    void cleanUp() {
+        put(PROPERTY_CARDS, List.of()).statusCode(200);
+        MenuFixtures.resetPropertyConfig(entityManager);
     }
 
-    private static String token() {
-        return ManagerFixtures.login();
+    private ValidatableResponse put(String path, List<?> body) {
+        return given().header("Authorization", "Bearer " + token)
+                .contentType("application/json").body(body)
+                .when().put(path).then();
     }
 
-    private static Map<String, Object> card(int sortIndex, String icon, String target, String titleDe) {
-        return Map.of("sortIndex", sortIndex, "icon", icon, "targetMenuItemKey", target,
-                "title", Map.of("de", titleDe),
-                "description", Map.of("de", "Beschreibung"));
+    private ValidatableResponse get(String path) {
+        return given().header("Authorization", "Bearer " + token)
+                .when().get(path).then().statusCode(200);
     }
 
-    private static void clearPropertyCards(String token) {
+    private int createRoom(String code) {
+        return given().header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .body(Map.of("code", code, "displayName", code))
+                .when().post("/api/manager/rooms")
+                .then().statusCode(201).extract().path("id");
+    }
+
+    private void deleteRoom(int roomId) {
         given().header("Authorization", "Bearer " + token)
-                .contentType("application/json").body(List.of())
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(200);
+                .when().delete("/api/manager/rooms/" + roomId)
+                .then().statusCode(204);
     }
 
     @Test
-    void theShippedFrontendCardSetSavesIncludingTwoCardsForOneTarget() {
-        String token = token();
-        try {
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(
-                            card(0, "phosphorKey", "info", "Check-Out"),
-                            card(1, "phosphorLightbulbFilament", "smart-home", "Smart Home"),
-                            card(2, "phosphorMapPin", "umgebung", "Umgebung"),
-                            card(3, "phosphorFileText", "info", "Wichtige Infos")))
-                    .when().put("/api/manager/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(4))
-                    // both 'info' cards survive — the target is deliberately not unique
-                    .body("findAll { it.targetMenuItemKey == 'info' }", hasSize(2));
-            given().header("Authorization", "Bearer " + token)
-                    .when().get("/api/manager/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(4))
-                    .body("[0].title.de", equalTo("Check-Out"))
-                    .body("[3].title.de", equalTo("Wichtige Infos"));
-        } finally {
-            clearPropertyCards(token);
+    void theCatalogueListsTheModulesCardsWhateverIsEnabled() {
+        MenuFixtures.resetPropertyConfig(entityManager);
+
+        get("/api/manager/home-catalogue")
+                .body("cards.collect { it.module + '/' + it.card }", hasItems("info/check-out", "wlan/guest-wifi"))
+                .body("cards.find { it.module == 'wlan' }.icon", equalTo("phosphorWifiHigh"))
+                .body("cards.find { it.module == 'wlan' }.title",
+                        equalTo(Map.of("de", "Gäste-WLAN", "en", "Guest Wi-Fi")))
+                // raw: the time is the stay's
+                .body("cards.find { it.module == 'info' }.description.de",
+                        equalTo("Bis {stay.checkOut|time} Uhr am Abreisetag"));
+    }
+
+    @Test
+    void theListsOrderIsKept() {
+        for (List<Map<String, String>> order : List.of(List.of(GUEST_WIFI, CHECK_OUT),
+                List.of(CHECK_OUT, GUEST_WIFI))) {
+            put(PROPERTY_CARDS, order).statusCode(200).body("$", equalTo(order));
+            get(PROPERTY_CARDS).body("$", equalTo(order));
         }
     }
 
-    @Test
-    void aFifthCardIs400() {
-        // five entries cannot satisfy sortIndex 0..3 + uniqueness — rejected
-        given().header("Authorization", "Bearer " + token())
-                .contentType("application/json")
-                .body(List.of(
-                        card(0, "i", "home", "a"), card(1, "i", "info", "b"),
-                        card(2, "i", "umgebung", "c"), card(3, "i", "services", "d"),
-                        card(0, "i", "smart-home", "e")))
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(400);
+    static Stream<Arguments> refused() {
+        return Stream.of(
+                Arguments.of("a card the module does not offer",
+                        List.of(Map.of("module", "info", "card", "guest-wifi")), "unknown-card"),
+                Arguments.of("a module without cards",
+                        List.of(Map.of("module", "transit", "card", "check-out")), "unknown-card"),
+                Arguments.of("an unknown module",
+                        List.of(Map.of("module", "spa", "card", "check-out")), "unknown-card"),
+                Arguments.of("the same card twice", List.of(CHECK_OUT, GUEST_WIFI, CHECK_OUT), "duplicate-card"),
+                Arguments.of("no module", List.of(Map.of("card", "check-out")), "validation-failed"),
+                Arguments.of("five cards",
+                        List.of(CHECK_OUT, GUEST_WIFI, CHECK_OUT, GUEST_WIFI, CHECK_OUT), "too-many-cards"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refused")
+    void anInvalidChoiceIs400AndChangesNothing(String name, List<?> cards, String code) {
+        put(PROPERTY_CARDS, List.of(GUEST_WIFI)).statusCode(200);
+
+        put(PROPERTY_CARDS, cards).statusCode(400).body("code", equalTo(code));
+
+        get(PROPERTY_CARDS).body("$", equalTo(List.of(GUEST_WIFI)));
     }
 
     @Test
-    void duplicateSortIndexIs400() {
-        given().header("Authorization", "Bearer " + token())
-                .contentType("application/json")
-                .body(List.of(card(2, "i", "home", "a"), card(2, "i", "info", "b")))
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(400)
-                .body("code", equalTo("duplicate-sort-index"));
-    }
+    void cardOfASectionDisabledInItsScopeIs409() {
+        put("/api/manager/menu-config", List.of(Map.of("menuItemKey", "info", "enabled", false))).statusCode(200);
 
-    @Test
-    void unknownTargetIs400NamingTheKey() {
-        given().header("Authorization", "Bearer " + token())
-                .contentType("application/json")
-                .body(List.of(card(0, "i", "wellness", "Spa")))
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(400)
-                .body("code", equalTo("unknown-menu-item"));
-    }
-
-    @Test
-    void invalidTemplateInACardIs400NamingThePlaceholder() {
-        given().header("Authorization", "Bearer " + token())
-                .contentType("application/json")
-                .body(List.of(Map.of("sortIndex", 0, "icon", "phosphorKey", "targetMenuItemKey", "info",
-                        "title", Map.of("de", "Bis {stay.checkout}"),
-                        "description", Map.of("de", "ok"))))
-                .when().put("/api/manager/action-cards")
-                .then().statusCode(400)
-                .body("code", equalTo("unknown-placeholder"))
-                .body("details[0].reference", equalTo("{stay.checkout}"));
-    }
-
-    @Test
-    void cardTargetingAnItemDisabledInItsScopeIs409() {
-        String token = token();
-        try {
-            // disable smart-home at property scope (no cards target it yet)
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "smart-home", "enabled", false)))
-                    .when().put("/api/manager/menu-config")
-                    .then().statusCode(200);
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(card(0, "phosphorLightbulbFilament", "smart-home", "Smart Home")))
-                    .when().put("/api/manager/action-cards")
-                    .then().statusCode(409)
-                    .body("code", equalTo("target-disabled"))
-                    .body("details[0].scope", equalTo("property"))
-                    .body("details[0].reference", equalTo("smart-home"));
-        } finally {
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json").body(List.of())
-                    .when().put("/api/manager/menu-config")
-                    .then().statusCode(200);
-        }
+        put(PROPERTY_CARDS, List.of(CHECK_OUT)).statusCode(409)
+                .body("code", equalTo("target-disabled"))
+                .body("details[0].scope", equalTo("property"))
+                .body("details[0].reference", equalTo("info"));
     }
 
     @Test
     void aPropertyCardStrandedInAnInheritingRoomIs409ListingCardAndRoom() {
-        String token = token();
-        int roomId = given().header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body(Map.of("code", "T20-inh2", "displayName", "Erbt Karten"))
-                .when().post("/api/manager/rooms")
-                .then().statusCode(201).extract().path("id");
+        int roomId = createRoom("T20-inh2");
         try {
-            // the room opts out of umgebung and has NO own cards — it inherits
-            // the property set
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))
-                    .when().put("/api/manager/rooms/" + roomId + "/menu-config")
-                    .then().statusCode(200);
-            // ceiling amendment rule 4 (invariant 2 extended): the new
-            // property card would arrive stranded in the inheriting room
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(card(0, "phosphorMapPin", "umgebung", "Umgebung")))
-                    .when().put("/api/manager/action-cards")
-                    .then().statusCode(409)
+            // the room opts out of info and has no cards of its own: it inherits the property's
+            put("/api/manager/rooms/" + roomId + "/menu-config",
+                    List.of(Map.of("menuItemKey", "info", "enabled", false))).statusCode(200);
+
+            put(PROPERTY_CARDS, List.of(CHECK_OUT)).statusCode(409)
                     .body("code", equalTo("target-disabled"))
                     .body("details", hasSize(1))
                     .body("details[0].scope", equalTo("room:" + roomId))
-                    .body("details[0].message", org.hamcrest.Matchers.containsString("Umgebung"));
-            // rejected atomically — the property scope still has no cards
-            given().header("Authorization", "Bearer " + token)
-                    .when().get("/api/manager/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(0));
+                    .body("details[0].reference", equalTo("info/check-out"));
+
+            get(PROPERTY_CARDS).body("$", hasSize(0));
         } finally {
-            given().header("Authorization", "Bearer " + token)
-                    .when().delete("/api/manager/rooms/" + roomId)
-                    .then().statusCode(204); // cascades the room's config
+            deleteRoom(roomId);
         }
     }
 
     @Test
     void aRoomWithOwnCardsIsNotCheckedOnAPropertyCardPut() {
-        String token = token();
-        int roomId = given().header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body(Map.of("code", "T20-own2", "displayName", "Eigenes Set"))
-                .when().post("/api/manager/rooms")
-                .then().statusCode(201).extract().path("id");
+        int roomId = createRoom("T20-own2");
         try {
-            // the room opts out of umgebung but brings its OWN card set —
-            // the property cards never reach it (wholesale override)
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))
-                    .when().put("/api/manager/rooms/" + roomId + "/menu-config")
-                    .then().statusCode(200);
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(card(0, "phosphorKey", "info", "Zimmerkarte")))
-                    .when().put("/api/manager/rooms/" + roomId + "/action-cards")
-                    .then().statusCode(200);
-            // rule 4 checks INHERITING rooms only — this PUT passes
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(card(0, "phosphorMapPin", "umgebung", "Umgebung")))
-                    .when().put("/api/manager/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(1));
+            put("/api/manager/rooms/" + roomId + "/menu-config",
+                    List.of(Map.of("menuItemKey", "info", "enabled", false))).statusCode(200);
+            put("/api/manager/rooms/" + roomId + "/action-cards", List.of(GUEST_WIFI)).statusCode(200);
+
+            put(PROPERTY_CARDS, List.of(CHECK_OUT)).statusCode(200).body("$", hasSize(1));
         } finally {
-            clearPropertyCards(token);
-            given().header("Authorization", "Bearer " + token)
-                    .when().delete("/api/manager/rooms/" + roomId)
-                    .then().statusCode(204); // cascades the room's config + cards
+            put(PROPERTY_CARDS, List.of()).statusCode(200);
+            deleteRoom(roomId);
         }
     }
 
     @Test
-    void aRoomsOwnSetReplacesWholesaleAndCanBeCleared() {
-        String token = token();
-        int roomId = given().header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body(Map.of("code", "T20-own", "displayName", "Eigene Karten"))
-                .when().post("/api/manager/rooms")
-                .then().statusCode(201).extract().path("id");
+    void aRoomKeepsItsOwnCardsWhenItWouldInheritOneOfADisabledSection() {
+        int roomId = createRoom("T20-own3");
+        String path = "/api/manager/rooms/" + roomId + "/action-cards";
         try {
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json")
-                    .body(List.of(card(0, "phosphorKey", "info", "Zimmerkarte")))
-                    .when().put("/api/manager/rooms/" + roomId + "/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(1));
-            given().header("Authorization", "Bearer " + token)
-                    .when().get("/api/manager/rooms/" + roomId + "/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(1))
-                    .body("[0].title.de", equalTo("Zimmerkarte"));
-            given().header("Authorization", "Bearer " + token)
-                    .contentType("application/json").body(List.of())
-                    .when().put("/api/manager/rooms/" + roomId + "/action-cards")
-                    .then().statusCode(200)
-                    .body("$", hasSize(0));
+            put(path, List.of(GUEST_WIFI)).statusCode(200);
+            put("/api/manager/rooms/" + roomId + "/menu-config",
+                    List.of(Map.of("menuItemKey", "info", "enabled", false))).statusCode(200);
+            put(PROPERTY_CARDS, List.of(CHECK_OUT)).statusCode(200);
+
+            put(path, List.of()).statusCode(409)
+                    .body("code", equalTo("target-disabled"))
+                    .body("details", hasSize(1))
+                    .body("details[0].scope", equalTo("room:" + roomId))
+                    .body("details[0].reference", equalTo("info/check-out"));
+
+            get(path).body("$", equalTo(List.of(GUEST_WIFI)));
+            put("/api/manager/menu-config", List.of(Map.of("menuItemKey", "wlan", "enabled", true))).statusCode(200);
         } finally {
-            given().header("Authorization", "Bearer " + token)
-                    .when().delete("/api/manager/rooms/" + roomId)
-                    .then().statusCode(204);
+            put(PROPERTY_CARDS, List.of()).statusCode(200);
+            deleteRoom(roomId);
+        }
+    }
+
+    @Test
+    void aRoomsOwnSetIsStoredBesideThePropertysAndCanBeCleared() {
+        int roomId = createRoom("T20-own");
+        String path = "/api/manager/rooms/" + roomId + "/action-cards";
+        try {
+            put(PROPERTY_CARDS, List.of(GUEST_WIFI)).statusCode(200);
+            put(path, List.of(CHECK_OUT)).statusCode(200);
+            get(path).body("$", equalTo(List.of(CHECK_OUT)));
+            get(PROPERTY_CARDS).body("$", equalTo(List.of(GUEST_WIFI)));
+
+            put(path, List.of()).statusCode(200);
+            get(path).body("$", hasSize(0));
+        } finally {
+            deleteRoom(roomId);
         }
     }
 }

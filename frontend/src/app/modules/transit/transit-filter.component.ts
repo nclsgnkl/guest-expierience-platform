@@ -1,6 +1,6 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
-import { Component, computed, input, model, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, model } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
 import type { Target } from './departures';
@@ -9,8 +9,24 @@ import { fromLabel } from './from-time';
 import { TransitFromPickerComponent } from './transit-from-picker.component';
 import type { TransitTexts } from './transit.texts';
 
+/** A filter that picks one of a list. */
+interface ListFilter {
+  readonly which: 'line' | 'direction';
+  readonly icon: string;
+  readonly name: string;
+  readonly remove: string;
+  readonly options: readonly Option[];
+  readonly chosen: Option | null;
+  readonly stays: boolean;
+}
+
+interface Option {
+  readonly key: string;
+  readonly label: string;
+}
+
 /**
- * The two filters above the departures, direction and start time: a button
+ * The filters above the departures, line, direction and start time: a button
  * each, with its popover, and a way to remove what is chosen.
  */
 @Component({
@@ -28,14 +44,59 @@ import type { TransitTexts } from './transit.texts';
 })
 export class TransitFilterComponent {
   readonly texts = input.required<TransitTexts>();
+  readonly lines = input.required<readonly string[]>();
+  readonly line = model<string | null>(null);
   readonly targets = input.required<readonly Target[]>();
   readonly picked = model<Target | null>(null);
   /** The chosen start time (`from-time.ts`); `null` is now. */
   readonly from = model<string | null>(null);
   readonly now = input.required<number>();
   readonly timeZone = input.required<string>();
+  /** Without the box: nothing can be chosen, and removed only what does not stay. */
+  readonly locked = input(false);
+  readonly lineStays = input(false);
+  readonly directionStays = input(false);
+  readonly fromStays = input(false);
 
-  protected readonly open = signal<'direction' | 'from' | null>(null);
+  /** Line and direction, each from two entries on. */
+  protected readonly lists = computed<readonly ListFilter[]>(() => {
+    const texts = this.texts();
+    const line = this.line();
+    const picked = this.picked();
+    const lists: ListFilter[] = [
+      {
+        which: 'line',
+        icon: 'phosphorBus',
+        name: texts.line,
+        remove: texts.removeLine,
+        options: this.lines().map((name) => ({ key: name, label: name })),
+        chosen: line === null ? null : { key: line, label: line },
+        stays: this.lineStays(),
+      },
+      {
+        which: 'direction',
+        icon: 'phosphorMapPin',
+        name: texts.direction,
+        remove: texts.removeDirection,
+        options: this.targets().map(({ station, label }) => ({ key: station, label })),
+        chosen: picked && { key: picked.station, label: picked.label },
+        stays: this.directionStays(),
+      },
+    ];
+    return lists.filter(({ options, chosen }) => options.length > 1 || chosen !== null);
+  });
+
+  /** A list that goes takes its popover along and must not come back open. */
+  protected readonly open = linkedSignal<
+    readonly ListFilter[],
+    ListFilter['which'] | 'from' | null
+  >({
+    source: this.lists,
+    computation: (lists, previous) => {
+      const open = previous?.value ?? null;
+      return open === 'from' || lists.some(({ which }) => which === open) ? open : null;
+    },
+  });
 
   protected readonly fromText = computed(() => {
     const from = this.from();
@@ -44,7 +105,7 @@ export class TransitFilterComponent {
       : fromLabel(from, this.now(), this.timeZone(), this.texts());
   });
 
-  protected toggle(which: 'direction' | 'from'): void {
+  protected toggle(which: ListFilter['which'] | 'from'): void {
     this.open.update((open) => (open === which ? null : which));
   }
 
@@ -52,8 +113,12 @@ export class TransitFilterComponent {
     this.open.set(null);
   }
 
-  protected pick(target: Target | null): void {
-    this.picked.set(target);
+  protected choose({ which }: ListFilter, key: string | null): void {
+    if (which === 'line') {
+      this.line.set(key);
+    } else {
+      this.picked.set(this.targets().find(({ station }) => station === key) ?? null);
+    }
     this.close();
   }
 

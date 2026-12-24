@@ -184,13 +184,16 @@ components:
       title: TransitLiveDto
       type: object
       description: >-
-        On the guest data path three filters narrow `departures`, which holds
-        the next 30 of what is left. `stops:<key>,<key>` picks the stops by
+        On the guest data path four filters narrow `departures`, which holds
+        the next 30 of what is left by all of them. `stops:<key>,<key>` picks the stops by
         their `key`, without it the first one; an unknown or repeated key is
         refused. `from:2026-12-24T14:30` is a start time on the stop's wall
         clock, on a full or half hour, from yesterday (which counts as now) to
         the seventh day ahead. `to:<station>` is one of `destinations`: the
-        trips that end there or call there on the way. The guest content lists
+        trips that end there or call there on the way. `line:<name>` is one of
+        the `lines` in `stops`, everything after the first colon as it stands;
+        lines of different modes with the same name are one. A station or line
+        the picked stops do not have leaves no departures. The guest content lists
         the stops as `stops`, each with `key` and `name`, the default first.
       required: [serverTime, loading, stops, departures, destinations]
       properties:
@@ -201,8 +204,8 @@ components:
         loading:
           type: boolean
           description: >-
-            A load of the timetable is running: without `asOf` the departures may
-            still come.
+            One of the picked stops has no data and a load of the timetable is
+            running: its departures may still come.
         asOf:
           type: [string, "null"]
           format: date-time
@@ -229,13 +232,13 @@ components:
           type: array
           description: >-
             The stations where the trips of the picked stops end in the coming
-            days, whatever `from` and `to`.
+            days, whatever `from`, `to` and `line`.
           items:
             $ref: "#/components/schemas/TransitDestinationDto"
     TransitStopLinesDto:
       title: TransitStopLinesDto
       type: object
-      required: [key, lines]
+      required: [key]
       properties:
         key:
           type: string
@@ -243,10 +246,10 @@ components:
             Names the stored stop, as in the guest content. Stays as long as the
             stop is stored as it is.
         lines:
-          type: array
+          type: [array, "null"]
           description: >-
             The lines leaving there in the coming days, in natural order; empty
-            when unknown.
+            when nothing leaves, absent or null when the stop has no data.
           items:
             type: string
     TransitDestinationDto:
@@ -331,6 +334,54 @@ components:
           type: string
           format: date-time
           description: The realtime arrival, else the scheduled one.
+    TransitWidgetDto:
+      title: TransitWidgetDto
+      type: object
+      description: >-
+        The `departures` widget: the next ones at one stop, by the timetable
+        only. Its fields: `stop`, a single choice of the stored stops by their
+        `key`, and `lines`, a multiple choice of the lines leaving there, where
+        nothing chosen means all of them.
+      required: [serverTime, loading, stop, stopKey]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+          description: The box's clock when it answered.
+        loading:
+          type: boolean
+          description: >-
+            The stop has no data and a load of the timetable is running: its
+            departures may still come.
+        stop:
+          type: string
+          description: The stop's name.
+        stopKey:
+          type: string
+          description: The stop's `key`, as in the guest content.
+        timeZone:
+          type: [string, "null"]
+          description: IANA time zone of the stop; absent or null without data.
+        departures:
+          type: [array, "null"]
+          description: >-
+            The next 3 of the chosen lines in order; empty when none are planned in the coming days,
+            absent or null when the stop has no data.
+          items:
+            $ref: "#/components/schemas/TransitWidgetDepartureDto"
+    TransitWidgetDepartureDto:
+      title: TransitWidgetDepartureDto
+      type: object
+      required: [line, destination, scheduled]
+      properties:
+        line:
+          type: string
+        destination:
+          type: string
+          description: The last stop of the trip.
+        scheduled:
+          type: string
+          format: date-time
     TransitTimetableStatusDto:
       title: TransitTimetableStatusDto
       type: object
