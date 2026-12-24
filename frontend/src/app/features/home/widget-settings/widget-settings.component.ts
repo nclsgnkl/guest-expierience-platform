@@ -23,8 +23,11 @@ import {
   type WidgetSettings,
 } from '../../../core/content/widget-settings';
 import { TranslationService } from '../../../core/i18n/translation.service';
-import { LoadingSpinnerComponent } from '../../../core/modules/loading-spinner.component';
+import { LoadingSpinnerComponent, spinning } from '../../../core/modules/loading-spinner.component';
 import { WidgetListDirective } from '../../../core/modules/widget-list.directive';
+
+/** What there is to choose while they load. */
+const NONE: WidgetSettings = { fields: [], values: {} };
 
 /** Choices with labels up to this long stand as tiles. */
 const SHORT_LABEL = 4;
@@ -37,18 +40,23 @@ const SYMBOLS = {
 /**
  * The back of a widget, the same for every one
  * (`docs/design/screens-inhouse/module-system.md` -> Settings side). It keeps what
- * the guest chooses until "done".
+ * the guest chooses until "done"; while the settings load, that only closes it.
  */
 @Component({
   selector: 'app-widget-settings',
   imports: [LoadingSpinnerComponent, NgIcon, WidgetListDirective],
   templateUrl: './widget-settings.component.html',
   styleUrl: './widget-settings.component.css',
+  host: {
+    role: 'group',
+    tabindex: '-1',
+    '[attr.aria-label]': "t('widget.settings.aria', { title: title() })",
+  },
 })
 export class WidgetSettingsComponent {
   readonly title = input.required<string>();
-  /** The same ones while it is open, whatever the box says meanwhile. */
-  readonly settings = input.required<WidgetSettings>();
+  /** `null` while they load; then the same ones, whatever the box says meanwhile. */
+  readonly settings = input.required<WidgetSettings | null>();
   /** Without the box nothing can be chosen. */
   readonly locked = input(false);
   readonly saving = input(false);
@@ -66,13 +74,16 @@ export class WidgetSettingsComponent {
   private readonly inner = viewChild.required<ElementRef<HTMLElement>>('inner');
   private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
 
+  protected readonly loading = spinning(() => this.settings() === null);
+  private readonly given = computed(() => this.settings() ?? NONE);
+
   /** With what does not count at the moment; it comes back with the deciding choice. */
-  private readonly chosen = linkedSignal(() => this.settings().values);
-  private readonly values = computed(() => settle(this.settings(), this.chosen()));
+  private readonly chosen = linkedSignal(() => this.given().values);
+  private readonly values = computed(() => settle(this.given(), this.chosen()));
 
   protected readonly fields = computed(() => {
     const values = this.values();
-    return shownFields(this.settings(), values).map((field) => {
+    return shownFields(this.given(), values).map((field) => {
       const chosen = values[field.name]!;
       const choices = choicesOf(field, values).map(({ value, label }) => ({
         value,
@@ -100,7 +111,7 @@ export class WidgetSettingsComponent {
     inject(DestroyRef).onDestroy(() => observer.disconnect());
   }
 
-  height(): number {
+  private height(): number {
     const parts = [this.head(), this.inner(), this.foot()];
     // and the borders: of the side itself and of the fields
     return parts.reduce((sum, part) => sum + part.nativeElement.offsetHeight, 4);
@@ -123,7 +134,7 @@ export class WidgetSettingsComponent {
   }
 
   protected finish(): void {
-    const settings = this.settings();
+    const settings = this.given();
     const values = this.values();
     this.done.emit(sameValues(values, settle(settings, settings.values)) ? null : values);
   }

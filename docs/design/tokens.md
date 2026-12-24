@@ -565,7 +565,7 @@ broken record.
 | `--color-disabled-fill` | `color-mix(in srgb, var(--color-text-primary) 10%, transparent)` | — | What is chosen in a locked control | The solid badge colour looks active |
 | `--shadow-widget` | `0 4px 20px 0`, light `rgb(44 31 74 / 0.1)`, dark `rgb(6 3 14 / 0.4)` | — | Widgets | `--shadow-panel`, shorter: the column cuts it off at the top |
 | `--motion-flip` | `450ms`, `0ms` under `prefers-reduced-motion` | — | A widget turning to its settings and back | Half a turn in 350ms (*Page Transition*) is not recognisable as one |
-| `--ease-flip` | `cubic-bezier(0.65, 0, 0.35, 1)` | — | The same | *Easing* starts so fast that the turn is over before it is seen |
+| `--ease-flip` | `cubic-bezier(0.4, 0.1, 0.6, 0.9)` | — | The same | *Easing* starts so fast that the turn is over before it is seen; a slow start looks like a late answer to the tap. Symmetric, so that closing is the exact reverse |
 | `--text-status` | `0.875rem` (14px) | 700 / 1.3 | The language trigger's short label | Reuses `--text-body`'s size at label weight |
 | `--text-clock` | `1.125rem` (18px) | 700 / 1.3 | The clock | Reuses `--text-title` / `--text-body-lg`'s size |
 | `--text-h1` | `2rem` (32px) | 800 / 1.1 | Screen title — one step below `--text-display`; first used by Settings | `design-sheet.md` → *Type Scale*, H1 32 / ExtraBold 800 / 1.1 (📋 there, built here) |

@@ -16,6 +16,7 @@ import {
 import { NgIcon } from '@ng-icons/core';
 
 import { PropertyContentService } from '../../../core/content/property-content.service';
+import type { ResolvedWidget } from '../../../core/content/property.model';
 import {
   usable,
   type SettingValues,
@@ -38,14 +39,18 @@ export const RETURN_MS = 250;
 const STRIP_REM = 1.75;
 
 interface Opened {
+  /** Every opening has its own: a late answer to an earlier one changes nothing. */
+  readonly nr: number;
   /** Of the entry. */
   readonly id: string;
-  readonly settings: WidgetSettings;
-  /** What they need, in px; `null` until they are drawn. */
+  /** `null` while they load. */
+  readonly settings: WidgetSettings | null;
+  /** What the settings side needs, in px; `null` until it is drawn. */
   readonly needed: number | null;
-  /** The widget has the room for that, else its usual one. */
-  readonly grown: boolean;
+  /** That is for the settings, no longer for the loading state. */
+  readonly fitted: boolean;
   readonly side: OpenSettings['side'];
+  readonly closing: boolean;
   readonly saving: boolean;
 }
 
@@ -113,7 +118,13 @@ export class WidgetColumnComponent {
   );
 
   private readonly place = linkedSignal<
-    { arrangement: Arrangement; scrolled: number; i: number; needed: number | null },
+    {
+      arrangement: Arrangement;
+      scrolled: number;
+      i: number;
+      needed: number | null;
+      fitted: boolean;
+    },
     Unfolded | null
   >({
     source: () => ({
@@ -121,11 +132,12 @@ export class WidgetColumnComponent {
       scrolled: this.scrolled(),
       i: this.openIndex(),
       needed: this.opened()?.needed ?? null,
+      fitted: this.opened()?.fitted ?? false,
     }),
     computation: ({ arrangement, scrolled, i, needed }, previous) =>
       i < 0 || needed === null
         ? null
-        : unfold(arrangement, scrolled, i, needed, previous?.value ?? null),
+        : unfold(arrangement, scrolled, i, needed, previous?.source.fitted ? previous.value : null),
   });
 
   protected readonly open = computed<(OpenSettings & { i: number; up: number }) | null>(() => {
@@ -134,13 +146,12 @@ export class WidgetColumnComponent {
     if (opened === null || i < 0) {
       return null;
     }
-    const { settings, side, saving, grown } = opened;
+    const { settings, side, saving, closing } = opened;
     const place = this.place();
-    const room = grown && place ? { grow: place.grow, up: place.up } : { grow: 0, up: 0 };
+    const room = place && !closing ? { grow: place.grow, up: place.up } : { grow: 0, up: 0 };
     return { settings, side, saving, i, ...room, long: place?.long ?? false };
   });
-  /** Settings are being fetched for a widget. */
-  private loading = false;
+  private openings = 0;
 
   protected readonly returning = signal(false);
   private frame: number | undefined;
@@ -171,6 +182,11 @@ export class WidgetColumnComponent {
         this.opened.set(null);
       }
     });
+    effect(() => {
+      if (this.live.offline() && this.opened()?.settings === null) {
+        untracked(() => void this.closeSettings('widget.settings.unavailable'));
+      }
+    });
   }
 
   private measure(): void {
@@ -194,45 +210,61 @@ export class WidgetColumnComponent {
     }
   }
 
+  /** Turns at once; the settings come in whenever they are there. */
   protected async openSettings(i: number): Promise<void> {
-    if (this.loading || this.opened() !== null || this.returning()) {
+    if (this.opened() !== null || this.returning()) {
       return;
     }
     const { id, widget } = this.entries()[i]!;
     const frame = this.frames()[i]!;
+    const nr = ++this.openings;
     frame.notify(null);
-    this.loading = true;
-    const settings = await this.widgetSettings.load(widget.module, widget.widget);
-    this.loading = false;
-    if (settings === null || !usable(settings)) {
-      frame.notify('widget.settings.unavailable');
-      return;
+    this.render({
+      nr,
+      id,
+      settings: null,
+      needed: null,
+      fitted: false,
+      side: 'turning',
+      closing: false,
+      saving: false,
+    });
+    const turned = frame.turn('back');
+    void this.loadSettings(nr, widget);
+    const settle = await turned;
+    if (this.isOpen(nr)) {
+      this.change({ side: 'back' });
+      settle();
+      frame.takeFocus();
     }
-    // drawn first, to see how high they are
-    this.render({ id, settings, needed: null, grown: false, side: 'turning', saving: false });
-    if (this.open() === null) {
-      return; // the widget has gone meanwhile
-    }
-    this.change(id, { needed: frame.settingsHeight(), grown: true });
-    const settle = await frame.turn('back');
-    this.change(id, { side: 'back' });
-    settle();
   }
 
-  /** Turns back, the exact reverse of opening. */
+  private async loadSettings(nr: number, { module, widget }: ResolvedWidget): Promise<void> {
+    const settings = await this.widgetSettings.load(module, widget);
+    if (!this.isOpen(nr)) {
+      return;
+    }
+    if (settings === null || !usable(settings)) {
+      return this.closeSettings('widget.settings.unavailable');
+    }
+    this.change({ settings });
+  }
+
+  /** Turns back, the exact reverse of opening, also from halfway there. */
   private async closeSettings(notice: TranslationKey | null = null): Promise<void> {
     const opened = this.opened();
     const frame = this.frames()[this.openIndex()];
-    if (opened === null || frame === undefined) {
-      return; // the widget has gone meanwhile
+    if (opened === null || opened.closing || frame === undefined) {
+      return; // closing already, or the widget has gone meanwhile
     }
     frame.notify(notice);
-    this.change(opened.id, { side: 'turning', grown: false });
+    this.change({ side: 'turning', closing: true });
     const settle = await frame.turn('front');
-    if (this.opened()?.id === opened.id) {
+    if (this.opened()?.nr === opened.nr) {
       this.render(null);
     }
     settle();
+    frame.takeFocus();
   }
 
   protected async finishSettings(values: SettingValues | null): Promise<void> {
@@ -249,25 +281,30 @@ export class WidgetColumnComponent {
     }
     const { module, widget } = entry.widget;
     const frame = this.frames()[this.openIndex()]!;
-    this.change(opened.id, { saving: true });
+    this.change({ saving: true });
     const saved = await this.widgetSettings.save(module, widget, values);
     if (saved) {
       frame.expect(values, this.widgetSettings.caughtUp());
     }
-    await this.closeSettings(saved ? null : 'widget.settings.unsaved');
-  }
-
-  /** Other choices need more or less room. */
-  protected fitSettings(needed: number): void {
-    const opened = this.opened();
-    if (opened !== null && opened.needed !== null && opened.needed !== needed) {
-      this.change(opened.id, { needed });
+    if (this.isOpen(opened.nr)) {
+      await this.closeSettings(saved ? null : 'widget.settings.unsaved');
     }
   }
 
-  private change(id: string, change: Partial<Opened>): void {
+  /** Settings that come in, or other choices, need more or less room. */
+  protected fitSettings(needed: number): void {
+    this.change({ needed, fitted: this.opened()?.settings != null });
+  }
+
+  /** Not closed or closing, nor opened anew. */
+  private isOpen(nr: number): boolean {
     const opened = this.opened();
-    if (opened?.id === id) {
+    return opened?.nr === nr && !opened.closing;
+  }
+
+  private change(change: Partial<Opened>): void {
+    const opened = this.opened();
+    if (opened !== null) {
       this.render({ ...opened, ...change });
     }
   }
@@ -285,8 +322,7 @@ export class WidgetColumnComponent {
   }
 
   private async startOver(): Promise<void> {
-    const open = this.open();
-    if (open?.side === 'back' && !open.saving) {
+    if (this.opened()?.saving === false) {
       await this.closeSettings();
     }
     this.returnToTop();

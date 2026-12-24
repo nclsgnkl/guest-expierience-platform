@@ -1,9 +1,17 @@
 <header #head class="settings__head">
   <h2 class="settings__title">{{ title() }}</h2>
 </header>
-<div class="settings__fields" [class.settings__fields--long]="long()" appWidgetList>
+<div
+  class="settings__fields"
+  [class.settings__fields--long]="long()"
+  [class.settings__fields--loading]="loading()"
+  appWidgetList
+>
   <div #inner class="settings__inner">
-    @for (entry of fields(); track entry.field.name) {
+    @if (loading()) {
+      <app-loading-spinner class="settings__loading">{{ t('module.loading') }}</app-loading-spinner>
+    }
+    @for (entry of loading() ? [] : fields(); track entry.field.name) {
       @if (entry.symbols; as symbols) {
         <div
           [attr.role]="entry.field.kind === 'single' ? 'radiogroup' : 'group'"
