@@ -18,8 +18,8 @@ Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as the
 - [ ] Missing detailed tiles fall back to the coarser ring, else one source per ring. Labels in the shipped font without `glyphs`,
       else ship glyph files. Lazy `import()` keeps the initial bundle under 1 MB (library 1.0 MB, worker 0.5 MB, served by the box)
 ## Block 1: map on the box (backend)
-- [ ] Migration: tiles, places, state of each. PMTiles v3 reader: header, directories, Hilbert ids, neighbouring ranges in one request
-- [ ] Loader for both parts: own thread, one run at a time, each part replaced in one transaction, state running/finished/failed.
+- [x] Migration: tiles, places, state of each. PMTiles v3 reader: header, directories, Hilbert ids, neighbouring ranges in one request
+- [x] Loader for both parts: own thread, one run at a time, each part replaced in one transaction, state running/finished/failed.
       Same build and area: skip. Limits for size, tiles, time and free disk; an answer without a range is an error
 - Tests: rounded area, missing tile, cut-off answer, oversized, failure keeps the old map, restart while loading
 ## Block 2: places on the box (backend)

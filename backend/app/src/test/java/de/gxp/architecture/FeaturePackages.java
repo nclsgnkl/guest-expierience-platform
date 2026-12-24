@@ -80,7 +80,8 @@ final class FeaturePackages {
      * exposes no HTTP surface at all, so it has no {@code *Resource} to hold.
      * Every other feature answers the contract.
      */
-    private static final List<String> FEATURES_WITHOUT_BOUNDARIES = List.of("text", "modulehost");
+    private static final List<String> FEATURES_WITHOUT_BOUNDARIES = List.of("text", "modulehost",
+            "modules.umgebung");
 
     /** The three sub-packages a feature may hold — nothing else (spec §4). */
     static final List<String> LAYOUT = List.of("boundary", "control", "entity");
