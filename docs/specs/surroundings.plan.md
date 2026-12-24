@@ -1,0 +1,67 @@
+# Plan: Umgebung (temporary, delete with the last block)
+
+Behaviour: `surroundings.md`. Layout approved: `docs/design/assets/surroundings/`. Precedents: `transit` (big download), `weather`.
+Module key `umgebung`: in the catalogue since `V2`, enabled, `/umgebung`. No new menu row.
+Only new dependency: `maplibre-gl` (kiosk). Image and `compose.yaml` stay as they are. `pmtiles` and `osmium-tool` only cut test fixtures.
+## Approach
+- Map: range requests to the newest Protomaps build (`builds.json` names it), as `pmtiles extract` does: about 160 requests, 130 MB, 30 s.
+  Centre rounded to 0.1°, so 7 km more each: 32 km to z15, 57 km to z13, 257 km to z8. Kiosks never call the source.
+- Places: the smallest Geofabrik extracts that cover the 32 km (`index-v1.json`), at a border two or three: in Germany about 400 MB,
+  seldom over 700, Austria is one file of 820. Plain Java, `protobuf-java` is there through `gtfs-realtime-bindings`.
+  Prototype on a Pi 5: 513 MB in 33 s, heap under 120 MB. Both sources change daily: skipping mostly spares repeats.
+- Tiles and places go into tables. Manager entries live in the module content; an addition only points at `node|way|relation/id`.
+- The kiosk gets every place in one answer (at most 900 + 100, about 150 characters each plus notes; the kiosk stores 500,000),
+  filters by itself, and asks for tiles one by one with the device token. The core asks again every 30 s: same answer, no redraw.
+## Block 0: spike, throw away
+- [ ] MapLibre 6 in a current Chromium on whatever tablet is at hand: panning with 1,000 markers, enlarging, memory after an hour.
+      The kiosk device, chosen later, must have WebGL2: MapLibre has no other renderer
+- [ ] Missing detailed tiles fall back to the coarser ring, else one source per ring. Labels in the shipped font without `glyphs`,
+      else ship glyph files. Lazy `import()` keeps the initial bundle under 1 MB (library 1.0 MB, worker 0.5 MB, served by the box)
+## Block 1: map on the box (backend)
+- [ ] Migration: tiles, places, state of each. PMTiles v3 reader: header, directories, Hilbert ids, neighbouring ranges in one request
+- [ ] Loader for both parts: own thread, one run at a time, each part replaced in one transaction, state running/finished/failed.
+      Same build and area: skip. Limits for size, tiles, time and free disk; an answer without a range is an error
+- Tests: rounded area, missing tile, cut-off answer, oversized, failure keeps the old map, restart while loading
+## Block 2: places on the box (backend)
+- [ ] Choose extracts, follow the redirect to the dated file (same name: skip), download one at a time, delete each after reading
+- [ ] PBF reader in three passes (relations, ways, nodes); tags → our categories in one table; only named places, a place in two
+      extracts once. `opening_hours`: parse the common weekday form (83 % in a sample), drop the rest
+- Tests: category table, place as node, way and relation, border with two extracts, broken file, one part fails and the other is renewed
+## Block 3: content, search, updates (backend)
+- [ ] `api/modules/umgebung.yaml`: GET/PUT content (position, categories, signature, additions, own places, hidden places, automatic
+      updates on/off), place search, category counts, vanished places, GET state, POST update: 202; running → 409, within the hour → 429
+- [ ] When to load: a saved position gives a new rounded area; nightly hook after a week or without tiles, delayed by a random
+      10 to 120 min. After an error 1 h, then twice as long each time up to a day: Geofabrik asks not to repeat blindly
+- [ ] An addition with a name, category, position, address, phone or hours, or a second one for the place → 400.
+      Hidden wins over added. New data carries over an added place it lacks
+- [ ] Live data: nearest 150 per category within 25 km plus all entries, each once; `guestView` changes with content and data
+- Tests: an addition leaves imported data unchanged, no duplicate, additions survive an update and show its new data, hidden, vanished
+  and returning place, limits, last day in the property's time zone, automatic off, parallel and repeated POST, error intervals
+## Block 4: what the core must offer modules (backend and kiosk)
+- [ ] SPI: a module names the images it uses, so that guests may fetch them and they cannot be deleted; asset kind `PLACE`, at most 1600 px
+- [ ] SPI and guest endpoint for files of a module (tiles): device role, version in the path, long private cache. `core/modules/`:
+      image by id, address plus header for module files; the token itself stays in the core
+- Tests: image of another module or none → 404, tile without token → 401, delete guard
+## Block 5: section without the map (kiosk)
+- [ ] Design doc from the mock-ups. To draw: badge "Partner der Unterkunft". To change: recommended first, not "nächste zuerst";
+      "Natur & Aussicht" for "Wandern"; no contour lines; hours: today in the list, week and holiday note in the place. `route.*`: later
+- [ ] Definition, texts, filters, source line. `ready` with places or a manager's place. List: 50 rows, 50 more whenever the
+      guest nears the end; full width without a map; the open place covers it, so it stays put
+- [ ] Place: images, hours, QR code (`qrcode-generator` is there), benefit (the kiosk's clock hides it after its last day)
+- Tests: malformed answer, today's hours after midnight, recommended first in every filter, last of 1,000 places, position kept after
+  "Zur Liste" and a new answer, filter change closes the place, no data with and without own places, offline, both languages, leaving
+## Block 6: map (kiosk)
+- [ ] Small map: light and dark style from our tokens, home marker, clusters, selection in both directions, section per filter
+      from the nearest places within 25 km only. For a chosen place outside the detailed map it zooms no closer than its ring allows
+- [ ] Enlarged: the same map resized, never a second one; info card, "Details", "Zur Liste"; an open place stays chosen.
+      Without WebGL2 or map: block 5 as it is, nothing to enlarge. Release the map on leaving: the screen runs for weeks
+- Tests: filter change, recommended place at 40 and 400 km (first view, chosen), "Details" and "Zur Liste" while enlarged,
+  normal view after leaving enlarged (menu, 3-minute return), no WebGL2
+- [ ] Browser check at 1024 × 768 and 1280 × 832: normal, place, enlarged, no map; light/dark, de/en, box switched off
+## Block 7: finish
+- [ ] Open item before rollout, once the device is chosen: repeat block 0 and the browser check on it, memory over days
+- [ ] `module-system.md`: drop "Karten- und POI-Modul" from *Nicht enthalten*; `module-content.md`: add `umgebung`, images;
+      `offline-and-staleness.md`: map parts, images; `backend/README.md`: sources, sizes, backup without tiles; `DevDataSeeder`; delete this plan
+
+Later, each with its own plan: hiking, once this module is finished (to examine, nothing decided: a Komoot connection);
+card and widget "Empfehlung", jump from a place to its stop in `transit`, manager UI (until then coordinates are typed in).

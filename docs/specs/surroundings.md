@@ -1,0 +1,61 @@
+# Umgebung
+
+## Ziel
+Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfiehlt und wo sie einen Vorteil haben.
+
+## Verhalten
+- Menüeintrag „Umgebung“. Bis der Betreiber die Lage der Unterkunft festlegt, steht der Platzhalter da.
+- Oben stehen Filter, darunter links die Liste und rechts, kleiner, eine Karte zum Verschieben und Zoomen.
+  Fehlt sie noch oder kann der Bildschirm sie nicht zeichnen (nötig ist WebGL2), füllt die Liste den Platz.
+- Es gilt immer ein Filter: „Alle“, „Empfehlungen“ (nur wenn es welche gibt) oder eine Kategorie. Der Betreiber
+  wählt bis zu 6 samt Reihenfolge und sieht, wie viele Orte jede hat. Ab Werk: Restaurants, Cafés, Sehenswürdigkeiten,
+  Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur, Baden, Wintersport und Gesundheit.
+- Die Liste nennt die Anzahl und zeigt alle Orte des Filters ohne Seiten oder Warten, egal was die Karte zeigt:
+  erst die empfohlenen, dann die übrigen, jeweils nach Luftlinie.
+- Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten, Bild, Notiz, Empfehlung
+  und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
+- Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die nächsten Orte
+  bis höchstens 25 km, empfohlen oder nicht. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene und den gewählten nie.
+- Antippen in Liste oder Karte öffnet den Ort an Stelle der Liste; die Karte hebt ihn hervor und rückt ihn
+  ins Bild. „Zur Liste“ führt an dieselbe Stelle zurück, ein Filterwechsel an den Anfang der neuen Liste.
+- Vergrößert füllt die Karte den Platz unter den Filtern. Antippen zeigt dort eine Infokarte mit Name,
+  Kategorie, Entfernung, Empfehlung und Vorteil; „Details“ und „Zur Liste“ führen in die normale Ansicht.
+- Ein Ort zeigt außerdem, soweit bekannt, Adresse, Telefon, die Zeiten der ganzen Woche mit Stand und „An Feiertagen oft
+  abweichend“ und alles vom Betreiber. „Jetzt geöffnet“ steht nirgends; unverständliche Zeiten fehlen.
+- Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers.
+- Nach dem Verlassen gelten wieder „Alle“, die normale Ansicht und der anfängliche Kartenausschnitt.
+
+### Orte des Betreibers
+- Über die Manager-API ergänzt er Orte der Kartendaten, die er nach Namen sucht, oder legt eigene mit Name, Kategorie
+  und Koordinaten an, zusammen höchstens 100. Ein ergänzter Ort steht nur einmal da; Name, Kategorie, Lage,
+  Adresse, Telefon und Zeiten kommen bei ihm immer aus den Kartendaten.
+- Möglich sind je Ort eine Notiz (500 Zeichen), bis zu 5 Bilder, „Empfehlung“, „Partner der Unterkunft“, ein eigener
+  Link und ein Vorteil aus Angebot („10 % Rabatt“), Einlösung („Zimmerkarte zeigen“) und optionalem letzten Tag, nach dem
+  er verschwindet; einmal für alle Notizen eine Unterschrift. Texte in Deutsch und Englisch wie in `module-content.md`.
+- Eigene Orte dürfen beliebig weit weg liegen. Bis 250 km steht der Pin zwischen größeren Orten und Fernstraßen,
+  dahinter auf leerem Grund. Entfernung und QR-Code gibt es immer.
+- Seine Orte stehen unter „Alle“, auch wenn ihre Kategorie kein Filter ist. Orte der Kartendaten kann er ausblenden.
+  Fehlt ein ergänzter in neuen, bleibt er mit den letzten Angaben stehen und der Betreiber sieht einen Hinweis.
+
+### Kartendaten
+- Karte und Orte liegen auf der Box: bis 25 km in vollem Detail, bis 50 km gröber, bis 250 km als Übersicht. Daraus
+  erscheinen je Kategorie die 150 nächsten Orte mit Namen, höchstens 25 km entfernt.
+- Die Box lädt sie selbst, sobald die Lage feststeht, und erneuert sie wöchentlich nachts, jede Box zu anderer Zeit und
+  nur, wenn es Neues gibt. Der Betreiber kann das abschalten und das Laden selbst starten, höchstens einmal je Stunde.
+- Scheitert es, gelten die bisherigen ohne Ablauf weiter, Karte und Orte unabhängig voneinander, und die Box versucht es
+  in wachsenden Abständen erneut. Der Betreiber sieht das Alter beider, ob sie lädt, und den letzten Fehler.
+- Vor dem ersten Laden stehen nur seine Orte da; ohne solche lädt der Bereich oder ist „gerade nicht verfügbar“. Danach
+  fehlt ohne Internet nichts, ohne Box nur, was von Karte und Bildern noch nicht zu sehen war; gesperrt ist nichts.
+- Quelle: OpenStreetMap (ODbL), auch ohne Karte genannt. Die Server erfahren nur einen grob gerundeten Ausschnitt.
+
+## Nicht enthalten
+Wanderrouten, Wegbeschreibung und Gehzeit, Suche für Gäste, Bewertungen, Fotos fremder Anbieter, Satellitenbild,
+Haltestellen, Buchung, Aktionskarte und Widget, Zugriffszahlen, Manager-Oberfläche.
+
+## Entscheidungen
+- OpenStreetMap statt Google: Google verlangt eine Verbindung vom Bildschirm zu Google, erlaubt kein Speichern
+  und im EWR keine Karte mit eigens abgerufenen Ortsdaten. Bewertungen gibt es deshalb nur auf dem Handy.
+- Ganze Ausschnitte statt einzelner Abfragen: Die öffentlichen Abfragedienste schließen gewerbliche Apps aus. Die Box
+  lädt sie selbst, damit neben den Boxen nichts betrieben werden muss.
+- Ergänzen statt überschreiben: So bleiben die Angaben eines Orts mit jedem Laden aktuell.
+- Die Liste folgt dem Kartenausschnitt nicht: Sonst verschwänden Orte beim Verschieben der kleinen Karte.
