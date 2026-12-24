@@ -9,6 +9,8 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -74,6 +76,8 @@ class ForecastLoader {
     private final Object switching = new Object();
     private boolean running;
     private boolean again;
+    /** Of the run going on; completed when the station changes, so that the new one need not wait for it. */
+    private volatile CompletableFuture<Void> abandoned = new CompletableFuture<>();
     /** The station of the last run and its start, by {@link System#nanoTime()}. */
     private String startedFor;
     private long startedAt;
@@ -157,7 +161,10 @@ class ForecastLoader {
         synchronized (this) {
             if (running) {
                 // a run for this very station is as good as another
-                again |= !Objects.equals(station, startedFor);
+                if (!Objects.equals(station, startedFor)) {
+                    again = true;
+                    abandoned.complete(null);
+                }
             } else if (station != null) {
                 start(configured);
             }
@@ -206,6 +213,11 @@ class ForecastLoader {
     }
 
     private void run(Supplier<String> configured) {
+        synchronized (this) {
+            // before the station is read: a change from here on ends this run
+            abandoned = new CompletableFuture<>();
+            startedFor = null;
+        }
         try {
             String station = configured.get();
             synchronized (this) {
@@ -218,6 +230,8 @@ class ForecastLoader {
                     addEarlierHours(state, configured);
                 }
             }
+        } catch (CancellationException e) {
+            LOG.debug("Load of the forecast ended: another station");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (RuntimeException | Error e) {
@@ -268,7 +282,7 @@ class ForecastLoader {
 
     private MosmixFile.Run fetch(EarlierRun wanted) throws IOException, InterruptedException {
         WeatherDownload.Answer answer = download.fetch(
-                address(wanted.station(), ISSUE.format(wanted.issuedAt())), null);
+                address(wanted.station(), ISSUE.format(wanted.issuedAt())), null, abandoned);
         if (answer.status() == 404) {
             throw new ForecastException("forecast-missing", "HTTP 404");
         }
@@ -293,6 +307,8 @@ class ForecastLoader {
         } catch (IOException e) {
             code = "download-failed";
             reason = e.getMessage();
+        } catch (CancellationException e) {
+            throw e;
         } catch (RuntimeException | Error e) {
             // the class only: a message may quote the file or the address
             code = "load-failed";
@@ -305,7 +321,7 @@ class ForecastLoader {
     private ForecastStore.State fetch(String station, ForecastStore.State held)
             throws IOException, InterruptedException {
         String etag = held.hours().isEmpty() ? null : held.etag();
-        WeatherDownload.Answer answer = download.fetch(address(station, LATEST), etag);
+        WeatherDownload.Answer answer = download.fetch(address(station, LATEST), etag, abandoned);
         if (answer.status() == 304 && etag != null) {
             return held.checked(station, clock.instant(), null);
         }

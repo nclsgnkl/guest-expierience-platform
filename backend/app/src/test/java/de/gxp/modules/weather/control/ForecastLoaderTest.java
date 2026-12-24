@@ -21,6 +21,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.sun.net.httpserver.HttpHandler;
 
 import de.gxp.api.model.WeatherHourDto.ConditionEnum;
 
@@ -318,6 +321,59 @@ class ForecastLoaderTest {
 
         assertEquals("K2100", store.row.station());
         assertTrue(store.row.hours().isEmpty(), "that would be the old station's forecast");
+        assertEquals(2, server.forecastRequests.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void aNewStationDoesNotWaitForAStalledDownloadOfTheOld(boolean earlierHours) throws Exception {
+        loader.close();
+        loader = new ForecastLoader(store, () -> ZoneId.of("Europe/Berlin"), server.runsUrl(), "test",
+                new ForecastLoader.Limits(Duration.ofMinutes(60), Duration.ZERO, Duration.ofHours(1), 1 << 20,
+                        1 << 20),
+                time);
+        time.now = Instant.parse("2026-12-24T14:20:00Z");
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        HttpHandler stalled = exchange -> {
+            asked.countDown();
+            try {
+                never.await();
+            } catch (InterruptedException e) {
+                // the server closes after the test
+                Thread.currentThread().interrupt();
+            }
+        };
+        byte[] next = new MosmixFixture(Instant.parse("2026-12-24T09:00:00Z"),
+                Instant.parse("2026-12-24T10:00:00Z"), 24).station("K2100").kmz();
+        server.handleForecast(exchange -> {
+            boolean old = exchange.getRequestURI().getPath().contains("10776");
+            if (old && !earlierHours) {
+                stalled.handle(exchange);
+                return;
+            }
+            byte[] body = old ? RUN : next;
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.handleEarlier(exchange -> {
+            if (exchange.getRequestURI().getPath().contains("10776")) {
+                stalled.handle(exchange);
+                return;
+            }
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+        });
+        view();
+        assertTrue(asked.await(30, TimeUnit.SECONDS));
+
+        store("K2100");
+        idle();
+
+        assertEquals("K2100", store.row.station());
+        assertFalse(store.row.hours().isEmpty());
+        assertNull(store.row.error());
         assertEquals(2, server.forecastRequests.size());
     }
 

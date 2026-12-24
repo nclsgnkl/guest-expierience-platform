@@ -223,6 +223,11 @@ li + li {
   transition: height var(--move);
 }
 
+/* Without a word to end it, a movement would go on to the values of the day before. */
+.weather__course:not(.weather__course--moves) * {
+  transition: none;
+}
+
 /* The counter rounds what is on its way, as `degrees` does, and knows no "−0". */
 @property --weather-count {
   syntax: '<number>';
