@@ -29,7 +29,7 @@ const ANSWER = {
   timeZone: 'Europe/Berlin',
   stops: [{ key: 'ortsmitte', lines: ['19'] }],
   departures: [DEPARTURE],
-  destinations: [{ station: 'hbf', names: ['Hauptbahnhof'] }],
+  destinations: [{ station: 'hbf', names: ['Hauptbahnhof'], lines: ['19'] }],
 };
 
 describe('TRANSIT_MODULE', () => {
@@ -121,6 +121,13 @@ describe('TRANSIT_LIVE', () => {
     }
   });
 
+  it.each([[['19']], [[]], [undefined]])('reads the lines of a destination: %s', (lines) => {
+    const destinations = [{ station: 'hbf', names: ['Hauptbahnhof'], lines }];
+    expect(TRANSIT_LIVE.parse({ ...ANSWER, destinations })!.destinations[0]!.lines).toEqual(
+      lines ?? null,
+    );
+  });
+
   it('leaves an unknown time zone to the device', () => {
     expect(TRANSIT_LIVE.parse({ ...ANSWER, timeZone: 'Mars/Olympus' })!.timeZone).toBeNull();
   });
@@ -134,6 +141,10 @@ describe('TRANSIT_LIVE', () => {
     ['no list', { ...ANSWER, departures: null }],
     ['no destinations', { ...ANSWER, destinations: undefined }],
     ['a nameless destination', { ...ANSWER, destinations: [{ station: 'hbf', names: [] }] }],
+    [
+      'a destination with unreadable lines',
+      { ...ANSWER, destinations: [{ station: 'hbf', names: ['Hauptbahnhof'], lines: [19] }] },
+    ],
     ['an unreadable asOf', { ...ANSWER, asOf: 'soon' }],
     ['a departure without a time', { ...ANSWER, departures: [{ ...DEPARTURE, expected: '' }] }],
     ['no word on realtime', { ...ANSWER, departures: [{ ...DEPARTURE, realtime: undefined }] }],

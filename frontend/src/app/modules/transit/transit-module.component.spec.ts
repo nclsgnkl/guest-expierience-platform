@@ -65,12 +65,18 @@ function live(
     failed = false,
     asOf = at(asOfMinutes) as string | null,
     query = undefined as LiveQuery | undefined,
-    destinations = ends(departures),
+    destinations = ends(departures) as {
+      station: string;
+      names: string[];
+      lines?: string[];
+    }[],
     stops = undefined as { key: string; lines: string[] | null }[] | undefined,
+    loading = false,
   } = {},
 ): LiveState {
   const data = TRANSIT_LIVE.parse({
     serverTime: at(0),
+    loading,
     asOf,
     timeZone: 'Europe/Berlin',
     stops: stops ?? [{ key: 'ortsmitte', lines: asOf === null ? null : [] }],
@@ -566,8 +572,8 @@ describe('TransitModuleComponent', () => {
 
       screen.stopTap('check', 'Arkaden');
       expect(screen.heading()).toBe('Ortsmitte, Klinikum');
-      // the lines stay while the next answer is on its way or has none
-      screen.update(live([], { asOf: null, query: screen.asked() }));
+      // the lines stay while the box loads the timetable anew
+      screen.update(live([], { asOf: null, query: screen.asked(), loading: true }));
       expect(screen.heading()).toBe('Ortsmitte, Klinikum');
       expect(
         [...document.querySelectorAll('.stops__line')].map((node) => node.textContent),
@@ -581,6 +587,53 @@ describe('TransitModuleComponent', () => {
       screen.openStops();
       screen.stopTap('only', 'Ortsmitte');
       expect(screen.asked()).toEqual({});
+    });
+
+    describe('of which one has no data', () => {
+      const PARTLY = [LINES[0]!, { key: 'arkaden', lines: null }, { key: 'klinikum', lines: [] }];
+      /** What stands under each name in the open list. */
+      const under = () =>
+        [...document.querySelectorAll('.stops__only')].map((node) =>
+          [...node.children]
+            .slice(1)
+            .map((child) => child.textContent!.trim())
+            .join(),
+        );
+
+      it('says so in place of the lines, but not where just nothing leaves', () => {
+        const screen = render(answer(TRIPS, { stops: PARTLY }), STOPS);
+        screen.openStops();
+        expect(under()).toEqual(['1', 'Keine Daten', '']);
+
+        // the timetable has expired: no lines of before beside "not available"
+        screen.update(
+          live([], { asOf: null, stops: STOPS.map(({ key }) => ({ key, lines: null })) }),
+        );
+        expect(under()).toEqual(['Keine Daten', 'Keine Daten', 'Keine Daten']);
+      });
+
+      it('says nothing before the first answer or while the box loads', () => {
+        const screen = render(LIVE_WAITING, STOPS);
+        screen.openStops();
+        expect(under()).toEqual(['', '', '']);
+
+        screen.update(answer(TRIPS, { stops: PARTLY, loading: true }));
+        expect(under()).toEqual(['1', '', '']);
+
+        screen.update(answer(TRIPS, { stops: PARTLY }));
+        expect(under()).toEqual(['1', 'Keine Daten', '']);
+      });
+
+      it('lets the guest choose it all the same', () => {
+        const screen = render(answer(TRIPS, { stops: PARTLY }), STOPS);
+        screen.openStops();
+        screen.stopTap('check', 'Arkaden');
+        expect(screen.asked()).toEqual({ stops: 'ortsmitte,arkaden' });
+
+        screen.stopTap('only', 'Arkaden');
+        expect(screen.asked()).toEqual({ stops: 'arkaden' });
+        expect(screen.heading()).toBe('Arkaden');
+      });
     });
 
     it('keeps the last stop chosen', () => {
@@ -872,6 +925,246 @@ describe('TransitModuleComponent', () => {
 
         expect(screen.element.querySelector('.filter__open--line')).not.toBeNull();
         expect(document.querySelector('.filter__popover')).toBeNull();
+      });
+    });
+
+    describe('and line and direction together', () => {
+      const by = (...lines: (string[] | null)[]) =>
+        STOPS.map(({ key }, i) => ({ key, lines: lines[i]! }));
+      const RUNNING = by(['2', '10', '19'], ['2', '19'], ['7', '8']);
+      /** Destinations with the lines that get there. */
+      const to = (lines: Record<string, string[]>) =>
+        Object.entries(lines).map(([name, own]) => ({ station: name, names: [name], lines: own }));
+      const HERE = to({ Bahnhof: ['10', '19'], Nordheim: ['2'], Südwest: ['2', '19'] });
+      const state = (
+        destinations: ReturnType<typeof to>,
+        options: Parameters<typeof live>[1] = {},
+      ) => answer(TRIPS, { stops: RUNNING, destinations, ...options });
+      type Screen = ReturnType<typeof render>;
+      /** The box answers what the screen asks for. */
+      const respond = (
+        screen: Screen,
+        destinations = HERE,
+        options: Parameters<typeof live>[1] = {},
+      ) => {
+        const stop = screen.asked()['stops']?.split(',')[0] ?? 'ortsmitte';
+        screen.update(
+          answer([at2(TRIPS[0]!, stop)], {
+            stops: RUNNING,
+            destinations,
+            query: screen.asked(),
+            ...options,
+          }),
+        );
+        screen.pass(0.02);
+      };
+      const list = (screen: Screen, filter: 'line' | 'direction') => {
+        screen.tap(`.filter__open--${filter}`);
+        const dialog = document.querySelector('.filter__popover')!;
+        const hint = dialog.querySelector('.filter__hint');
+        // what a screen reader says with the name of the list
+        expect(dialog.getAttribute('aria-describedby')).toBe(hint?.id ?? null);
+        const shown = { options: screen.options(), hint: hint?.textContent!.trim() ?? null };
+        screen.tap(`.filter__open--${filter}`);
+        return shown;
+      };
+      const ALL_LINES = { options: ['2', '10', '19'], hint: null };
+      const ALL_DIRECTIONS = { options: ['Bahnhof', 'Nordheim', 'Südwest'], hint: null };
+
+      it('offers only the directions of the chosen line, says so, and asks nothing for it', () => {
+        const screen = render(state(HERE), STOPS);
+        expect(list(screen, 'direction')).toEqual(ALL_DIRECTIONS);
+
+        screen.choose('line', '19');
+        const asked = screen.queries().length;
+        const narrowed = {
+          options: ['Bahnhof', 'Südwest'],
+          hint: 'Nur Richtungen der Linie 19',
+        };
+        // at once, and the same with the answer
+        expect(list(screen, 'direction')).toEqual(narrowed);
+        expect(list(screen, 'line')).toEqual(ALL_LINES);
+        expect(screen.queries()).toHaveLength(asked);
+        respond(screen);
+        expect(list(screen, 'direction')).toEqual(narrowed);
+
+        screen.tap('.filter__clear--line');
+        expect(list(screen, 'direction')).toEqual(ALL_DIRECTIONS);
+      });
+
+      it('offers only the lines towards the chosen direction, and says so', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.towards('Bahnhof');
+        expect(list(screen, 'line')).toEqual({
+          options: ['10', '19'],
+          hint: 'Nur Linien Richtung Bahnhof',
+        });
+        expect(list(screen, 'direction')).toEqual(ALL_DIRECTIONS);
+
+        screen.choose('line', '19');
+        expect(screen.asked()).toEqual({ line: '19', to: 'Bahnhof' });
+        screen.tap('.filter__clear--direction');
+        expect(screen.asked()).toEqual({ line: '19' });
+        expect(list(screen, 'line')).toEqual(ALL_LINES);
+      });
+
+      it('keeps both filters when the other one leaves a single option', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.towards('Nordheim');
+        expect(list(screen, 'line').options).toEqual(['2']);
+        screen.tap('.filter__clear--direction');
+
+        screen.choose('line', '10');
+        expect(list(screen, 'direction').options).toEqual(['Bahnhof']);
+      });
+
+      it('keeps both at a stop where the line gets there', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.choose('line', '19');
+        screen.towards('Bahnhof');
+        respond(screen);
+        screen.openStops();
+        screen.stopTap('only', 'Arkaden');
+        const query = { stops: 'arkaden', line: '19', to: 'Bahnhof' };
+        expect(screen.asked()).toEqual(query);
+        // the answer for the other stop says nothing about this one
+        expect(list(screen, 'direction')).toEqual(ALL_DIRECTIONS);
+
+        respond(screen, to({ Bahnhof: ['19'], Hafen: ['2'] }));
+        expect(screen.asked()).toEqual(query);
+        expect(screen.lines()).toEqual(['A']);
+        expect(list(screen, 'direction').options).toEqual(['Bahnhof']);
+      });
+
+      it('keeps the line and drops the direction where both exist but do not match', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.choose('line', '19');
+        screen.towards('Bahnhof');
+        respond(screen);
+        screen.openStops();
+        screen.stopTap('only', 'Arkaden');
+        const before = screen.queries().length;
+
+        const there = to({ Bahnhof: ['2'], Hafen: ['19'] });
+        screen.update(answer([], { stops: RUNNING, destinations: there, query: screen.asked() }));
+        screen.pass(0.02);
+
+        expect(screen.queries().slice(before)).toEqual([{ stops: 'arkaden', line: '19' }]);
+        expect(screen.text()).toContain('werden geladen');
+        expect(screen.text()).not.toContain('Keine Abfahrten');
+        respond(screen, there);
+        expect(screen.lines()).toEqual(['A']);
+      });
+
+      it('keeps the direction when only the line does not exist at the new stop', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.choose('line', '19');
+        screen.towards('Bahnhof');
+        respond(screen);
+        screen.openStops();
+        screen.stopTap('only', 'Klinikum');
+        respond(screen, to({ Bahnhof: ['7'], Hafen: ['8'] }));
+
+        expect(screen.asked()).toEqual({ stops: 'klinikum', to: 'Bahnhof' });
+        expect(list(screen, 'line').options).toEqual(['7']);
+      });
+
+      it.each<[string, Record<string, string[]>, LiveQuery]>([
+        ['gets there', { Bahnhof: ['2', '19'] }, { line: '19', to: 'Bahnhof' }],
+        ['does not', { Bahnhof: ['2'], Hafen: ['19'] }, { line: '19' }],
+      ])('waits for a stop still without data, from where the line then %s', (_, then, asked) => {
+        const partly = by(['2', '10', '19'], ['2', '19'], null);
+        const screen = render(state(HERE, { stops: partly }), STOPS);
+        screen.choose('line', '19');
+        screen.towards('Bahnhof');
+        respond(screen, HERE, { stops: partly });
+        screen.openStops();
+        screen.stopTap('only', 'Arkaden');
+        screen.openStops();
+        screen.stopTap('check', 'Klinikum');
+        const stops = 'arkaden,klinikum';
+        const both = { stops, line: '19', to: 'Bahnhof' };
+
+        const sofar = to({ Bahnhof: ['2'], Hafen: ['19'] });
+        const empty = answer([], { stops: partly, destinations: sofar, query: both });
+        screen.update({ ...empty, pending: true });
+        screen.pass(0.02);
+        expect(screen.asked()).toEqual(both);
+        expect(screen.text()).toContain('werden geladen');
+        // the choice stays in its list
+        expect(list(screen, 'direction').options).toEqual(['Bahnhof', 'Hafen']);
+
+        respond(screen, to(then), { stops: by(['2'], ['2', '19'], ['19']) });
+        expect(screen.asked()).toEqual({ stops, ...asked });
+      });
+
+      it('does not narrow by a line that may only run at the stop without data', () => {
+        const partly = by(['2', '10', '19'], ['2', '19'], null);
+        const screen = render(state(HERE, { stops: partly }), STOPS);
+        screen.choose('line', '10');
+        screen.openStops();
+        screen.stopTap('check', 'Klinikum');
+        screen.stopTap('check', 'Arkaden');
+        screen.stopTap('check', 'Ortsmitte');
+        screen.tap('.stops__switch');
+        respond(screen, to({ Bahnhof: ['2'], Hafen: ['19'] }), { stops: partly });
+
+        expect(screen.asked()).toEqual({ stops: 'arkaden,klinikum', line: '10' });
+        expect(list(screen, 'direction')).toEqual({ options: ['Bahnhof', 'Hafen'], hint: null });
+      });
+
+      it('drops the direction when the line no longer gets there after the night', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.choose('line', '19');
+        screen.towards('Bahnhof');
+        respond(screen);
+        const query = screen.asked();
+
+        // renumbered, but the same place: both stay
+        const renumbered = [{ station: '7', names: ['Bahnhof'], lines: ['19'] }, ...HERE.slice(1)];
+        screen.update(answer([TRIPS[0]!], { stops: RUNNING, destinations: renumbered, query }));
+        expect(screen.asked()).toEqual({ line: '19', to: '7' });
+
+        screen.update(
+          answer([], {
+            stops: RUNNING,
+            destinations: to({ Bahnhof: ['10'], Südwest: ['19'] }),
+            query: screen.asked(),
+          }),
+        );
+        screen.pass(0.02);
+        expect(screen.asked()).toEqual({ line: '19' });
+        expect(screen.text()).not.toContain('Keine Abfahrten');
+      });
+
+      it('neither narrows nor drops by an answer that does not say the lines', () => {
+        const silent = HERE.map(({ station, names }) => ({ station, names }));
+        const screen = render(state(silent as typeof HERE), STOPS);
+        screen.choose('line', '10');
+        expect(list(screen, 'direction')).toEqual(ALL_DIRECTIONS);
+        screen.towards('Nordheim');
+        respond(screen, silent as typeof HERE);
+
+        expect(screen.asked()).toEqual({ line: '10', to: 'Nordheim' });
+        expect(list(screen, 'line')).toEqual(ALL_LINES);
+      });
+
+      it('locks both without the box and keeps what is chosen', () => {
+        const screen = render(state(HERE), STOPS);
+        screen.choose('line', '19');
+        screen.towards('Bahnhof');
+        respond(screen);
+        const query = screen.asked();
+        screen.update({ ...state(HERE, { query }), offline: true });
+
+        for (const filter of ['line', 'direction']) {
+          const button = (part: string) =>
+            screen.element.querySelector<HTMLButtonElement>(`.filter__${part}--${filter}`)!;
+          expect(button('open').disabled).toBe(true);
+          // one alone does not lead to the basic view
+          expect(button('clear').disabled).toBe(true);
+        }
+        expect(screen.asked()).toEqual(query);
       });
     });
 

@@ -67,8 +67,14 @@
         cdkTrapFocus
         cdkTrapFocusAutoCapture
         [attr.aria-label]="list.name"
+        [attr.aria-describedby]="list.hint ? 'filter-hint' : null"
       >
-        <p class="filter__heading">{{ list.name }}</p>
+        <div class="filter__head">
+          <p class="filter__heading">{{ list.name }}</p>
+          @if (list.hint) {
+            <p id="filter-hint" class="filter__hint">{{ list.hint }}</p>
+          }
+        </div>
         <div class="filter__options">
           @for (option of list.options; track option.key) {
             <button

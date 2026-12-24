@@ -16,6 +16,10 @@ interface ListFilter {
   readonly name: string;
   readonly remove: string;
   readonly options: readonly Option[];
+  /** Says which choice narrows the options; `null` when they are all there are. */
+  readonly hint: string | null;
+  /** Whether there is anything to choose between, narrowed or not. */
+  readonly offered: boolean;
   readonly chosen: Option | null;
   readonly stays: boolean;
 }
@@ -48,6 +52,9 @@ export class TransitFilterComponent {
   readonly line = model<string | null>(null);
   readonly targets = input.required<readonly Target[]>();
   readonly picked = model<Target | null>(null);
+  /** What the other of the two filters leaves of each list; `null`: it narrows nothing. */
+  readonly matchingLines = input<readonly string[] | null>(null);
+  readonly matchingTargets = input<readonly Target[] | null>(null);
   /** The chosen start time (`from-time.ts`); `null` is now. */
   readonly from = model<string | null>(null);
   readonly now = input.required<number>();
@@ -58,18 +65,22 @@ export class TransitFilterComponent {
   readonly directionStays = input(false);
   readonly fromStays = input(false);
 
-  /** Line and direction, each from two entries on. */
+  /** Line and direction, each from two entries on, however few the other one leaves. */
   protected readonly lists = computed<readonly ListFilter[]>(() => {
     const texts = this.texts();
     const line = this.line();
     const picked = this.picked();
+    const matchingLines = this.matchingLines();
+    const matchingTargets = this.matchingTargets();
     const lists: ListFilter[] = [
       {
         which: 'line',
         icon: 'phosphorBus',
         name: texts.line,
         remove: texts.removeLine,
-        options: this.lines().map((name) => ({ key: name, label: name })),
+        options: (matchingLines ?? this.lines()).map((name) => ({ key: name, label: name })),
+        hint: matchingLines && picked && texts.onlyLines.replace('{direction}', () => picked.label),
+        offered: this.lines().length > 1,
         chosen: line === null ? null : { key: line, label: line },
         stays: this.lineStays(),
       },
@@ -78,12 +89,20 @@ export class TransitFilterComponent {
         icon: 'phosphorMapPin',
         name: texts.direction,
         remove: texts.removeDirection,
-        options: this.targets().map(({ station, label }) => ({ key: station, label })),
+        options: (matchingTargets ?? this.targets()).map(({ station, label }) => ({
+          key: station,
+          label,
+        })),
+        hint:
+          matchingTargets && line !== null
+            ? texts.onlyDirections.replace('{line}', () => line)
+            : null,
+        offered: this.targets().length > 1,
         chosen: picked && { key: picked.station, label: picked.label },
         stays: this.directionStays(),
       },
     ];
-    return lists.filter(({ options, chosen }) => options.length > 1 || chosen !== null);
+    return lists.filter(({ offered, chosen }) => offered || chosen !== null);
   });
 
   /** A list that goes takes its popover along and must not come back open. */

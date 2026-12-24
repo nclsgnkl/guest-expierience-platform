@@ -11,6 +11,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -64,11 +65,14 @@ final class Departures {
      * @param departing ordered by expected time
      * @param ends      where the trips of each stop end: the names by station
      * @param lines     the lines of each stop with any, in natural order
+     * @param reaching  the lines that get from each stop to the stations in
+     *                  {@code ends}, whichever stop those are of: by station
      */
     record Board(StopTimetable timetable, ZoneId zone, List<Boarding> departing,
-            Map<String, Map<String, Set<String>>> ends, Map<String, List<String>> lines) {
+            Map<String, Map<String, Set<String>>> ends, Map<String, List<String>> lines,
+            Map<String, Map<String, Set<String>>> reaching) {
 
-        private static final Board NOTHING = new Board(null, null, List.of(), Map.of(), Map.of());
+        private static final Board NOTHING = new Board(null, null, List.of(), Map.of(), Map.of(), Map.of());
     }
 
     static final Duration MAX_FEED_AGE = Duration.ofDays(30);
@@ -101,7 +105,8 @@ final class Departures {
         List<Boarding> boardings = boardings(timetable, realtime, zone, now, now.minus(PAST_TOLERANCE));
         boardings.sort(Comparator.comparing(Boarding::expected).thenComparing(Boarding::scheduled)
                 .thenComparing(boarding -> boarding.trip().id()));
-        return new Board(timetable, zone, boardings, ends(timetable, boardings), lines(boardings));
+        Map<String, Map<String, Set<String>>> ends = ends(timetable, boardings);
+        return new Board(timetable, zone, boardings, ends, lines(boardings), reaching(timetable, boardings, ends));
     }
 
     /**
@@ -265,9 +270,12 @@ final class Departures {
 
     /** The calls after the boarding that have a time and are not passed. */
     private static Stream<StopTimetable.Call> way(Boarding boarding) {
+        return plannedWay(boarding).filter(call -> !boarding.run().skipped().contains(call.sequence()));
+    }
+
+    private static Stream<StopTimetable.Call> plannedWay(Boarding boarding) {
         List<StopTimetable.Call> calls = boarding.trip().calls();
-        return calls.subList(boarding.index() + 1, calls.size()).stream()
-                .filter(call -> arrival(call) >= 0 && !boarding.run().skipped().contains(call.sequence()));
+        return calls.subList(boarding.index() + 1, calls.size()).stream().filter(call -> arrival(call) >= 0);
     }
 
     private static int arrival(StopTimetable.Call call) {
@@ -298,6 +306,33 @@ final class Departures {
         return ends;
     }
 
+    /**
+     * What {@link #reaches} lets through, by line. A call that realtime drops
+     * still counts: it is back with the next trip, and a guest's choice must not
+     * fall over it.
+     */
+    private static Map<String, Map<String, Set<String>>> reaching(StopTimetable timetable, List<Boarding> boardings,
+            Map<String, Map<String, Set<String>>> ends) {
+        Set<String> offered = ends.values().stream().flatMap(names -> names.keySet().stream())
+                .collect(Collectors.toSet());
+        Map<String, Map<String, Set<String>>> reaching = new HashMap<>();
+        // the planned way is the same every day
+        Set<String> seen = new HashSet<>();
+        for (Boarding boarding : boardings) {
+            StopTimetable.Trip trip = boarding.trip();
+            if (trip.line().isEmpty()) {
+                continue;
+            }
+            Map<String, Set<String>> lines = reaching.computeIfAbsent(boarding.stop(), key -> new HashMap<>());
+            Stream.concat(Stream.of(end(boarding)),
+                    seen.add(boarding.index() + "|" + trip.id()) ? plannedWay(boarding) : Stream.empty())
+                    .map(call -> station(timetable, call))
+                    .filter(offered::contains)
+                    .forEach(station -> lines.computeIfAbsent(station, key -> new HashSet<>()).add(trip.line()));
+        }
+        return reaching;
+    }
+
     /** A station where trips of several of the stops end is one destination. */
     private static List<TransitDestinationDto> destinations(Board board, List<String> stops) {
         Map<String, Set<String>> names = new TreeMap<>();
@@ -306,10 +341,19 @@ final class Departures {
                     .computeIfAbsent(station, key -> new TreeSet<>(COMPLETEST))
                     .addAll(under));
         }
+        // sorted once, not per station
+        Set<String> lines = stopsByLine(board, stops).keySet();
+        List<Map<String, Set<String>>> reaching = stops.stream()
+                .map(stop -> board.reaching().getOrDefault(stop, Map.of()))
+                .toList();
         return names.entrySet().stream()
                 .map(entry -> new TransitDestinationDto()
                         .station(entry.getKey())
-                        .names(new ArrayList<>(entry.getValue())))
+                        .names(new ArrayList<>(entry.getValue()))
+                        .lines(new ArrayList<>(lines.stream()
+                                .filter(line -> reaching.stream().anyMatch(
+                                        from -> from.getOrDefault(entry.getKey(), Set.of()).contains(line)))
+                                .toList())))
                 .toList();
     }
 

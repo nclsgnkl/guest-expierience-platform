@@ -816,7 +816,8 @@ class TransitModuleTest {
     void aGuestNarrowsTheDeparturesAndNothingElseIsAccepted() {
         loaded();
 
-        data().statusCode(200).body("destinations.names", equalTo(List.of(List.of("Musterdorf Bahnhof"))));
+        data().statusCode(200).body("destinations.names", equalTo(List.of(List.of("Musterdorf Bahnhof"))))
+                .body("destinations.lines", equalTo(List.of(List.of("1"))));
         narrowed("to:name:Müllerstraße").statusCode(200).body("departures[0].line", equalTo("1"));
         narrowed("to:elsewhere").statusCode(200)
                 .body("departures", hasSize(0))
