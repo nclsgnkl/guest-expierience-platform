@@ -18,5 +18,9 @@ export interface TransitDestinationDto {
      * The names trips end under there, the most complete first.
      */
     names: Array<string>;
+    /**
+     * The lines with a planned trip in the coming days from the picked stops that ends there or calls there on the way, in natural order, whatever `from`, `to`, `line` and realtime.
+     */
+    lines: Array<string>;
 }
 

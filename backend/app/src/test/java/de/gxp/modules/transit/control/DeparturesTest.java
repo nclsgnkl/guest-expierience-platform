@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -611,5 +612,89 @@ class DeparturesTest {
                         "r10,daily,a", "n1,daily,b", "r2,daily,c", "r10,daily,d");
 
         assertEquals(List.of("2", "10", "N1"), picked(feed, List.of(MARKT)).getStops().get(0).getLines());
+    }
+
+    /** The lines of each destination. */
+    private static Map<String, List<String>> linesTo(TransitLiveDto live) {
+        return live.getDestinations().stream()
+                .collect(Collectors.toMap(TransitDestinationDto::getStation, TransitDestinationDto::getLines));
+    }
+
+    /**
+     * From Markt: line 10 over Müllerstraße to Bahnhof, line 2 only to
+     * Müllerstraße, tram and bus 5 to Bahnhof, line 3 to Anderswo. Line 7 calls
+     * at Markt on the way from Bahnhof to Müllerstraße. Line 9 only leaves
+     * Müllerstraße, over Anderswo to the far Markt.
+     */
+    private static GtfsFixture linkedLines() {
+        return trips(
+                "ten,08:00:00,08:00:00,p1,1,0", "ten,08:05:00,08:05:00,mid,2,0", "ten,08:10:00,08:10:00,end,3,0",
+                "two,09:00:00,09:00:00,p1,1,0", "two,09:05:00,09:05:00,mid,2,0",
+                "bus,10:00:00,10:00:00,p1,1,0", "bus,10:10:00,10:10:00,end,2,0",
+                "tram,11:00:00,11:00:00,p1,1,0", "tram,11:10:00,11:10:00,end,2,0",
+                "seven,12:00:00,12:00:00,end,1,0", "seven,12:05:00,12:05:00,p1,2,0",
+                "seven,12:10:00,12:10:00,mid,3,0",
+                "nine,13:00:00,13:00:00,mid,1,0", "nine,13:30:00,13:30:00,other,2,0",
+                "nine,14:00:00,14:00:00,far,3,0",
+                "three,15:00:00,15:00:00,p1,1,0", "three,15:30:00,15:30:00,other,2,0")
+                .table("routes.txt", "route_id,route_short_name,route_long_name,route_type",
+                        "r10,10,,3", "r2,2,,3", "r5,5,,3", "t5,5,,0", "r7,7,,3", "r9,9,,3", "r3,3,,3")
+                .table("trips.txt", "route_id,service_id,trip_id",
+                        "r10,daily,ten", "r2,daily,two", "r5,daily,bus", "t5,daily,tram", "r7,daily,seven",
+                        "r9,daily,nine", "r3,daily,three");
+    }
+
+    private static final String BAHNHOF = "name:Musterdorf Bahnhof";
+    private static final String MUELLER = "name:Müllerstraße";
+    private static final String ANDERSWO = "name:Anderswo";
+    private static final String FAR = "name:Musterdorf, Markt";
+
+    @Test
+    void aDestinationNamesTheLinesThatEndThereOrCallThereOnTheWay() throws IOException {
+        // 7 has been to Bahnhof before; the two lines 5 are one
+        assertEquals(Map.of(BAHNHOF, List.of("5", "10"), MUELLER, List.of("2", "7", "10"), ANDERSWO, List.of("3")),
+                linesTo(picked(linkedLines(), List.of(MARKT, MID))));
+    }
+
+    @Test
+    void theLinesOfADestinationAreThoseFromAllPickedStops() throws IOException {
+        List<TransitStopDto> stored = List.of(MARKT, MID);
+
+        assertEquals(Map.of(BAHNHOF, List.of("10"), FAR, List.of("9")),
+                linesTo(picked(linkedLines(), stored, MID)));
+        // 9 passes Anderswo, where only a trip of the other stop ends
+        assertEquals(Map.of(BAHNHOF, List.of("5", "10"), MUELLER, List.of("2", "7", "10"),
+                ANDERSWO, List.of("3", "9"), FAR, List.of("9")),
+                linesTo(picked(linkedLines(), stored, MID, MARKT)));
+    }
+
+    @Test
+    void exactlyTheOfferedPairsHaveATripAndNoFilterChangesThem() throws IOException {
+        StopTimetable timetable = timetable(linkedLines(), NOW);
+        TransitLiveDto all = filtered(timetable, NOW, Map.of());
+
+        for (TransitDestinationDto destination : all.getDestinations()) {
+            for (String line : all.getStops().get(0).getLines()) {
+                TransitLiveDto pair = filtered(timetable, NOW, Map.of("line", line, "to", destination.getStation(),
+                        "from", "2026-12-24T12:00"));
+                assertEquals(destination.getLines().contains(line), !pair.getDepartures().isEmpty(),
+                        line + " to " + destination.getStation());
+                assertEquals(all.getDestinations(), pair.getDestinations());
+            }
+        }
+    }
+
+    @Test
+    void realtimeTakesNoLineFromADestinationAndNamesThoseOfAnEarlyEnd() throws IOException {
+        StopTimetable timetable = timetable(GtfsFixture.feed(), NOW);
+        // the last call today, both tomorrow
+        Map<Departures.RunId, Departures.Run> realtime = Map.of(
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 23)),
+                new Departures.Run(false, Map.of(), Map.of(), Set.of(3)),
+                new Departures.RunId("t1", LocalDate.of(2026, 12, 24)),
+                new Departures.Run(false, Map.of(), Map.of(), Set.of(2, 3)));
+
+        assertEquals(Map.of(BAHNHOF, List.of("1"), MUELLER, List.of("1")),
+                linesTo(Departures.at(timetable, realtime, NOW)));
     }
 }
