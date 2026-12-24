@@ -1,4 +1,5 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, input, linkedSignal, signal } from '@angular/core';
 
 import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import { LIVE_WAITING, type LiveNarrow, type LiveState } from '../../core/modules/module-api';
@@ -18,6 +19,7 @@ import {
   timeInText,
   type Day,
 } from './forecast';
+import { hasLight } from './pictures';
 import { WeatherPictureComponent } from './weather-picture.component';
 import { weatherState } from './weather-state';
 import type { WeatherScreen } from './weather.definition';
@@ -25,10 +27,15 @@ import type { WeatherScreen } from './weather.definition';
 /** In km/h. */
 const NAMED_GUST = 40;
 
+/** The clock alone, which changes nothing of the course, must not end a movement. */
+const SAME_CONTENT = {
+  equal: (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other),
+};
+
 /** Now, seven days and the course of one (`docs/design/screens-inhouse/weather.md` -> Section). */
 @Component({
   selector: 'app-weather-module',
-  imports: [LoadingSpinnerComponent, WeatherPictureComponent],
+  imports: [LoadingSpinnerComponent, NgTemplateOutlet, WeatherPictureComponent],
   templateUrl: './weather-module.component.html',
   styleUrl: './weather-module.component.css',
 })
@@ -141,10 +148,11 @@ export class WeatherModuleComponent {
     const local = this.local();
     const day = this.days()[this.selected()]!;
     const today = this.selected() === 0;
-    const { columns, curve } = course(this.forecast(), this.now(), today ? null : day.date);
+    const { columns, curve, places } = course(this.forecast(), this.now(), today ? null : day.date);
     return {
-      /** Another one is drawn anew. */
-      key: today ? 'today' : day.date,
+      chosen: this.chosen(),
+      places,
+      percent: texts.percent.replace('{n}', ''),
       title: today
         ? texts.next24Hours
         : this.dayName(day.date, { weekday: 'long', day: 'numeric', month: 'long' }),
@@ -162,7 +170,9 @@ export class WeatherModuleComponent {
               : local.clock(time),
           marked: now || newDay,
           temperature: degrees(temperature),
+          degrees: temperature === null ? null : Math.round(temperature),
           top,
+          symbol: condition && condition + (night && hasLight(condition) ? '-night' : ''),
           condition,
           night,
           name: condition && conditionName(condition, night, texts),
@@ -171,6 +181,13 @@ export class WeatherModuleComponent {
         };
       }),
     };
+  }, SAME_CONTENT);
+
+  /** Another day moves into place, new data and a curve with other points do not. */
+  protected readonly moves = linkedSignal<ReturnType<typeof this.course>, boolean>({
+    source: this.course,
+    computation: (course, before) =>
+      !!before && before.source.chosen !== course.chosen && before.source.places === course.places,
   });
 
   protected readonly sources = computed(() => {

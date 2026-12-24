@@ -30,6 +30,8 @@ export interface Course {
   readonly columns: readonly Column[];
   /** The temperatures as an SVG path in a square of 100, open where they are not known. */
   readonly curve: string;
+  /** Where the points of the curve are from left to right: only the same ones can move. */
+  readonly places: string;
 }
 
 interface Point {
@@ -61,6 +63,7 @@ export function course(forecast: Forecast, now: number, date: string | null): Co
 
   return {
     curve: curve(points),
+    places: points.map((point) => point?.x).join(),
     columns: groups.map((times, column) => {
       const known = times.map((time) => hours.get(time));
       return {

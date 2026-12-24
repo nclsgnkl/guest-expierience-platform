@@ -103,7 +103,11 @@ Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing s
 | older than 48 hours while open | "Gerade nicht verfügbar" (700) in the middle | one panel, "Wetter gerade nicht verfügbar" (`--text-board`) |
 | a value is not known | highest and lowest: missing; hint: missing, unless precipitation is known to begin or end; temperature of a step: "–"; condition of a step: from the hours known, else no symbol | "–" for it, no bar and no curve; condition, hint and a part of the line below the course's title: missing |
 
-Motion: only the course fades in after a tap on a day (`--motion-duration-medium`, `--motion-ease-out`).
+Motion: only the course moves, and only after a tap on a day, all of it together (`--motion-duration-long`,
+`--motion-ease-move`): the curve bends into its new shape, the temperatures go with it and count through the whole degrees, the
+bars grow or shrink and their percentages count along. Title, line, times and symbols that change fade out in the first half and
+in from the first quarter on; the others stand still. Another tap goes on from what is on screen. If the points of the two curves
+differ (a gap, a day of 23 or 25 hours), everything changes at once.
 
 ## Texts
 

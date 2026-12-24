@@ -455,11 +455,13 @@
   /* Motion (docs/design/tokens.md -> In-house tokens). */
   --motion-duration-short: 150ms;
   --motion-duration-medium: 250ms;
+  --motion-duration-long: 600ms;
   --motion-duration-spin: 900ms;
   /* A widget turning to its settings and back. */
   --motion-flip: 450ms;
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-move: cubic-bezier(0.25, 0.1, 0.25, 1);
   --ease-flip: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
@@ -468,6 +470,7 @@
   :root {
     --motion-duration-short: 0ms;
     --motion-duration-medium: 0ms;
+    --motion-duration-long: 0ms;
     --motion-flip: 0ms;
   }
 }

@@ -377,3 +377,6 @@ export function shapesOf(
 ): readonly Shape[] {
   return (size === 'picture' ? PICTURES : SYMBOLS)[condition](night);
 }
+
+/** Whether the symbol shows a sun, and by night the moon. */
+export const hasLight = (condition: Condition) => SYMBOLS[condition].length > 0;

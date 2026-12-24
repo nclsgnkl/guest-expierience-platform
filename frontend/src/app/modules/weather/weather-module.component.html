@@ -61,52 +61,77 @@
             </li>
           }
         </ul>
-        <div class="weather__panel weather__course">
-          @for (course of [course()]; track course.key) {
-            <div class="weather__course-content" [class.weather__course-content--in]="chosen()">
-              <h2>{{ course.title }}</h2>
-              <p class="weather__summary">{{ course.summary }}</p>
-              <div class="weather__chart">
-                <svg
-                  class="weather__curve"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path [attr.d]="course.curve" />
-                </svg>
-                <ol>
-                  @for (column of course.columns; track $index) {
-                    <li>
-                      <span class="weather__time" [class.weather__time--marked]="column.marked">
-                        {{ column.time }}
-                      </span>
-                      <span class="weather__value" [style.--top]="column.top / 100">
-                        {{ column.temperature }}
-                      </span>
-                      <span class="weather__symbol">
-                        @if (column.condition) {
-                          <app-weather-picture
-                            role="img"
-                            [condition]="column.condition"
-                            [night]="column.night"
-                            [attr.aria-label]="column.name"
-                          />
+        @let day = course();
+        <div class="weather__panel weather__course" [class.weather__course--moves]="moves()">
+          <h2 class="weather__fading">
+            <ng-container *ngTemplateOutlet="fading; context: { $implicit: day.title }" />
+          </h2>
+          <p class="weather__summary weather__fading">
+            <ng-container *ngTemplateOutlet="fading; context: { $implicit: day.summary }" />
+          </p>
+          <div class="weather__chart">
+            <svg
+              class="weather__curve"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path [attr.d]="day.curve" />
+            </svg>
+            <ol>
+              @for (column of day.columns; track $index) {
+                <li>
+                  <span class="weather__time weather__fading">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        fading;
+                        context: { $implicit: column.time, marked: column.marked }
+                      "
+                    />
+                  </span>
+                  <span class="weather__value" [style.--top]="column.top / 100">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        counting;
+                        context: { $implicit: column.temperature, count: column.degrees, unit: '°' }
+                      "
+                    />
+                  </span>
+                  <span
+                    class="weather__symbol weather__fading"
+                    [attr.role]="column.name && 'img'"
+                    [attr.aria-label]="column.name"
+                  >
+                    @for (shown of column.condition ? [column] : []; track shown.symbol) {
+                      <app-weather-picture
+                        animate.leave="weather__going"
+                        [condition]="shown.condition!"
+                        [night]="shown.night"
+                      />
+                    }
+                  </span>
+                  <span
+                    class="weather__risk"
+                    [class.weather__risk--known]="column.precipitation !== null"
+                  >
+                    <i [style.height.%]="column.precipitation"></i>
+                  </span>
+                  <span class="weather__chance">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        counting;
+                        context: {
+                          $implicit: column.chance,
+                          count: column.precipitation,
+                          unit: day.percent,
                         }
-                      </span>
-                      <span
-                        class="weather__risk"
-                        [class.weather__risk--known]="column.precipitation !== null"
-                      >
-                        <i [style.height.%]="column.precipitation"></i>
-                      </span>
-                      <span class="weather__chance">{{ column.chance }}</span>
-                    </li>
-                  }
-                </ol>
-              </div>
-            </div>
-          }
+                      "
+                    />
+                  </span>
+                </li>
+              }
+            </ol>
+          </div>
         </div>
       </div>
       <p class="weather__sources">{{ sources() }}</p>
@@ -121,3 +146,30 @@
     <p class="weather__panel weather__message" role="status">{{ content().texts.unavailable }}</p>
   }
 }
+
+<!-- Screen readers get the text alone, never what is on its way. -->
+<ng-template #fading let-text let-marked="marked">
+  <span class="weather__said">{{ text }}</span>
+  @for (shown of [{ text }]; track shown.text) {
+    <span
+      aria-hidden="true"
+      animate.leave="weather__going"
+      [class.weather__time--marked]="marked"
+      >{{ shown.text }}</span
+    >
+  }
+</ng-template>
+
+<ng-template #counting let-text let-count="count" let-unit="unit">
+  @if (count === null) {
+    {{ text }}
+  } @else {
+    <span class="weather__said">{{ text }}</span>
+    <span
+      class="weather__count"
+      aria-hidden="true"
+      [style.--weather-count]="count"
+      [attr.data-unit]="unit"
+    ></span>
+  }
+</ng-template>

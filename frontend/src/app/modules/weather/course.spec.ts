@@ -102,6 +102,25 @@ describe('course', () => {
     expect(columns.every(({ top }) => top >= 0 && top <= 100)).toBe(true);
   });
 
+  it('has its points at the same places, unless there is a gap or the clocks change', () => {
+    const full = course(forecast(), NOW, null).places;
+    const spring = forecast(() => ({}), Date.parse('2027-03-27T23:00:00Z'));
+
+    expect(course(forecast(), NOW, '2026-12-25').places).toBe(full);
+    expect(course(spring, NOW, '2027-03-29').places).toBe(full);
+    expect(course(spring, NOW, '2027-03-28').places).not.toBe(full);
+
+    // as many points known, but not the same
+    const without = (hour: number) =>
+      course(
+        forecast((i) => (i === hour ? { temperature: null } : {})),
+        NOW,
+        '2026-12-25',
+      ).places;
+    expect(without(24)).not.toBe(full);
+    expect(without(24)).not.toBe(without(46));
+  });
+
   it('draws nothing when no temperature is known', () => {
     const { columns, curve } = course(
       forecast(() => ({ temperature: null })),

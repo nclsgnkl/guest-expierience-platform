@@ -608,14 +608,16 @@ The rest of the older rows are colourless and identical in both themes, and
 |---|---|---|
 | `--motion-duration-short` | `150ms` | Content leaving |
 | `--motion-duration-medium` | `250ms` | Content coming in, changes of width and colour (`design-sheet.md` → *Card Transition*) |
+| `--motion-duration-long` | `600ms` | Values moving to new ones, slowly enough to read a number counting ([`screens-inhouse/weather.md`](screens-inhouse/weather.md)) |
 | `--motion-duration-spin` | `900ms` | One turn of the loading spinner |
 | `LOADING_DELAY_MS` | `400ms` | Before a loading spinner shows (constant in `core/modules/loading-spinner.component.ts`, as is the next) |
 | `LOADING_MIN_MS` | `400ms` | A spinner that has shown stays at least this long |
 | `--motion-ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
 | `--motion-ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Coming in and changing (`design-sheet.md` → *Easing*) |
+| `--motion-ease-move` | `cubic-bezier(0.25, 0.1, 0.25, 1)` | Values moving to new ones: `--motion-ease-out` is nearly there before a number is seen counting |
 | `--size-spinner` | `2.75rem` (44px) | The loading spinner |
 
-Under `prefers-reduced-motion` the short and medium durations are `0ms` and the spinner does not
+Under `prefers-reduced-motion` the short, medium and long durations are `0ms` and the spinner does not
 turn; both loading times stay.
 
 ## Breakpoints

@@ -202,24 +202,86 @@ li + li {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
   padding: var(--space-5) var(--space-6) var(--space-4);
 }
 
-.weather__course-content {
-  flex: 1;
+/* Moving from what is on screen, wherever it is, is what transitions do by themselves. */
+.weather__course--moves {
+  --move: var(--motion-duration-long) var(--motion-ease-move);
+}
+
+.weather__course--moves .weather__curve path {
+  transition: d var(--move);
+}
+
+.weather__course--moves .weather__value {
+  transition: top var(--move);
+}
+
+.weather__course--moves .weather__risk i {
+  transition: height var(--move);
+}
+
+/* The counter rounds what is on its way, as `degrees` does, and knows no "−0". */
+@property --weather-count {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@counter-style weather-count {
+  system: extends decimal;
+  negative: '−';
+}
+
+.weather__count {
+  counter-reset: weather calc(var(--weather-count));
+}
+
+.weather__count::before {
+  content: counter(weather, weather-count) attr(data-unit);
+}
+
+.weather__course--moves .weather__count {
+  transition: --weather-count var(--move);
+}
+
+/* The old one is gone by half the time, the new one comes from a quarter on. */
+.weather__fading {
+  display: grid;
+}
+
+.weather__fading > * {
+  grid-area: 1 / 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
-.weather__course-content--in {
-  animation: weather-in var(--motion-duration-medium) var(--motion-ease-out) both;
+.weather__course--moves .weather__fading > * {
+  transition: opacity calc(var(--motion-duration-long) * 0.75) calc(var(--motion-duration-long) / 4);
 }
 
-@keyframes weather-in {
-  from {
+@starting-style {
+  .weather__course--moves .weather__fading > * {
     opacity: 0;
   }
+}
+
+.weather__going {
+  opacity: 0;
+}
+
+.weather__course--moves .weather__fading > .weather__going {
+  transition: opacity calc(var(--motion-duration-long) / 2);
+}
+
+.weather__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 h2 {
@@ -230,10 +292,13 @@ h2 {
 
 .weather__summary {
   margin-top: var(--space-1);
-  overflow: hidden;
   font-size: var(--text-body-lg);
   line-height: 1.3;
   color: var(--color-text-secondary);
+}
+
+.weather__summary > * {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -322,9 +387,15 @@ h2 {
   line-height: 1.3;
 }
 
+/* From 10 % on. */
+.weather__chance .weather__count {
+  opacity: calc(var(--weather-count) - 9);
+}
+
 /* Read first, seen last. */
 .weather__time {
   order: 1;
+  justify-items: center;
   font-size: var(--text-body);
   line-height: var(--text-body-line-height);
   color: var(--color-text-secondary);

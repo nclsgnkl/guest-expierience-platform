@@ -56,6 +56,13 @@ const ANSWER = {
 };
 const NOTHING = { issuedAt: null, hours: null, sun: null };
 
+/** What a screen reader gets: nothing of what fades or counts. */
+function said(element: Element | null): string | null {
+  const copy = element?.cloneNode(true) as Element | undefined;
+  copy?.querySelectorAll('[aria-hidden=true]').forEach((hidden) => hidden.remove());
+  return copy?.textContent.trim() ?? null;
+}
+
 describe('WeatherModuleComponent', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -79,7 +86,7 @@ describe('WeatherModuleComponent', () => {
       WEATHER_MODULE.resolve({ place: 'Pentling' }, (text) => text[language]!),
     );
     const element = fixture.nativeElement as HTMLElement;
-    const text = (selector: string) => element.querySelector(selector)?.textContent?.trim() ?? null;
+    const text = (selector: string) => said(element.querySelector(selector));
     const buttons = () => [...element.querySelectorAll('button')];
     const update = (next: LiveState) => {
       fixture.componentRef.setInput('live', next);
@@ -110,11 +117,21 @@ describe('WeatherModuleComponent', () => {
       summary: () => text('.weather__summary'),
       columns: () =>
         [...element.querySelectorAll('ol li')].map((column) => [
-          column.querySelector('.weather__time')!.textContent.trim(),
-          column.querySelector('.weather__value')!.textContent.trim(),
+          said(column.querySelector('.weather__time')),
+          said(column.querySelector('.weather__value')),
           column.querySelector('[role=img]')?.getAttribute('aria-label') ?? null,
-          column.querySelector('.weather__chance')!.textContent.trim(),
+          said(column.querySelector('.weather__chance')),
         ]),
+      moves: () => element.querySelector('.weather__course--moves') !== null,
+      /** What the first column counts to: temperature and risk. */
+      counts: () =>
+        ['value', 'chance'].map(
+          (part) =>
+            element
+              .querySelector<HTMLElement>(`li:first-child > .weather__${part} .weather__count`)
+              ?.style.getPropertyValue('--weather-count') ?? null,
+        ),
+      firstSymbol: () => element.querySelector('ol app-weather-picture'),
       sources: () => text('.weather__sources'),
       message: () => text('p.weather__message'),
       waits: () => element.querySelector('app-loading-spinner') !== null,
@@ -227,6 +244,71 @@ describe('WeatherModuleComponent', () => {
     expect(section.days()[0]).toBe('Heute, Stark bewölkt');
     expect(section.buttons()[0]!.querySelector('i')).toBeNull();
     expect(section.columns()[2]).toEqual(['18:00', '–', null, '–']);
+  });
+
+  it('moves to the values of the last of several days, also below zero', () => {
+    const section = render(
+      live({
+        hours: hours({
+          24: { temperature: 21.4, precipitation: 80 },
+          48: { temperature: -12.6, precipitation: 30 },
+          72: { temperature: -0.4, precipitation: 7 },
+        }),
+      }),
+    );
+    expect(section.moves()).toBe(false);
+
+    section.choose(1);
+    expect(section.moves()).toBe(true);
+    expect(section.counts()).toEqual(['21', '80']);
+
+    section.choose(3);
+    expect(section.counts()).toEqual(['0', '7']);
+    expect(section.columns()[0]!.slice(1)).toEqual(['0°', 'Stark bewölkt', '']);
+
+    section.choose(2);
+    expect(section.moves()).toBe(true);
+    expect(section.counts()).toEqual(['-13', '30']);
+    expect(section.columns()[0]!.slice(1)).toEqual(['−13°', 'Stark bewölkt', '30\u202f%']);
+  });
+
+  it('changes at once to and from a day with a gap, and counts nothing unknown', () => {
+    const section = render(live({ hours: hours({ 48: UNKNOWN, 49: UNKNOWN }) }));
+
+    section.choose(2);
+    expect(section.moves()).toBe(false);
+    expect(section.counts()).toEqual([null, null]);
+    expect(section.columns()[0]).toEqual(['00:00', '–', null, '–']);
+
+    section.choose(3);
+    expect(section.moves()).toBe(false);
+    section.choose(4);
+    expect(section.moves()).toBe(true);
+  });
+
+  it('goes on moving while only the clock does, and takes new data over at once', () => {
+    const section = render(live());
+    section.choose(1);
+
+    section.pass(10_000);
+    expect(section.moves()).toBe(true);
+
+    section.update(live({ hours: hours({ 24: { temperature: 7 } }) }));
+    expect(section.moves()).toBe(false);
+    expect(section.counts()[0]).toBe('7');
+  });
+
+  it('leaves a symbol alone that looks the same, by day and by night', () => {
+    const section = render(
+      live({ hours: hours({ 14: { condition: 'rain' }, 24: { condition: 'rain' } }) }),
+    );
+    const rain = section.firstSymbol();
+
+    section.choose(1);
+    expect(section.firstSymbol()).toBe(rain);
+
+    section.choose(2);
+    expect(section.firstSymbol()).not.toBe(rain);
   });
 
   it('locks nothing without the box, moves on, and names the day of an older forecast', () => {
