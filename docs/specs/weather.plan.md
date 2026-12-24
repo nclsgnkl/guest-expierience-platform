@@ -38,10 +38,11 @@ Module key `weather`. No new dependency (icon libraries were looked at, see the 
 - Tests: slot shift, missing values, unknown `ww`, broken zip/XML, entity in XML, oversized, 304, 404, error keeps the old one, 48 h, merge over a run change and midnight, both DST days, sun times against published ones, one load for many callers, restart, station change during a load
 
 ## Block 3: pictures and kiosk logic
-- [ ] `phosphorCloudSun` in `registered-icons.ts`; roles of the design in `tokens.css` (raw values as primitives) and `tokens.md`
-- [ ] `modules/weather/`: one component for picture and symbol, parts and shapes from the mock-up ("Bilder"), gradient ids unique per instance
-- [ ] Definition (`parse` never throws, `pending`, `ready` = has an hour from now on), texts, one pure file for now, hint, steps, days, night, age
-- [ ] Widget steps: next full hour + 0, 3, 6, 9 h as **instants**, labelled in the property's time; condition = heaviest of the three hours
+- [x] `phosphorCloudSun` in `registered-icons.ts`; roles of the design in `tokens.css` (raw values as primitives) and `tokens.md`
+- [x] `modules/weather/`: one component for picture and symbol, parts and shapes from the mock-up ("Bilder"), gradient ids unique per instance
+- [x] Definition (`parse` never throws, `pending`, `ready` = has an hour from now on), texts, one pure file for now, hint, steps, days, night, age
+      (`WEATHER_MODULE` is complete but for `component` and stays out of `modules/index.ts` until block 4)
+- [x] Widget steps: next full hour + 0, 3, 6, 9 h as **instants**, labelled in the property's time; condition = heaviest of the three hours
       from there, night by the step's own hour; an hour the run does not have counts as unknown
 - Tests: every condition has a picture by day and night; the hint's four cases and midnight; steps across midnight, both DST nights, at
   :00 sharp, with nulls and at the end of `hours`; day symbol, today's remaining hours, missing high/low, −0 → 0°, 12 h and 48 h by
@@ -49,6 +50,7 @@ Module key `weather`. No new dependency (icon libraries were looked at, see the 
 
 ## Block 4: widget
 - [ ] Core: optional `icon` in `WidgetDefinition`, drawn by the widget frame before the title; nothing changes for widgets without one
+- [ ] List `WEATHER_MODULE` in `modules/index.ts`; it needs a `component`, so add the section's in an empty first form, block 5 fills it
 - [ ] Widget `forecast`, height 21, after the design; symbols of the steps named for screen readers
 - [ ] Browser: 1024 × 768 and 1280 × 832, light/dark, de/en, with Departures, with the offline pill; beside `weather-card-*` and the AI image
 - Tests: hint only when precipitation begins or ends, "–" for an unknown step, source in every state with data, expired state

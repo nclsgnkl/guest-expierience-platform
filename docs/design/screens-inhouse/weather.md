@@ -13,10 +13,8 @@ Frame, title, header with the jump, "loading", "not available" and "nothing set 
 
 ## New roles
 
-- `--color-weather-accent`: curve and bars. It follows the property's secondary brand colour: light
-  `color-mix(in oklab, var(--brand-secondary) 80%, black)`, dark `… 65%, white`. Never a text colour.
-- `--color-weather-sun-*`, `-ray`, `-moon-*`, `-cloud-*`, `-edge`, `-storm-*`, `-drop-*`, `-ice`, `-fog`: the colours of the pictures,
-  values in the mock-up, light and dark. They do **not** follow the branding: a sun is yellow everywhere.
+`--color-weather-*`, see [../tokens.md](../tokens.md): the accent of curve and bars follows the branding, the colours of the
+pictures do not.
 
 ## Pictures
 
@@ -99,7 +97,7 @@ Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing s
 | older than 12 hours | day and time after the source | the sources line says so |
 | the box cannot be reached | unchanged, moves on with the clock | the same; nothing is locked |
 | older than 48 hours while open | "Gerade nicht verfügbar" (700) in the middle | one panel, "Wetter gerade nicht verfügbar" (`--text-board`) |
-| a value is not known | highest and lowest: missing; temperature of a step: "–"; condition of a step: from the hours known, else no symbol | "–" for it, no bar |
+| a value is not known | highest and lowest: missing; hint: missing, unless precipitation is known to begin or end; temperature of a step: "–"; condition of a step: from the hours known, else no symbol | "–" for it, no bar |
 
 Motion: only the course fades in after a tap on a day (`--motion-duration-medium`, `--motion-ease-out`).
 

@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+/* The glow of the sun reaches beyond the frame. */
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Widths in the units of the drawing: they grow with it. */
+.ray {
+  stroke: var(--color-weather-ray);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.flake {
+  fill: none;
+  stroke: var(--color-weather-ice);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fog {
+  fill: var(--color-weather-fog);
+}
+
+.ice {
+  fill: var(--color-weather-ice);
+}
