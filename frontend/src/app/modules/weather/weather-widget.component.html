@@ -1,0 +1,60 @@
+@switch (view()) {
+  @case ('ready') {
+    <div class="weather">
+      <div class="weather__now">
+        @let now = current();
+        @if (now.condition) {
+          <app-weather-picture
+            class="weather__picture"
+            size="picture"
+            [condition]="now.condition"
+            [night]="now.night"
+          />
+        }
+        <p class="weather__temperature" [class.weather__temperature--long]="now.long">
+          {{ now.temperature }}
+        </p>
+        @if (now.name) {
+          <p class="weather__condition">{{ now.name }}</p>
+        }
+        @if (hint(); as hint) {
+          <p class="weather__hint">{{ hint }}</p>
+        }
+        @if (range().length > 0) {
+          <p class="weather__range">
+            @for (value of range(); track $index) {
+              <span>{{ value }}</span>
+            }
+          </p>
+        }
+      </div>
+      <ol class="weather__steps">
+        @for (step of steps(); track $index) {
+          <li class="weather__step">
+            <span>{{ step.time }}</span>
+            <span class="weather__symbol">
+              @if (step.condition) {
+                <app-weather-picture
+                  role="img"
+                  [condition]="step.condition"
+                  [night]="step.night"
+                  [attr.aria-label]="step.name"
+                />
+              }
+            </span>
+            <b>{{ step.temperature }}</b>
+          </li>
+        }
+      </ol>
+      <p class="weather__source">{{ source() }}</p>
+    </div>
+  }
+  @case ('loading') {
+    <app-loading-spinner class="weather__message" role="status">
+      {{ content().texts.loading }}
+    </app-loading-spinner>
+  }
+  @default {
+    <p class="weather__message" role="status">{{ content().texts.widgetUnavailable }}</p>
+  }
+}

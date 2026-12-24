@@ -63,6 +63,8 @@ export const WEATHER_TEXTS = {
   },
   todayInline: { de: 'heute', en: 'today' },
 
+  /** As the core's, for loading in place. */
+  loading: { de: 'Wird geladen …', en: 'Loading …' },
   widgetUnavailable: { de: 'Gerade nicht verfügbar', en: 'Not available right now' },
   unavailable: {
     de: 'Wetter gerade nicht verfügbar',

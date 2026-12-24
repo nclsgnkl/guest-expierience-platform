@@ -49,10 +49,10 @@ Module key `weather`. No new dependency (icon libraries were looked at, see the 
   the clock while offline, malformed answers, both languages
 
 ## Block 4: widget
-- [ ] Core: optional `icon` in `WidgetDefinition`, drawn by the widget frame before the title; nothing changes for widgets without one
-- [ ] List `WEATHER_MODULE` in `modules/index.ts`; it needs a `component`, so add the section's in an empty first form, block 5 fills it
-- [ ] Widget `forecast`, height 21, after the design; symbols of the steps named for screen readers
-- [ ] Browser: 1024 × 768 and 1280 × 832, light/dark, de/en, with Departures, with the offline pill; beside `weather-card-*` and the AI image
+- [x] Core: optional `icon` in `WidgetDefinition`, drawn by the widget frame before the title; nothing changes for widgets without one
+- [x] List `WEATHER_MODULE` in `modules/index.ts`; it needs a `component`, so add the section's in an empty first form, block 5 fills it
+- [x] Widget `forecast`, height 21, after the design; symbols of the steps named for screen readers
+- [x] Browser: 1024 × 768 and 1280 × 832, light/dark, de/en, with Departures, with the offline pill; beside `weather-card-*` and the AI image
 - Tests: hint only when precipitation begins or ends, "–" for an unknown step, source in every state with data, expired state
 
 ## Block 5: section

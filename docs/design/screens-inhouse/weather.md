@@ -93,6 +93,7 @@ Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing s
 | State | Widget | Section |
 |---|---|---|
 | loading, not available, nothing set up | the core's | the core's |
+| a new station loads while open | spinner and text in place, as the core's | the core's look, in place |
 | new data | replaced in place, no motion | the same; the chosen day stays |
 | older than 12 hours | day and time after the source | the sources line says so |
 | the box cannot be reached | unchanged, moves on with the clock | the same; nothing is locked |

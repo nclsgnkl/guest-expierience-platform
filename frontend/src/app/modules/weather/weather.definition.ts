@@ -1,5 +1,7 @@
 import type { LiveSource, ModuleDefinition } from '../../core/modules/module-api';
 import { CONDITIONS, HOUR_MS, type Forecast, type Hour, type SunDay } from './forecast';
+import { WeatherModuleComponent } from './weather-module.component';
+import { WeatherWidgetComponent } from './weather-widget.component';
 import { WEATHER_TEXTS, type WeatherTexts } from './weather.texts';
 
 export interface WeatherContent {
@@ -107,8 +109,7 @@ function parse(view: unknown): WeatherContent | null {
   return typeof place === 'string' && place.trim() !== '' ? { place } : null;
 }
 
-/** Not in `modules/index.ts` before it has its `component`. */
-export const WEATHER_MODULE: Omit<ModuleDefinition<WeatherContent, WeatherScreen>, 'component'> = {
+export const WEATHER_MODULE: ModuleDefinition<WeatherContent, WeatherScreen> = {
   key: 'weather',
   parse,
   resolve: (content, text) => ({
@@ -117,5 +118,14 @@ export const WEATHER_MODULE: Omit<ModuleDefinition<WeatherContent, WeatherScreen
       Object.entries(WEATHER_TEXTS).map(([key, value]) => [key, text(value)]),
     ) as WeatherTexts,
   }),
+  component: WeatherModuleComponent,
   live: WEATHER_LIVE,
+  widgets: {
+    forecast: {
+      component: WeatherWidgetComponent,
+      height: 21,
+      icon: 'phosphorCloudSun',
+      live: WEATHER_LIVE,
+    },
+  },
 };
