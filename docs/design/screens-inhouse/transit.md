@@ -18,8 +18,8 @@ rest of the content area, blocks `--space-4` apart:
    „…“. It stays in every state.
    - **Stop choice** (`30rem`, as the filters' popovers): „Alle Haltestellen“ with a box (dash when
      several but not all), then per stop in stored order a box (`--size-touch-board` wide) and a
-     button with the name over its line numbers as small badges; chosen rows on
-     `--fill-row-selected`. The list scrolls in itself. Below it „Mindestens eine Haltestelle bleibt
+     button with the name over its line numbers as small badges, or „Keine Daten“ (`--text-body`,
+     `--color-text-secondary`) without data; chosen rows on `--fill-row-selected`. The list scrolls in itself. Below it „Mindestens eine Haltestelle bleibt
      gewählt.“, which turns `--color-status-warning` and shakes when the last box is tapped, and
      „Fertig“. The name shows only that stop and closes; boxes and „Alle“ leave it open.
 2. **Filters:** three pills, `--size-touch-board` high: "Linie" (`phosphorBus`, only with two or

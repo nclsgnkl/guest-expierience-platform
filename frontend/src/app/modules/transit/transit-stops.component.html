@@ -73,11 +73,15 @@
               (click)="only(stop.key)"
             >
               <span class="stops__title">{{ stop.name }}</span>
-              <span class="stops__lines">
-                @for (line of linesByStop().get(stop.key) ?? []; track line) {
-                  <span class="stops__line">{{ line }}</span>
-                }
-              </span>
+              @if (withoutData().includes(stop.key)) {
+                <span class="stops__no-data">{{ texts().noData }}</span>
+              } @else {
+                <span class="stops__lines">
+                  @for (line of linesByStop().get(stop.key) ?? []; track line) {
+                    <span class="stops__line">{{ line }}</span>
+                  }
+                </span>
+              }
             </button>
           </li>
         }

@@ -145,6 +145,14 @@ export class TransitModuleComponent {
       stops.some((stop) => stop.lines !== null) ? stops : (previous?.value ?? []),
   });
 
+  /** Stops the last answer has no data for; while the box loads, that is still open. */
+  protected readonly withoutData = computed(() => {
+    const board = this.board();
+    return board === null || board.loading
+      ? []
+      : board.stops.filter((stop) => stop.lines === null).map((stop) => stop.key);
+  });
+
   private readonly linesHere = computed(() => this.linesAt(this.selectedStops()));
 
   /** The chosen line; `null` is all, where it drops when it does not run at the chosen stops. */

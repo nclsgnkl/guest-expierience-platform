@@ -15,6 +15,7 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   Auswahl mit Häkchen, Liniennummern und „Alle Haltestellen“: Der Name zeigt nur diese und
   schließt, das Häkchen nimmt sie dazu oder weg. Mindestens eine bleibt gewählt, Änderungen
   wirken sofort, „Fertig“ schließt nur. Sind alle gewählt, führt „Alle“ zur ersten zurück.
+  Ohne Daten steht statt der Liniennummern „Keine Daten“, solange die Box nicht lädt.
   Beim Verlassen gilt wieder die erste.
 - Mehrere gewählte ergeben eine Liste nach Zeit, eine Fahrt an zwei davon steht zweimal darin.
   Jede Zeile nennt dann statt des Verkehrsmittels „ab <Haltestelle>“.

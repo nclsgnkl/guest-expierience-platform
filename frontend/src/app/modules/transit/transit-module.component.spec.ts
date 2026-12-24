@@ -67,10 +67,12 @@ function live(
     query = undefined as LiveQuery | undefined,
     destinations = ends(departures),
     stops = undefined as { key: string; lines: string[] | null }[] | undefined,
+    loading = false,
   } = {},
 ): LiveState {
   const data = TRANSIT_LIVE.parse({
     serverTime: at(0),
+    loading,
     asOf,
     timeZone: 'Europe/Berlin',
     stops: stops ?? [{ key: 'ortsmitte', lines: asOf === null ? null : [] }],
@@ -566,8 +568,8 @@ describe('TransitModuleComponent', () => {
 
       screen.stopTap('check', 'Arkaden');
       expect(screen.heading()).toBe('Ortsmitte, Klinikum');
-      // the lines stay while the next answer is on its way or has none
-      screen.update(live([], { asOf: null, query: screen.asked() }));
+      // the lines stay while the box loads the timetable anew
+      screen.update(live([], { asOf: null, query: screen.asked(), loading: true }));
       expect(screen.heading()).toBe('Ortsmitte, Klinikum');
       expect(
         [...document.querySelectorAll('.stops__line')].map((node) => node.textContent),
@@ -581,6 +583,53 @@ describe('TransitModuleComponent', () => {
       screen.openStops();
       screen.stopTap('only', 'Ortsmitte');
       expect(screen.asked()).toEqual({});
+    });
+
+    describe('of which one has no data', () => {
+      const PARTLY = [LINES[0]!, { key: 'arkaden', lines: null }, { key: 'klinikum', lines: [] }];
+      /** What stands under each name in the open list. */
+      const under = () =>
+        [...document.querySelectorAll('.stops__only')].map((node) =>
+          [...node.children]
+            .slice(1)
+            .map((child) => child.textContent!.trim())
+            .join(),
+        );
+
+      it('says so in place of the lines, but not where just nothing leaves', () => {
+        const screen = render(answer(TRIPS, { stops: PARTLY }), STOPS);
+        screen.openStops();
+        expect(under()).toEqual(['1', 'Keine Daten', '']);
+
+        // the timetable has expired: no lines of before beside "not available"
+        screen.update(
+          live([], { asOf: null, stops: STOPS.map(({ key }) => ({ key, lines: null })) }),
+        );
+        expect(under()).toEqual(['Keine Daten', 'Keine Daten', 'Keine Daten']);
+      });
+
+      it('says nothing before the first answer or while the box loads', () => {
+        const screen = render(LIVE_WAITING, STOPS);
+        screen.openStops();
+        expect(under()).toEqual(['', '', '']);
+
+        screen.update(answer(TRIPS, { stops: PARTLY, loading: true }));
+        expect(under()).toEqual(['1', '', '']);
+
+        screen.update(answer(TRIPS, { stops: PARTLY }));
+        expect(under()).toEqual(['1', 'Keine Daten', '']);
+      });
+
+      it('lets the guest choose it all the same', () => {
+        const screen = render(answer(TRIPS, { stops: PARTLY }), STOPS);
+        screen.openStops();
+        screen.stopTap('check', 'Arkaden');
+        expect(screen.asked()).toEqual({ stops: 'ortsmitte,arkaden' });
+
+        screen.stopTap('only', 'Arkaden');
+        expect(screen.asked()).toEqual({ stops: 'arkaden' });
+        expect(screen.heading()).toBe('Arkaden');
+      });
     });
 
     it('keeps the last stop chosen', () => {

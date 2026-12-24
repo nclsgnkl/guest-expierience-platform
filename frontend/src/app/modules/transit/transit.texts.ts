@@ -34,6 +34,8 @@ export const TRANSIT_TEXTS = {
   /** The stop switch in the heading, with two or more stored stops. */
   stops: { de: 'Haltestellen', en: 'Stops' },
   allStops: { de: 'Alle Haltestellen', en: 'All stops' },
+  /** In place of the lines of a stop the timetable does not know. */
+  noData: { de: 'Keine Daten', en: 'No data' },
   keepOne: {
     de: 'Mindestens eine Haltestelle bleibt gewählt.',
     en: 'At least one stop stays selected.',
