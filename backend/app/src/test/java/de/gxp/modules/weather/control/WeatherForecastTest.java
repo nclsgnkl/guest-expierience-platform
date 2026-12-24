@@ -129,11 +129,15 @@ class WeatherForecastTest {
                 .extract().jsonPath();
         assertEquals(hour, Instant.parse(section.getString("issuedAt")));
         ZoneId zone = ZoneId.of("Europe/Berlin");
-        Instant midnight = hour.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant();
-        int now = (int) Duration.between(midnight, hour).toHours();
+        // of the answer's day: midnight may have passed since the test began
+        Instant midnight = Instant.parse(section.getString("serverTime")).atZone(zone).toLocalDate()
+                .atStartOfDay(zone).toInstant();
+        int first = (int) Duration.between(midnight, hour).toHours();
+        int now = Math.max(first, 0);
         assertEquals(midnight, Instant.parse(section.getString("hours[0].time")));
-        assertEquals(hour, Instant.parse(section.getString("hours[" + now + "].time")));
-        assertEquals(now + 240, section.getList("hours").size());
+        assertEquals(midnight.plus(Duration.ofHours(now)),
+                Instant.parse(section.getString("hours[" + now + "].time")));
+        assertEquals(first + 240, section.getList("hours").size());
         assertEquals(5f, section.getFloat("hours[" + now + "].temperature"));
         assertEquals("rain", section.getString("hours[" + now + "].condition"));
         assertEquals(80, section.getInt("hours[" + now + "].precipitation"));
