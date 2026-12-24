@@ -12,7 +12,7 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
 - „Jetzt“ ist die Vorhersage für die laufende Stunde, keine Messung: Temperatur, Wetterlage, Wind
   (Böen ab 40 km/h), Höchst- und Tiefstwert und Niederschlagsrisiko von heute, nächster Sonnenauf-
   oder -untergang. Nachts gelten Mondsymbole und „Klar“ statt „Sonnig“.
-- Ein Hinweis sagt, was sich in den nächsten 12 Stunden ändert: „Regen ab 16 Uhr“, „Trocken ab
+- Ein Hinweis sagt, was in den nächsten 12 Stunden kommt: „Regen ab 16 Uhr“, „Trocken ab
   18 Uhr“ (ab zwei trockenen Stunden in Folge), „Weiter Regen“ oder „Bleibt trocken“. Er nennt die
   Art des Niederschlags.
 - Sieben Tage ab heute mit Symbol, Risiko (ab 10 %), Tiefst- und Höchstwert. Ein Tipp zeigt den Tag
@@ -23,7 +23,10 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
   herrscht, Gewitter und gefrierender Regen schon ab einer, sonst die häufigste Bewölkung. Heute
   zählen für Symbol, Risiko und Wind nur die Stunden, die noch kommen, für Höchst- und Tiefstwert der
   ganze Tag. Kennt die Box dessen Anfang nicht, fehlt der betroffene Wert.
-- Das Widget zeigt Ort, jetzt, Hinweis und die nächsten drei Tage. Es hat keine Einstellungen.
+- Das Widget „Wetter heute“ zeigt jetzt, Höchst- und Tiefstwert und vier Schritte alle drei Stunden ab
+  der nächsten vollen Stunde, auch über Mitternacht: Temperatur zu dieser Stunde, schwerste Lage der
+  drei Stunden ab dort. Den Hinweis zeigt es nur, wenn Niederschlag beginnt oder aufhört. Ort, Tage,
+  Risiko und Wind stehen nur im Bereich. Es hat keine Einstellungen.
 - Zeiten in Ortszeit der Unterkunft, Temperaturen in ganzen °C, Wind in km/h, in beiden Sprachen.
 - Die Box fragt höchstens einmal je Stunde nach einer neuen Vorhersage und nur, solange jemand
   Bereich oder Widget ansieht, nach einem Fehler frühestens nach 10 Minuten. Scheitert es, gilt die
@@ -41,9 +44,9 @@ Amtliche Warnungen, Regenradar, Messwerte, gefühlte Temperatur, Pollen, UV, meh
 Aktionskarte, Widget-Einstellungen, Manager-Oberfläche.
 
 ## Entscheidungen
-- Deutscher Wetterdienst direkt: gewerblich nutzbar, ohne Schlüssel und Vertrag, für Deutschland auf
-  Stationen angepasst. Kostenlose Wetterdienste schließen gewerbliche Nutzung aus, werden privat
-  betrieben oder bekämen die Koordinaten der Unterkunft.
+- Deutscher Wetterdienst direkt: gewerblich nutzbar, ohne Schlüssel und Vertrag. Kostenlose Dienste
+  schließen das aus, werden privat betrieben oder bekämen die Koordinaten der Unterkunft.
 - Der Betreiber wählt die Station selbst: Die nächste kann auf einem Berg liegen.
+- Das Widget folgt der Wetterkarte des KI-Entwurfs der Startseite: Stunden statt Tage.
 - Keine Warnungen: Wer sie zeigt, muss sie sofort und vollständig zeigen; das kann eine Box, die
   offline sein darf, nicht zusagen.

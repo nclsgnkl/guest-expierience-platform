@@ -1,65 +1,74 @@
 # Screen: Weather (`weather` module): widget and section — in-repo design
 
 **Tokens:** [../tokens.md](../tokens.md) · **Behaviour:** [../../specs/weather.md](../../specs/weather.md)
-**Source:** designed in-repo, no Figma counterpart. The owner delegated the design and has not seen the mock-up yet.
+**Source:** the widget is modelled on the card "Wetter heute" of [home-concept-ai.png](../assets/home-concept-ai.png), which
+the owner asked for; the section was designed in-repo to match. The owner delegated the design and has not seen the mock-up yet.
 **Mock-up:** [../assets/weather/weather-mockup.html](../assets/weather/weather-mockup.html), interactive, runs offline
-from the checkout; its CSS from "Ab hier das Modul" on is the reference for values not listed here.
-**Screenshots:** same folder, `weather-<view>-<state>[-1280]-<light|dark>.webp`, taken from the mock-up. Data are made up,
-except `real`: Regensburg on 2026-12-24.
+from the checkout; its CSS and pictures from "Ab hier das Modul" and "Bilder" on are the reference for values not listed here.
+**Screenshots:** same folder, `weather-<view>-<state>[-1280]-<light|dark>.webp`, taken from the mock-up; `weather-card-*` is the
+widget alone, enlarged. Data are made up, except `real`: Regensburg on 2026-12-24.
 
 Frame, title, header with the jump, "loading", "not available" and "nothing set up" are the core's
 ([module-system.md](module-system.md)).
 
-## New role
+## New roles
 
-`--color-weather-accent`, the weather accent [design-sheet.md](../design-sheet.md) assigns to the secondary brand
-colour: curve, bars and the filled part of the symbols. It follows the property's branding.
+- `--color-weather-accent`: curve and bars. It follows the property's secondary brand colour: light
+  `color-mix(in oklab, var(--brand-secondary) 80%, black)`, dark `… 65%, white`. Never a text colour.
+- `--color-weather-sun-*`, `-ray`, `-moon-*`, `-cloud-*`, `-edge`, `-storm-*`, `-drop-*`, `-ice`, `-fog`: the colours of the pictures,
+  values in the mock-up, light and dark. They do **not** follow the branding: a sun is yellow everywhere.
 
-| Theme | Value |
+## Pictures
+
+Own inline SVGs with gradients, no library. **Picture** (large, for "now"): spheres and clouds with soft edges, built from
+overlapping circles that fade out; no filter, no animation. **Symbol** (small, for steps, days and course): the same shapes and
+colours with firm edges. Both are drawn from a few shared parts, so every condition looks like the same family.
+
+| Library looked at | Why not |
 |---|---|
-| light | `color-mix(in oklab, var(--brand-secondary) 80%, black)` (pure it has only 2.8 : 1 on the glass) |
-| dark | `color-mix(in oklab, var(--brand-secondary) 65%, white)`, as the active menu glyph |
+| Meteocons `@meteocons/svg-static` 3.0.0-next.10, MIT | complete, but flat; its pale clouds vanish on the light glass; only a pre-release |
+| Fluent Emoji 3D (`microsoft/fluentui-emoji`), MIT | dimensional, but toy-like, bitmaps, and without sleet, freezing rain or a cloudy night |
+| Phosphor duotone, MIT, already there | line drawings, nothing of the soft look; it stays for the menu entry and the widget's title (`phosphorCloudSun`) |
 
-It is never a text colour, and nothing is told by colour alone.
+Pictures are decorative (`aria-hidden`): beside "now" the condition stands as text; steps, days and course carry it in their
+accessible name. Each instance needs its own gradient ids.
 
-## Symbols
+Severity rises from top to bottom; "heaviest" in the spec means the lowest row. By night a moon stands for the sun.
 
-Phosphor **duotone**, from the package that is already there: lines in the text colour, the glyph's `[opacity]` part in
-the accent at `opacity: .45`. That rule goes into `global.css` behind `.weather-icon`. The menu entry uses the regular
-`phosphorCloudSun`. Symbols are decorative (`aria-hidden`); beside "now" the condition stands as text, days and steps carry it
-in their accessible name.
-
-Severity rises from top to bottom; "heaviest" in the spec means the lowest row.
-
-| Condition | `ww` | Glyph (`phosphor…Duotone`), night | de | en |
+| Condition | `ww` | Shows | de | en |
 |---|---|---|---|---|
-| clear | cloud cover | `Sun`, `MoonStars` | Sonnig, night: Klar | Sunny, night: Clear |
-| partly cloudy | cloud cover | `CloudSun`, `CloudMoon` | Leicht bewölkt | Partly cloudy |
-| cloudy | cloud cover | `Cloud` | Stark bewölkt | Mostly cloudy |
-| overcast | cloud cover | `Cloud` | Bedeckt | Overcast |
-| fog | 45, 49 | `CloudFog` | Nebel | Fog |
-| drizzle | 51, 53, 55 | `CloudRain` | Nieselregen | Drizzle |
-| rain | 61, 63 | `CloudRain` | Regen | Rain |
-| showers | 80, 81 | `CloudRain` | Schauer | Showers |
-| heavy rain | 65, 82 | `CloudRain` | Starker Regen | Heavy rain |
-| sleet | 68, 69, 83, 84 | `CloudSnow` | Schneeregen | Sleet |
-| snow | 71, 73, 75, 85, 86 | `CloudSnow` | Schnee | Snow |
-| freezing rain | 56, 57, 66, 67 | `CloudRain` | Gefrierender Regen | Freezing rain |
-| thunderstorm | 95 | `CloudLightning` | Gewitter | Thunderstorm |
+| clear | cloud cover | sun; crescent with stars | Sonnig, night: Klar | Sunny, night: Clear |
+| partly cloudy | cloud cover | sun before a low bank of cloud | Leicht bewölkt | Partly cloudy |
+| cloudy | cloud cover | large cloud, sun behind it | Stark bewölkt | Mostly cloudy |
+| overcast | cloud cover | a dark cloud behind a light one | Bedeckt | Overcast |
+| fog | 45, 49 | cloud over bands | Nebel | Fog |
+| drizzle | 51, 53, 55 | small drops | Nieselregen | Drizzle |
+| rain | 61, 63 | drops | Regen | Rain |
+| showers | 80, 81 | drops, sun behind the cloud | Schauer | Showers |
+| heavy rain | 65, 82 | dark cloud, many drops | Starker Regen | Heavy rain |
+| sleet | 68, 69, 83, 84 | drops and flakes | Schneeregen | Sleet |
+| snow | 71, 73, 75, 85, 86 | flakes | Schnee | Snow |
+| freezing rain | 56, 57, 66, 67 | dark cloud, drops on a sheet of ice | Gefrierender Regen | Freezing rain |
+| thunderstorm | 95 | dark cloud, bolt, drops | Gewitter | Thunderstorm |
 
 A day's symbol is always the daytime one.
 
-## Widget (`19.75rem`)
+## Widget (`21rem`)
 
-With Departures below it both fit into the column at 1280 × 832. Top to bottom:
+Title "Wetter heute" with the glyph before it. With Departures below it both fit into the column at 1280 × 832, also under the
+offline pill. Top to bottom:
 
-1. **Place** (`1rem`, 700, one line, cut with "…"). From 12 hours of age on, "Stand Di., 22:00" stands right of it
-   (`--text-label`), never cut.
-2. **Now:** temperature (`--text-display`), beside it "H 14°" (700) over "T 5°" (`--text-body`), the symbol (`3.75rem`) at the
-   right edge.
-3. **Condition** (`1rem`, 700), below it the **hint** (`--text-body`), one line each.
-4. `--color-divider`, then the **next three days** in equal columns: short weekday (700), symbol (`2rem`), high (800) and low.
-5. **Source** (`--text-label`).
+1. **Now**, centred in the space above the panel: temperature (`4.25rem`, **400** as in the image; from four characters on, as
+   "−15°", `3.5rem` in the same line height) · condition (`--text-body-lg`) · hint (`--text-body`, 700), only when precipitation
+   begins or ends · "Max. 25°  Min. 15°" (`--text-body`). At the right, beside the temperature and up into the header's height,
+   the picture (`9.25rem`).
+2. **Steps:** an inset panel (`--color-surface-glass`, `--border-glass`, `--radius-md`), a little wider than the text, with four
+   equal columns and hairlines between them: time, symbol (`2.125rem`), temperature (700), all `--text-body`.
+3. **Source** (`--text-label`), always in the wording the weather service prescribes.
+
+Differences from the image, on purpose: "Max. / Min." instead of "H / L", because "T" for the low reads as "Temperatur" in
+German; the last step is three hours on like the others, not the next morning; no symbol for the sunset; the source; one more line
+when rain is coming. The place is missing as in the image: guests know where they are.
 
 All text is `--color-text-primary`: the house artwork behind the widget takes the secondary colour below 4.5 : 1 in dark.
 
@@ -67,15 +76,15 @@ All text is `--color-text-primary`: the house artwork behind the widget takes th
 
 Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing scrolls.
 
-1. **Now**, full width: symbol (`7rem`) · temperature (`5rem`, 800) · place (`--text-body-lg`, secondary) over condition (`--text-h1`)
+1. **Now**, full width: picture (`9rem`) · temperature (`5rem`, 800) · place (`--text-body-lg`, secondary) over condition (`--text-h1`)
    over hint (`--text-title`, 700) · behind a hairline four facts in two columns, label (`--text-body`, secondary) over value
    (`--text-title`, 800): high / low, wind with gusts, precipitation today, next sunset or sunrise.
 2. **Days** (`27rem`) and **course** (the rest) side by side, filling the height.
-   - **Days:** seven equal rows, the whole row a button (at least 44px): weekday ("Heute" first) · symbol (`2.25rem`) · risk · low ·
+   - **Days:** seven equal rows, the whole row a button (at least 44px): weekday ("Heute" first) · symbol (`2.5rem`) · risk · low ·
      bar · high. The bar shows the day's range within that of all seven. The chosen row as in the departures list.
    - **Course:** "Nächste 24 Stunden" or "Freitag, 22. Januar" (`--text-board`), below it "Regen · Wind bis 19 km/h · Sonne
      06:19 – 19:58" (`--text-body-lg`, secondary; with "Heute: " for today). Then twelve columns of two hours: temperature
-     (`--text-title`) on a smooth curve through every hour, symbol (`2rem`), risk as a bar (`3.5rem` = 100 %) and number
+     (`--text-title`) on a smooth curve through every hour, symbol (`2.25rem`), risk as a bar (`3.5rem` = 100 %) and number
      (from 10 %), time. The first column says "Jetzt", the one after midnight the short weekday, both 800.
      The curve fills its height from the lowest to the highest value, but a range under 4 K is drawn as 4 K. A number stands
      above the highest part of the curve below it, so that it does not touch it on a slope.
@@ -87,10 +96,10 @@ Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing s
 |---|---|---|
 | loading, not available, nothing set up | the core's | the core's |
 | new data | replaced in place, no motion | the same; the chosen day stays |
-| older than 12 hours | "Stand …" beside the place | the sources line says so |
+| older than 12 hours | day and time after the source | the sources line says so |
 | the box cannot be reached | unchanged, moves on with the clock | the same; nothing is locked |
-| older than 48 hours while open | place, "Gerade nicht verfügbar" (700) in the middle | one panel, "Wetter gerade nicht verfügbar" (`--text-board`) |
-| a value of today is not known | its line is missing | "–" for it, no bar |
+| older than 48 hours while open | "Gerade nicht verfügbar" (700) in the middle | one panel, "Wetter gerade nicht verfügbar" (`--text-board`) |
+| a value is not known | highest and lowest: missing; temperature of a step: "–"; condition of a step: from the hours known, else no symbol | "–" for it, no bar |
 
 Motion: only the course fades in after a tap on a day (`--motion-duration-medium`, `--motion-ease-out`).
 
@@ -98,20 +107,19 @@ Motion: only the course fades in after a tap on a day (`--motion-duration-medium
 
 | de | en |
 |---|---|
-| Wetter | Weather |
+| Wetter · Wetter heute | Weather · Weather today |
 | {Regen} ab {16 Uhr} | {Rain} from {16:00} |
 | Trocken ab {18 Uhr} | Dry from {18:00} |
-| Weiter {Regen} | {Rain} continuing |
+| Weiter {Regen}, {gefrierender Regen} | {Rain} continuing |
 | Bleibt trocken | Staying dry |
-| H / T | H / L |
+| Max. {n}° · Min. {n}° | Max {n}° · Min {n}° |
 | Höchst / Tiefst | High / low |
 | Wind · {n} km/h, Böen {n} | Wind · {n} km/h, gusts {n} |
 | Niederschlag heute | Precipitation today |
 | Sonnenuntergang · Sonnenaufgang · {19:58} Uhr | Sunset · Sunrise · {19:58} |
 | Jetzt · Heute · Nächste 24 Stunden | Now · Today · Next 24 hours |
 | Wind bis {n} km/h · Sonne {a} – {b} | Wind up to {n} km/h · Sun {a} – {b} |
-| Stand {Di.}, {22:00} | As of {Tue}, {22:00} |
-| Quelle: Deutscher Wetterdienst | Source: Deutscher Wetterdienst |
+| Quelle: Deutscher Wetterdienst{, Di., 22:00} | Source: Deutscher Wetterdienst{, Tue, 22:00} |
 | Quelle: Deutscher Wetterdienst (CC BY 4.0), Werte zusammengefasst · Vorhersage von {heute, 10:00} Uhr | Source: Deutscher Wetterdienst (CC BY 4.0), values summarised · Forecast from {today, 10:00} |
 | Gerade nicht verfügbar · Wetter gerade nicht verfügbar | Not available right now · Weather is not available right now |
 
@@ -119,6 +127,7 @@ Minus is "−" (U+2212), zero never has one. Percent: "75 %" with a narrow no-br
 
 ## Contrast and fit
 
-Measured in the mock-up at 1024 × 768, lowest value: text in the section light **4.92 : 1**, dark **4.82 : 1**, in the widget 9.85 and
-7.08; accent (needs 3 : 1) light 3.92, dark 3.13. Nothing overflows at both sizes with −25°, gusts of 98 km/h and a 36-character
-place in both languages.
+Measured in the mock-up over seven sets of data, both sizes, themes and languages, worst pixel behind each text: widget light
+**9.59 : 1**, dark **4.85 : 1**; section light **4.88 : 1**, dark **4.82 : 1**. In every symbol the parts that tell it from the
+others have a colour of at least 3 : 1; the rest of its gradient may be paler. Nothing overflows with −25°, gusts of 98 km/h and a
+36-character place, which is cut with "…".

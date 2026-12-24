@@ -1,7 +1,8 @@
 # Plan: Wetter (temporary, delete with the last block)
 
 Behaviour: `weather.md` · Design: `docs/design/screens-inhouse/weather.md` + mock-up. Precedent: `transit`.
-Module key `weather`. No new dependency, no infrastructure change: JDK `HttpClient`, `java.util.zip`, StAX.
+Module key `weather`. No new dependency (icon libraries were looked at, see the design), no infrastructure change: JDK `HttpClient`,
+`java.util.zip`, StAX.
 
 ## Source (checked live on 2026-12-24)
 - Forecast: `https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/single_stations/<ID>/kml/MOSMIX_L_LATEST_<ID>.kmz`:
@@ -28,21 +29,32 @@ Module key `weather`. No new dependency, no infrastructure change: JDK `HttpClie
 - [ ] Loader: own daemon thread, one run at a time, 60 min / 10 min after an error, conditional GET, 2 MB packed / 10 MB unpacked, no DTD or external entities; logs name the class of an error only
 - [ ] A new run keeps the stored hours since local midnight that it no longer has; a changed station drops everything and loads at once
 - [ ] SPI: a small interface for the property's time zone, implemented by the host (`PropertyControl` has it; `liveData` has no `ModuleContext`)
-- [ ] `WeatherLiveDto`, registered at the root as `TransitWidgetDto` is: serverTime, loading, issuedAt, timeZone, hours {time, temperature, condition, precipitation, wind, gust}, sun {date, sunrise, sunset}; after 48 h without hours
-- [ ] Sunrise and sunset from the station's coordinates (none in polar regions); `LiveDataModule` and `WidgetModule` (`forecast`, no settings) give the same answer, no request waits for a load; `guestView` = {place}; GET `forecast` status
+- [ ] `WeatherLiveDto`, registered at the root as `TransitWidgetDto` is: serverTime, loading, issuedAt, timeZone, `hours` {time, temperature, condition, precipitation, wind, gust}, sun {date, sunrise, sunset}; after 48 h without hours.
+      `hours`: every hour as an instant, without gaps, from local midnight today to the end of the run; an unknown value is null, not a missing hour
+- [ ] Sunrise and sunset from the station's coordinates (none in polar regions); `LiveDataModule` and `WidgetModule` (`forecast`, „Wetter heute“ / "Weather today", no settings) give the same answer:
+      the kiosk cuts the widget's steps out of `hours` itself, because they move on with the clock offline; no request waits for a load; `guestView` = {place}; GET `forecast` status
 - [ ] `DevDataSeeder`: `10776 REGENSBURG` (49.0333, 12.1, 365 m), place Pentling, entry enabled, widget first; backend README
 - Tests: slot shift, missing values, unknown `ww`, broken zip/XML, entity in XML, oversized, 304, 404, error keeps the old one, 48 h, merge over a run change and midnight, both DST days, sun times against published ones, one load for many callers, restart, station change during a load
 
-## Block 3: kiosk logic and widget
-- [ ] `phosphorCloudSun` in `registered-icons.ts`; duotone glyphs with `provideIcons` inside the module; `.weather-icon` in `global.css`
-- [ ] Role `--color-weather-accent` in `tokens.css` and `tokens.md`
-- [ ] `modules/weather/`: definition (`parse` never throws, `pending`, `ready` = has an hour from now on), texts, one pure file for now, hint, days, steps, night, age
-- [ ] Widget `forecast`, height 19.75
-- Tests: the hint's four cases and midnight, day symbol, today's remaining hours, missing high/low, night, −0 → 0°, 12 h and 48 h by the clock while offline, malformed answers, both languages
+## Block 3: pictures and kiosk logic
+- [ ] `phosphorCloudSun` in `registered-icons.ts`; roles of the design in `tokens.css` (raw values as primitives) and `tokens.md`
+- [ ] `modules/weather/`: one component for picture and symbol, parts and shapes from the mock-up ("Bilder"), gradient ids unique per instance
+- [ ] Definition (`parse` never throws, `pending`, `ready` = has an hour from now on), texts, one pure file for now, hint, steps, days, night, age
+- [ ] Widget steps: next full hour + 0, 3, 6, 9 h as **instants**, labelled in the property's time; condition = heaviest of the three hours
+      from there, night by the step's own hour; an hour the run does not have counts as unknown
+- Tests: every condition has a picture by day and night; the hint's four cases and midnight; steps across midnight, both DST nights, at
+  :00 sharp, with nulls and at the end of `hours`; day symbol, today's remaining hours, missing high/low, −0 → 0°, 12 h and 48 h by
+  the clock while offline, malformed answers, both languages
 
-## Block 4: section
+## Block 4: widget
+- [ ] Core: optional `icon` in `WidgetDefinition`, drawn by the widget frame before the title; nothing changes for widgets without one
+- [ ] Widget `forecast`, height 21, after the design; symbols of the steps named for screen readers
+- [ ] Browser: 1024 × 768 and 1280 × 832, light/dark, de/en, with Departures, with the offline pill; beside `weather-card-*` and the AI image
+- Tests: hint only when precipitation begins or ends, "–" for an unknown step, source in every state with data, expired state
+
+## Block 5: section
 - [ ] Screen after the design: now, days, course, sources; day choice kept over refreshes, moves on at midnight
-- [ ] Browser: `/weather` in `tools/measure.mjs`; 1024 × 768 and 1280 × 832, light/dark, de/en, against the real source; compare with the mock-up; contrast; a rebranded secondary colour
+- [ ] Browser: `/weather` in `tools/measure.mjs`, as block 4 and against the real source; contrast; a rebranded secondary colour
 - [ ] Delete this plan
 - Tests: choosing a day, back to today after leaving, expired state, accessible names, nothing locked offline
 
