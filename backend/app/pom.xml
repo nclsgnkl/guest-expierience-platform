@@ -230,6 +230,7 @@
                         <GXP_TRANSIT_STATIC_URL>http://127.0.0.1:1/latest.zip</GXP_TRANSIT_STATIC_URL>
                         <GXP_TRANSIT_REALTIME_URL>http://127.0.0.1:1/realtime.pb</GXP_TRANSIT_REALTIME_URL>
                         <GXP_WEATHER_STATIONS_URL>http://127.0.0.1:1/stations.cfg</GXP_WEATHER_STATIONS_URL>
+                        <GXP_WEATHER_FORECAST_URL>http://127.0.0.1:1/{station}.kmz</GXP_WEATHER_FORECAST_URL>
                     </environmentVariables>
                 </configuration>
             </plugin>

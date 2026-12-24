@@ -32,16 +32,36 @@ final class WeatherDownload implements AutoCloseable {
                 .build();
     }
 
+    /** @param etag {@code null} without one */
+    record Answer(int status, byte[] body, String etag) {
+    }
+
     /** @throws IOException whatever went wrong; the message names neither the address nor the answer */
     byte[] fetch(String url) throws IOException, InterruptedException {
+        Answer answer = fetch(url, null);
+        if (answer.status() != 200) {
+            throw new IOException("HTTP " + answer.status());
+        }
+        return answer.body();
+    }
+
+    /**
+     * The answer whatever its status.
+     *
+     * @param etag of the file already there, {@code null} to get it in any case
+     * @throws IOException when there is none; the message as above
+     */
+    Answer fetch(String url, String etag) throws IOException, InterruptedException {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         HttpResponse<Void> response;
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(timeout)
-                    .header("User-Agent", userAgent)
-                    .build();
-            CompletableFuture<HttpResponse<Void>> pending = http.sendAsync(request,
+                    .header("User-Agent", userAgent);
+            if (etag != null) {
+                request.header("If-None-Match", etag);
+            }
+            CompletableFuture<HttpResponse<Void>> pending = http.sendAsync(request.build(),
                     HttpResponse.BodyHandlers.ofByteArrayConsumer(chunk -> chunk.ifPresent(bytes -> {
                         if (body.size() + (long) bytes.length > maxBytes) {
                             throw new UncheckedIOException(new IOException("too large"));
@@ -59,10 +79,8 @@ final class WeatherDownload implements AutoCloseable {
         } catch (TimeoutException | RuntimeException e) {
             throw new IOException(e.getClass().getSimpleName());
         }
-        if (response.statusCode() != 200) {
-            throw new IOException("HTTP " + response.statusCode());
-        }
-        return body.toByteArray();
+        return new Answer(response.statusCode(), body.toByteArray(),
+                response.headers().firstValue("ETag").orElse(null));
     }
 
     @Override

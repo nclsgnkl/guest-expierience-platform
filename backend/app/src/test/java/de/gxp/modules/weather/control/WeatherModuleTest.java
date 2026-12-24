@@ -51,8 +51,9 @@ class WeatherModuleTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-                return Map.of("gxp.weather.stations-url",
-                        "http://127.0.0.1:" + free.getLocalPort() + "/stations.cfg");
+                String source = "http://127.0.0.1:" + free.getLocalPort();
+                return Map.of("gxp.weather.stations-url", source + "/stations.cfg",
+                        "gxp.weather.forecast-url", source + "/forecast/{station}.kmz");
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -67,6 +68,9 @@ class WeatherModuleTest {
 
     @Inject
     StationCatalogue catalogue;
+
+    @Inject
+    ForecastLoader loader;
 
     @ConfigProperty(name = "gxp.weather.stations-url")
     String url;
@@ -92,6 +96,7 @@ class WeatherModuleTest {
     @AfterEach
     void cleanUp() {
         server.close();
+        WeatherTables.clear(entityManager, loader);
         catalogue.forget();
         DeviceFixtures.deleteDevice(entityManager, deviceToken);
         sql("delete from module_content");
@@ -185,6 +190,7 @@ class WeatherModuleTest {
         }
         assertEquals(2, server.requests.size());
         server.requests.forEach(WeatherModuleTest::assertUntraced);
+        server.forecastRequests.forEach(WeatherModuleTest::assertUntraced);
         assertUntraced((String) entityManager.createNativeQuery("select string_agg(content::text, ' ')"
                 + " from module_content").getSingleResult());
         assertUntraced((String) entityManager.createNativeQuery("select coalesce(string_agg(a::text, ' '), '')"

@@ -39,7 +39,14 @@ final class Stations {
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
 
+    /** As the contract demands it of what is stored. */
+    private static final Pattern ID = Pattern.compile("[A-Z0-9]{3,5}");
+
     private Stations() {
+    }
+
+    static boolean isId(String text) {
+        return ID.matcher(text).matches();
     }
 
     /** Rows that are no station are left out: the head, or everything when the answer is something else. */

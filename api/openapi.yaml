@@ -103,7 +103,7 @@ tags:
     description: >-
       The transit module's stops, stop search and departure preview (admin only).
   - name: manager-module-weather
-    description: The weather module's station and station search (admin only).
+    description: The weather module's station, station search and forecast state (admin only).
 paths:
   /api/system/health:
     get:
@@ -1781,6 +1781,8 @@ paths:
     $ref: "./modules/weather.yaml#/endpoint"
   /api/manager/modules/weather/stations:
     $ref: "./modules/weather.yaml#/stationsEndpoint"
+  /api/manager/modules/weather/forecast:
+    $ref: "./modules/weather.yaml#/forecastEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -3055,6 +3057,9 @@ components:
     # answered by getGuestWidgetData, which leaves the shape to the module
     TransitWidgetDto:
       $ref: "./modules/transit.yaml#/components/schemas/TransitWidgetDto"
+    # the same for getGuestModuleData and getGuestWidgetData
+    WeatherLiveDto:
+      $ref: "./modules/weather.yaml#/components/schemas/WeatherLiveDto"
     GuestHome:
       type: object
       required: [headline, subtitle, paragraph, actionCards]

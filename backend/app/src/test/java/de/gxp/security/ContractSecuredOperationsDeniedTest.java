@@ -167,17 +167,17 @@ class ContractSecuredOperationsDeniedTest {
      * read and replace raised both by two, so 55 / 49; the {@code wlan}
      * module's, so 57 / 51; the {@code transit} module's four, so 61 / 55;
      * {@code getGuestModuleData}, so 62 / 56; {@code getTransitTimetableStatus},
-     * so 63 / 57; the {@code weather} module's three, so 66 / 60.
+     * so 63 / 57; the {@code weather} module's four, so 67 / 61.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 66,
+        assertTrue(totalOperations >= 67,
                 "the contract declares fewer operations than it used to (" + totalOperations
-                        + " of 66) — a path or method disappeared, or the parse regressed. If the removal "
+                        + " of 67) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 60,
+        assertTrue(operationIds.size() >= 61,
                 "the contract secures fewer operations than it used to (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
@@ -187,7 +187,8 @@ class ContractSecuredOperationsDeniedTest {
                 "getInfoModuleContent", "updateInfoModuleContent", "getWlanModuleContent",
                 "updateWlanModuleContent", "getTransitModuleContent", "updateTransitModuleContent",
                 "searchTransitStops", "getTransitPreview", "getTransitTimetableStatus", "getGuestModuleData",
-                "getWeatherModuleContent", "updateWeatherModuleContent", "searchWeatherStations")) {
+                "getWeatherModuleContent", "updateWeatherModuleContent", "searchWeatherStations",
+                "getWeatherForecastStatus")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }

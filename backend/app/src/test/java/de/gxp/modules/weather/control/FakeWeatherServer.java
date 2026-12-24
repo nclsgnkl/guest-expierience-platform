@@ -17,11 +17,14 @@ import com.sun.net.httpserver.HttpServer;
 /** Stands in for the Deutscher Wetterdienst on a loopback port; no test asks the real one. */
 final class FakeWeatherServer implements AutoCloseable {
 
-    /** Address and headers of every request, as text. */
+    /** Address and headers of every request for the list of stations, as text. */
     final List<String> requests = new CopyOnWriteArrayList<>();
+    /** The same for forecasts. */
+    final List<String> forecastRequests = new CopyOnWriteArrayList<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final HttpServer server;
     private volatile HttpHandler handler;
+    private volatile HttpHandler forecastHandler;
 
     FakeWeatherServer(int port) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
@@ -30,7 +33,12 @@ final class FakeWeatherServer implements AutoCloseable {
             requests.add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
             handler.handle(exchange);
         });
+        server.createContext("/forecast/", exchange -> {
+            forecastRequests.add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
+            forecastHandler.handle(exchange);
+        });
         serve(stations());
+        failForecast(404);
         server.start();
     }
 
@@ -52,7 +60,39 @@ final class FakeWeatherServer implements AutoCloseable {
     }
 
     void serve(byte[] body) {
-        handler = exchange -> {
+        handler = answer(body);
+    }
+
+    void fail(int status) {
+        handler = status(status);
+    }
+
+    String forecastUrl() {
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/forecast/{station}.kmz";
+    }
+
+    void handleForecast(HttpHandler next) {
+        forecastHandler = next;
+    }
+
+    /** Answers 304 to whoever has this one. */
+    void serveForecast(byte[] body, String etag) {
+        forecastHandler = exchange -> {
+            if (etag.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+                status(304).handle(exchange);
+                return;
+            }
+            exchange.getResponseHeaders().add("ETag", etag);
+            answer(body).handle(exchange);
+        };
+    }
+
+    void failForecast(int status) {
+        forecastHandler = status(status);
+    }
+
+    private static HttpHandler answer(byte[] body) {
+        return exchange -> {
             exchange.sendResponseHeaders(200, body.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(body);
@@ -60,8 +100,8 @@ final class FakeWeatherServer implements AutoCloseable {
         };
     }
 
-    void fail(int status) {
-        handler = exchange -> {
+    private static HttpHandler status(int status) {
+        return exchange -> {
             exchange.sendResponseHeaders(status, -1);
             exchange.close();
         };

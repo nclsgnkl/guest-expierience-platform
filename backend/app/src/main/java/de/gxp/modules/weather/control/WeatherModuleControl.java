@@ -1,29 +1,46 @@
 package de.gxp.modules.weather.control;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import de.gxp.api.model.WeatherForecastStatusDto;
+import de.gxp.api.model.WeatherLiveDto;
 import de.gxp.api.model.WeatherModuleContentDto;
 import de.gxp.api.model.WeatherStationDto;
 import de.gxp.api.model.WeatherStationHitDto;
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.modulespi.HomeWidget;
+import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
-import de.gxp.modulespi.SectionModule;
+import de.gxp.modulespi.PropertyTimeZone;
+import de.gxp.modulespi.WidgetModule;
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** Control: the {@code weather} module, the forecast of one station of the Deutscher Wetterdienst. */
+/**
+ * Control: the {@code weather} module, the forecast of one station of the
+ * Deutscher Wetterdienst. No guest's request waits for a load.
+ */
 @ApplicationScoped
-public class WeatherModuleControl implements SectionModule<WeatherModuleContentDto> {
+public class WeatherModuleControl implements LiveDataModule<WeatherModuleContentDto>,
+        WidgetModule<WeatherModuleContentDto> {
 
     private static final int MIN_QUERY_LENGTH = 2;
 
     private final ModuleContentStore contents;
     private final StationCatalogue catalogue;
+    private final ForecastStore forecasts;
+    private final ForecastLoader loader;
+    private final PropertyTimeZone property;
 
-    WeatherModuleControl(ModuleContentStore contents, StationCatalogue catalogue) {
+    WeatherModuleControl(ModuleContentStore contents, StationCatalogue catalogue, ForecastStore forecasts,
+            ForecastLoader loader, PropertyTimeZone property) {
         this.contents = contents;
         this.catalogue = catalogue;
+        this.forecasts = forecasts;
+        this.loader = loader;
+        this.property = property;
     }
 
     @Override
@@ -47,6 +64,40 @@ public class WeatherModuleControl implements SectionModule<WeatherModuleContentD
         return content.getStation() == null ? null : Map.of("place", content.getPlace());
     }
 
+    @Override
+    public Object liveData(WeatherModuleContentDto content, Map<String, String> filter) {
+        if (!filter.isEmpty()) {
+            throw ApiErrors.badRequest("validation-failed", "the weather has no filter");
+        }
+        return forecast(content);
+    }
+
+    @Override
+    public List<HomeWidget> widgets() {
+        return List.of(new HomeWidget("forecast", Map.of("de", "Wetter heute", "en", "Weather today"), false));
+    }
+
+    /** The same answer: which hours to show moves on with the clock, also while the kiosk is offline. */
+    @Override
+    public Object widgetData(WeatherModuleContentDto content, String widget, Map<String, List<String>> values) {
+        return forecast(content);
+    }
+
+    private WeatherLiveDto forecast(WeatherModuleContentDto content) {
+        WeatherStationDto station = content.getStation();
+        if (station == null) {
+            return null;
+        }
+        ForecastLoader.View view = loader.view(station.getId(), this::storedStation);
+        return Forecasts.answer(view.state(), view.loading(), station, property.timeZone(), Instant.now());
+    }
+
+    /** {@code null} without one. */
+    private String storedStation() {
+        WeatherStationDto station = get().getStation();
+        return station == null ? null : station.getId();
+    }
+
     public WeatherModuleContentDto get() {
         return contents.read(this).orElseGet(WeatherModuleContentDto::new);
     }
@@ -57,7 +108,21 @@ public class WeatherModuleControl implements SectionModule<WeatherModuleContentD
             content.setPlace(content.getPlace().strip());
         }
         contents.write(this, content);
+        loader.stationStored(this::storedStation);
         return content;
+    }
+
+    /** Only looks: this starts no load. */
+    public WeatherForecastStatusDto status() {
+        String station = storedStation();
+        // before the state: a run that has ended has stored it
+        boolean loading = loader.loading();
+        ForecastStore.State state = station == null ? ForecastStore.State.NONE : forecasts.state(station);
+        return new WeatherForecastStatusDto()
+                .loading(loading)
+                .issuedAt(Forecasts.utc(state.issuedAt()))
+                .checkedAt(Forecasts.utc(state.checkedAt()))
+                .error(state.error());
     }
 
     /** The coordinates are the property's: they go into this answer and nowhere else, logs included. */

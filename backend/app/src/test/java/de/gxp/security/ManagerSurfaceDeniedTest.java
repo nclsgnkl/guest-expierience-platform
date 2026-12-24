@@ -40,6 +40,7 @@ class ManagerSurfaceDeniedTest {
                 "/api/manager/modules/transit/timetable",
                 "/api/manager/modules/weather", // WeatherModuleResource
                 "/api/manager/modules/weather/stations?query=muenchen",
+                "/api/manager/modules/weather/forecast",
                 "/api/system/info",             // SystemResource
                 "/api/guest/content");          // GuestResource (device role)
     }

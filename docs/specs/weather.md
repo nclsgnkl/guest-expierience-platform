@@ -30,7 +30,8 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
 - Zeiten in Ortszeit der Unterkunft, Temperaturen in ganzen °C, Wind in km/h, in beiden Sprachen.
 - Die Box fragt höchstens einmal je Stunde nach einer neuen Vorhersage und nur, solange jemand
   Bereich oder Widget ansieht, nach einem Fehler frühestens nach 10 Minuten. Scheitert es, gilt die
-  bisherige weiter, auch nach einem Neustart. Eine andere Station verwirft sie sofort.
+  bisherige weiter, auch nach einem Neustart. Speichert der Betreiber eine andere Station, verwirft
+  die Box sie sofort und lädt die neue.
 - Eine Vorhersage gilt 48 Stunden ab ihrem Stand; so lange rückt die Anzeige mit der Uhr weiter, auch
   ohne Box oder Internet. Danach heißt es „gerade nicht verfügbar“. Der Bereich nennt den Stand immer,
   das Widget erst, wenn er älter als 12 Stunden ist.

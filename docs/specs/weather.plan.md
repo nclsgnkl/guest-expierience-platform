@@ -25,16 +25,16 @@ Module key `weather`. No new dependency (icon libraries were looked at, see the 
   (`FirstRunSeedTest`, `CatalogueExpansionTest`, `MenuFixtures`, the `security` package)
 
 ## Block 2: forecast (backend)
-- [ ] `V18` `weather_forecast`, one row: station, etag, issued_at, checked_at, error, hours `jsonb`
-- [ ] `gxp.weather.forecast-url` as `stations-url` in block 1 (properties, pom, `DevDataSeederTest`)
-- [ ] Loader: own daemon thread, one run at a time, 60 min / 10 min after an error, conditional GET, 2 MB packed / 10 MB unpacked, no DTD or external entities; logs name the class of an error only
-- [ ] A new run keeps the stored hours since local midnight that it no longer has; a changed station drops everything and loads at once
-- [ ] SPI: a small interface for the property's time zone, implemented by the host (`PropertyControl` has it; `liveData` has no `ModuleContext`)
-- [ ] `WeatherLiveDto`, registered at the root as `TransitWidgetDto` is: serverTime, loading, issuedAt, timeZone, `hours` {time, temperature, condition, precipitation, wind, gust}, sun {date, sunrise, sunset}; after 48 h without hours.
+- [x] `V18` `weather_forecast`, one row: station, etag, issued_at, checked_at (last attempt, failed or not), error, hours `jsonb`
+- [x] `gxp.weather.forecast-url` as `stations-url` in block 1 (properties, pom, `DevDataSeederTest`)
+- [x] Loader: own daemon thread, one run at a time, 60 min / 10 min after an error, conditional GET, 2 MB packed / 10 MB unpacked, no DTD or external entities; logs name the class of an error only
+- [x] A new run keeps the stored hours since local midnight that it no longer has (unless they are from a forecast older than 48 h); a changed station drops everything and loads at once
+- [x] SPI: a small interface for the property's time zone, implemented by the host (`PropertyControl` has it; `liveData` has no `ModuleContext`)
+- [x] `WeatherLiveDto`, registered at the root as `TransitWidgetDto` is: serverTime, loading, issuedAt, timeZone, `hours` {time, temperature, condition, precipitation, wind, gust}, sun {date, sunrise, sunset}; after 48 h without hours.
       `hours`: every hour as an instant, without gaps, from local midnight today to the end of the run; an unknown value is null, not a missing hour
-- [ ] Sunrise and sunset from the station's coordinates (none in polar regions); `LiveDataModule` and `WidgetModule` (`forecast`, „Wetter heute“ / "Weather today", no settings) give the same answer:
+- [x] Sunrise and sunset from the station's coordinates (none in polar regions); `LiveDataModule` and `WidgetModule` (`forecast`, „Wetter heute“ / "Weather today", no settings) give the same answer:
       the kiosk cuts the widget's steps out of `hours` itself, because they move on with the clock offline; no request waits for a load; GET `forecast` status
-- [ ] `DevDataSeeder`: `10776 REGENSBURG` (49.0333, 12.1, 365 m), place Pentling, entry enabled, widget first; backend README
+- [x] `DevDataSeeder`: `10776 REGENSBURG` (49.0333, 12.1, 365 m), place Pentling, entry enabled, widget first; backend README
 - Tests: slot shift, missing values, unknown `ww`, broken zip/XML, entity in XML, oversized, 304, 404, error keeps the old one, 48 h, merge over a run change and midnight, both DST days, sun times against published ones, one load for many callers, restart, station change during a load
 
 ## Block 3: pictures and kiosk logic

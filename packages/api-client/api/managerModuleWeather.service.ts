@@ -17,6 +17,8 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { WeatherForecastStatusDto } from '../model/weatherForecastStatusDto';
+// @ts-ignore
 import { WeatherModuleContentDto } from '../model/weatherModuleContentDto';
 // @ts-ignore
 import { WeatherStationHitDto } from '../model/weatherStationHitDto';
@@ -35,6 +37,62 @@ export class ManagerModuleWeatherService extends BaseService {
 
     constructor(protected httpClient: HttpClient, @Optional() @Inject(BASE_PATH) basePath: string|string[], @Optional() configuration?: Configuration) {
         super(basePath, configuration);
+    }
+
+    /**
+     * How the loading of the forecast stands
+     * The box loads the forecast when the station is stored and later while someone looks at the weather, at most once an hour, after an error after 10 minutes. This request starts no load.
+     * @endpoint get /api/manager/modules/weather/forecast
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getWeatherForecastStatus(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<WeatherForecastStatusDto>;
+    public getWeatherForecastStatus(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<WeatherForecastStatusDto>>;
+    public getWeatherForecastStatus(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<WeatherForecastStatusDto>>;
+    public getWeatherForecastStatus(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/modules/weather/forecast`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<WeatherForecastStatusDto>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
     }
 
     /**
@@ -184,7 +242,7 @@ export class ManagerModuleWeatherService extends BaseService {
 
     /**
      * Replace the weather settings
-     * The station is the &#x60;station&#x60; of a search result, sent back as received; the place is the name guests read. Both or neither: without them the guest screen shows the placeholder.
+     * The station is the &#x60;station&#x60; of a search result, sent back as received; the place is the name guests read. Both or neither: without them the guest screen shows the placeholder. Another station drops the forecast of the last one and starts loading its own.
      * @endpoint put /api/manager/modules/weather
      * @param weatherModuleContentDto 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

@@ -3,6 +3,7 @@ package de.gxp.modules.weather.boundary;
 import java.util.List;
 
 import de.gxp.api.ManagerModuleWeatherApi;
+import de.gxp.api.model.WeatherForecastStatusDto;
 import de.gxp.api.model.WeatherModuleContentDto;
 import de.gxp.api.model.WeatherStationHitDto;
 import de.gxp.modules.weather.control.WeatherModuleControl;
@@ -31,5 +32,10 @@ public class WeatherModuleResource implements ManagerModuleWeatherApi {
     @Override
     public List<WeatherStationHitDto> searchWeatherStations(String query, Double lat, Double lon) {
         return weatherModuleControl.search(query, lat, lon);
+    }
+
+    @Override
+    public WeatherForecastStatusDto getWeatherForecastStatus() {
+        return weatherModuleControl.status();
     }
 }

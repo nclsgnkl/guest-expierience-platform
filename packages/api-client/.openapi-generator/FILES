@@ -93,9 +93,13 @@ model/transitWidgetDepartureDto.ts
 model/transitWidgetDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
+model/weatherForecastStatusDto.ts
+model/weatherHourDto.ts
+model/weatherLiveDto.ts
 model/weatherModuleContentDto.ts
 model/weatherStationDto.ts
 model/weatherStationHitDto.ts
+model/weatherSunDto.ts
 model/widgetChoiceDto.ts
 model/widgetConfigDto.ts
 model/widgetFieldDto.ts
