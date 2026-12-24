@@ -1,0 +1,319 @@
+# Contract fragment of the `weather` module, referenced from ../openapi.yaml.
+# No $ref back into the root file: the generator would copy the schema under a
+# new name. Error bodies are the shared ApiError.
+endpoint:
+  get:
+    tags: [manager-module-weather]
+    operationId: getWeatherModuleContent
+    summary: Read the weather settings
+    description: Nothing stored yet answers without station and place.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeatherModuleContentDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable); replace it.
+  put:
+    tags: [manager-module-weather]
+    operationId: updateWeatherModuleContent
+    summary: Replace the weather settings
+    description: >-
+      The station is the `station` of a search result, sent back as received;
+      the place is the name guests read. Both or neither: without them the guest
+      screen shows the placeholder. Another station drops the forecast of the
+      last one and starts loading its own.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/WeatherModuleContentDto"
+    responses:
+      "200":
+        description: The stored content.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeatherModuleContentDto"
+      "400":
+        description: "ApiError: validation-failed or invalid-text."
+      "401":
+        description: Missing, unknown or expired token.
+
+stationsEndpoint:
+  get:
+    tags: [manager-module-weather]
+    operationId: searchWeatherStations
+    summary: Search forecast stations by name or coordinates
+    description: >-
+      Either `query` or both `lat` and `lon`. By name every word of the query
+      must be in the station's name, the best match first; by coordinates the
+      nearest first. At most 10 results. The nearest station may lie on a
+      mountain: compare the elevation. The coordinates are used for this answer
+      only. The first search loads the list of stations, which takes a moment.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: query
+        in: query
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+      - name: lat
+        in: query
+        description: Decimal degrees.
+        schema:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+      - name: lon
+        in: query
+        description: Decimal degrees.
+        schema:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+    responses:
+      "200":
+        description: Matching stations, best first.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/WeatherStationHitDto"
+      "400":
+        description: "ApiError: validation-failed."
+      "401":
+        description: Missing, unknown or expired token.
+      "503":
+        description: >-
+          ApiError: the list of stations cannot be loaded, try again later
+          (weather-stations-unavailable).
+
+forecastEndpoint:
+  get:
+    tags: [manager-module-weather]
+    operationId: getWeatherForecastStatus
+    summary: How the loading of the forecast stands
+    description: >-
+      The box loads the forecast when the station is stored and later while
+      someone looks at the weather, at most once an hour, after an error after
+      10 minutes. This request starts no load.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The state of the forecast.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeatherForecastStatusDto"
+      "401":
+        description: Missing, unknown or expired token.
+      "409":
+        description: >-
+          ApiError: the stored content cannot be read
+          (module-content-unreadable).
+
+components:
+  schemas:
+    WeatherModuleContentDto:
+      title: WeatherModuleContentDto
+      type: object
+      description: Station and place are both set, or both absent or null.
+      properties:
+        station:
+          $ref: "#/components/schemas/WeatherStationDto"
+        place:
+          type: [string, "null"]
+          description: The name of the place as guests read it, one line.
+          minLength: 1
+          maxLength: 60
+    WeatherStationDto:
+      title: WeatherStationDto
+      type: object
+      required: [id, name, lat, lon, elevation]
+      properties:
+        id:
+          type: string
+          description: The station's id at the Deutscher Wetterdienst.
+          pattern: "^[A-Z0-9]{3,5}$"
+        name:
+          type: string
+          description: As the source writes it, in capitals and cut at 20 characters.
+          minLength: 1
+          maxLength: 20
+        lat:
+          type: number
+          format: double
+          description: Decimal degrees.
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          format: double
+          description: Decimal degrees.
+          minimum: -180
+          maximum: 180
+        elevation:
+          type: integer
+          description: Metres above sea level.
+          minimum: -1000
+          maximum: 9000
+    WeatherStationHitDto:
+      title: WeatherStationHitDto
+      type: object
+      required: [station]
+      properties:
+        station:
+          $ref: "#/components/schemas/WeatherStationDto"
+        distance:
+          type: [integer, "null"]
+          description: >-
+            Kilometres from the coordinates searched for, as the crow flies;
+            absent or null in a search by name.
+    WeatherForecastStatusDto:
+      title: WeatherForecastStatusDto
+      type: object
+      required: [loading]
+      properties:
+        loading:
+          type: boolean
+          description: A load is running.
+        issuedAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When the Deutscher Wetterdienst issued the stored forecast; null
+            without one. Guests get it for 48 hours from then.
+        checkedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the box last asked for a new one, in vain or not.
+        error:
+          type: [string, "null"]
+          description: >-
+            Why that failed: station-unknown, download-failed, forecast-invalid
+            or load-failed; null when it went well. The stored forecast stays.
+    WeatherLiveDto:
+      title: WeatherLiveDto
+      type: object
+      description: >-
+        The section's live data, which takes no filter, and the `forecast`
+        widget, which has no fields: both get the same. `issuedAt`, `hours` and
+        `sun` are there together, or absent or null when there is no forecast or
+        it is older than 48 hours. The hours move on with the clock at the
+        kiosk, which shows them for 48 hours from `issuedAt` without the box.
+      required: [serverTime, loading, timeZone]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+          description: The box's clock when it answered.
+        loading:
+          type: boolean
+          description: >-
+            There are no hours and a load is running: they may still come. False
+            while a forecast is there, even if a newer one is being loaded.
+        issuedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the Deutscher Wetterdienst issued the forecast.
+        timeZone:
+          type: string
+          description: IANA time zone of the property.
+        hours:
+          type: [array, "null"]
+          description: >-
+            Every hour in order, without gaps, from midnight today in
+            `timeZone` to the end of the forecast some ten days ahead. A day has 23 or 25
+            of them when the clocks change. A value nobody knows is absent or null:
+            the hours of today before the first forecast was loaded have none.
+          items:
+            $ref: "#/components/schemas/WeatherHourDto"
+        sun:
+          type: [array, "null"]
+          description: One entry per local day of `hours`, in order.
+          items:
+            $ref: "#/components/schemas/WeatherSunDto"
+    WeatherHourDto:
+      title: WeatherHourDto
+      type: object
+      description: >-
+        One hour. Temperature and wind are those at its beginning, the rest
+        describes the hour from there on. Values are not rounded for display.
+      required: [time]
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: When the hour begins.
+        temperature:
+          type: [number, "null"]
+          format: double
+          description: In °C.
+        condition:
+          type: [string, "null"]
+          description: >-
+            From the lightest to the heaviest. Day or night is not part of it.
+          enum:
+            - clear
+            - partly-cloudy
+            - cloudy
+            - overcast
+            - fog
+            - drizzle
+            - rain
+            - showers
+            - heavy-rain
+            - sleet
+            - snow
+            - freezing-rain
+            - thunderstorm
+            - null
+        precipitation:
+          type: [integer, "null"]
+          description: Risk of more than 0.1 mm of precipitation in percent.
+          minimum: 0
+          maximum: 100
+        wind:
+          type: [number, "null"]
+          format: double
+          description: In km/h.
+        gust:
+          type: [number, "null"]
+          format: double
+          description: The strongest gust in km/h.
+    WeatherSunDto:
+      title: WeatherSunDto
+      type: object
+      description: >-
+        Sunrise and sunset at the station, to the minute; both absent or null on
+        a day without them, near the poles.
+      required: [date]
+      properties:
+        date:
+          type: string
+          format: date
+          description: The local day in `timeZone`.
+        sunrise:
+          type: [string, "null"]
+          format: date-time
+        sunset:
+          type: [string, "null"]
+          format: date-time

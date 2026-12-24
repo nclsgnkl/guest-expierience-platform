@@ -31,7 +31,8 @@ artwork stays in its place and runs behind the column.
 - Surface `--color-surface-widget`, `--border-glass`, `--blur-glass`, `--radius-lg`,
   `--shadow-widget`; `--space-4` between widgets. The surface is more opaque than the cards' glass, in
   dark far more, because the artwork lies behind it.
-- Header `max(3rem, 44px)` high: title (`--text-status`, 800, one line, `--space-5` from the left), then
+- Header `max(3rem, 44px)` high: title (`--text-status`, 800, one line, `--space-5` from the left), before it
+  a glyph if the module names one (`1.375rem`, `--color-icon-active-end`, so far only weather), then
   `phosphorGearSix` (settings) and `phosphorArrowRight` (into the section), `--size-icon-xs` each.
 - Body: `--space-5` at the sides, `--space-4` below. It is no touch target.
 - Heights are the module's, in `rem`, at most the column's.

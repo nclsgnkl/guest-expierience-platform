@@ -50,6 +50,8 @@ class DevDataSeederTest {
             // Never the real feeds, which are the dev defaults.
             overrides.put("gxp.transit.static-url", "http://127.0.0.1:1/latest.zip");
             overrides.put("gxp.transit.realtime-url", "http://127.0.0.1:1/realtime.pb");
+            overrides.put("gxp.weather.stations-url", "http://127.0.0.1:1/stations.cfg");
+            overrides.put("gxp.weather.forecast-url", "http://127.0.0.1:1/{station}.kmz");
             String mainUrl = System.getProperty("quarkus.datasource.jdbc.url");
             if (mainUrl == null) {
                 // Dev Services box: own database name keeps the %test DB seedless.
@@ -88,17 +90,18 @@ class DevDataSeederTest {
                 .body("property.brand.primary", equalTo("#f45aa8"))
                 .body("property.brand.primaryDeep", equalTo("#cc49af"))
                 .body("property.brand.secondary", equalTo("#8a5cf6"))
-                // the release catalogue plus the seed's test entries, wlan and
-                // transit switched on: overflow and the popover are the
+                // the release catalogue plus the seed's test entries, wlan,
+                // transit and weather switched on: overflow and the popover are the
                 // default dev experience
-                .body("menu.items", hasSize(14))
+                .body("menu.items", hasSize(15))
                 .body("standby.headline.de", equalTo("Meine Unterkunft"));
 
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
                 .body("home.actionCards.title.de", contains("Gäste-WLAN", "Check-out"))
-                .body("home.widgets.collect { it.module + '/' + it.widget }", contains("transit/departures"))
+                .body("home.widgets.collect { it.module + '/' + it.widget }",
+                        contains("weather/forecast", "transit/departures"))
                 .body("home.headline.de", equalTo("Willkommen im Airbnb von Anna & Tom!"))
                 .body("home.headline.en", equalTo("Welcome to Anna & Tom's Airbnb!"))
                 .body("home.subtitle.de", equalTo("Schön, dass ihr da seid"));
@@ -175,6 +178,28 @@ class DevDataSeederTest {
                 .when().get("/api/guest/modules/transit/data")
                 .then().statusCode(200)
                 .body("departures", hasSize(0));
+    }
+
+    @Test
+    void storesAStationTheManagerApiAcceptsAndTheWeatherScreenShows() {
+        String token = ManagerFixtures.login(ManagerFixtures.USERNAME, "dev-seed-test-password-1");
+        Map<String, Object> content = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/modules/weather")
+                .then().statusCode(200)
+                .body("station.id", equalTo("10776"))
+                .extract().path("$");
+        given().header("Authorization", "Bearer " + token).contentType("application/json").body(content)
+                .when().put("/api/manager/modules/weather")
+                .then().statusCode(200);
+
+        given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("menu.items.find { it.key == 'weather' }.module.place", equalTo("Pentling"));
+        given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
+                .when().get("/api/guest/widgets/weather/forecast/data")
+                .then().statusCode(200)
+                .body("timeZone", equalTo("Europe/Berlin"));
     }
 
     @Test

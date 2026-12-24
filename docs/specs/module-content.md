@@ -1,16 +1,15 @@
 # Module und Gäste-WLAN
 
 ## Ziel
-Bereiche werden durch eigenständige Module mit Inhalt gefüllt. Neue Module (z. B. ÖPNV, Wetter,
-Smart Home) kommen hinzu, ohne dass der Kern der App von ihnen abhängt. Erstes eigenes Modul:
+Bereiche werden durch eigenständige Module mit Inhalt gefüllt. Neue Module (z. B. Smart Home) kommen hinzu, ohne dass der Kern der App von ihnen abhängt. Erstes eigenes Modul:
 Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 
 ## Verhalten
 
 ### Module allgemein
 - Ein Modul gehört zu genau einem Menüeintrag und ein Menüeintrag zu höchstens einem Modul.
-  Es gibt `info`, `wlan` und `transit` (`transit-departures.md`); Home ist Teil des Kerns und kein
-  Modul.
+  Es gibt `info`, `wlan`, `transit` (`transit-departures.md`) und `weather` (`weather.md`); Home ist
+  Teil des Kerns und kein Modul.
 - Jedes Modul bestimmt Inhaltsstruktur, Verhalten und Design selbst. Was es darüber hinaus mit
   dem Kern teilt (Laden, Startseite, Sprünge), steht in `module-system.md`.
 - Ob ein Bereich sichtbar ist und wo er steht, bestimmt allein die Menükonfiguration.

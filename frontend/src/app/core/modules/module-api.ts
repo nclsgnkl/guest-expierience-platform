@@ -1,6 +1,7 @@
 import { InjectionToken, type Type } from '@angular/core';
 
 import type { Localized } from '../content/property.model';
+import type { REGISTERED_ICONS } from '../icons/registered-icons';
 
 export type { Localized };
 
@@ -50,6 +51,8 @@ export interface WidgetDefinition {
   readonly component: Type<unknown>;
   /** Of the whole widget, in rem; the column cuts it to its own. */
   readonly height: number;
+  /** The frame draws it before the title. */
+  readonly icon?: keyof typeof REGISTERED_ICONS;
   readonly live?: LiveSource;
   /** What the jump into the section hands over (`JumpParams`), from the data shown. */
   jumpParams?(data: unknown): object | null;

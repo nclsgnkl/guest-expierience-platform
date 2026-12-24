@@ -1,0 +1,73 @@
+<svg [attr.viewBox]="size() === 'picture' ? '0 0 160 128' : '0 0 48 48'" aria-hidden="true">
+  <defs>
+    @for (gradient of gradients(); track gradient.name) {
+      @if (gradient.radial; as radial) {
+        <radialGradient
+          [attr.id]="id + gradient.name"
+          [attr.cx]="radial.cx"
+          [attr.cy]="radial.cy"
+          [attr.r]="radial.r"
+          [attr.fx]="radial.fx"
+          [attr.fy]="radial.fy"
+        >
+          @for (stop of gradient.stops; track $index) {
+            <stop
+              [attr.offset]="stop.at"
+              [attr.stop-opacity]="stop.opacity"
+              [style.stop-color]="stop.color"
+            />
+          }
+        </radialGradient>
+      }
+      @if (gradient.linear; as linear) {
+        <linearGradient
+          [attr.id]="id + gradient.name"
+          [attr.x1]="linear.x1"
+          [attr.y1]="linear.y1"
+          [attr.x2]="linear.x2"
+          [attr.y2]="linear.y2"
+        >
+          @for (stop of gradient.stops; track $index) {
+            <stop
+              [attr.offset]="stop.at"
+              [attr.stop-opacity]="stop.opacity"
+              [style.stop-color]="stop.color"
+            />
+          }
+        </linearGradient>
+      }
+    }
+  </defs>
+  @for (shape of shapes(); track $index) {
+    @switch (shape.kind) {
+      @case ('circle') {
+        <circle
+          [attr.cx]="shape.x"
+          [attr.cy]="shape.y"
+          [attr.r]="shape.r"
+          [style.fill]="fill(shape.fill)"
+        />
+      }
+      @case ('path') {
+        <path
+          [attr.d]="shape.d"
+          [attr.transform]="shape.transform"
+          [style.fill]="fill(shape.fill)"
+        />
+      }
+      @case ('line') {
+        <path [attr.class]="shape.look" [attr.d]="shape.d" [attr.transform]="shape.transform" />
+      }
+      @case ('bar') {
+        <rect
+          [attr.class]="shape.look"
+          [attr.x]="shape.x"
+          [attr.y]="shape.y"
+          [attr.width]="shape.width"
+          [attr.height]="shape.height"
+          [attr.rx]="shape.height / 2"
+        />
+      }
+    }
+  }
+</svg>

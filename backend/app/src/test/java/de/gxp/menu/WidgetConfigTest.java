@@ -75,7 +75,10 @@ class WidgetConfigTest {
 
         get("/api/manager/home-catalogue").statusCode(200)
                 .body("widgets", equalTo(List.of(Map.of("module", "transit", "widget", "departures",
-                        "title", Map.of("de", "Abfahrten", "en", "Departures"), "fields", List.of()))));
+                        "title", Map.of("de", "Abfahrten", "en", "Departures"), "fields", List.of()),
+                        Map.of("module", "weather", "widget", "forecast",
+                                "title", Map.of("de", "Wetter heute", "en", "Weather today"),
+                                "fields", List.of()))));
     }
 
     @Test

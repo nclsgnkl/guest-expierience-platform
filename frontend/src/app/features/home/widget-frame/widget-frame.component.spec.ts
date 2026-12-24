@@ -10,7 +10,7 @@ import { REGISTERED_ICONS } from '../../../core/icons/registered-icons';
 import { PREFERENCE_GATEWAY } from '../../../core/preferences/preference-gateway';
 import { WidgetFrameComponent } from './widget-frame.component';
 
-/** The way to a widget's settings; the rest of the frame is tested in its column. */
+/** The title's icon and the way to the settings; the rest of the frame is tested in its column. */
 describe('WidgetFrameComponent', () => {
   const offline = signal(false);
   const opened = vi.fn();
@@ -21,7 +21,7 @@ describe('WidgetFrameComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  function render(settingsVersion: string | null, module: object | null = {}) {
+  function render(settingsVersion: string | null, module: object | null = {}, look: object = {}) {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -40,17 +40,25 @@ describe('WidgetFrameComponent', () => {
       settingsVersion,
     });
     fixture.componentRef.setInput('section', { id: 'm', route: '/m', module });
-    fixture.componentRef.setInput('definition', { component: class {}, height: 9 });
+    fixture.componentRef.setInput('definition', { component: class {}, height: 9, ...look });
     fixture.componentInstance.settingsOpened.subscribe(opened);
     fixture.detectChanges();
     return {
       fixture,
+      icon: () =>
+        (fixture.nativeElement as HTMLElement).querySelector('header ng-icon + .widget__title'),
       button: () =>
         (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
           'button[aria-label="Wetter: Einstellungen"]',
         ),
     };
   }
+
+  it('has an icon before its title only when the module names one', () => {
+    expect(render(null).icon()).toBeNull();
+    TestBed.resetTestingModule();
+    expect(render(null, {}, { icon: 'phosphorCloudSun' }).icon()?.textContent).toBe('Wetter');
+  });
 
   it('is there only for a widget that has settings and content', () => {
     expect(render(null).button()).toBeNull();
