@@ -462,3 +462,6 @@ FodyWeavers.xsd
 
 # /design-sync build output — regenerate with .design-sync/build.sh
 ds-bundle/
+
+# Angular puts the build cache of a git worktree here, in the main checkout
+/.angular/
