@@ -299,6 +299,17 @@ describe('days', () => {
     expect(symbol({ ...spell(8, 10, 'snow'), 10: 'sleet' })).toBe('sleet');
     expect(symbol({ ...spell(8, 10, 'snow'), ...spell(10, 13, 'rain') })).toBe('rain');
     expect(symbol({ ...spell(8, 11, 'snow'), ...spell(11, 14, 'rain') })).toBe('snow');
+    expect(symbol({ 8: 'snow', ...spell(9, 11, 'rain') })).toBe('sleet');
+  });
+
+  it('show the rain that lasts without the hours of snow and sleet', () => {
+    expect(symbol({ 6: 'snow', ...spell(7, 9, 'rain'), ...spell(9, 19, 'drizzle') })).toBe(
+      'drizzle',
+    );
+    expect(symbol({ 6: 'sleet', ...spell(7, 9, 'heavy-rain'), ...spell(9, 17, 'rain') })).toBe(
+      'rain',
+    );
+    expect(symbol({ ...spell(6, 8, 'snow'), 8: 'sleet', ...spell(9, 19, 'rain') })).toBe('sleet');
   });
 
   it('show the most frequent cloud cover otherwise, of two the heavier', () => {

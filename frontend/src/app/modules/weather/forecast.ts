@@ -244,7 +244,7 @@ function dayCondition(hours: readonly Hour[]): Condition | null {
   if (lasting) {
     // Snow is no heavier rain: rain that lasts only together with snow would hide it.
     const lastingRain = wet.filter((condition) => !isFrozen(condition))[enough - 1];
-    return isFrozen(lasting) || lasting === lastingRain ? lasting : 'sleet';
+    return isFrozen(lasting) ? lasting : (lastingRain ?? 'sleet');
   }
   const count = (one: Condition) => known.filter((condition) => condition === one).length;
   if (known.length > 0 && count('fog') >= enough) {

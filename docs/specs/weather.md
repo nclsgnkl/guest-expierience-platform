@@ -20,9 +20,10 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
   Schritten von zwei Stunden, jeweils die schwerere Lage und das höhere Risiko. Nach dem Verlassen
   gilt wieder heute.
 - Das Symbol eines Tages ist der schwerste Niederschlag, der zwischen 6 und 22 Uhr zusammen mit
-  schwererem mindestens drei Stunden fällt (dauern nur Schnee und Regen zusammen so lange:
-  Schneeregen), Gewitter und gefrierender Regen schon ab einer, sonst Nebel ab drei Stunden, sonst
-  die häufigste Bewölkung. Heute zählen für Symbol, Risiko und Wind nur die Stunden, die noch kommen,
+  schwererem mindestens drei Stunden fällt; für Regen jeder Art zählen Schnee und Schneeregen dabei
+  nicht mit. Kommen die drei Stunden nur mit ihnen zusammen, ist es Schneeregen. Gewitter und
+  gefrierender Regen gelten schon ab einer Stunde, sonst Nebel ab drei Stunden, sonst die häufigste
+  Bewölkung. Heute zählen für Symbol, Risiko und Wind nur die Stunden, die noch kommen,
   für Höchst- und Tiefstwert der ganze Tag. Fehlt der Box dessen Anfang, etwa nach der Einrichtung,
   holt sie ihn aus einer älteren Vorhersage; nur wenn es die nicht gibt, fehlt der betroffene Wert.
 - Das Widget „Wetter heute“ zeigt jetzt, Höchst- und Tiefstwert und vier Schritte alle drei Stunden ab
