@@ -10,6 +10,10 @@ import java.util.List;
  */
 record MapArea(int latTenths, int lonTenths) {
 
+    /** @param lon from -180 to 180 */
+    record Point(double lat, double lon) {
+    }
+
     /** The deepest zoom loaded. */
     static final int MAX_ZOOM = 15;
 
@@ -17,6 +21,8 @@ record MapArea(int latTenths, int lonTenths) {
     private static final double MAX_LAT = 85.0511;
     /** The shortest a degree gets, so that the area never falls short. */
     private static final double KM_PER_DEGREE = 110.5;
+
+    private static final double EARTH_KM = 6371;
 
     static MapArea around(double lat, double lon) {
         if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) {
@@ -30,8 +36,38 @@ record MapArea(int latTenths, int lonTenths) {
         return latTenths + "/" + lonTenths;
     }
 
+    /** Whether a place there belongs to the area: as far as the detailed map reaches. */
+    boolean contains(double lat, double lon) {
+        double north = Math.toRadians(lat - latTenths / 10.0);
+        double east = Math.toRadians(lon - lonTenths / 10.0);
+        double half = Math.pow(Math.sin(north / 2), 2) + Math.cos(Math.toRadians(lat))
+                * Math.cos(Math.toRadians(latTenths / 10.0)) * Math.pow(Math.sin(east / 2), 2);
+        return 2 * EARTH_KM * Math.asin(Math.sqrt(Math.min(1, half))) <= reachKm(MAX_ZOOM);
+    }
+
     private static int reachKm(int zoom) {
         return zoom <= 8 ? 257 : zoom <= 13 ? 57 : 32;
+    }
+
+    /** Points all over what {@link #contains} takes in, 4 km apart; the centre comes first. */
+    List<Point> samples() {
+        List<Point> points = new ArrayList<>();
+        points.add(new Point(latTenths / 10.0, lonTenths / 10.0));
+        int steps = reachKm(MAX_ZOOM) / 4;
+        for (int north = -steps; north <= steps; north++) {
+            double lat = latTenths / 10.0 + north * 4 / KM_PER_DEGREE;
+            if (Math.abs(lat) >= 90) {
+                continue;
+            }
+            double step = 4 / (KM_PER_DEGREE * Math.cos(Math.toRadians(lat)));
+            for (int east = -steps; east <= steps; east++) {
+                double lon = lonTenths / 10.0 + east * step;
+                if (contains(lat, lon)) {
+                    points.add(new Point(lat, lon > 180 ? lon - 360 : lon < -180 ? lon + 360 : lon));
+                }
+            }
+        }
+        return points;
     }
 
     /**
