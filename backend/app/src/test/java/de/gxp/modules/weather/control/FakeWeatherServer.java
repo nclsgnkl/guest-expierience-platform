@@ -19,12 +19,15 @@ final class FakeWeatherServer implements AutoCloseable {
 
     /** Address and headers of every request for the list of stations, as text. */
     final List<String> requests = new CopyOnWriteArrayList<>();
-    /** The same for forecasts. */
+    /** The same for forecasts, of the latest run. */
     final List<String> forecastRequests = new CopyOnWriteArrayList<>();
+    /** The same for the runs before it. */
+    final List<String> earlierRequests = new CopyOnWriteArrayList<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final HttpServer server;
     private volatile HttpHandler handler;
     private volatile HttpHandler forecastHandler;
+    private volatile HttpHandler earlierHandler;
 
     FakeWeatherServer(int port) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
@@ -37,7 +40,14 @@ final class FakeWeatherServer implements AutoCloseable {
             forecastRequests.add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
             forecastHandler.handle(exchange);
         });
+        server.createContext("/runs/", exchange -> {
+            boolean latest = exchange.getRequestURI().getPath().endsWith("/LATEST.kmz");
+            (latest ? forecastRequests : earlierRequests)
+                    .add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
+            (latest ? forecastHandler : earlierHandler).handle(exchange);
+        });
         serve(stations());
+        failEarlier(404);
         failForecast(404);
         server.start();
     }
@@ -69,6 +79,23 @@ final class FakeWeatherServer implements AutoCloseable {
 
     String forecastUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort() + "/forecast/{station}.kmz";
+    }
+
+    /** The address of a source that keeps its earlier runs. */
+    String runsUrl() {
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/runs/{station}/{run}.kmz";
+    }
+
+    void handleEarlier(HttpHandler next) {
+        earlierHandler = next;
+    }
+
+    void serveEarlier(byte[] body) {
+        earlierHandler = answer(body);
+    }
+
+    void failEarlier(int status) {
+        earlierHandler = status(status);
     }
 
     void handleForecast(HttpHandler next) {

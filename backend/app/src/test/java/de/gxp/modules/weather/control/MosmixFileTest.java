@@ -42,6 +42,7 @@ class MosmixFileTest {
                 .row("R101", "10.00 20.00 30.00")
                 .row("FX1", "10.00 11.00 12.35"));
 
+        assertEquals("K2100", run.station());
         assertEquals(ISSUED, run.issuedAt());
         assertEquals(FIRST, run.firstStep());
         assertEquals(Arrays.asList(

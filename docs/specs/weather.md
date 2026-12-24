@@ -23,7 +23,8 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
   schwererem mindestens drei Stunden fällt (dauern nur Schnee und Regen zusammen so lange:
   Schneeregen), Gewitter und gefrierender Regen schon ab einer, sonst Nebel ab drei Stunden, sonst
   die häufigste Bewölkung. Heute zählen für Symbol, Risiko und Wind nur die Stunden, die noch kommen,
-  für Höchst- und Tiefstwert der ganze Tag. Kennt die Box dessen Anfang nicht, fehlt der betroffene Wert.
+  für Höchst- und Tiefstwert der ganze Tag. Fehlt der Box dessen Anfang, etwa nach der Einrichtung,
+  holt sie ihn aus einer älteren Vorhersage; nur wenn es die nicht gibt, fehlt der betroffene Wert.
 - Das Widget „Wetter heute“ zeigt jetzt, Höchst- und Tiefstwert und vier Schritte alle drei Stunden ab
   der nächsten vollen Stunde, auch über Mitternacht: Temperatur zu dieser Stunde, schwerste Lage der
   drei Stunden ab dort. Den Hinweis zeigt es nur, wenn Niederschlag beginnt oder aufhört. Ort, Tage,

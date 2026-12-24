@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
@@ -20,8 +23,9 @@ import jakarta.inject.Inject;
 
 /**
  * Loads the station's forecast in the background, one run at a time, when
- * someone looks at the weather. A failed run leaves what is stored. Logs name
- * neither the address nor the station nor the answer.
+ * someone looks at the weather. A failed run leaves what is stored. When the
+ * forecast begins after local midnight, an earlier one is loaded after it for the
+ * hours before. Logs name neither the address nor the station nor the answer.
  */
 @ApplicationScoped
 class ForecastLoader {
@@ -43,11 +47,21 @@ class ForecastLoader {
     record View(ForecastStore.State state, boolean loading) {
     }
 
+    /** A run of the source other than the latest. */
+    private record EarlierRun(String station, Instant issuedAt) {
+    }
+
     private static final Logger LOG = Logger.getLogger(ForecastLoader.class);
 
-    private static final String PLACEHOLDER = "{station}";
+    private static final String STATION = "{station}";
+    /** Without it in the address there are no earlier runs to ask for. */
+    private static final String RUN = "{run}";
+    private static final String LATEST = "LATEST";
+    /** How the source names its earlier runs: by the hour of issue. */
+    private static final DateTimeFormatter ISSUE = DateTimeFormatter.ofPattern("yyyyMMddHH")
+            .withZone(ZoneOffset.UTC);
     private static final String DEFAULT_URL = "https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/"
-            + "single_stations/" + PLACEHOLDER + "/kml/MOSMIX_L_LATEST_" + PLACEHOLDER + ".kmz";
+            + "single_stations/" + STATION + "/kml/MOSMIX_L_" + RUN + "_" + STATION + ".kmz";
 
     private final ForecastStore store;
     private final PropertyTimeZone property;
@@ -63,6 +77,8 @@ class ForecastLoader {
     /** The station of the last run and its start, by {@link System#nanoTime()}. */
     private String startedFor;
     private long startedAt;
+    /** Not worth asking for again; a run that failed on the way is. */
+    private volatile EarlierRun settled;
 
     @Inject
     ForecastLoader(ForecastStore store, PropertyTimeZone property,
@@ -102,6 +118,7 @@ class ForecastLoader {
     /** For tests: as if nothing had been loaded since the start. */
     synchronized void forget() {
         startedFor = null;
+        settled = null;
     }
 
     /**
@@ -196,7 +213,10 @@ class ForecastLoader {
                 startedAt = System.nanoTime();
             }
             if (station != null) {
-                keep(load(station), configured);
+                ForecastStore.State state = load(station);
+                if (keep(state, configured) && state.error() == null) {
+                    addEarlierHours(state, configured);
+                }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -205,17 +225,59 @@ class ForecastLoader {
         }
     }
 
-    /** Unless the station was changed meanwhile. */
-    private void keep(ForecastStore.State state, Supplier<String> configured) {
+    /** Unless the station was changed meanwhile: {@code false}. */
+    private boolean keep(ForecastStore.State state, Supplier<String> configured) {
         synchronized (switching) {
             if (state.station().equals(configured.get())) {
                 store.save(state);
-                return;
+                return true;
             }
         }
         synchronized (this) {
             again = true;
         }
+        return false;
+    }
+
+    /** An extra: the forecast is stored already and stays as it is when this fails. */
+    private void addEarlierHours(ForecastStore.State state, Supplier<String> configured)
+            throws InterruptedException {
+        ZoneId zone = property.timeZone();
+        Instant now = clock.instant();
+        if (!url.contains(RUN) || !Forecasts.beginsLate(state, zone, now)) {
+            return;
+        }
+        EarlierRun wanted = new EarlierRun(state.station(), Forecasts.issueBeforeMidnight(zone, now));
+        if (wanted.equals(settled) || !wanted.issuedAt().isBefore(state.issuedAt())) {
+            return;
+        }
+        MosmixFile.Run run;
+        try {
+            run = fetch(wanted);
+            settled = wanted;
+        } catch (IOException e) {
+            if (e instanceof ForecastException) {
+                settled = wanted;
+            }
+            LOG.warnf("Earlier hours of the forecast not loaded: %s", e.getMessage());
+            return;
+        }
+        keep(new ForecastStore.State(state.station(), state.etag(), state.issuedAt(), state.checkedAt(), null,
+                Forecasts.completed(state, run, zone, now)), configured);
+    }
+
+    private MosmixFile.Run fetch(EarlierRun wanted) throws IOException, InterruptedException {
+        WeatherDownload.Answer answer = download.fetch(
+                address(wanted.station(), ISSUE.format(wanted.issuedAt())), null);
+        if (answer.status() == 404) {
+            throw new ForecastException("forecast-missing", "HTTP 404");
+        }
+        requireOk(answer);
+        MosmixFile.Run run = MosmixFile.read(answer.body(), limits.unpacked());
+        if (!wanted.equals(new EarlierRun(run.station(), run.issuedAt()))) {
+            throw new ForecastException("forecast-invalid", "another station or run");
+        }
+        return run;
     }
 
     /** What to store after asking the source, whatever came of it. */
@@ -242,24 +304,32 @@ class ForecastLoader {
 
     private ForecastStore.State fetch(String station, ForecastStore.State held)
             throws IOException, InterruptedException {
-        // it becomes part of the address; the check when it was stored is far from here
-        if (!Stations.isId(station)) {
-            throw new ForecastException("station-unknown", "no id");
-        }
         String etag = held.hours().isEmpty() ? null : held.etag();
-        WeatherDownload.Answer answer = download.fetch(url.replace(PLACEHOLDER, station), etag);
+        WeatherDownload.Answer answer = download.fetch(address(station, LATEST), etag);
         if (answer.status() == 304 && etag != null) {
             return held.checked(station, clock.instant(), null);
         }
         if (answer.status() == 404) {
             throw new ForecastException("station-unknown", "HTTP 404");
         }
-        if (answer.status() != 200) {
-            throw new IOException("HTTP " + answer.status());
-        }
+        requireOk(answer);
         MosmixFile.Run run = MosmixFile.read(answer.body(), limits.unpacked());
         Instant now = clock.instant();
         return new ForecastStore.State(station, answer.etag(), run.issuedAt(), now, null,
                 Forecasts.merged(run, held, property.timeZone(), now));
+    }
+
+    private String address(String station, String run) throws ForecastException {
+        // the check when it was stored is far from here
+        if (!Stations.isId(station)) {
+            throw new ForecastException("station-unknown", "no id");
+        }
+        return url.replace(STATION, station).replace(RUN, run);
+    }
+
+    private static void requireOk(WeatherDownload.Answer answer) throws IOException {
+        if (answer.status() != 200) {
+            throw new IOException("HTTP " + answer.status());
+        }
     }
 }

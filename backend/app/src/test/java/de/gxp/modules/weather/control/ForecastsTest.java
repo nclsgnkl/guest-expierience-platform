@@ -90,6 +90,53 @@ class ForecastsTest {
         assertNull(merged.getFirst().temperature());
     }
 
+    /** In UTC; the clocks change on 29 March and 25 October. */
+    @ParameterizedTest
+    @CsvSource({ "Europe/Berlin, 2026-12-24T14:00:00Z, 2026-12-23T21:00:00Z",
+            "Europe/Berlin, 2026-07-01T14:00:00Z, 2026-06-30T21:00:00Z",
+            "Europe/Berlin, 2026-03-29T10:00:00Z, 2026-03-28T21:00:00Z",
+            "Europe/Berlin, 2026-10-25T10:00:00Z, 2026-10-24T21:00:00Z",
+            "Europe/London, 2026-12-24T14:00:00Z, 2026-12-23T21:00:00Z",
+            // 22:00 UTC is midnight, one hour after the issue: the run just knows it
+            "Europe/Helsinki, 2026-12-24T14:00:00Z, 2026-12-23T21:00:00Z",
+            // 21:00 UTC: the run issued then begins too late
+            "Europe/Istanbul, 2026-12-24T14:00:00Z, 2026-12-23T15:00:00Z",
+            "America/New_York, 2026-12-24T14:00:00Z, 2026-12-24T03:00:00Z" })
+    void theEarlierRunIsTheNewestThatKnowsLocalMidnight(ZoneId zone, String now, String issuedAt) {
+        assertEquals(Instant.parse(issuedAt), Forecasts.issueBeforeMidnight(zone, Instant.parse(now)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "2026-12-24, 24", "2026-07-01, 24", "2026-03-29, 23", "2026-10-25, 25" })
+    void withTheEarlierRunTheDayIsCompleteAndWhatWasKnownStays(LocalDate today, int hours) throws ForecastException {
+        Instant now = Instant.parse(today + "T14:20:00Z");
+        ForecastStore.State late = stored(today + "T09:00:00Z", today + "T10:00:00Z", 48, 1);
+        assertTrue(Forecasts.beginsLate(late, BERLIN, now));
+
+        Instant issue = Forecasts.issueBeforeMidnight(BERLIN, now);
+        ForecastStore.State state = new ForecastStore.State("K2100", null, late.issuedAt(), now, null,
+                Forecasts.completed(late, run(issue.toString(), issue.plus(Duration.ofHours(1)).toString(), 240),
+                        BERLIN, now));
+
+        assertFalse(Forecasts.beginsLate(state, BERLIN, now));
+        List<WeatherHourDto> day = answer(state, BERLIN, now.toString()).getHours().stream()
+                .filter(hour -> hour.getTime().atZoneSameInstant(BERLIN).toLocalDate().equals(today)).toList();
+        assertEquals(hours, day.size());
+        for (WeatherHourDto hour : day) {
+            boolean before = hour.getTime().toInstant().isBefore(late.hours().getFirst().time());
+            assertEquals(before ? 5.0 : 1.0, hour.getTemperature());
+            assertEquals(before ? ConditionEnum.RAIN : ConditionEnum.FOG, hour.getCondition());
+        }
+        assertEquals(late.hours().getLast(), state.hours().getLast());
+    }
+
+    @Test
+    void anExpiredForecastIsNotCompleted() {
+        assertFalse(Forecasts.beginsLate(stored("2026-12-22T09:00:00Z", "2026-12-24T10:00:00Z", 48, 1), BERLIN,
+                Instant.parse("2026-12-24T14:20:00Z")));
+        assertFalse(Forecasts.beginsLate(ForecastStore.State.NONE, BERLIN, Instant.parse("2026-12-24T14:20:00Z")));
+    }
+
     @Test
     void theHoursBeginAtMidnightWithoutGapsAndSayWhatIsUnknown() {
         ForecastStore.State afternoon = stored("2026-12-24T15:00:00Z", "2026-12-24T16:00:00Z", 10, 1);

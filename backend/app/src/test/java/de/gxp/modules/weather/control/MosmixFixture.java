@@ -20,6 +20,7 @@ final class MosmixFixture {
     private final Instant issuedAt;
     private final Instant firstStep;
     private final int steps;
+    private String station = "K2100";
     private final Map<String, String> rows = new LinkedHashMap<>();
 
     /** Rain all along at 5 °C, until a row is replaced. */
@@ -47,6 +48,11 @@ final class MosmixFixture {
         return row(element, IntStream.range(0, steps).mapToObj(value).collect(Collectors.joining("     ")));
     }
 
+    MosmixFixture station(String id) {
+        station = id;
+        return this;
+    }
+
     MosmixFixture without(String element) {
         rows.remove(element);
         return this;
@@ -68,9 +74,9 @@ final class MosmixFixture {
                 <dwd:ProductDefinition><dwd:IssueTime>%s</dwd:IssueTime>
                 <dwd:ForecastTimeSteps>
                 %s</dwd:ForecastTimeSteps></dwd:ProductDefinition></kml:ExtendedData>
-                <kml:Placemark><kml:name>K2100</kml:name><kml:description>KÖLN</kml:description><kml:ExtendedData>
+                <kml:Placemark><kml:name>%s</kml:name><kml:description>KÖLN</kml:description><kml:ExtendedData>
                 %s</kml:ExtendedData></kml:Placemark></kml:Document></kml:kml>
-                """.formatted(issuedAt.toString().replace("Z", ".000Z"), times, forecasts);
+                """.formatted(issuedAt.toString().replace("Z", ".000Z"), times, station, forecasts);
     }
 
     byte[] kmz() {

@@ -14,16 +14,23 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import de.gxp.api.model.WeatherHourDto.ConditionEnum;
 
 class ForecastLoaderTest {
 
     private static final Instant START = Instant.parse("2026-12-24T10:20:00Z");
     private static final byte[] RUN = new MosmixFixture(Instant.parse("2026-12-24T09:00:00Z"),
             Instant.parse("2026-12-24T10:00:00Z"), 24).kmz();
+    /** The one that knows the day from midnight in Berlin on: colder and with snow. */
+    private static final MosmixFixture EVENING = evening("2026-12-23T21:00:00Z", "10776");
 
     /** The table, without a database. */
     private static final class Memory extends ForecastStore {
@@ -95,7 +102,11 @@ class ForecastLoaderTest {
 
     /** @param pause how long after a start, by the real clock, none follows for the same station */
     private ForecastLoader loader(Duration pause, int packed) {
-        return new ForecastLoader(store, () -> ZoneId.of("Europe/Berlin"), server.forecastUrl(), "gxp-backend/9.9",
+        return loader(server.forecastUrl(), pause, packed);
+    }
+
+    private ForecastLoader loader(String url, Duration pause, int packed) {
+        return new ForecastLoader(store, () -> ZoneId.of("Europe/Berlin"), url, "gxp-backend/9.9",
                 new ForecastLoader.Limits(Duration.ofMinutes(60), pause, Duration.ofSeconds(5), packed, 1 << 20),
                 time);
     }
@@ -353,5 +364,169 @@ class ForecastLoaderTest {
 
         assertEquals(2, server.forecastRequests.size());
         assertEquals(time.now, store.row.checkedAt());
+    }
+
+    private static MosmixFixture evening(String issuedAt, String station) {
+        Instant issue = Instant.parse(issuedAt);
+        return new MosmixFixture(issue, issue.plus(Duration.ofHours(1)), 48).station(station)
+                .row("TTT", i -> "271.15").row("ww", i -> "71.00");
+    }
+
+    /** From a source that keeps its earlier runs, in the afternoon. */
+    private void withEarlierRuns() {
+        loader.close();
+        loader = loader(server.runsUrl(), Duration.ZERO, 1 << 20);
+        time.now = Instant.parse("2026-12-24T14:20:00Z");
+    }
+
+    private void assertCompleteSinceMidnight() {
+        List<Hour> hours = store.row.hours();
+        assertEquals(Instant.parse("2026-12-23T23:00:00Z"), hours.getFirst().time());
+        assertEquals(35, hours.size());
+        // the last hour is the one the run's last step only begins
+        hours.forEach(hour -> assertEquals(hour.time().isBefore(Instant.parse("2026-12-24T10:00:00Z")) ? -2.0 : 5.0,
+                hour.temperature(), hour.time().toString()));
+        assertEquals(ConditionEnum.SNOW, hours.get(9).condition());
+        assertEquals(ConditionEnum.RAIN, hours.get(10).condition(), "the newer run knows that much of 09:00 UTC");
+    }
+
+    @Test
+    void theFirstLoadInTheAfternoonKnowsTheDaySinceMidnight() {
+        withEarlierRuns();
+        server.serveEarlier(EVENING.kmz());
+
+        look();
+
+        assertCompleteSinceMidnight();
+        assertEquals("\"v1\"", store.row.etag());
+        assertEquals(Instant.parse("2026-12-24T09:00:00Z"), store.row.issuedAt());
+        assertEquals(time.now, store.row.checkedAt());
+        assertNull(store.row.error());
+        assertTrue(server.forecastRequests.getFirst().startsWith("/runs/10776/LATEST.kmz "));
+        assertEquals(1, server.earlierRequests.size());
+        assertTrue(server.earlierRequests.getFirst().startsWith("/runs/10776/2026122321.kmz "));
+        assertFalse(server.earlierRequests.getFirst().contains("\"v1\""), "the ETag is another file's");
+
+        // neither when there is nothing newer nor for the next run
+        time.now = time.now.plus(Duration.ofHours(1));
+        look();
+        assertCompleteSinceMidnight();
+        server.serveForecast(new MosmixFixture(Instant.parse("2026-12-24T15:00:00Z"),
+                Instant.parse("2026-12-24T16:00:00Z"), 18).kmz(), "\"v2\"");
+        time.now = time.now.plus(Duration.ofHours(1));
+        look();
+        assertCompleteSinceMidnight();
+        assertEquals("\"v2\"", store.row.etag());
+        assertEquals(1, server.earlierRequests.size());
+    }
+
+    @Test
+    void aRunThatKnowsTheWholeDayNeedsNoOther() {
+        withEarlierRuns();
+        time.now = Instant.parse("2026-12-23T23:30:00Z");
+        server.serveForecast(EVENING.kmz(), "\"v1\"");
+
+        look();
+
+        assertEquals(Instant.parse("2026-12-23T23:00:00Z"), store.row.hours().getFirst().time());
+        assertEquals(0, server.earlierRequests.size());
+    }
+
+    @Test
+    void nobodyWaitsForTheEarlierHours() throws Exception {
+        withEarlierRuns();
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch answer = new CountDownLatch(1);
+        byte[] body = EVENING.kmz();
+        server.handleEarlier(exchange -> {
+            asked.countDown();
+            await(answer);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        view();
+        assertTrue(asked.await(5, TimeUnit.SECONDS));
+
+        List<Hour> hours = view().state().hours();
+        assertEquals(5.0, hours.get(1).temperature());
+        assertNull(store.row.error());
+
+        answer.countDown();
+        idle();
+        assertCompleteSinceMidnight();
+        assertEquals(1, server.forecastRequests.size());
+        assertEquals(1, server.earlierRequests.size());
+    }
+
+    static Stream<byte[]> uselessFiles() {
+        return Stream.of(null, // 404
+                "<html>Wartungsarbeiten</html>".getBytes(),
+                MosmixFixture.zip(EVENING.kml().replaceFirst("\\?>", "?><!DOCTYPE x [<!ENTITY e \"1\">]>")),
+                evening("2026-12-23T21:00:00Z", "K2100").kmz(),
+                evening("2026-12-23T15:00:00Z", "10776").kmz());
+    }
+
+    @ParameterizedTest
+    @MethodSource("uselessFiles")
+    void withoutAUsableEarlierRunTheForecastIsAsItIsAndTheFileNotAskedForAgain(byte[] file) {
+        withEarlierRuns();
+        if (file != null) {
+            server.serveEarlier(file);
+        }
+        look();
+
+        assertNull(store.row.error());
+        assertEquals("\"v1\"", store.row.etag());
+        assertEquals(Instant.parse("2026-12-24T09:00:00Z"), store.row.hours().getFirst().time());
+        assertNull(store.row.hours().getFirst().temperature());
+
+        time.now = time.now.plus(Duration.ofHours(1));
+        look();
+        assertEquals(2, server.forecastRequests.size());
+        assertEquals(1, server.earlierRequests.size());
+    }
+
+    @Test
+    void anEarlierRunThatFailedOnTheWayIsAskedForWithTheNextLoad() {
+        withEarlierRuns();
+        server.failEarlier(503);
+        look();
+        look();
+        assertNull(store.row.error());
+        assertEquals(1, server.earlierRequests.size());
+
+        server.serveEarlier(EVENING.kmz());
+        time.now = time.now.plus(Duration.ofHours(1));
+        look();
+
+        assertCompleteSinceMidnight();
+        assertEquals(2, server.earlierRequests.size());
+    }
+
+    @Test
+    void aStationChangedWhileTheEarlierHoursLoadGetsNoneOfThem() throws Exception {
+        withEarlierRuns();
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch answer = new CountDownLatch(1);
+        byte[] body = EVENING.kmz();
+        server.handleEarlier(exchange -> {
+            asked.countDown();
+            await(answer);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        view();
+        assertTrue(asked.await(5, TimeUnit.SECONDS));
+        server.failForecast(503);
+
+        store("K2100");
+        answer.countDown();
+        idle();
+
+        assertEquals("K2100", store.row.station());
+        assertTrue(store.row.hours().isEmpty(), "that would be the old station's forecast");
+        assertEquals(1, server.earlierRequests.size());
     }
 }

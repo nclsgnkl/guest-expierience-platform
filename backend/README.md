@@ -220,13 +220,19 @@ The box loads the forecast of one station (MOSMIX_L, 18 KB) from the
 [open data](https://opendata.dwd.de/) of the Deutscher Wetterdienst,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the request names the
 station and says nothing about the property. It does so when a station is stored and then while
-someone looks at the weather, at most once an hour. Without internet the last
+someone looks at the weather, at most once an hour; when the hours since midnight
+are missing, it loads one earlier run after that. Without internet the last
 forecast serves for 48 hours. The screen names the source: change that line with
 the source.
 
 - `GXP_WEATHER_STATIONS_URL` — the whole address of the list of stations.
 - `GXP_WEATHER_FORECAST_URL` — the whole address of a station's forecast as KMZ,
-  with `{station}` wherever its id belongs.
+  with `{station}` wherever its id belongs and `{run}` where the run does. The
+  box puts `LATEST` there or, for the hours since midnight that the latest run
+  lacks, the hour of issue in UTC, as `2026122321`. Without `{run}` it only loads
+  that one file, and today's high and low may be missing on the first day.
+  Default:
+  `https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/single_stations/{station}/kml/MOSMIX_L_{run}_{station}.kmz`
 - `compose.yaml` hands variables to the container one by one: these two only
   arrive when they are listed there.
 

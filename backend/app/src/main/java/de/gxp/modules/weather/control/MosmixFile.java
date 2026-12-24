@@ -25,10 +25,11 @@ import de.gxp.api.model.WeatherHourDto;
 final class MosmixFile {
 
     /**
+     * @param station   the id it is for, as the file says; {@code null} when it does not
      * @param firstStep of the run; the hour before it is only half known
      * @param hours     in order
      */
-    record Run(Instant issuedAt, Instant firstStep, List<Hour> hours) {
+    record Run(String station, Instant issuedAt, Instant firstStep, List<Hour> hours) {
     }
 
     /** Unpacked; the real files have 350 KB. */
@@ -79,6 +80,7 @@ final class MosmixFile {
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
         XMLStreamReader xml = factory.createXMLStreamReader(new ByteArrayInputStream(kml));
+        String station = null;
         Instant issuedAt = null;
         List<Instant> steps = new ArrayList<>();
         Map<String, String> rows = new HashMap<>();
@@ -94,6 +96,7 @@ final class MosmixFile {
             switch (xml.getLocalName()) {
                 case "IssueTime" -> issuedAt = Instant.parse(xml.getElementText().strip());
                 case "TimeStep" -> steps.add(Instant.parse(xml.getElementText().strip()));
+                case "name" -> station = xml.getElementText().strip();
                 case "Forecast" -> element = xml.getAttributeValue(null, "elementName");
                 case "value" -> {
                     if (element != null && ELEMENTS.contains(element)) {
@@ -106,7 +109,7 @@ final class MosmixFile {
             }
         }
         requireUsable(issuedAt, steps);
-        return new Run(issuedAt, steps.getFirst(), hours(steps, rows));
+        return new Run(station, issuedAt, steps.getFirst(), hours(steps, rows));
     }
 
     private static void requireUsable(Instant issuedAt, List<Instant> steps) throws IOException {

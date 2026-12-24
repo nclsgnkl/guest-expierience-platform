@@ -38,14 +38,42 @@ final class Forecasts {
      * the stored forecast still knows: without them today's high and low are wrong.
      */
     static List<Hour> merged(MosmixFile.Run run, ForecastStore.State stored, ZoneId zone, Instant now) {
+        return filled(run.hours(), current(stored, now) ? stored.hours() : List.of(), run.firstStep(),
+                midnight(zone, now));
+    }
+
+    /** Whether the forecast begins only after local midnight, as the first one of a station does. */
+    static boolean beginsLate(ForecastStore.State state, ZoneId zone, Instant now) {
+        return current(state, now) && firstKnown(state.hours()).isAfter(midnight(zone, now));
+    }
+
+    /**
+     * When the newest run was issued that knows the whole local day: the source
+     * issues one every six hours from 03:00 UTC on, and its first step is an hour later.
+     */
+    static Instant issueBeforeMidnight(ZoneId zone, Instant now) {
+        long hour = midnight(zone, now).minus(HOUR).getEpochSecond() / HOUR.toSeconds();
+        return Instant.ofEpochSecond((hour - Math.floorMod(hour - 3, 6)) * HOUR.toSeconds());
+    }
+
+    /** The hours of the forecast, and before the first it knows those of an earlier run since local midnight. */
+    static List<Hour> completed(ForecastStore.State state, MosmixFile.Run earlier, ZoneId zone, Instant now) {
+        return filled(state.hours(), earlier.hours(), firstKnown(state.hours()), midnight(zone, now));
+    }
+
+    /** By its temperature: the hour before a run's first step has only the rest. */
+    private static Instant firstKnown(List<Hour> hours) {
+        return hours.stream().filter(hour -> hour.temperature() != null).map(Hour::time).findFirst()
+                .orElse(Instant.MIN);
+    }
+
+    /** What the hours before {@code until} lack is taken from the older ones; all from {@code midnight} on. */
+    private static List<Hour> filled(List<Hour> newer, List<Hour> older, Instant until, Instant midnight) {
         Map<Instant, Hour> hours = new TreeMap<>();
-        run.hours().forEach(hour -> hours.put(hour.time(), hour));
-        if (current(stored, now)) {
-            stored.hours().stream()
-                    .filter(hour -> hour.time().isBefore(run.firstStep()))
-                    .forEach(hour -> hours.merge(hour.time(), hour, Hour::or));
-        }
-        Instant midnight = midnight(zone, now);
+        newer.forEach(hour -> hours.put(hour.time(), hour));
+        older.stream()
+                .filter(hour -> hour.time().isBefore(until))
+                .forEach(hour -> hours.merge(hour.time(), hour, Hour::or));
         return hours.values().stream().filter(hour -> !hour.time().isBefore(midnight)).toList();
     }
 
