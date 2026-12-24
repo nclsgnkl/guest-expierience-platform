@@ -52,7 +52,7 @@ class MenuCatalogueAndConfigTest {
         given().header("Authorization", "Bearer " + token())
                 .when().get("/api/manager/menu/catalogue")
                 .then().statusCode(200)
-                .body("$", hasSize(7))
+                .body("$", hasSize(8))
                 .body("[0].key", equalTo("home"))
                 .body("[0].route", equalTo(""))
                 .body("[0].defaultIcon", equalTo("phosphorHouse"))

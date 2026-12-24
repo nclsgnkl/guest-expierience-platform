@@ -11,6 +11,7 @@ api/managerDevices.service.ts
 api/managerMenu.service.ts
 api/managerModuleInfo.service.ts
 api/managerModuleTransit.service.ts
+api/managerModuleWeather.service.ts
 api/managerModuleWlan.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
@@ -92,6 +93,9 @@ model/transitWidgetDepartureDto.ts
 model/transitWidgetDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
+model/weatherModuleContentDto.ts
+model/weatherStationDto.ts
+model/weatherStationHitDto.ts
 model/widgetChoiceDto.ts
 model/widgetConfigDto.ts
 model/widgetFieldDto.ts

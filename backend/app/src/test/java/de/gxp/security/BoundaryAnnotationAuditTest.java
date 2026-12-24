@@ -64,6 +64,7 @@ class BoundaryAnnotationAuditTest {
             "de.gxp.menu.boundary.MenuResource",
             "de.gxp.modules.info.boundary.InfoModuleResource",
             "de.gxp.modules.transit.boundary.TransitModuleResource",
+            "de.gxp.modules.weather.boundary.WeatherModuleResource",
             "de.gxp.modules.wlan.boundary.WlanModuleResource",
             "de.gxp.property.boundary.PropertyResource",
             "de.gxp.room.boundary.RoomResource",

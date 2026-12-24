@@ -102,6 +102,8 @@ tags:
   - name: manager-module-transit
     description: >-
       The transit module's stops, stop search and departure preview (admin only).
+  - name: manager-module-weather
+    description: The weather module's station and station search (admin only).
 paths:
   /api/system/health:
     get:
@@ -1775,6 +1777,10 @@ paths:
     $ref: "./modules/transit.yaml#/previewEndpoint"
   /api/manager/modules/transit/timetable:
     $ref: "./modules/transit.yaml#/timetableEndpoint"
+  /api/manager/modules/weather:
+    $ref: "./modules/weather.yaml#/endpoint"
+  /api/manager/modules/weather/stations:
+    $ref: "./modules/weather.yaml#/stationsEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
