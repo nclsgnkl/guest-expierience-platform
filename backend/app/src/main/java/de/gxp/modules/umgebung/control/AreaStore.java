@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 
@@ -28,7 +29,7 @@ class AreaStore {
      * @param error     {@code null} unless it failed
      * @param endedAt   {@code null} while it runs
      * @param area      of the stored data, {@code null} without any
-     * @param source    the build it was made from
+     * @param source    the build or the extracts it was made from
      * @param loadedAt  when it was stored
      */
     record State(Status status, String error, Instant startedAt, Instant endedAt, String area, String source,
@@ -40,6 +41,7 @@ class AreaStore {
     /** Writing the tiles can take longer than the default on a small box. */
     private static final int TIMEOUT_SECONDS = 15 * 60;
     private static final int BATCH_TILES = 500;
+    private static final int BATCH_PLACES = 1000;
     private static final int BATCH_BYTES = 4 << 20;
 
     private final AreaRepository repository;
@@ -100,6 +102,23 @@ class AreaStore {
         } catch (UncheckedIOException e) {
             throw LoadException.invalid("broken tile");
         }
+    }
+
+    /** Readers see the old places or the new. */
+    void replacePlaces(MapArea area, String source, Collection<Place> places) {
+        QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
+            repository.clearPlaces();
+            List<Place> batch = new ArrayList<>();
+            for (Place place : places) {
+                batch.add(place);
+                if (batch.size() == BATCH_PLACES) {
+                    repository.insertPlaces(batch);
+                    batch.clear();
+                }
+            }
+            repository.insertPlaces(batch);
+            stored(AreaPart.PLACES, area, source);
+        });
     }
 
     private void insert(TileFile file) {

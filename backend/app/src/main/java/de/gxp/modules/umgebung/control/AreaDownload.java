@@ -25,20 +25,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** The requests of one run, all within one time limit. */
-final class MapDownload implements AutoCloseable {
+final class AreaDownload implements AutoCloseable {
 
     private static final Duration HEADERS_TIMEOUT = Duration.ofMinutes(1);
     private static final Pattern CONTENT_RANGE = Pattern.compile("bytes (\\d{1,18})-(\\d{1,18})/(\\d{1,18})");
 
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(30))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private final HttpClient http;
     private final String userAgent;
     private final long deadline;
 
     /** @param timeout for all requests together, from now */
-    MapDownload(String userAgent, Duration timeout) {
+    AreaDownload(String userAgent, Duration timeout, HttpClient.Redirect redirects) {
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).followRedirects(redirects).build();
         this.userAgent = userAgent;
         this.deadline = System.nanoTime() + timeout.toNanos();
     }
@@ -48,6 +46,44 @@ final class MapDownload implements AutoCloseable {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         send(request(url), maxBytes, body, info -> info.statusCode() == 200 ? null : "HTTP " + info.statusCode());
         return body.toByteArray();
+    }
+
+    /** Where the address points to, without going there. */
+    URI redirect(URI url) throws LoadException, InterruptedException {
+        String[] location = new String[1];
+        send(head(url), 0, OutputStream.nullOutputStream(), info -> {
+            location[0] = info.headers().firstValue("Location").orElse(null);
+            return info.statusCode() / 100 == 3 && location[0] != null ? null
+                    : "no redirect but HTTP " + info.statusCode();
+        });
+        try {
+            return url.resolve(location[0]);
+        } catch (IllegalArgumentException e) {
+            throw LoadException.invalid("unreadable redirect");
+        }
+    }
+
+    /** The size of a file, not loaded yet. */
+    long size(URI url) throws LoadException, InterruptedException {
+        long[] size = new long[1];
+        send(head(url), 0, OutputStream.nullOutputStream(), info -> {
+            size[0] = info.headers().firstValueAsLong("Content-Length").orElse(-1);
+            return info.statusCode() != 200 ? "HTTP " + info.statusCode() : size[0] < 0 ? "size unknown" : null;
+        });
+        return size[0];
+    }
+
+    /** A large file, which must have the size it was said to have. */
+    void copy(URI url, long size, OutputStream out) throws LoadException, InterruptedException {
+        long received = send(request(url.toString()), size, out,
+                info -> info.statusCode() == 200 ? null : "HTTP " + info.statusCode());
+        if (received != size) {
+            throw new LoadException(LoadException.DOWNLOAD_FAILED, "answer cut off");
+        }
+    }
+
+    private HttpRequest.Builder head(URI url) {
+        return request(url.toString()).method("HEAD", HttpRequest.BodyPublishers.noBody());
     }
 
     Archive archive(String url) {

@@ -3,6 +3,7 @@ package de.gxp.modules.umgebung.control;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.http.HttpClient;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -69,7 +70,8 @@ final class MapImport {
     /** Replaces the stored map, unless it is this build's of this area already. */
     void load(MapArea area) throws LoadException, IOException, InterruptedException {
         List<Tile> tiles = area.tiles(limits.tiles());
-        try (MapDownload download = new MapDownload(userAgent, limits.timeout())) {
+        try (AreaDownload download = new AreaDownload(userAgent, limits.timeout(),
+                HttpClient.Redirect.NORMAL)) {
             String build = newestBuild(download.whole(buildsUrl, MAX_LIST_BYTES));
             if (store.holds(AreaPart.MAP, area, build)) {
                 store.unchanged(AreaPart.MAP);
@@ -115,7 +117,7 @@ final class MapImport {
         return newest;
     }
 
-    private TileFile fetch(MapDownload.Archive archive, List<Tile> tiles, Path file)
+    private TileFile fetch(AreaDownload.Archive archive, List<Tile> tiles, Path file)
             throws LoadException, IOException, InterruptedException {
         List<Pmtiles.Found> found = new Pmtiles(archive).find(tiles);
         if (found.isEmpty()) {

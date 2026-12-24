@@ -32,7 +32,7 @@ public class UmgebungPart {
     /** The area of the stored data; {@code null} until some is stored, like the next two. */
     public String area;
 
-    /** What the stored data was made from: the name of the build. */
+    /** What the stored data was made from: the name of the build, or those of the extracts. */
     public String source;
 
     @Column(name = "loaded_at")

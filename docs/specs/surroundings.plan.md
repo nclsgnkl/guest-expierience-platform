@@ -23,11 +23,13 @@ tests of the places write their own small PBF files.
       Same build and area: skip. Limits for size, tiles, time and free disk; an answer without a range is an error
 - Tests: rounded area, missing tile, cut-off answer, oversized, failure keeps the old map, restart while loading
 ## Block 2: places on the box (backend)
-- [ ] Choose extracts, follow the redirect to the dated file (same name: skip), download one at a time, delete each after reading
-- [ ] PBF reader in three passes (relations, ways, nodes); tags → our categories in one table; only named places, a place in two
+- [x] Choose extracts, follow the redirect to the dated file (same name: skip), download one at a time, delete each after reading
+- [x] PBF reader in three passes (relations, ways, nodes); tags → our categories in one table; only named places, a place in two
       extracts once. `opening_hours`: parse the common weekday form (83 % in a sample), drop the rest
 - Tests: category table, place as node, way and relation, border with two extracts, broken file, one part fails and the other is renewed
 ## Block 3: content, search, updates (backend)
+- [ ] Before anything starts the loader (owner): Geofabrik's `robots.txt` allows `*.osm.pbf` only to `pyosmium`. Ask them for leave or
+      choose another source (`GXP_UMGEBUNG_EXTRACTS_URL`, same list format). Then one real run: size, time, heap, places per category
 - [ ] `api/modules/umgebung.yaml`: GET/PUT content (position, categories, signature, additions, own places, hidden places, automatic
       updates on/off), place search, category counts, vanished places, GET state, POST update: 202; running → 409, within the hour → 429
 - [ ] When to load: a saved position gives a new rounded area; nightly hook after a week or without tiles, delayed by a random

@@ -88,7 +88,7 @@ class AreaLoaderTest {
 
     private AreaLoader loader(Limits limits) {
         return new AreaLoader(store, new MapImport(store, mapper, server.url() + "builds.json", server.url(), "test",
-                limits));
+                limits), new PlaceImport(store, mapper, "http://127.0.0.1:1/", "test", PlaceImport.Limits.DEFAULT));
     }
 
     private static List<Tile> tiles(MapArea area) {

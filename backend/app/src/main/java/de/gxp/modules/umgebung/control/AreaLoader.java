@@ -26,9 +26,11 @@ class AreaLoader {
 
     private static final String DEFAULT_BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json";
     private static final String DEFAULT_MAP_URL = "https://build.protomaps.com/";
+    private static final String DEFAULT_EXTRACTS_URL = "https://download.geofabrik.de/index-v1.json";
 
     private final AreaStore store;
     private final MapImport map;
+    private final PlaceImport places;
     private final ExecutorService executor;
     private boolean running;
 
@@ -41,15 +43,19 @@ class AreaLoader {
     AreaLoader(AreaStore store, ObjectMapper mapper,
             @ConfigProperty(name = "gxp.umgebung.builds-url") Optional<String> buildsUrl,
             @ConfigProperty(name = "gxp.umgebung.map-url") Optional<String> mapUrl,
+            @ConfigProperty(name = "gxp.umgebung.extracts-url") Optional<String> extractsUrl,
             @ConfigProperty(name = "quarkus.application.version") String version) {
         this(store, new MapImport(store, mapper, buildsUrl.map(String::strip).orElse(DEFAULT_BUILDS_URL),
                 mapUrl.map(String::strip).orElse(DEFAULT_MAP_URL), "gxp-backend/" + version,
-                MapImport.Limits.DEFAULT));
+                MapImport.Limits.DEFAULT),
+                new PlaceImport(store, mapper, extractsUrl.map(String::strip).orElse(DEFAULT_EXTRACTS_URL),
+                        "gxp-backend/" + version, PlaceImport.Limits.DEFAULT));
     }
 
-    AreaLoader(AreaStore store, MapImport map) {
+    AreaLoader(AreaStore store, MapImport map, PlaceImport places) {
         this.store = store;
         this.map = map;
+        this.places = places;
         ClassLoader loader = AreaLoader.class.getClassLoader();
         this.executor = Executors.newSingleThreadExecutor(task -> {
             Thread thread = new Thread(task, "umgebung-loader");
@@ -91,6 +97,7 @@ class AreaLoader {
     private void run(MapArea area) {
         try {
             load(AreaPart.MAP, () -> map.load(area));
+            load(AreaPart.PLACES, () -> places.load(area));
         } catch (InterruptedException e) {
             // shutting down; the part stays marked as running
             Thread.currentThread().interrupt();

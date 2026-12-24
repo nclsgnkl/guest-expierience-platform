@@ -29,10 +29,11 @@ CREATE TABLE umgebung_place (
     id       text PRIMARY KEY,        -- node|way|relation/id, as in OpenStreetMap
     name     text NOT NULL,
     search   text NOT NULL,           -- the name as the search compares it
-    category text NOT NULL,
+    category text NOT NULL,           -- a key of PlaceCategory
     lat      double precision NOT NULL,
     lon      double precision NOT NULL,
     address  text,
     phone    text,
-    hours    jsonb                    -- NULL: unknown or not understood
+    hours    jsonb                    -- NULL: unknown or not understood; else Monday to Sunday,
+                                      -- each a list of "09:00-18:00", empty: closed
 );

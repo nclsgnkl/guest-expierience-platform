@@ -18,12 +18,17 @@ import java.util.regex.Pattern;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-/** Stands in for the source of the map on a loopback port; no test asks the real one. */
+/** Stands in for the sources of the map and the places on a loopback port; no test asks the real ones. */
 final class FakeMapServer implements AutoCloseable {
 
     /** Answers one request for a range of a build. */
     interface Ranges {
         void answer(HttpExchange exchange, byte[] file, int from, int to) throws IOException;
+    }
+
+    /** Answers one request for a whole extract. */
+    interface Whole {
+        void answer(HttpExchange exchange, byte[] file) throws IOException;
     }
 
     /** @param range {@code null} for a whole file */
@@ -34,6 +39,11 @@ final class FakeMapServer implements AutoCloseable {
 
     final List<Request> requests = new CopyOnWriteArrayList<>();
     private final Map<String, byte[]> files = new ConcurrentHashMap<>();
+    private final Map<String, byte[]> extracts = new ConcurrentHashMap<>();
+    private final Map<String, String> redirects = new ConcurrentHashMap<>();
+    /** What was sent as a whole, not only asked about. */
+    final List<String> sent = new CopyOnWriteArrayList<>();
+    private volatile Whole whole = FakeMapServer::answer;
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final HttpServer server;
     private volatile CountDownLatch gate;
@@ -68,12 +78,30 @@ final class FakeMapServer implements AutoCloseable {
         if (path.equals("/builds.json")) {
             exchange.sendResponseHeaders(200, 0);
             exchange.getResponseBody().write(builds.getBytes());
+        } else if (redirects.containsKey(path)) {
+            exchange.getResponseHeaders().add("Location", redirects.get(path));
+            exchange.sendResponseHeaders(302, -1);
+        } else if (extracts.containsKey(path)) {
+            byte[] extract = extracts.get(path);
+            if (exchange.getRequestMethod().equals("HEAD")) {
+                exchange.getResponseHeaders().add("Content-Length", String.valueOf(extract.length));
+                exchange.sendResponseHeaders(200, -1);
+            } else {
+                sent.add(path);
+                (path.endsWith(".pbf") ? whole : (Whole) FakeMapServer::answer).answer(exchange, extract);
+            }
         } else if (file == null || !bytes.matches()) {
             exchange.sendResponseHeaders(404, -1);
         } else {
             ranges.answer(exchange, file, Integer.parseInt(bytes.group(1)),
                     Math.min(file.length, Integer.parseInt(bytes.group(2)) + 1));
         }
+    }
+
+    /** As it should be. */
+    static void answer(HttpExchange exchange, byte[] file) throws IOException {
+        exchange.sendResponseHeaders(200, file.length);
+        exchange.getResponseBody().write(file);
     }
 
     /** As it should be. */
@@ -108,6 +136,19 @@ final class FakeMapServer implements AutoCloseable {
 
     void ranges(Ranges next) {
         ranges = next;
+    }
+
+    void whole(Whole next) {
+        whole = next;
+    }
+
+    /** A file sent as a whole, unlike a {@link #file}. */
+    void extract(String path, byte[] content) {
+        extracts.put(path, content);
+    }
+
+    void redirect(String path, String location) {
+        redirects.put(path, location);
     }
 
     void file(String name, byte[] content) {
