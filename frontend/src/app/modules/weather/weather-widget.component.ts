@@ -1,10 +1,9 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
-import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
+import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import { LIVE_WAITING, type LiveState } from '../../core/modules/module-api';
 import {
   age,
-  boxTime,
   conditionName,
   currentHour,
   days,
@@ -14,12 +13,10 @@ import {
   isNight,
   localTime,
   steps,
-  type Forecast,
 } from './forecast';
 import { WeatherPictureComponent } from './weather-picture.component';
+import { weatherState } from './weather-state';
 import type { WeatherScreen } from './weather.definition';
-
-const TICK_MS = 10_000;
 
 /** From here on, as "−15°", the degree sign would run into the picture. */
 const LONG_TEMPERATURE = 4;
@@ -35,33 +32,10 @@ export class WeatherWidgetComponent {
   readonly content = input.required<WeatherScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
 
-  private readonly tick = signal(0);
-
-  /** `WEATHER_LIVE` parsed it. */
-  private readonly forecast = computed(() => this.live().data as Forecast | null);
-
-  private readonly now = computed(() => {
-    this.tick();
-    const forecast = this.forecast();
-    const { receivedAt } = this.live();
-    return forecast && receivedAt !== null ? boxTime(forecast, receivedAt, Date.now()) : Date.now();
-  });
-
-  private readonly state = computed<'ready' | 'loading' | 'unavailable'>(() => {
-    const { receivedAt, failed, offline } = this.live();
-    const forecast = this.forecast();
-    if (forecast?.hours) {
-      return age(forecast, this.now()) === 'expired' ? 'unavailable' : 'ready';
-    }
-    if (failed || offline) {
-      return 'unavailable';
-    }
-    return forecast?.loading || receivedAt === null ? 'loading' : 'unavailable';
-  });
-
-  private readonly waiting = spinning(() => this.state() === 'loading');
-
-  protected readonly view = computed(() => (this.waiting() ? 'loading' : this.state()));
+  private readonly state = weatherState(this.live);
+  private readonly forecast = this.state.forecast;
+  private readonly now = this.state.now;
+  protected readonly view = this.state.view;
 
   protected readonly current = computed(() => {
     const forecast = this.forecast()!;
@@ -124,9 +98,4 @@ export class WeatherWidgetComponent {
       .replace('{weekday}', weekday.format(issuedAt))
       .replace('{time}', localTime(timeZone).clock(issuedAt));
   });
-
-  constructor() {
-    const timer = setInterval(() => this.tick.update((ticks) => ticks + 1), TICK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
-  }
 }

@@ -40,6 +40,8 @@ export const WEATHER_TEXTS = {
   wind: { de: 'Wind', en: 'Wind' },
   windSpeed: { de: '{n} km/h', en: '{n} km/h' },
   windWithGusts: { de: '{n} km/h, Böen {gust}', en: '{n} km/h, gusts {gust}' },
+  /** Only heard: the days name their values for screen readers. */
+  precipitation: { de: 'Niederschlag {n}', en: 'Precipitation {n}' },
   precipitationToday: { de: 'Niederschlag heute', en: 'Precipitation today' },
   sunset: { de: 'Sonnenuntergang', en: 'Sunset' },
   sunrise: { de: 'Sonnenaufgang', en: 'Sunrise' },

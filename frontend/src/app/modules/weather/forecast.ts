@@ -66,6 +66,8 @@ const DAYS = 7;
 const DAY_FROM = 6;
 const DAY_TO = 22;
 const LASTING_HOURS = 3;
+/** In percent. */
+const NAMED_RISK = 10;
 
 const weight = (condition: Condition) => CONDITIONS.indexOf(condition);
 const isWet = (condition: Condition) => weight(condition) >= weight('drizzle');
@@ -86,7 +88,7 @@ export function age(forecast: Forecast, now: number): 'fresh' | 'old' | 'expired
   return passed > EXPIRED_AFTER_MS ? 'expired' : passed > OLD_AFTER_MS ? 'old' : 'fresh';
 }
 
-const startOfHour = (time: number) => Math.floor(time / HOUR_MS) * HOUR_MS;
+export const startOfHour = (time: number) => Math.floor(time / HOUR_MS) * HOUR_MS;
 
 const hourAt = ({ hours }: Forecast, time: number): Hour | null =>
   hours?.find((hour) => hour.time === time) ?? null;
@@ -314,6 +316,16 @@ export function degrees(value: number | null): string {
   }
   const rounded = Math.round(value);
   return `${rounded < 0 ? '−' : ''}${Math.abs(rounded)}°`;
+}
+
+/** As "75 %"; "–" for what is not known. */
+export function percent(value: number | null, texts: WeatherTexts): string {
+  return value === null ? '–' : texts.percent.replace('{n}', String(Math.round(value)));
+}
+
+/** As `percent`, but empty for a risk too low to name. */
+export function risk(value: number | null, texts: WeatherTexts): string {
+  return value !== null && value < NAMED_RISK ? '' : percent(value, texts);
 }
 
 export function conditionName(condition: Condition, night: boolean, texts: WeatherTexts): string {

@@ -206,8 +206,11 @@
   --color-status-early: var(--status-early-raw);
 
   /* Weather: the curve and bars follow the brand (never a text colour), the
-     pictures do not. */
-  --color-weather-accent: color-mix(in oklab, var(--brand-secondary) 80%, black);
+     pictures do not. The bound on the lightness keeps 3 : 1 on glass for a pale
+     brand colour, in dark for a deep one. */
+  --color-weather-accent: oklch(
+    from color-mix(in oklab, var(--brand-secondary) 80%, black) min(l, 0.55) c h
+  );
   --color-weather-sun-1: var(--weather-sun-1-raw);
   --color-weather-sun-2: var(--weather-sun-2-raw);
   --color-weather-sun-3: var(--weather-sun-3-raw);
@@ -519,7 +522,9 @@
   --color-status-danger: var(--status-danger-dark-raw);
   --color-status-early: var(--status-early-dark-raw);
 
-  --color-weather-accent: color-mix(in oklab, var(--brand-secondary) 65%, white);
+  --color-weather-accent: oklch(
+    from color-mix(in oklab, var(--brand-secondary) 65%, white) max(l, 0.68) c h
+  );
   --color-weather-sun-1: var(--weather-sun-1-dark-raw);
   --color-weather-sun-2: var(--weather-sun-2-dark-raw);
   --color-weather-sun-3: var(--weather-sun-3-dark-raw);

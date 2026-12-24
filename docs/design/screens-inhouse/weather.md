@@ -29,15 +29,15 @@ colours with firm edges. Both are drawn from a few shared parts, so every condit
 | Phosphor duotone, MIT, already there | line drawings, nothing of the soft look; it stays for the menu entry and the widget's title (`phosphorCloudSun`) |
 
 Pictures are decorative (`aria-hidden`): beside "now" the condition stands as text; steps, days and course carry it in their
-accessible name. Each instance needs its own gradient ids.
+accessible name; a day's button names risk, lowest and highest too. Each instance needs its own gradient ids.
 
 Severity rises from top to bottom; "heaviest" in the spec means the lowest row. By night a moon stands for the sun.
 
 | Condition | `ww` | Shows | de | en |
 |---|---|---|---|---|
 | clear | cloud cover | sun; crescent with stars | Sonnig, night: Klar | Sunny, night: Clear |
-| partly cloudy | cloud cover | sun before a low bank of cloud | Leicht bewölkt | Partly cloudy |
-| cloudy | cloud cover | large cloud, sun behind it | Stark bewölkt | Mostly cloudy |
+| partly cloudy | cloud cover | sun behind a low bank of cloud, in the symbol at its left | Leicht bewölkt | Partly cloudy |
+| cloudy | cloud cover | large cloud, sun behind it at the right | Stark bewölkt | Mostly cloudy |
 | overcast | cloud cover | a dark cloud behind a light one | Bedeckt | Overcast |
 | fog | 45, 49 | cloud over bands | Nebel | Fog |
 | drizzle | 51, 53, 55 | small drops | Nieselregen | Drizzle |
@@ -80,12 +80,15 @@ Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing s
 2. **Days** (`27rem`) and **course** (the rest) side by side, filling the height.
    - **Days:** seven equal rows, the whole row a button (at least 44px): weekday ("Heute" first) · symbol (`2.5rem`) · risk · low ·
      bar · high. The bar shows the day's range within that of all seven. The chosen row as in the departures list.
+     Without highest and lowest one "–" stands in place of low, bar and high.
    - **Course:** "Nächste 24 Stunden" or "Freitag, 22. Januar" (`--text-board`), below it "Regen · Wind bis 19 km/h · Sonne
      06:19 – 19:58" (`--text-body-lg`, secondary; with "Heute: " for today). Then twelve columns of two hours: temperature
      (`--text-title`) on a smooth curve through every hour, symbol (`2.25rem`), risk as a bar (`3.5rem` = 100 %) and number
-     (from 10 %), time. The first column says "Jetzt", the one after midnight the short weekday, both 800.
+     (from 10 %), time. The first column says "Jetzt", the one after midnight the short weekday, both 800. On a day of 23 or
+     25 hours the column in which the clocks change has one or three.
      The curve fills its height from the lowest to the highest value, but a range under 4 K is drawn as 4 K. A number stands
-     above the highest part of the curve below it, so that it does not touch it on a slope.
+     above the highest part of the curve below it, so that it does not touch it on a slope. Where a temperature is not known the
+     curve has a gap; "–" stands at the height of the last known one.
 3. **Sources** (`--text-label`, **primary**: the secondary colour has only 2.5 : 1 on the background here).
 
 ## States
@@ -98,7 +101,7 @@ Blocks `--space-4` apart, glass panels as in [transit.md](transit.md); nothing s
 | older than 12 hours | day and time after the source | the sources line says so |
 | the box cannot be reached | unchanged, moves on with the clock | the same; nothing is locked |
 | older than 48 hours while open | "Gerade nicht verfügbar" (700) in the middle | one panel, "Wetter gerade nicht verfügbar" (`--text-board`) |
-| a value is not known | highest and lowest: missing; hint: missing, unless precipitation is known to begin or end; temperature of a step: "–"; condition of a step: from the hours known, else no symbol | "–" for it, no bar |
+| a value is not known | highest and lowest: missing; hint: missing, unless precipitation is known to begin or end; temperature of a step: "–"; condition of a step: from the hours known, else no symbol | "–" for it, no bar and no curve; condition, hint and a part of the line below the course's title: missing |
 
 Motion: only the course fades in after a tap on a day (`--motion-duration-medium`, `--motion-ease-out`).
 
@@ -126,7 +129,9 @@ Minus is "−" (U+2212), zero never has one. Percent: "75 %" with a narrow no-br
 
 ## Contrast and fit
 
-Measured in the mock-up over seven sets of data, both sizes, themes and languages, worst pixel behind each text: widget light
-**9.59 : 1**, dark **4.85 : 1**; section light **4.88 : 1**, dark **4.82 : 1**. In every symbol the parts that tell it from the
-others have a colour of at least 3 : 1; the rest of its gradient may be paler. Nothing overflows with −25°, gusts of 98 km/h and a
-36-character place, which is cut with "…".
+Measured in the app with made-up data, both sizes, themes and languages, worst pixel behind each text: widget light **9.61 : 1**,
+dark **4.85 : 1**; section light **4.88 : 1**, dark **4.82 : 1**, whatever the secondary brand colour. Curve and bars reach
+**4.6 : 1** in light and **4.1 : 1** in dark, and at least **3.2 : 1** with any other brand colour tried, from white to black. In
+every symbol the parts that tell it from the others have a colour of at least 3 : 1; the rest of its gradient may be paler.
+Nothing overflows with −25°, gusts of 118 km/h and a 39-character place, which is cut with "…". A long condition beside a
+temperature like "−15°" takes two lines: "now" grows and the panels below give way.

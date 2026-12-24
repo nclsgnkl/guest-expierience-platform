@@ -14,7 +14,7 @@
 
 /* Neue Rollen. Der Akzent (Kurve, Balken) folgt der Markenfarbe der Unterkunft, die Farben der Bilder nicht: Eine Sonne ist überall gelb. */
 :root {
-  --color-weather-accent: color-mix(in oklab, var(--brand-secondary) 80%, black);
+  --color-weather-accent: oklch(from color-mix(in oklab, var(--brand-secondary) 80%, black) min(l, .55) c h);
   --color-weather-sun-1: #ffe9a3; --color-weather-sun-2: #ffc45e; --color-weather-sun-3: #f5813f; --color-weather-ray: #c44f0c;
   --color-weather-moon-1: #cbb2ff; --color-weather-moon-2: #9a6cf0; --color-weather-moon-3: #6f3fd0;
   --color-weather-cloud-1: #ffffff; --color-weather-cloud-2: #fff1ef; --color-weather-cloud-3: #dfb0c0; --color-weather-edge: #8069aa; --color-weather-fog: #8069aa;
@@ -22,7 +22,7 @@
   --color-weather-drop-1: #8bb4ff; --color-weather-drop-2: #3f63d6; --color-weather-ice: #3a6db3;
 }
 [data-theme='dark'] {
-  --color-weather-accent: color-mix(in oklab, var(--brand-secondary) 65%, white);
+  --color-weather-accent: oklch(from color-mix(in oklab, var(--brand-secondary) 65%, white) max(l, .68) c h);
   --color-weather-sun-1: #ffedb3; --color-weather-sun-2: #ffc766; --color-weather-sun-3: #f28a49; --color-weather-ray: #ffb35c;
   --color-weather-moon-1: #f1e8ff; --color-weather-moon-2: #c9adff; --color-weather-moon-3: #a583f2;
   --color-weather-cloud-1: #efe4f6; --color-weather-cloud-2: #d3c2df; --color-weather-cloud-3: #8a749f; --color-weather-edge: #a893c0; --color-weather-fog: #d3c2df;
