@@ -1,0 +1,50 @@
+# Plan: Wetter (temporary, delete with the last block)
+
+Behaviour: `weather.md` · Design: `docs/design/screens-inhouse/weather.md` + mock-up. Precedent: `transit`.
+Module key `weather`. No new dependency, no infrastructure change: JDK `HttpClient`, `java.util.zip`, StAX.
+
+## Source (checked live on 2026-12-24)
+- Forecast: `https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/single_stations/<ID>/kml/MOSMIX_L_LATEST_<ID>.kmz`:
+  zip (18 KB) with one KML (350 KB, ISO-8859-1), new every 6 h, 247 hourly steps (UTC), `-` = missing. `If-None-Match` → 304, unknown station → 404.
+- Read `IssueTime`, `TimeStep`, and per `dwd:Forecast elementName`: `TTT` (K), `ww`, `Neff` (%), `R101` (%), `FF`, `FX1` (m/s).
+- **Hour slot H = temperature and wind of step H, but `ww`, `Neff`, `R101`, `FX1` of step H+1** (they describe the hour that ends there).
+- `ww` 0–3 says nothing about clouds: then `Neff` (< 12.5 clear, < 56.25 partly, < 87.5 cloudy, else overcast). Codes → condition: design doc.
+- Stations: `https://www.dwd.de/DE/leistungen/met_verfahren_mosmix/mosmix_stationskatalog.cfg?view=nasPublication`: fixed width, ISO-8859-1,
+  300 KB, 5649 rows. ID = columns 1–5, right-aligned, 3–5 of `[A-Z0-9]`. **LAT/LON are degrees.minutes** (49.02 = 49°02′; `-0.31` is negative, `.60` occurs). Names are upper case, `ae` for `ä`, cut at 20.
+
+## Block 1: menu entry, content, station search (backend)
+- [ ] `V17`: catalogue row `weather`, `phosphorCloudSun`, `/weather`, sort 7, labels, disabled at property scope (as `V12`)
+- [ ] `api/modules/weather.yaml`: GET/PUT content (`station` {id, name, lat, lon, elevation}, `place` 1–60 characters; both or neither),
+      GET `stations?query=` or `?lat=&lon=` (max. 10, distance with coordinates); tag, root paths; `./mvnw verify`, commit the client
+- [ ] Catalogue in memory for 7 days, loaded on search, size and time limits; not loadable → 503 `weather-stations-unavailable`
+- [ ] Station id validated by pattern: it becomes part of an address. Coordinates searched for are neither stored, sent nor logged
+- [ ] `gxp.weather.forecast-url` / `gxp.weather.stations-url` with the defaults in code; `%test` points at a closed port
+- Tests: degrees.minutes incl. `-0.31` and `.60`, right-aligned id, umlaut query finds `MUENCHEN`, nearest first; one of query/coordinates required;
+  source down → 503; id with `/` or `..` refused; half content refused; no coordinates in the log. Extend the tests that list modules
+  (`FirstRunSeedTest`, `CatalogueExpansionTest`, `MenuFixtures`, the `security` package)
+
+## Block 2: forecast (backend)
+- [ ] `V18` `weather_forecast`, one row: station, etag, issued_at, checked_at, error, hours `jsonb`
+- [ ] Loader: own daemon thread, one run at a time, 60 min / 10 min after an error, conditional GET, 2 MB packed / 10 MB unpacked, no DTD or external entities; logs name the class of an error only
+- [ ] A new run keeps the stored hours since local midnight that it no longer has; a changed station drops everything and loads at once
+- [ ] SPI: a small interface for the property's time zone, implemented by the host (`PropertyControl` has it; `liveData` has no `ModuleContext`)
+- [ ] `WeatherLiveDto`, registered at the root as `TransitWidgetDto` is: serverTime, loading, issuedAt, timeZone, hours {time, temperature, condition, precipitation, wind, gust}, sun {date, sunrise, sunset}; after 48 h without hours
+- [ ] Sunrise and sunset from the station's coordinates (none in polar regions); `LiveDataModule` and `WidgetModule` (`forecast`, no settings) give the same answer, no request waits for a load; `guestView` = {place}; GET `forecast` status
+- [ ] `DevDataSeeder`: `10776 REGENSBURG` (49.0333, 12.1, 365 m), place Pentling, entry enabled, widget first; backend README
+- Tests: slot shift, missing values, unknown `ww`, broken zip/XML, entity in XML, oversized, 304, 404, error keeps the old one, 48 h, merge over a run change and midnight, both DST days, sun times against published ones, one load for many callers, restart, station change during a load
+
+## Block 3: kiosk logic and widget
+- [ ] `phosphorCloudSun` in `registered-icons.ts`; duotone glyphs with `provideIcons` inside the module; `.weather-icon` in `global.css`
+- [ ] Role `--color-weather-accent` in `tokens.css` and `tokens.md`
+- [ ] `modules/weather/`: definition (`parse` never throws, `pending`, `ready` = has an hour from now on), texts, one pure file for now, hint, days, steps, night, age
+- [ ] Widget `forecast`, height 19.75
+- Tests: the hint's four cases and midnight, day symbol, today's remaining hours, missing high/low, night, −0 → 0°, 12 h and 48 h by the clock while offline, malformed answers, both languages
+
+## Block 4: section
+- [ ] Screen after the design: now, days, course, sources; day choice kept over refreshes, moves on at midnight
+- [ ] Browser: `/weather` in `tools/measure.mjs`; 1024 × 768 and 1280 × 832, light/dark, de/en, against the real source; compare with the mock-up; contrast; a rebranded secondary colour
+- [ ] Delete this plan
+- Tests: choosing a day, back to today after leaving, expired state, accessible names, nothing locked offline
+
+## Overlap with `feature/transit-stop-no-data`
+Only generated files: `packages/api-client/.openapi-generator/*.sha256` (it deletes `openapi.yaml-null.sha256`). Resolve by `./mvnw verify`, not by hand.
