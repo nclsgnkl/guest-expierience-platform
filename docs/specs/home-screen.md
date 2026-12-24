@@ -11,4 +11,4 @@ Der Gast findet auf einem Touchscreen in der Unterkunft ohne Hilfe zu den wichti
 
 ## Nicht enthalten
 - Hochformat und Smartphones.
-- Wetter und Empfehlungen (bräuchten externe Datenquellen).
+- Empfehlungen (bräuchten externe Datenquellen).

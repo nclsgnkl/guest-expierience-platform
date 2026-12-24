@@ -123,6 +123,12 @@ public class DevDataSeeder {
              ]}
             """;
 
+    /** The station as the station search returns it, so that dev shows its real forecast. */
+    private static final String WEATHER_CONTENT = """
+            {"station": {"id": "10776", "name": "REGENSBURG", "lat": 49.0333, "lon": 12.1, "elevation": 365},
+             "place": "Pentling"}
+            """;
+
     private final EntityManager entityManager;
 
     DevDataSeeder(EntityManager entityManager) {
@@ -210,11 +216,13 @@ public class DevDataSeeder {
         seedTestMenuEntries();
         enableEntry("wlan");
         enableEntry("transit");
+        enableEntry("weather");
         seedActionCards();
         seedModuleContent("info", INFO_CONTENT);
         seedModuleContent("wlan", WLAN_CONTENT);
         seedModuleContent("transit", TRANSIT_CONTENT);
-        seedTransitWidget();
+        seedModuleContent("weather", WEATHER_CONTENT);
+        seedWidgets();
     }
 
     /** No config row: absence means enabled. */
@@ -269,9 +277,11 @@ public class DevDataSeeder {
     }
 
     /** At property scope, only when no widget is chosen there. */
-    private void seedTransitWidget() {
+    private void seedWidgets() {
         entityManager.createNativeQuery("insert into widget_config (room_id, sort_index, module_key, widget_key)"
-                + " select null, 0, 'transit', 'departures'"
+                + " select cast(null as bigint), sort_index, module_key, widget_key"
+                + " from (values (0, 'weather', 'forecast'), (1, 'transit', 'departures'))"
+                + " as seed (sort_index, module_key, widget_key)"
                 + " where not exists (select 1 from widget_config where room_id is null)")
                 .executeUpdate();
     }

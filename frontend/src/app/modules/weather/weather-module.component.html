@@ -1,0 +1,175 @@
+@switch (view()) {
+  @case ('ready') {
+    <div class="weather">
+      @let now = current();
+      <div class="weather__panel weather__now">
+        @if (now.condition) {
+          <app-weather-picture
+            class="weather__picture"
+            size="picture"
+            [condition]="now.condition"
+            [night]="now.night"
+          />
+        }
+        <p class="weather__temperature">{{ now.temperature }}</p>
+        <div class="weather__text">
+          <p class="weather__place">{{ content().place }}</p>
+          @if (now.name) {
+            <p class="weather__condition">{{ now.name }}</p>
+          }
+          @if (now.hint) {
+            <p class="weather__hint">{{ now.hint }}</p>
+          }
+        </div>
+        <dl class="weather__facts">
+          @for (fact of facts(); track $index) {
+            <div>
+              <dt>{{ fact.name }}</dt>
+              <dd>{{ fact.value }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
+      <div class="weather__board">
+        <ul class="weather__panel weather__days">
+          @for (day of rows(); track day.date) {
+            <li>
+              <button
+                type="button"
+                class="weather__day"
+                [attr.aria-pressed]="$index === selected()"
+                [attr.aria-label]="day.label"
+                (click)="chosen.set(day.date)"
+              >
+                <b>{{ day.name }}</b>
+                <span class="weather__day-symbol">
+                  @if (day.condition) {
+                    <app-weather-picture [condition]="day.condition" />
+                  }
+                </span>
+                <span class="weather__day-chance">{{ day.chance }}</span>
+                @if (day.range; as range) {
+                  <span class="weather__low">{{ range.low }}</span>
+                  <span class="weather__range">
+                    <i [style.left.%]="range.from" [style.right.%]="range.to"></i>
+                  </span>
+                  <span class="weather__high">{{ range.high }}</span>
+                } @else {
+                  <span class="weather__no-range">–</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        @let day = course();
+        <div class="weather__panel weather__course" [class.weather__course--moves]="moves()">
+          <h2 class="weather__fading">
+            <ng-container *ngTemplateOutlet="fading; context: { $implicit: day.title }" />
+          </h2>
+          <p class="weather__summary weather__fading">
+            <ng-container *ngTemplateOutlet="fading; context: { $implicit: day.summary }" />
+          </p>
+          <div class="weather__chart">
+            <svg
+              class="weather__curve"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path [attr.d]="day.curve" />
+            </svg>
+            <ol>
+              @for (column of day.columns; track $index) {
+                <li>
+                  <span class="weather__time weather__fading">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        fading;
+                        context: { $implicit: column.time, marked: column.marked }
+                      "
+                    />
+                  </span>
+                  <span class="weather__value" [style.--top]="column.top / 100">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        counting;
+                        context: { $implicit: column.temperature, count: column.degrees, unit: '°' }
+                      "
+                    />
+                  </span>
+                  <span
+                    class="weather__symbol weather__fading"
+                    [attr.role]="column.name && 'img'"
+                    [attr.aria-label]="column.name"
+                  >
+                    @for (shown of column.condition ? [column] : []; track shown.symbol) {
+                      <app-weather-picture
+                        animate.leave="weather__going"
+                        [condition]="shown.condition!"
+                        [night]="shown.night"
+                      />
+                    }
+                  </span>
+                  <span
+                    class="weather__risk"
+                    [class.weather__risk--known]="column.precipitation !== null"
+                  >
+                    <i [style.height.%]="column.precipitation"></i>
+                  </span>
+                  <span class="weather__chance">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        counting;
+                        context: {
+                          $implicit: column.chance,
+                          count: column.precipitation,
+                          unit: day.percent,
+                        }
+                      "
+                    />
+                  </span>
+                </li>
+              }
+            </ol>
+          </div>
+        </div>
+      </div>
+      <p class="weather__sources">{{ sources() }}</p>
+    </div>
+  }
+  @case ('loading') {
+    <app-loading-spinner class="weather__panel weather__message" role="status">
+      {{ content().texts.loading }}
+    </app-loading-spinner>
+  }
+  @default {
+    <p class="weather__panel weather__message" role="status">{{ content().texts.unavailable }}</p>
+  }
+}
+
+<!-- Screen readers get the text alone, never what is on its way. -->
+<ng-template #fading let-text let-marked="marked">
+  <span class="weather__said">{{ text }}</span>
+  @for (shown of [{ text }]; track shown.text) {
+    <span
+      aria-hidden="true"
+      animate.leave="weather__going"
+      [class.weather__time--marked]="marked"
+      >{{ shown.text }}</span
+    >
+  }
+</ng-template>
+
+<ng-template #counting let-text let-count="count" let-unit="unit">
+  @if (count === null) {
+    {{ text }}
+  } @else {
+    <span class="weather__said">{{ text }}</span>
+    <span
+      class="weather__count"
+      aria-hidden="true"
+      [style.--weather-count]="count"
+      [attr.data-unit]="unit"
+    ></span>
+  }
+</ng-template>

@@ -575,6 +575,8 @@ broken record.
 | `--color-status-success` | `#0f6638` (light) · `#5fdc9c` (dark) | — | **Foreground role**: a departure on time ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Hue of `design-sheet.md`'s `Success #46D38A`, darkened for light, slightly lightened for dark. On glass: light **5.39** / **6.02** over `--mesh-6` / `--mesh-8`, dark **5.76** / **4.98** over `--night-6` / `--night-8`. On the departure board's selected row in dark it samples only **3.4 : 1** (secondary text and warning are no better there): enough for the large time, not for small text |
 | `--color-status-danger` | `#9e1b1b` (light) · `#ffabab` (dark) | — | **Foreground role**: a cancelled departure ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Hue of `design-sheet.md`'s `Danger #F26666`; that value itself reaches only 2.6–3.2 : 1 on dark glass, hence lighter there. On glass: light **6.11** / **6.83**, dark **5.51** / **4.76** over the same points; sampled on the board never below **5.2 : 1** |
 | `--color-status-early` | `#0b4a91` (light) · `#a3d3ff` (dark) | — | **Foreground role**: a departure or arrival before the timetable's time ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Hue of `design-sheet.md`'s `Info #67B8FF`, darkened for light, lightened for dark. Sampled on the board, worst pixel behind small text: light **5.7** plain rows / **7.1** selected, dark **5.8** / **9.0** |
+| `--color-weather-accent` | light `color-mix(in oklab, var(--brand-secondary) 80%, black)`, dark `color-mix(in oklab, var(--brand-secondary) 65%, white)`, with an oklch lightness of at most 0.55 / at least 0.68 | — | Curve and bars of the weather section ([`screens-inhouse/weather.md`](screens-inhouse/weather.md)), **never text** | Follows the property's secondary brand colour; the bound keeps 3 : 1 on glass for a pale or deep one |
+| `--color-weather-sun-1` … `-3`, `-ray`, `-moon-1` … `-3`, `-cloud-1` … `-3`, `-edge`, `-storm-1` … `-3`, `-drop-1`, `-drop-2`, `-ice`, `-fog` | `tokens.css`, light and dark | — | The weather pictures only, light to dark within each group: sun (also the bolt) and its rays, moon and stars, light cloud and the lower edge of its symbol, dark cloud, drops, flakes and ice, bands of fog | Do **not** follow the branding: a sun is yellow everywhere. What tells a symbol from the others has at least 3 : 1 |
 | `--text-board` | `1.375rem` (22px) | 800 / 1.2 | Departure board: stop name, destination, line number ([`screens-inhouse/transit.md`](screens-inhouse/transit.md)) | Between `--text-title` and `--text-h1`; read from further away |
 | `--color-badge-background` / `--color-badge-text` | light `--ink-900` / `--ink-on-dark`, dark `--ink-050` / `--ink-900` | — | Solid badge: departure line numbers, the set filters, the sought stop | The primary ink, inverted |
 | `--color-surface-popover` | light `rgb(255 244 242 / .97)`, dark `rgb(66 40 56 / .97)` | — | Popovers lying over a list: the departure filters | Glass is too thin over text |
@@ -606,14 +608,16 @@ The rest of the older rows are colourless and identical in both themes, and
 |---|---|---|
 | `--motion-duration-short` | `150ms` | Content leaving |
 | `--motion-duration-medium` | `250ms` | Content coming in, changes of width and colour (`design-sheet.md` → *Card Transition*) |
+| `--motion-duration-long` | `600ms` | Values moving to new ones, slowly enough to read a number counting ([`screens-inhouse/weather.md`](screens-inhouse/weather.md)) |
 | `--motion-duration-spin` | `900ms` | One turn of the loading spinner |
 | `LOADING_DELAY_MS` | `400ms` | Before a loading spinner shows (constant in `core/modules/loading-spinner.component.ts`, as is the next) |
 | `LOADING_MIN_MS` | `400ms` | A spinner that has shown stays at least this long |
 | `--motion-ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
 | `--motion-ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Coming in and changing (`design-sheet.md` → *Easing*) |
+| `--motion-ease-move` | `cubic-bezier(0.25, 0.1, 0.25, 1)` | Values moving to new ones: `--motion-ease-out` is nearly there before a number is seen counting |
 | `--size-spinner` | `2.75rem` (44px) | The loading spinner |
 
-Under `prefers-reduced-motion` the short and medium durations are `0ms` and the spinner does not
+Under `prefers-reduced-motion` the short, medium and long durations are `0ms` and the spinner does not
 turn; both loading times stay.
 
 ## Breakpoints

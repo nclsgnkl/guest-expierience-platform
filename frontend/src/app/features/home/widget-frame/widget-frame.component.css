@@ -75,6 +75,12 @@
   padding-left: var(--space-5);
 }
 
+.widget__icon {
+  flex: none;
+  margin-right: var(--space-3);
+  color: var(--color-icon-active-end);
+}
+
 .widget__title {
   flex: 1;
   min-width: 0;

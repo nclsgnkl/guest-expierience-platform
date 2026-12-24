@@ -10,6 +10,7 @@ import {
   phosphorCircleDashed,
   phosphorClock,
   phosphorCloudSlash,
+  phosphorCloudSun,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,
@@ -45,9 +46,8 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *   - `app.config.ts` hands it to `provideIcons()` so `NgIcon` can resolve
  *     each name;
  *   - `guest-content.mapper.ts` validates icon names ARRIVING FROM THE WIRE
- *     against exactly this set (REQ-510 boundary validation) — an unknown
- *     name renders `CONTENT_FALLBACK_ICON` instead of a blank glyph or a
- *     crash (02-design.md §6).
+ *     against exactly this set — an unknown name renders
+ *     `CONTENT_FALLBACK_ICON` instead of a blank glyph or a crash.
  *
  * Deriving the validation set from the registration map is what keeps the two
  * from drifting: registering a glyph makes it valid wire content in the same
@@ -61,12 +61,12 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  * Additions for guest-frontend-integration:
  *   - `phosphorWifiSlash` — the offline glyph of everything specified in
  *     docs/design/screens-inhouse/connection.md, now in three places: the
- *     connection screen, the escalated staleness banner (REQ-952) and, since
+ *     connection screen, the escalated staleness banner and, since
  *     the owner's decision of 2026-08-29, the staleness pill, whose
  *     decorative dot it replaced.
  *   - `phosphorCircle` — the neutral fallback for unknown wire icon names.
  *
- * Additions for sidebar-catalogue-overflow (REQ-904):
+ * Additions for the full section catalogue:
  *   - the `default_icon` of every row `V10__catalogue_expansion.sql` adds —
  *     `phosphorWifiHigh`, `phosphorClock`, `phosphorRecycle`,
  *     `phosphorFirstAid`, `phosphorCar`, `phosphorForkKnife`,
@@ -76,9 +76,11 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  *     so a popover full of identical neutral glyphs would look like a design
  *     problem instead of a missing registration. Those rows are disposable
  *     fixtures — removing them is that migration reversed plus these seven
- *     lines, and nothing else (REQ-903).
+ *     lines, and nothing else.
  *   - `phosphorDotsThree` — the sidebar's overflow trigger, app chrome rather
- *     than wire content (02-design.md §7.1).
+ *     than wire content.
+ *
+ * `phosphorCloudSun` is the weather section's `default_icon` and its widget's.
  *
  * `phosphorX` removes a filter on a module screen; `phosphorCloudSlash` stands
  * where a module has nothing to show right now, `phosphorCircleDashed` where a
@@ -101,6 +103,7 @@ export const REGISTERED_ICONS = {
   phosphorCircleDashed,
   phosphorClock,
   phosphorCloudSlash,
+  phosphorCloudSun,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,

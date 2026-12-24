@@ -44,14 +44,14 @@ class FirstRunSeedTest {
                 .body("appearances[1].mode", equalTo("dark"));
 
         // 3. the release catalogue: the five original sections first (they own
-        //    default_sort_index 0..4), then wlan and transit. DEFINITIONS ONLY — never the
+        //    default_sort_index 0..4), then wlan, transit and weather. DEFINITIONS ONLY — never the
         //    menu_item_config rows: this class shares the suite's database and
         //    has no @AfterEach, so asserting enablement here would be
         //    order-dependent. CatalogueExpansionTest asserts it.
         given().header("Authorization", "Bearer " + token)
                 .when().get("/api/manager/menu/catalogue")
                 .then().statusCode(200)
-                .body("$", hasSize(7))
+                .body("$", hasSize(8))
                 .body("key[0..4]",
                         equalTo(java.util.List.of("home", "info", "umgebung", "smart-home", "services")));
 

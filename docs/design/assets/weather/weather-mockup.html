@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<title>Entwurf: Wetter</title>
+<!-- Entwurf, kein App-Code. Farben, Maße und Schrift kommen aus der App (tokens.css, Schriftdateien), das Hausbild
+     aus dem Entwurf des Modulsystems; die Datei läuft ohne Netz aus dem ausgecheckten Repository.
+     Zustand über die Adresse, z. B. #view=section&data=sommer&state=ready&theme=dark&lang=en&size=1280&bar=0 -->
+<link rel="stylesheet" href="../../../../frontend/src/styles/tokens.css" />
+<style>
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400; src: url('../../../../frontend/src/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 700; src: url('../../../../frontend/src/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-700.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 800; src: url('../../../../frontend/src/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-800.woff2') format('woff2'); }
+
+/* Neue Rollen. Der Akzent (Kurve, Balken) folgt der Markenfarbe der Unterkunft, die Farben der Bilder nicht: Eine Sonne ist überall gelb. */
+:root {
+  --color-weather-accent: oklch(from color-mix(in oklab, var(--brand-secondary) 80%, black) min(l, .55) c h);
+  --color-weather-sun-1: #ffe9a3; --color-weather-sun-2: #ffc45e; --color-weather-sun-3: #f5813f; --color-weather-ray: #c44f0c;
+  --color-weather-moon-1: #cbb2ff; --color-weather-moon-2: #9a6cf0; --color-weather-moon-3: #6f3fd0;
+  --color-weather-cloud-1: #ffffff; --color-weather-cloud-2: #fff1ef; --color-weather-cloud-3: #dfb0c0; --color-weather-edge: #8069aa; --color-weather-fog: #8069aa;
+  --color-weather-storm-1: #c3b3dc; --color-weather-storm-2: #a08dc2; --color-weather-storm-3: #7a67a3;
+  --color-weather-drop-1: #8bb4ff; --color-weather-drop-2: #3f63d6; --color-weather-ice: #3a6db3;
+}
+[data-theme='dark'] {
+  --color-weather-accent: oklch(from color-mix(in oklab, var(--brand-secondary) 65%, white) max(l, .68) c h);
+  --color-weather-sun-1: #ffedb3; --color-weather-sun-2: #ffc766; --color-weather-sun-3: #f28a49; --color-weather-ray: #ffb35c;
+  --color-weather-moon-1: #f1e8ff; --color-weather-moon-2: #c9adff; --color-weather-moon-3: #a583f2;
+  --color-weather-cloud-1: #efe4f6; --color-weather-cloud-2: #d3c2df; --color-weather-cloud-3: #8a749f; --color-weather-edge: #a893c0; --color-weather-fog: #d3c2df;
+  --color-weather-storm-1: #c9bde0; --color-weather-storm-2: #8b7aad; --color-weather-storm-3: #74639a;
+  --color-weather-drop-1: #cfe0ff; --color-weather-drop-2: #93b6ff; --color-weather-ice: #a9ccff;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: #1d1f23; font-family: var(--font-family-base); }
+.icon { display: block; width: 1em; height: 1em; fill: currentColor; flex: none; }
+
+/* ---------- Steuerleiste, nicht Teil des Bildschirms ---------- */
+.bar { font: 12px/1.3 system-ui, sans-serif; color: #e7e9ee; background: #2a2d33; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.bar b { width: 100%; font-weight: 600; }
+.bar button { font: inherit; color: inherit; background: #3a3e46; border: 1px solid #50555f; padding: 6px 9px; cursor: pointer; margin-left: -1px; }
+.bar button[aria-pressed='true'] { background: #dfe3ea; color: #17191d; }
+.stage { padding: 20px; }
+.nobar .bar { display: none; } .nobar .stage { padding: 0; }
+
+/* ---------- Rahmen: wie gebaut (shell, sidebar, status-bar, home, section-host, widget-frame) ---------- */
+.kiosk { position: relative; overflow: hidden; margin: 0 auto; color: var(--color-text-primary); display: flex; gap: var(--space-8); padding: var(--space-6) var(--space-7); background-color: var(--color-mesh-base);
+  background-image:
+    radial-gradient(ellipse 44rem 29rem at 0% 0%, var(--color-mesh-1) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 0%, var(--color-mesh-2) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 0%, var(--color-mesh-3) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 0%, var(--color-mesh-4) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 0% 33.33%, var(--color-mesh-5) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 33.33%, var(--color-mesh-6) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 33.33%, var(--color-mesh-7) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 33.33%, var(--color-mesh-8) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 0% 66.67%, var(--color-mesh-9) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 66.67%, var(--color-mesh-10) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 66.67%, var(--color-mesh-11) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 66.67%, var(--color-mesh-12) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 0% 100%, var(--color-mesh-13) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 33.33% 100%, var(--color-mesh-14) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 66.67% 100%, var(--color-mesh-15) 0%, transparent 100%),
+    radial-gradient(ellipse 44rem 29rem at 100% 100%, var(--color-mesh-16) 0%, transparent 100%); }
+.kiosk p, .kiosk h1, .kiosk h2, .kiosk ul, .kiosk ol, .kiosk dl, .kiosk dd { margin: 0; padding: 0; list-style: none; }
+.kiosk button { font: inherit; color: inherit; cursor: pointer; }
+.glass { background: var(--color-surface-glass); border: var(--border-glass); box-shadow: var(--shadow-panel); backdrop-filter: var(--blur-glass); border-radius: var(--radius-2xl); }
+.side { flex: none; width: var(--size-sidebar); display: flex; flex-direction: column; align-items: center; gap: 6rem; background: var(--color-surface-menu); backdrop-filter: var(--blur-glass); border-radius: var(--radius-2xl); padding: var(--space-6) var(--space-3); }
+.side__logo { width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-lg); background: var(--gradient-icon); color: var(--color-text-on-dark); display: grid; place-items: center; font-size: var(--size-icon-lg); }
+.side__items { width: 100%; }
+.side__item { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); border-radius: var(--radius-md); font-size: var(--text-label); font-weight: 700; }
+.side__item .icon { font-size: var(--size-icon-md); } .side__item.is-active { background: var(--gradient-menu-active); font-weight: 800; }
+.status { position: absolute; top: var(--space-6); right: var(--space-7); height: var(--size-touch-min); display: flex; align-items: center; gap: var(--space-5); font-size: var(--text-status); font-weight: 700; }
+.status span { display: flex; align-items: center; gap: var(--space-2); } .status .icon { font-size: var(--size-icon-xs); }
+.status b { font-size: var(--text-clock); padding-left: var(--space-3); border-left: 1px solid var(--color-divider); font-variant-numeric: tabular-nums; }
+.kiosk .pill { position: absolute; top: calc(var(--space-6) + var(--size-touch-min) + var(--space-1)); right: var(--space-7); display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: 999px; font-size: var(--text-status); font-weight: 700; line-height: 1.3; color: var(--color-text-secondary); box-shadow: none; }
+.main { flex: 1; min-width: 0; }
+.home__art { position: absolute; left: 24.78125rem; top: 4.84375rem; width: 48.4375rem; height: 31.21875rem; object-fit: contain; }
+.hero { position: absolute; top: 5.5rem; width: var(--size-heading); font-size: var(--text-body-lg); line-height: 1.5; } .hero h1 { font-size: var(--text-display); line-height: 1.1; margin: var(--space-2) 0 1.375rem; }
+.col { position: absolute; right: var(--space-7); top: 4.75rem; bottom: var(--space-6); width: var(--size-widget-col); display: flex; flex-direction: column; gap: var(--space-4); }
+.col.is-low { top: 6.75rem; }
+.w { flex: none; display: flex; flex-direction: column; background: var(--color-surface-widget); border: var(--border-glass); border-radius: var(--radius-lg); box-shadow: var(--shadow-widget); backdrop-filter: var(--blur-glass); overflow: hidden; }
+.w__head { flex: none; height: max(3rem, 44px); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-5); font-size: var(--text-status); font-weight: 800; } .w__head .icon { font-size: var(--size-icon-xs); } .w__title { display: flex; align-items: center; gap: var(--space-3); } .w__title .icon { color: var(--color-icon-active-end); font-size: 1.375rem; }
+.w__body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--space-5) var(--space-4); font-size: var(--text-body); line-height: 1.4; }
+.w--other { height: 21.75rem; opacity: .6; }
+.section { height: 100%; display: flex; flex-direction: column; gap: var(--space-6); padding-top: var(--space-9); }
+.section > h1 { font-size: var(--text-h1); font-weight: 800; line-height: 1.1; }
+.core { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-5); text-align: center; font-size: var(--text-board); font-weight: 800; }
+.core .icon { font-size: 2.75rem; color: var(--color-text-secondary); } .core small { font-size: var(--text-body-lg); font-weight: 400; color: var(--color-text-secondary); }
+.w .core { gap: var(--space-3); font-size: var(--text-body); font-weight: 700; } .w .core .icon { font-size: 1.75rem; } .w .core--empty { font-weight: 400; color: var(--color-text-secondary); }
+.spin { width: var(--size-spinner); height: var(--size-spinner); border: .25rem solid var(--color-divider); border-top-color: var(--color-text-primary); border-radius: 50%; } .w .spin { width: 1.75rem; height: 1.75rem; border-width: .1875rem; }
+
+/* ================= Ab hier das Modul: Diese Werte gelten. ================= */
+/* ---------- Widget, 21rem hoch ---------- */
+.w--weather { height: 21rem; }
+.ww { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ww__now { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; justify-content: center; }
+.ww__now .art { position: absolute; right: calc(-1 * var(--space-3)); top: -1.25rem; width: 9.25rem; }
+.ww__temp { margin-left: -.1875rem !important; font-size: 4.25rem; font-weight: 400; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+/* Zweistelliger Frost: sonst liefe das Gradzeichen in die Wolke. */
+.ww__temp.is-long { font-size: 3.5rem; line-height: 4.25rem; }
+.ww__condition { margin-top: var(--space-1) !important; font-size: var(--text-body-lg); line-height: 1.3; }
+.ww__hint { font-size: var(--text-body); font-weight: 700; line-height: 1.4; }
+.ww__range { display: flex; gap: var(--space-5); margin-top: var(--space-1) !important; font-size: var(--text-body); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ww__steps { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); margin: var(--space-3) calc(-1 * var(--space-2)) 0 !important; padding: var(--space-3) 0 !important; background: var(--color-surface-glass); border: var(--border-glass); border-radius: var(--radius-md); }
+.ww__steps li { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); font-size: var(--text-body); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ww__steps li + li { border-left: 1px solid var(--color-surface-glass-border); }
+.ww__steps .symbol { width: 2.125rem; }
+.ww__steps b { font-weight: 700; }
+.ww__source { flex: none; margin-top: var(--space-2) !important; font-size: var(--text-label); line-height: 1.3; white-space: nowrap; }
+
+/* ---------- Bilder ---------- */
+.art, .symbol { display: block; flex: none; overflow: visible; }
+.art-ray path { stroke: var(--color-weather-ray); stroke-width: 2.6; stroke-linecap: round; }
+.art-flake path { fill: none; stroke: var(--color-weather-ice); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.art-fog { fill: var(--color-weather-fog); } .art-ice { fill: var(--color-weather-ice); }
+
+/* ---------- Bereich ---------- */
+.weather { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.now { flex: none; display: flex; align-items: center; gap: var(--space-6); padding: var(--space-5) var(--space-7); }
+.now > .art { width: 9rem; margin: calc(-1 * var(--space-4)) 0; }
+.now__temp { font-size: 5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.now__text { flex: 1; min-width: 0; }
+.now__place { font-size: var(--text-body-lg); line-height: 1.3; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now__condition { font-size: var(--text-h1); font-weight: 800; line-height: 1.1; }
+.now__hint { margin-top: var(--space-2) !important; font-size: var(--text-title); font-weight: 700; line-height: 1.3; }
+.facts { flex: none; display: grid; grid-template-columns: auto auto; gap: var(--space-4) var(--space-7); padding-left: var(--space-7) !important; border-left: 1px solid var(--color-divider); }
+.facts dt { font-size: var(--text-body); line-height: 1.3; color: var(--color-text-secondary); }
+.facts dd { font-size: var(--text-title); font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.board { flex: 1; min-height: 0; display: flex; gap: var(--space-4); }
+.days { flex: none; width: 27rem; padding: var(--space-3) !important; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(7, minmax(0, 1fr)); }
+.days li + li { border-top: 1px solid var(--color-divider); }
+.kiosk .day { width: 100%; height: 100%; min-height: 44px; display: grid; grid-template-columns: 1fr 2.25rem 3rem 3rem 3.75rem 3rem; align-items: center; column-gap: var(--space-2); padding: 0 var(--space-4); border: 2px solid transparent; border-radius: var(--radius-md); background: none; text-align: left; font-size: var(--text-title); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.kiosk .day[aria-pressed='true'] { border-color: var(--color-text-primary); background: var(--fill-row-selected); }
+.day > b { font-weight: 700; } .day .symbol { width: 2.5rem; margin-left: -.125rem; }
+.day__rain { font-size: var(--text-body); font-weight: 700; text-align: right; color: var(--color-text-secondary); }
+.day__low { text-align: right; color: var(--color-text-secondary); } .day__high { font-weight: 800; }
+.day__bar { position: relative; height: var(--space-2); border-radius: 999px; background: color-mix(in srgb, var(--color-divider) 45%, transparent); } .day__bar i { position: absolute; inset-block: 0; border-radius: inherit; background: var(--color-weather-accent); }
+.hours { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: var(--space-5) var(--space-6) var(--space-4); }
+.hours h2 { font-size: var(--text-board); font-weight: 800; line-height: 1.2; }
+.hours__sum { margin-top: var(--space-1) !important; font-size: var(--text-body-lg); line-height: 1.3; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart { flex: 1; min-height: 0; position: relative; display: grid; grid-template-columns: repeat(12, 1fr); margin-top: var(--space-4) !important; }
+.chart__line { position: absolute; left: 0; right: 0; top: 2.75rem; height: calc(100% - 13.5rem); width: 100%; overflow: visible; }
+.chart__line path { fill: none; stroke: var(--color-weather-accent); stroke-width: .1875rem; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.chart li { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.chart__temp { position: absolute; left: 0; right: 0; text-align: center; font-size: var(--text-title); font-weight: 800; line-height: 1.3; transform: translateY(-2.125rem); }
+.chart li > .symbol { width: 2.25rem; }
+.chart__rain { width: 1.75rem; height: 3.5rem; margin-top: var(--space-3); display: flex; flex-direction: column; justify-content: flex-end; border-bottom: 1px solid var(--color-text-secondary); }
+.chart__rain i { background: var(--color-weather-accent); border-radius: var(--space-1) var(--space-1) 0 0; }
+.chart__chance { height: 1.3em; font-size: var(--text-body); font-weight: 700; line-height: 1.3; }
+.chart__time { font-size: var(--text-body); line-height: 1.5; } .chart__time.is-mark { font-weight: 800; } .chart__time:not(.is-mark) { color: var(--color-text-secondary); }
+/* Direkt auf dem Hintergrund: Die leise Textfarbe hätte dort nur 2,5 : 1. */
+.sources { flex: none; font-size: var(--text-label); line-height: 1.3; }
+.message { flex: 1; display: grid; place-items: center; font-size: var(--text-board); font-weight: 800; }
+/* ---------- Übersicht der Bilder, kein Bildschirm der App ---------- */
+.sheet { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-6) var(--space-4); padding: var(--space-6); align-content: center; } .sheet div { display: grid; justify-items: center; gap: var(--space-2); font-size: var(--text-body); text-align: center; } .sheet .art { width: 7.5rem; } .sheet .symbol { width: 2.25rem; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="stage"><div class="kiosk" id="kiosk"></div></div>
+<script>
+const ICONS = {"house":"<path d=\"M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z\"/>","info":"<path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z\"/>","wifiHigh":"<path d=\"M140,204a12,12,0,1,1-12-12A12,12,0,0,1,140,204ZM237.08,87A172,172,0,0,0,18.92,87,8,8,0,0,0,29.08,99.37a156,156,0,0,1,197.84,0A8,8,0,0,0,237.08,87ZM205,122.77a124,124,0,0,0-153.94,0A8,8,0,0,0,61,135.31a108,108,0,0,1,134.06,0,8,8,0,0,0,11.24-1.3A8,8,0,0,0,205,122.77Zm-32.26,35.76a76.05,76.05,0,0,0-89.42,0,8,8,0,0,0,9.42,12.94,60,60,0,0,1,70.58,0,8,8,0,1,0,9.42-12.94Z\"/>","bus":"<path d=\"M184,32H72A32,32,0,0,0,40,64V208a16,16,0,0,0,16,16H80a16,16,0,0,0,16-16V192h64v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V64A32,32,0,0,0,184,32ZM56,176V120H200v56Zm0-96H200v24H56ZM72,48H184a16,16,0,0,1,16,16H56A16,16,0,0,1,72,48Zm8,160H56V192H80Zm96,0V192h24v16Zm-72-60a12,12,0,1,1-12-12A12,12,0,0,1,104,148Zm72,0a12,12,0,1,1-12-12A12,12,0,0,1,176,148Zm72-68v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM24,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0Z\"/>","dotsThree":"<path d=\"M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z\"/>","gearSix":"<path d=\"M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z\"/>","arrowRight":"<path d=\"M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z\"/>","globe":"<path d=\"M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z\"/>","sun":"<path d=\"M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z\"/>","caretDown":"<path d=\"M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z\"/>","cloudSun":"<path d=\"M164,72a76.2,76.2,0,0,0-20.26,2.73,55.63,55.63,0,0,0-9.41-11.54l9.51-13.57a8,8,0,1,0-13.11-9.18L121.22,54A55.9,55.9,0,0,0,96,48c-.58,0-1.16,0-1.74,0L91.37,31.71a8,8,0,1,0-15.75,2.77L78.5,50.82A56.1,56.1,0,0,0,55.23,65.67L41.61,56.14a8,8,0,1,0-9.17,13.11L46,78.77A55.55,55.55,0,0,0,40,104c0,.57,0,1.15,0,1.72L23.71,108.6a8,8,0,0,0,1.38,15.88,8.24,8.24,0,0,0,1.39-.12l16.32-2.88a55.74,55.74,0,0,0,5.86,12.42A52,52,0,0,0,84,224h80a76,76,0,0,0,0-152ZM56,104a40,40,0,0,1,72.54-23.24,76.26,76.26,0,0,0-35.62,40,52.14,52.14,0,0,0-31,4.17A40,40,0,0,1,56,104ZM164,208H84a36,36,0,1,1,4.78-71.69c-.37,2.37-.63,4.79-.77,7.23a8,8,0,0,0,16,.92,58.91,58.91,0,0,1,1.88-11.81c0-.16.09-.32.12-.48A60.06,60.06,0,1,1,164,208Z\"/>","cloudSlash":"<path d=\"M53.92,34.62A8,8,0,1,0,42.08,45.38L81.32,88.55l-.06.12A65,65,0,0,0,72,88a64,64,0,0,0,0,128h88a87.34,87.34,0,0,0,31.8-5.93l10.28,11.31a8,8,0,1,0,11.84-10.76ZM160,200H72a48,48,0,0,1,0-96c1.1,0,2.2,0,3.3.12A88.4,88.4,0,0,0,72,128a8,8,0,0,0,16,0,72.25,72.25,0,0,1,5.06-26.54l87,95.7A71.66,71.66,0,0,1,160,200Zm88-72a87.89,87.89,0,0,1-22.35,58.61A8,8,0,0,1,213.71,176,72,72,0,0,0,117.37,70a8,8,0,0,1-9.48-12.89A88,88,0,0,1,248,128Z\"/>","circleDashed":"<path d=\"M96.26,37.05A8,8,0,0,1,102,27.29a104.11,104.11,0,0,1,52,0,8,8,0,0,1-2,15.75,8.15,8.15,0,0,1-2-.26,88.09,88.09,0,0,0-44,0A8,8,0,0,1,96.26,37.05ZM53.79,55.14a104.05,104.05,0,0,0-26,45,8,8,0,0,0,15.42,4.27,88,88,0,0,1,22-38.09A8,8,0,0,0,53.79,55.14ZM43.21,151.55a8,8,0,1,0-15.42,4.28,104.12,104.12,0,0,0,26,45,8,8,0,0,0,11.41-11.22A88.14,88.14,0,0,1,43.21,151.55ZM150,213.22a88,88,0,0,1-44,0,8,8,0,1,0-4,15.49,104.11,104.11,0,0,0,52,0,8,8,0,0,0-4-15.49ZM222.65,146a8,8,0,0,0-9.85,5.58,87.91,87.91,0,0,1-22,38.08,8,8,0,1,0,11.42,11.21,104,104,0,0,0,26-45A8,8,0,0,0,222.65,146Zm-9.86-41.54a8,8,0,0,0,15.42-4.28,104,104,0,0,0-26-45,8,8,0,1,0-11.41,11.22A88,88,0,0,1,212.79,104.45Z\"/>","wifiSlash":"<path d=\"M213.92,210.62a8,8,0,1,1-11.84,10.76l-52-57.15a60,60,0,0,0-57.41,7.24,8,8,0,1,1-9.42-12.93A75.43,75.43,0,0,1,128,144c1.28,0,2.55,0,3.82.1L104.9,114.49A108,108,0,0,0,61,135.31,8,8,0,0,1,49.73,134,8,8,0,0,1,51,122.77a124.27,124.27,0,0,1,41.71-21.66L69.37,75.4a155.43,155.43,0,0,0-40.29,24A8,8,0,0,1,18.92,87,171.87,171.87,0,0,1,58,62.86L42.08,45.38A8,8,0,1,1,53.92,34.62ZM128,192a12,12,0,1,0,12,12A12,12,0,0,0,128,192ZM237.08,87A172.3,172.3,0,0,0,106,49.4a8,8,0,1,0,2,15.87A158.33,158.33,0,0,1,128,64a156.25,156.25,0,0,1,98.92,35.37A8,8,0,0,0,237.08,87ZM195,135.31a8,8,0,0,0,11.24-1.3,8,8,0,0,0-1.3-11.24,124.25,124.25,0,0,0-51.73-24.2A8,8,0,1,0,150,114.24,108.12,108.12,0,0,1,195,135.31Z\"/>"};
+const REAL = [[5.8,61,99,77,20,46],[6.5,53,100,77,22,46],[6.7,53,100,75,22,44],[6.6,51,100,72,22,44],[6.7,51,100,69,22,43],[6.6,51,100,64,22,41],[6.6,53,100,64,20,39],[6.6,53,100,66,20,37],[6.7,53,100,72,19,33],[6.8,53,100,76,19,32],[6.6,53,100,75,17,30],[6.5,53,100,75,17,30],[6.6,53,100,72,15,28],[6.5,61,100,72,17,30],[6.5,61,100,71,17,30],[6.5,53,100,73,17,30],[6.4,53,100,75,15,28],[6.2,53,100,75,13,26],[6.3,53,100,75,13,22],[6.2,53,100,75,11,20],[6.0,61,100,70,9,19],[6.1,53,100,65,9,17],[6.4,53,100,70,7,15],[6.6,53,100,74,7,15],[6.9,53,100,75,6,15],[7.1,53,100,74,7,13],[7.3,51,100,73,7,13],[7.3,51,100,71,6,13],[7.4,51,100,69,6,13],[7.4,51,100,63,6,13],[7.5,51,100,57,6,13],[7.5,61,100,52,6,13],[7.7,61,100,48,6,13],[7.7,51,100,46,6,13],[7.6,51,100,42,6,13],[7.6,51,100,41,6,13],[7.7,51,100,36,7,13],[7.8,51,100,27,7,13],[7.9,61,100,20,6,13],[7.8,61,100,17,6,11],[7.8,61,100,17,6,9],[7.9,61,100,18,6,11],[7.8,61,100,18,4,9],[7.8,61,100,14,4,7],[7.7,3,100,11,4,7],[7.5,3,100,7,4,7],[7.6,3,100,5,4,9],[8.0,3,100,4,4,7],[8.5,3,100,5,4,9],[9.0,3,100,4,4,9],[9.3,3,99,4,4,11],[9.5,3,99,3,6,11],[9.3,3,94,4,6,11],[8.9,3,94,3,6,11],[8.6,3,92,2,6,11],[8.1,3,94,3,6,11],[7.6,3,93,5,6,11],[7.3,3,96,3,6,13],[6.9,3,94,4,6,11],[6.6,3,95,4,6,13],[6.3,3,95,6,6,13],[6.1,3,100,5,6,13],[6.0,3,100,5,6,13],[5.9,3,100,4,6,13],[5.8,3,100,5,7,13],[5.6,3,100,4,6,13],[5.7,3,100,5,6,13],[5.7,3,100,3,6,13],[5.4,3,100,3,6,13],[5.3,3,100,4,6,13],[5.3,3,100,5,6,13],[5.6,3,100,6,6,13],[5.7,3,100,5,6,13],[5.8,3,100,10,6,13],[5.8,3,100,8,6,13],[6.0,3,100,3,6,13],[5.6,3,100,3,6,11],[5.6,3,100,3,6,11],[5.4,3,100,4,6,11],[5.2,3,100,6,6,11],[4.8,3,100,5,6,13],[4.5,3,100,6,6,13],[4.2,3,100,4,6,13],[4.3,3,100,5,6,13],[4.1,3,100,8,6,13],[3.9,3,100,10,6,13],[3.7,3,100,11,6,13],[3.5,3,100,5,6,13],[3.4,3,100,7,6,15],[3.3,3,100,4,6,15],[3.3,3,100,4,7,15],[3.4,3,100,8,7,15],[3.3,3,100,11,7,19],[3.5,3,100,11,9,19],[3.7,3,99,7,9,20],[4.1,3,99,10,9,20],[4.6,3,98,6,11,22],[5.1,3,99,11,11,24],[5.7,3,98,10,13,24],[6.0,3,96,6,13,24],[6.2,3,98,3,13,24],[5.9,3,95,4,11,22],[5.5,3,96,4,11,22],[5.1,3,98,5,9,20],[4.8,3,98,6,9,20],[4.8,3,98,8,9,20],[4.6,3,98,10,9,19],[4.5,3,99,27,9,20],[4.5,3,99,10,9,20],[4.6,3,99,13,9,22],[4.5,3,99,15,9,22],[4.3,3,99,11,9,22],[4.2,3,99,23,11,22],[4.2,3,98,17,9,22],[3.9,3,97,15,11,22],[3.9,3,97,13,11,22],[4.0,3,98,18,11,22],[3.8,3,97,16,11,24],[4.0,3,96,16,11,24],[4.2,3,95,11,11,22],[4.5,3,94,11,11,22],[5.0,3,95,11,11,22],[5.5,3,95,11,11,24],[5.7,3,95,10,11,22],[5.4,3,96,10,11,22],[5.4,3,93,10,9,22],[4.9,3,92,9,9,20],[4.5,3,92,10,9,19],[4.0,3,92,10,9,19],[3.7,3,93,10,7,20],[3.4,3,93,10,9,19],[3.4,3,92,13,9,20],[3.5,3,92,14,9,20],[3.3,3,88,16,9,22],[3.2,3,89,12,9,20],[3.1,3,92,14,9,20],[2.7,3,93,13,9,20],[2.6,3,93,13,9,20],[2.5,3,94,14,9,22],[2.4,3,95,12,9,20],[2.5,3,93,8,9,20],[2.3,3,92,12,9,22],[2.4,3,91,15,11,22],[2.6,3,91,16,11,22],[3.3,3,91,13,11,22],[4.0,3,88,12,11,22],[4.3,3,89,12,11,22],[4.4,3,89,12,9,22],[4.3,3,91,14,11,20],[4.0,3,91,13,9,20],[3.7,3,87,12,9,20],[3.5,3,90,13,9,19],[3.3,3,88,14,9,19],[3.0,3,89,12,9,19],[3.1,3,89,13,9,20],[3.0,3,90,17,9,20],[3.0,3,92,18,9,20],[2.8,3,94,20,9,20],[2.8,3,95,20,9,20],[2.8,3,96,17,9,20],[2.3,3,97,27,9,20],[2.3,3,97,23,11,20],[2.3,3,97,20,9,19],[2.2,61,97,20,9,19],[2.2,61,95,19,9,20],[2.1,3,94,22,9,20],[2.2,3,92,24,9,20],[2.7,3,93,25,9,20],[3.3,3,88,25,9,20],[3.8,61,89,25,11,20],[4.0,61,90,24,9,20],[3.9,61,90,25,9,20],[3.8,3,90,28,9,20],[3.4,3,93,22,9,19],[3.1,3,93,26,9,19],[2.8,3,93,25,7,17],[2.6,3,93,23,7,17],[2.7,3,92,25,7,19],[2.7,61,95,28,7,19],[2.6,61,93,29,7,20],[2.5,61,94,29,9,19],[2.4,3,93,25,9,20],[2.4,61,93,21,9,20],[2.3,3,95,23,9,20],[2.2,61,95,36,9,19],[1.9,61,95,36,9,17],[1.8,61,95,32,9,17],[1.7,61,95,33,7,17],[1.7,61,96,30,7,19],[1.5,61,96,30,9,19],[1.7,61,95,28,9,19],[1.9,3,94,24,9,20],[2.5,61,96,24,9,20],[3.1,61,95,24,9,20],[3.1,61,94,22,9,20],[3.2,61,94,24,11,20]];
+const S = { view: 'home', data: 'april', state: 'ready', theme: 'light', lang: 'de', size: '1024', day: '0', bar: '1' };
+const OPTIONS = { view: ['home', 'section', 'pictures'], data: ['april', 'sommer', 'winter', 'nacht', 'extrem', 'glatteis', 'echt'], state: ['ready', 'loading', 'unavailable', 'old', 'offline', 'expired', 'empty'], theme: ['light', 'dark'], lang: ['de', 'en'], size: ['1024', '1280'] };
+for (const [k, v] of new URLSearchParams(location.hash.slice(1))) if (k in S) S[k] = v;
+
+const T = {
+  de: { locale: 'de-DE', weather: 'Wetter', title: 'Wetter heute', now: 'Jetzt', today: 'Heute', next: 'Nächste 24 Stunden', high: 'Max.', low: 'Min.', range: 'Höchst / Tiefst', rain: 'Niederschlag heute', wind: 'Wind', gusts: 'Böen', upTo: 'Wind bis', sunset: 'Sonnenuntergang', sunrise: 'Sonnenaufgang', sun: 'Sonne', source: 'Quelle: Deutscher Wetterdienst', sources: 'Quelle: Deutscher Wetterdienst (CC BY 4.0), Werte zusammengefasst · Vorhersage von', oclock: ' Uhr',
+    loading: 'Wird geladen …', unavailable: 'Gerade nicht verfügbar', back: 'Sobald es wieder geht, erscheint der Inhalt von selbst.', empty: 'Noch nichts eingerichtet', offline: 'Offline', expired: 'Wetter gerade nicht verfügbar', todayIn: 'heute',
+    from: '{x} ab {t}', dryFrom: 'Trocken ab {t}', on: 'Weiter {x}', dry: 'Bleibt trocken',
+    c: { CLEAR: 'Sonnig', CLEAR_N: 'Klar', PARTLY: 'Leicht bewölkt', CLOUDY: 'Stark bewölkt', OVERCAST: 'Bedeckt', FOG: 'Nebel', DRIZZLE: 'Nieselregen', RAIN: 'Regen', HEAVY: 'Starker Regen', SHOWERS: 'Schauer', FREEZING: 'Gefrierender Regen', SLEET: 'Schneeregen', SNOW: 'Schnee', THUNDER: 'Gewitter' } },
+  en: { locale: 'en-GB', weather: 'Weather', title: 'Weather today', now: 'Now', today: 'Today', next: 'Next 24 hours', high: 'Max', low: 'Min', range: 'High / low', rain: 'Precipitation today', wind: 'Wind', gusts: 'gusts', upTo: 'Wind up to', sunset: 'Sunset', sunrise: 'Sunrise', sun: 'Sun', source: 'Source: Deutscher Wetterdienst', sources: 'Source: Deutscher Wetterdienst (CC BY 4.0), values summarised · Forecast from', oclock: '',
+    loading: 'Loading …', unavailable: 'Not available right now', back: 'The content appears by itself as soon as it is available again.', empty: 'Nothing set up yet', offline: 'Offline', expired: 'Weather is not available right now', todayIn: 'today',
+    from: '{x} from {t}', dryFrom: 'Dry from {t}', on: '{x} continuing', dry: 'Staying dry',
+    c: { CLEAR: 'Sunny', CLEAR_N: 'Clear', PARTLY: 'Partly cloudy', CLOUDY: 'Mostly cloudy', OVERCAST: 'Overcast', FOG: 'Fog', DRIZZLE: 'Drizzle', RAIN: 'Rain', HEAVY: 'Heavy rain', SHOWERS: 'Showers', FREEZING: 'Freezing rain', SLEET: 'Sleet', SNOW: 'Snow', THUNDER: 'Thunderstorm' } },
+};
+/* Wetterlage je DWD-Schlüssel (ww); ohne Wettererscheinung zählt die Bewölkung in Prozent. */
+const condition = (ww, clouds) => ww >= 95 ? 'THUNDER' : [56, 57, 66, 67].includes(ww) ? 'FREEZING' : [71, 73, 75, 85, 86].includes(ww) ? 'SNOW' : [68, 69, 83, 84].includes(ww) ? 'SLEET' : [65, 82].includes(ww) ? 'HEAVY' : [80, 81].includes(ww) ? 'SHOWERS' : [61, 63].includes(ww) ? 'RAIN' : [51, 53, 55].includes(ww) ? 'DRIZZLE' : [45, 49].includes(ww) ? 'FOG'
+  : clouds < 12.5 ? 'CLEAR' : clouds < 56.25 ? 'PARTLY' : clouds < 87.5 ? 'CLOUDY' : 'OVERCAST';
+const RANK = ['CLEAR', 'PARTLY', 'CLOUDY', 'OVERCAST', 'FOG', 'DRIZZLE', 'RAIN', 'SHOWERS', 'HEAVY', 'SLEET', 'SNOW', 'FREEZING', 'THUNDER'];
+const WET = new Set(RANK.slice(5));
+
+/* ---------- Beispieldaten: Stunden ab heute 0 Uhr ---------- */
+const wave = (h, low, high) => low + (high - low) * (0.5 - 0.5 * Math.cos(((h - 3 + 24) % 24) / 24 * 2 * Math.PI));
+const build = (days, spells) => days.flatMap(([low, high, clouds, wind], d) => Array.from({ length: 24 }, (_, h) => {
+  const s = spells.find(([a, b]) => d * 24 + h >= a && d * 24 + h < b);
+  return { t: wave(h, low, high), c: condition(s ? s[2] : 0, clouds), p: s ? s[3] : Math.round(clouds / 9), w: wind + (h > 9 && h < 19 ? 5 : 0), g: wind * 2 + (s ? 22 : 4) };
+}));
+const DATA = {
+  april: { at: '2027-04-15', hour: 13, rise: '06:19', set: '19:58', place: 'Pentling', hours: build([[5, 14, 40, 14], [4, 11, 95, 18], [2, 9, 70, 16], [3, 13, 30, 10], [5, 17, 5, 8], [7, 19, 20, 8], [8, 16, 90, 14], [6, 14, 60, 12]], [[16, 21, 61, 75], [31, 40, 80, 60], [56, 59, 83, 45], [148, 160, 63, 80]]) },
+  sommer: { at: '2027-07-20', hour: 15, rise: '05:32', set: '21:06', place: 'Pentling', hours: build([[19, 33, 25, 9], [18, 27, 60, 14], [15, 25, 20, 10], [16, 29, 5, 7], [18, 32, 5, 6], [19, 34, 15, 8], [18, 28, 70, 14], [15, 24, 40, 12]], [[17, 20, 95, 70], [20, 23, 82, 85], [38, 42, 80, 55], [160, 164, 95, 60]]) },
+  winter: { at: '2027-01-18', hour: 9, rise: '07:55', set: '16:47', place: 'Pentling', hours: build([[-8, -2, 95, 11], [-9, -1, 60, 8], [-12, -4, 10, 6], [-10, -1, 35, 9], [-3, 2, 95, 15], [0, 3, 95, 18], [-2, 1, 80, 12], [-4, 0, 60, 9]], [[6, 18, 73, 85], [48, 55, 45, 5], [104, 110, 66, 70], [124, 134, 68, 75]]) },
+  nacht: { at: '2027-09-03', hour: 23, rise: '06:29', set: '19:50', place: 'Pentling', hours: build([[12, 24, 5, 6], [11, 25, 8, 6], [12, 23, 45, 9], [13, 21, 80, 12], [10, 20, 30, 9], [9, 21, 10, 7], [11, 22, 20, 8], [11, 22, 20, 8]], [[78, 84, 61, 65]]) },
+  extrem: { at: '2027-02-10', hour: 11, rise: '07:26', set: '17:22', place: 'Oberammergau-Unterammergau am Laber', hours: build([[-24, -12, 95, 38], [-25, -14, 95, 42], [-22, -11, 60, 30], [-19, -10, 95, 25], [-15, -8, 95, 20], [-12, -6, 40, 15], [-10, -5, 95, 12], [-10, -4, 95, 12]], [[0, 18, 67, 100], [20, 60, 75, 100], [80, 100, 67, 100], [120, 130, 86, 100]]) },
+  glatteis: { at: '2027-01-27', hour: 13, rise: '07:45', set: '17:00', place: 'Pentling', hours: build([[-17, -10, 80, 12], [-15, -6, 95, 14], [-12, -3, 95, 16], [-8, 0, 70, 12], [-5, 1, 60, 10], [-3, 3, 40, 9], [-4, 2, 30, 8], [-4, 2, 30, 8]], [[16, 23, 67, 95], [30, 40, 68, 70]]) },
+  /* Regensburg, Lauf vom 24.12.2026 09 UTC, abgerufen beim DWD; 0 bis 10 Uhr ergänzt. */
+  echt: { at: '2026-12-24', hour: 14, rise: '08:03', set: '16:15', place: 'Pentling', hours: [...Array(11).fill([5.2, 53, 100, 80, 20, 44]), ...REAL].map(([t, ww, n, p, w, g]) => ({ t, c: condition(ww, n), p, w, g })) },
+};
+
+/* ---------- Bilder: groß für „jetzt“, klein für Stunden und Tage, beide aus denselben Farbrollen ---------- */
+let artId = 0;
+const at = (x, y, s, body) => `<g transform="translate(${x} ${y}) scale(${s})">${body}</g>`;
+/* Eine Wolke aus Ballen ohne Filter: unter jedem hellen Ballen liegt ein etwas größerer im Schattenton; beide laufen
+   zum Rand aus. Die unterste Reihe ist dunkler, dort liegt der Schatten der ganzen Wolke. */
+const puffs = (id, list, f) => list.map(([x, y, r, low]) => `<circle cx="${x}" cy="${y + r * .07}" r="${r * 1.04}" fill="url(#${id}${f}-shade)"/><circle cx="${x}" cy="${y - r * .04}" r="${r}" fill="url(#${id}${f}${low ? '-low' : ''})"/>`).join('');
+const radial = (id, stops, box = 'cx=".36" cy=".3" r=".75"') => `<radialGradient id="${id}" ${box}>${stops.map(([o, c, a = 1]) => `<stop offset="${o}" style="stop-color:var(--color-weather-${c})" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+const linear = (id, stops, box = 'x1="0" y1="0" x2="0" y2="1"') => radial(id, stops, box).replaceAll('radialGradient', 'linearGradient');
+const HALO = 'cx=".5" cy=".5" r=".5"', PUFF = HALO + ' fx=".42" fy=".32"';
+const defs = (id) => `<defs>
+  ${radial(id + 'glow', [[0, 'sun-2', .5], [.45, 'sun-2', .22], [1, 'sun-2', 0]], HALO)}
+  ${radial(id + 'moonglow', [[0, 'moon-2', .4], [.5, 'moon-2', .14], [1, 'moon-2', 0]], HALO)}
+  ${radial(id + 'sun', [[0, 'sun-1'], [.5, 'sun-2'], [1, 'sun-3']], 'cx=".34" cy=".26" r=".85"')}
+  ${linear(id + 'moon', [[0, 'moon-1'], [.5, 'moon-2'], [1, 'moon-3']], 'x1=".1" y1="0" x2=".8" y2="1"')}
+  ${['cloud', 'storm'].map((f) => radial(id + f + 'p', [[0, f + '-1'], [.45, f + '-1', .96], [.75, f + '-2', .6], [1, f + '-2', 0]], PUFF) + radial(id + f + 'p-low', [[0, f + '-2'], [.5, f + '-2', .9], [.8, f + '-2', .45], [1, f + '-2', 0]], PUFF) + radial(id + f + 'p-shade', [[0, f + '-3'], [.55, f + '-3', .75], [.8, f + '-3', .3], [1, f + '-3', 0]], HALO)).join('')}
+  ${linear(id + 'cloud', [[0, 'cloud-1'], [.45, 'cloud-2'], [1, 'edge']])}
+  ${linear(id + 'storm', [[0, 'storm-1'], [1, 'storm-3']])}
+  ${linear(id + 'drop', [[0, 'drop-1'], [1, 'drop-2']])}
+  ${linear(id + 'bolt', [[0, 'sun-1'], [.4, 'sun-2'], [1, 'sun-3']])}
+</defs>`;
+const CRESCENT = 'M6 -29A30 30 0 1 0 29 8A24 24 0 0 1 6 -29Z';
+const STAR = 'M0 -6Q1 -1 6 0Q1 1 0 6Q-1 1 -6 0Q-1 -1 0 -6Z';
+const DROP = 'M0 -8C3.2 -3.2 4.6 -.6 4.6 2.2A4.6 4.6 0 0 1 -4.6 2.2C-4.6 -.6 -3.2 -3.2 0 -8Z';
+const FLAKE = [0, 60, 120].map((a) => `<path d="M0 -6V6M-2.2 -4.6L0 -2.6L2.2 -4.6M-2.2 4.6L0 2.6L2.2 4.6" transform="rotate(${a})"/>`).join('');
+const BOLT = 'M4 -17L-10 4H-1L-5 19L11 -4H2L8 -17Z';
+
+/* Groß, 160 × 128 */
+const WING = [[22, 85, 15], [41, 72, 20], [141, 80, 16], [123, 67, 22], [104, 82, 18], [59, 82, 19], [80, 89, 19], [31, 92, 13, 1], [51, 95, 19, 1], [77, 100, 16, 1], [100, 96, 20, 1], [124, 92, 16, 1], [140, 89, 11, 1]];
+const MASS = [[27, 76, 20], [132, 74, 21], [46, 56, 24], [113, 54, 26], [80, 41, 31], [62, 66, 25], [98, 66, 27], [80, 76, 24], [128, 84, 16, 1], [32, 86, 16, 1], [55, 89, 21, 1], [83, 94, 17, 1], [107, 88, 21, 1]];
+const BACK = [[142, 58, 17], [86, 38, 19], [126, 44, 21], [106, 34, 23]];
+function picture(c, dark) {
+  const id = `p${++artId}`;
+  const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r * 2.1}" fill="url(#${id}glow)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}sun)"/>`;
+  const moon = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r * 2}" fill="url(#${id}moonglow)"/>${at(x, y, r / 30, `<path d="${CRESCENT}" fill="url(#${id}moon)"/>`)}`;
+  const star = (x, y, s) => at(x, y, s, `<path d="${STAR}" style="fill:var(--color-weather-moon-2)"/>`);
+  const light = (x, y, r) => dark ? moon(x, y, r) : sun(x, y, r);
+  const cloud = (list = MASS, f = 'cloudp') => puffs(id, list, f);
+  const drops = (list) => list.map(([x, y, s]) => at(x, y, s, `<path d="${DROP}" transform="rotate(14)" fill="url(#${id}drop)"/>`)).join('');
+  const flakes = (list) => list.map(([x, y, s]) => at(x, y, s, `<g class="art-flake">${FLAKE}</g>`)).join('');
+  const body = {
+    CLEAR: () => dark ? moon(80, 60, 36) + star(118, 34, 1.3) + star(132, 62, .8) + star(124, 86, .6) : sun(80, 62, 38),
+    PARTLY: () => light(82, 50, 35) + (dark ? star(128, 26, 1.1) + star(140, 46, .7) : '') + cloud(WING),
+    CLOUDY: () => light(112, 36, 27) + at(-6, 14, .96, cloud()),
+    OVERCAST: () => at(6, 2, .95, cloud(BACK, 'stormp')) + at(-6, 18, .92, cloud()),
+    FOG: () => at(8, 0, .9, cloud()) + [[22, 90, 104], [38, 101, 100], [28, 112, 84]].map(([x, y, w]) => `<rect class="art-fog" x="${x}" y="${y}" width="${w}" height="6" rx="3"/>`).join(''),
+    DRIZZLE: () => at(8, 0, .9, cloud()) + drops([[52, 98, .8], [82, 104, .8], [110, 98, .8]]),
+    RAIN: () => at(8, 0, .9, cloud()) + drops([[46, 98, 1.15], [70, 108, 1.15], [92, 98, 1.15], [116, 108, 1.15]]),
+    SHOWERS: () => light(112, 30, 24) + at(6, 8, .82, cloud()) + drops([[46, 100, 1.1], [72, 110, 1.1], [98, 100, 1.1]]),
+    HEAVY: () => at(8, 0, .9, cloud(MASS, 'stormp')) + drops([[36, 96, 1.3], [56, 110, 1.3], [76, 97, 1.3], [96, 111, 1.3], [118, 97, 1.3]]),
+    SLEET: () => at(8, 0, .9, cloud()) + drops([[50, 100, 1.15], [104, 100, 1.15]]) + flakes([[77, 107, 1.2], [128, 106, 1]]),
+    SNOW: () => at(8, 0, .9, cloud()) + flakes([[46, 98, 1.15], [74, 109, 1.3], [102, 98, 1.15], [124, 110, .95]]),
+    FREEZING: () => at(14, -8, .82, cloud(MASS, 'stormp')) + drops([[56, 80, 1], [82, 80, 1], [108, 80, 1]]) + '<rect class="art-ice" x="42" y="91" width="80" height="6.5" rx="3.25"/>',
+    THUNDER: () => at(8, 0, .9, cloud(MASS, 'stormp')) + at(80, 98, 1.25, `<path d="${BOLT}" fill="url(#${id}bolt)"/>`) + drops([[46, 98, 1.1], [114, 98, 1.1]]),
+  }[c]();
+  return `<svg class="art art--${c.toLowerCase()}" viewBox="0 0 160 128" aria-hidden="true">${defs(id)}${body}</svg>`;
+}
+
+/* Klein, 48 × 48 */
+const CLOUD = 'M13 36a7.5 7.5 0 0 1-1-14.9A11.5 11.5 0 0 1 33.9 18.4A8.9 8.9 0 0 1 35 36Z';
+function symbol(c, dark) {
+  const id = `s${++artId}`;
+  const rays = (x, y, r, l) => `<g class="art-ray" transform="translate(${x} ${y})">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M0 ${-r}V${-r - l}" transform="rotate(${a})"/>`).join('')}</g>`;
+  const sun = (x, y, r) => rays(x, y, r + 3.6, r * .38) + `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}sun)"/>`;
+  const moon = (x, y, r) => at(x, y, r / 30, `<path d="${CRESCENT}" fill="url(#${id}moon)"/>`);
+  const star = (x, y, s) => at(x, y, s, `<path d="${STAR}" style="fill:var(--color-weather-moon-3)"/>`);
+  const light = (x, y, r) => dark ? moon(x, y, r * 1.3) : sun(x, y, r);
+  const cloud = (x, y, s, f = 'cloud') => at(x, y, s, `<path d="${CLOUD}" fill="url(#${id}${f})"/>`);
+  const drops = (list) => list.map(([x, y, s]) => at(x, y, s, `<path d="${DROP}" transform="rotate(14)" fill="url(#${id}drop)"/>`)).join('');
+  const flakes = (list) => list.map(([x, y, s]) => at(x, y, s, `<g class="art-flake">${FLAKE}</g>`)).join('');
+  const body = {
+    CLEAR: () => dark ? moon(22, 25, 15) + star(37, 12, .8) + star(41, 23, .5) : sun(24, 24, 10.5),
+    PARTLY: () => light(20, 19, 9) + cloud(12.5, 13.5, .78),
+    CLOUDY: () => light(32, 15, 7) + cloud(-2, 6, .95),
+    OVERCAST: () => cloud(13, -1, .74, 'storm') + cloud(-1, 8, .92),
+    FOG: () => cloud(1, -6, .95) + '<g class="art-fog"><rect x="8" y="32" width="32" height="3.4" rx="1.7"/><rect x="13" y="38.5" width="26" height="3.4" rx="1.7"/></g>',
+    DRIZZLE: () => cloud(1, -5, .95) + drops([[16, 37, .5], [24.5, 41, .5], [33, 37, .5]]),
+    RAIN: () => cloud(1, -5, .95) + drops([[14, 38, .72], [24, 41, .72], [34, 38, .72]]),
+    SHOWERS: () => light(33, 13, 6.5) + cloud(-1, 1, .84) + drops([[13, 39, .7], [22, 41.5, .7], [31, 39, .7]]),
+    HEAVY: () => cloud(1, -5, .95, 'storm') + drops([[10.5, 37, .72], [17.5, 42, .72], [24.5, 37, .72], [31.5, 42, .72], [38, 37, .72]]),
+    SLEET: () => cloud(1, -5, .95) + drops([[14, 38.5, .74], [35, 38.5, .74]]) + flakes([[24.5, 39.5, .82]]),
+    SNOW: () => cloud(1, -5, .95) + flakes([[13, 38, .76], [24.5, 41, .76], [36, 38, .76]]),
+    FREEZING: () => cloud(1, -6, .95, 'storm') + drops([[15, 35.5, .66], [24.5, 35.5, .66], [34, 35.5, .66]]) + '<rect class="art-ice" x="7" y="41.5" width="35" height="3.6" rx="1.8"/>',
+    THUNDER: () => cloud(1, -5, .95, 'storm') + at(24.5, 35, .66, `<path d="${BOLT}" fill="url(#${id}bolt)"/>`) + drops([[12.5, 38, .68], [36, 38, .68]]),
+  }[c]();
+  return `<svg class="symbol" viewBox="0 0 48 48" aria-hidden="true">${defs(id)}${body}</svg>`;
+}
+
+/* ---------- Was der Kiosk aus den Stunden macht ---------- */
+const deg = (t) => `${Math.round(t) || 0}°`.replace('-', '−');
+const percent = (p) => S.lang === 'de' ? `${p}\u202f%` : `${p}%`;
+const clock = (h) => `${String(((h % 24) + 24) % 24).padStart(2, '0')}:00`;
+const worse = (a, b) => RANK.indexOf(a) >= RANK.indexOf(b) ? a : b;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/* Symbol, Risiko und Wind von heute gelten ab jetzt, Höchst- und Tiefstwert für den ganzen Tag. */
+function dayOf(D, d) {
+  const all = D.hours.slice(d * 24, d * 24 + 24), left = d ? all : all.slice(D.hour), day = all.slice(Math.max(6, d ? 0 : D.hour), 22), awake = day.length ? day : left;
+  const count = (c) => awake.filter((h) => h.c === c).length;
+  const enough = Math.min(3, awake.length), frozen = (c) => c === 'SLEET' || c === 'SNOW';
+  const wet = awake.map((h) => h.c).filter((c) => WET.has(c)).sort((a, b) => RANK.indexOf(b) - RANK.indexOf(a)), lasting = wet[enough - 1];
+  const hit = ['THUNDER', 'FREEZING'].includes(wet[0]) ? wet[0] : lasting ? (frozen(lasting) ? lasting : wet.filter((c) => !frozen(c))[enough - 1] ?? 'SLEET') : count('FOG') >= enough ? 'FOG' : undefined;
+  return { c: hit ?? RANK.slice(0, 4).reduce((a, b) => count(b) >= count(a) ? b : a), high: Math.max(...all.map((h) => h.t)), low: Math.min(...all.map((h) => h.t)), p: Math.max(...left.map((h) => h.p)), wind: Math.max(...left.map((h) => h.w)) };
+}
+/* Im Widget nur, was sich ändert: Die jetzige Lage steht dort schon darüber. */
+function hint(D, L, changes = false) {
+  const next = D.hours.slice(D.hour, D.hour + 13), wet = (h) => h && WET.has(h.c);
+  const at = (i) => clock(D.hour + i) .replace(':00', S.lang === 'de' ? ' Uhr' : ':00').replace(/^0(\d Uhr)/, '$1');
+  if (wet(next[0])) { const i = next.findIndex((h, i) => !wet(h) && !wet(next[i + 1])); return i > 0 && i < 12 ? L.dryFrom.replace('{t}', at(i)) : changes ? '' : L.on.replace('{x}', S.lang === 'de' ? L.c[next[0].c].replace(/^\S+(?= )/, (word) => word.toLowerCase()) : L.c[next[0].c]); }
+  const i = next.findIndex(wet); return i > 0 && i <= 12 ? L.from.replace('{x}', L.c[next[i].c]).replace('{t}', at(i)) : changes ? '' : L.dry;
+}
+const night = (D, h) => { const x = ((h % 24) + 24) % 24; return x + 0.5 < parseInt(D.rise) + parseInt(D.rise.slice(3)) / 60 || x + 0.5 > parseInt(D.set) + parseInt(D.set.slice(3)) / 60; };
+const icon = (n) => `<svg class="icon" viewBox="0 0 256 256" aria-hidden="true">${ICONS[n]}</svg>`;
+const name = (c, dark, L) => L.c[c === 'CLEAR' && dark ? 'CLEAR_N' : c];
+const dateOf = (D, d) => new Date(Date.parse(D.at + 'T12:00Z') + d * 864e5);
+const weekday = (D, d, L, style) => new Intl.DateTimeFormat(L.locale, { weekday: style, timeZone: 'UTC' }).format(dateOf(D, d));
+
+/* Vier Schritte ab der nächsten vollen Stunde: Temperatur dieser Stunde, die schwerste Lage der drei Stunden ab dort. */
+function steps(D) {
+  return [1, 4, 7, 10].map((i) => { const [a, b, c] = D.hours.slice(D.hour + i, D.hour + i + 3); return { at: D.hour + i, t: a.t, c: worse(a.c, worse(b.c, c.c)) }; });
+}
+function widget(D, L) {
+  const now = D.hours[D.hour], today = dayOf(D, 0), dark = night(D, D.hour), change = hint(D, L, true);
+  return `<div class="ww"><div class="ww__now">${picture(now.c, dark)}<p class="ww__temp ${deg(now.t).length > 3 ? 'is-long' : ''}">${deg(now.t)}</p><p class="ww__condition">${name(now.c, dark, L)}</p>
+    ${change ? `<p class="ww__hint">${change}</p>` : ''}<p class="ww__range"><span>${L.high} ${deg(today.high)}</span><span>${L.low} ${deg(today.low)}</span></p></div>
+    <ol class="ww__steps">${steps(D).map((x) => `<li><span>${clock(x.at)}</span>${symbol(x.c, night(D, x.at))}<b>${deg(x.t)}</b></li>`).join('')}</ol>
+    <p class="ww__source">${L.source}${S.state === 'old' ? `, ${weekday(D, -1, L, 'short')}${S.lang === 'de' ? '.' : ''}, 22:00` : ''}</p></div>`;
+}
+const sheet = (L) => `<div class="glass sheet">${[...RANK.map((c) => [c]), ['CLEAR', 1], ['PARTLY', 1], ['CLOUDY', 1], ['SHOWERS', 1]].map(([c, dark]) => `<div>${picture(c, dark)}${symbol(c, dark)}${name(c, dark, L)}</div>`).join('')}</div>`;
+function section(D, L) {
+  const now = D.hours[D.hour], days = [0, 1, 2, 3, 4, 5, 6].map((d) => dayOf(D, d)), dark = night(D, D.hour), d = +S.day;
+  const min = Math.min(...days.map((x) => x.low)), max = Math.max(...days.map((x) => x.high)), pct = (t) => (t - min) / (max - min || 1) * 100;
+  /* Die Zahl steht über dem höchsten Punkt der Kurve unter ihr, damit sie sie auch am Hang nicht berührt. */
+  const above = (i) => Math.min(y(hours[i].t), ...[i - 1, i + 1].filter((n) => hours[n]).map((n) => .1 * y(hours[i].t) + .9 * y(hours[n].t)));
+  const start = d ? d * 24 : D.hour, hours = D.hours.slice(start, start + 24), lo = Math.min(...hours.map((h) => h.t)), hi = Math.max(...hours.map((h) => h.t));
+  const y = (t) => 100 - (t - lo) / Math.max(hi - lo, 4) * 100, x = (i) => (i + 1) / 24 * 100;
+  const pts = hours.slice(0, 23).map((h, i) => [x(i), y(h.t)]);
+  /* Weich durch jeden Stundenwert, ohne darüber hinauszuschießen. */
+  const step = 100 / 24, rise = pts.slice(1).map(([, b], i) => b - pts[i][1]);
+  const slope = pts.map((_, i) => { const a = rise[i - 1] ?? rise[i], b = rise[i] ?? rise[i - 1]; return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
+  const path = pts.map(([a, b], i) => i ? `C${a - 2 * step / 3},${pts[i - 1][1] + slope[i - 1] / 3} ${a - step / 3},${b - slope[i] / 3} ${a},${b}` : `M${a},${b}`).join('');
+  const later = D.hour > parseInt(D.set);
+  return `<div class="weather">
+    <div class="now glass">${picture(now.c, dark)}<p class="now__temp">${deg(now.t)}</p>
+      <div class="now__text"><p class="now__place">${esc(D.place)}</p><p class="now__condition">${name(now.c, dark, L)}</p><p class="now__hint">${hint(D, L)}</p></div>
+      <dl class="facts"><div><dt>${L.range}</dt><dd>${deg(days[0].high)} / ${deg(days[0].low)}</dd></div><div><dt>${L.wind}</dt><dd>${now.w} km/h${now.g >= 40 ? `, ${L.gusts} ${now.g}` : ''}</dd></div>
+        <div><dt>${L.rain}</dt><dd>${percent(days[0].p)}</dd></div><div><dt>${later ? L.sunrise : L.sunset}</dt><dd>${later ? D.rise : D.set}${L.oclock}</dd></div></dl></div>
+    <div class="board"><ul class="days glass">${days.map((v, i) => `<li><button class="day" type="button" aria-pressed="${i === d}" data-day="${i}"><b>${i ? weekday(D, i, L, 'long') : L.today}</b>${symbol(v.c)}<span class="day__rain">${v.p >= 10 ? percent(v.p) : ''}</span><span class="day__low">${deg(v.low)}</span><span class="day__bar"><i style="left:${pct(v.low)}%;right:${100 - pct(v.high)}%"></i></span><span class="day__high">${deg(v.high)}</span></button></li>`).join('')}</ul>
+      <div class="hours glass"><h2>${d ? new Intl.DateTimeFormat(L.locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dateOf(D, d)) : L.next}</h2>
+        <p class="hours__sum">${d ? '' : L.today + ': '}${L.c[days[d].c]} · ${L.upTo} ${days[d].wind} km/h · ${L.sun} ${D.rise} – ${D.set}</p>
+        <ol class="chart"><svg class="chart__line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>${Array.from({ length: 12 }, (_, k) => { const a = hours[2 * k], b = hours[2 * k + 1] ?? a, h = start + 2 * k, c = worse(a.c, b.c), p = Math.max(a.p, b.p), midnight = h % 24 < 2 && h > 23 && !d;
+          return `<li><span class="chart__temp" style="top:calc(2.75rem + (100% - 13.5rem) * ${above(2 * k) / 100})">${deg(a.t)}</span>${symbol(c, night(D, h))}<span class="chart__rain"><i style="height:${p}%"></i></span><span class="chart__chance">${p >= 10 ? percent(p) : ''}</span><span class="chart__time ${midnight || (!k && !d) ? 'is-mark' : ''}">${!k && !d ? L.now : midnight ? weekday(D, Math.floor(h / 24), L, 'short') : clock(h)}</span></li>`; }).join('')}</ol></div></div>
+    <p class="sources">${L.sources} ${S.state === 'old' ? weekday(D, -1, L, 'long') + ', 22:00' : L.todayIn + ', 10:00'}${L.oclock}</p></div>`;
+}
+const waiting = (L) => `<span class="spin"></span>${L.loading}`;
+const CORE = { loading: waiting, unavailable: (L, w) => `${icon('cloudSlash')}${L.unavailable}${w ? '' : `<small>${L.back}</small>`}`, empty: (L) => `${icon('circleDashed')}${L.empty}` };
+
+function draw() {
+  const L = T[S.lang], D = DATA[S.data], w = S.view === 'home', k = document.getElementById('kiosk');
+  document.documentElement.dataset.theme = S.theme; document.documentElement.lang = S.lang; document.body.classList.toggle('nobar', S.bar === '0');
+  document.documentElement.style.fontSize = S.size === '1280' ? '16px' : '12.8px';
+  k.style.width = S.size + 'px'; k.style.height = S.size === '1280' ? '832px' : '768px';
+  const core = CORE[S.state], off = S.state === 'offline';
+  const inner = S.view === 'pictures' ? sheet(L) : core ? `<div class="core ${w ? '' : 'glass'} ${S.state === 'empty' ? 'core--empty' : ''}">${core(L, w)}</div>` : S.state === 'expired' ? (w ? `<div class="core">${L.unavailable}</div>` : `<div class="weather"><div class="message glass">${L.expired}</div></div>`) : w ? widget(D, L) : section(D, L);
+  const nav = [['house', 'Home'], ['info', 'Info'], ['wifiHigh', S.lang === 'de' ? 'WLAN' : 'Wi-Fi'], ['bus', S.lang === 'de' ? 'Abfahrten' : 'Departures'], ['cloudSun', L.weather], ['dotsThree', S.lang === 'de' ? 'Mehr' : 'More']];
+  k.innerHTML = `<nav class="side"><span class="side__logo">${icon('house')}</span><div class="side__items">${nav.map(([i, n], x) => `<div class="side__item ${x === (w ? 0 : 4) ? 'is-active' : ''}">${icon(i)}${n}</div>`).join('')}</div></nav>
+    <main class="main">${w ? `<img class="home__art" src="../module-system/hero-artwork.webp" alt="" /><div class="hero"><h1>${S.lang === 'de' ? 'Willkommen im Airbnb von Lisa!' : "Welcome to Lisa's Airbnb!"}</h1></div>
+      <div class="col ${off ? 'is-low' : ''}"><section class="w w--weather"><div class="w__head"><span class="w__title">${icon('cloudSun')}${L.title}</span>${icon('arrowRight')}</div><div class="w__body">${inner}</div></section><section class="w w--other"><div class="w__head">${S.lang === 'de' ? 'Abfahrten' : 'Departures'}${icon('arrowRight')}</div></section></div>`
+      : `<div class="section"><h1>${L.weather}</h1>${inner}</div>`}</main>
+    <div class="status"><span>${icon('globe')}${S.lang.toUpperCase()}</span><span>${icon('sun')}</span><b>${String(D.hour).padStart(2, '0')}:20</b></div>${off ? `<p class="pill glass">${icon('wifiSlash')}${L.offline}</p>` : ''}`;
+  document.getElementById('bar').innerHTML = '<b>Steuerung des Entwurfs · gehört nicht zum Bildschirm. Im Bereich sind die Tage antippbar.</b>' + Object.entries(OPTIONS).map(([key, list]) => `<div>${key} ${list.map((v) => `<button data-set="${key}" data-value="${v}" aria-pressed="${S[key] === v}">${v}</button>`).join('')}</div>`).join('');
+}
+document.addEventListener('click', (e) => {
+  const set = e.target.closest('[data-set]'), day = e.target.closest('[data-day]');
+  if (set) { S[set.dataset.set] = set.dataset.value; if (set.dataset.set !== 'theme') S.day = '0'; } else if (day) S.day = day.dataset.day; else return;
+  draw();
+});
+draw();
+</script>
+</body>
+</html>

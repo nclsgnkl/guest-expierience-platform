@@ -94,6 +94,8 @@ names the variable and the ≥ 8 rule.
 - `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
 - `GXP_TRANSIT_STATIC_URL`, `GXP_TRANSIT_REALTIME_URL` — optional; see
   "Departures".
+- `GXP_WEATHER_STATIONS_URL`, `GXP_WEATHER_FORECAST_URL` — optional; see
+  "Weather".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -211,6 +213,37 @@ To set it up, as a manager:
    stops the timetable has nothing for.
 4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
    the `transit` entry and `PUT` the whole list back (it replaces all entries).
+
+## Weather (`weather`)
+
+The box loads the forecast of one station (MOSMIX_L, 18 KB) from the
+[open data](https://opendata.dwd.de/) of the Deutscher Wetterdienst,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the request names the
+station and says nothing about the property. It does so when a station is stored and then while
+someone looks at the weather, at most once an hour; when the hours since midnight
+are missing, it loads one earlier run after that. Without internet the last
+forecast serves for 48 hours. The screen names the source: change that line with
+the source.
+
+- `GXP_WEATHER_STATIONS_URL` — the whole address of the list of stations.
+- `GXP_WEATHER_FORECAST_URL` — the whole address of a station's forecast as KMZ,
+  with `{station}` wherever its id belongs and `{run}` where the run does. The
+  box puts `LATEST` there or, for the hours since midnight that the latest run
+  lacks, the hour of issue in UTC, as `2026122321`. Without `{run}` it only loads
+  that one file, and today's high and low may be missing on the first day.
+  Default:
+  `https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_L/single_stations/{station}/kml/MOSMIX_L_{run}_{station}.kmz`
+- `compose.yaml` hands variables to the container one by one: these two only
+  arrive when they are listed there.
+
+To set it up, as a manager:
+
+1. `GET /api/manager/modules/weather/stations?query=…` or `?lat=…&lon=…`. The
+   nearest station may lie on a mountain: compare the elevation.
+2. `PUT /api/manager/modules/weather` with
+   `{"station":{…},"place":"…"}`: the `station` of a hit unchanged, and the name
+   guests read. `GET …/weather/forecast` shows whether the forecast is there.
+3. Enable the screen as in "Departures", on the `weather` entry.
 
 ## API documentation
 
@@ -461,8 +494,8 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), the departure screen for three stops in Pentling, an active
-stay on room `1` and one paired device whose bearer token is the
+overflows), the departure screen for three stops in Pentling, the weather there, an
+active stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
 ```
@@ -502,6 +535,9 @@ cd frontend && npx ng serve   # first time on a checkout: npm ci before it
 ```
 
 Then open `http://localhost:4200/transit`.
+
+The weather is seeded likewise: the station Regensburg, and its real forecast at
+the first view.
 
 ## Changing the API contract
 

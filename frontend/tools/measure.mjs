@@ -21,8 +21,8 @@
  *                          [--lang de|en] [--verbose]
  *
  * Covers:
- *   REQ-024 / REQ-123 — nothing scrolls, over the full appearance x language
- *                       grid: 14 routes x 2 themes x 2 languages x 3 viewports
+ *   nothing scrolls   — over the full appearance x language grid: every
+ *                       route x 2 themes x 2 languages x 3 viewports
  *   REQ-022           — sidebar box, nav item, group gaps
  *   REQ-014           — heading block, card row, widget column (must not move
  *                       when the status bar is added: it overlays, it does not
@@ -57,14 +57,8 @@
 import { chromium } from 'playwright';
 
 /**
- * Every route the `%dev` catalogue can name (sidebar-catalogue-overflow
- * REQ-935). **This list must track that catalogue**: it is hard-coded rather
- * than derived from the DOM because deriving it is a bigger change to a review
- * instrument than the problem warrants, and a route the list forgets is simply
- * a route this run does not measure. The eight after `/services` are the
- * disposable placeholder fixtures — when they are removed
- * (`V10__catalogue_expansion.sql` reversed plus a `registered-icons.ts` edit),
- * this line goes back to six.
+ * Every route the `%dev` catalogue can name, kept by hand: a route missing here
+ * is not measured.
  */
 const ROUTES = [
   '/',
@@ -75,6 +69,7 @@ const ROUTES = [
   '/einstellungen',
   '/wlan',
   '/transit',
+  '/weather',
   '/anreise',
   '/hausordnung',
   '/muell',

@@ -1,0 +1,436 @@
+:host {
+  display: contents;
+}
+
+p,
+ul,
+ol,
+dl,
+dd,
+h2 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Takes what the section frame leaves; nothing scrolls. */
+.weather {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.weather__panel {
+  background: var(--color-surface-glass);
+  border: var(--border-glass);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: var(--blur-glass);
+}
+
+.weather__now {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-7);
+}
+
+.weather__picture {
+  width: 9rem;
+  margin: calc(-1 * var(--space-4)) 0;
+}
+
+.weather__temperature {
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.weather__place {
+  overflow: hidden;
+  font-size: var(--text-body-lg);
+  line-height: 1.3;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather__condition {
+  font-size: var(--text-h1);
+  font-weight: var(--text-h1-weight);
+  line-height: var(--text-h1-line-height);
+}
+
+.weather__hint {
+  margin-top: var(--space-2);
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: var(--text-title-line-height);
+}
+
+.weather__facts {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-4) var(--space-7);
+  padding-left: var(--space-7);
+  border-left: 1px solid var(--color-divider);
+}
+
+.weather__facts dt {
+  font-size: var(--text-body);
+  line-height: 1.3;
+  color: var(--color-text-secondary);
+}
+
+.weather__facts dd {
+  font-size: var(--text-title);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line-height);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather__board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.weather__days {
+  flex: none;
+  width: 27rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  padding: var(--space-3);
+}
+
+li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.weather__day {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 1fr 2.25rem 3rem 3rem 3.75rem 3rem;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-title);
+  line-height: var(--text-title-line-height);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weather__day[aria-pressed='true'] {
+  border-color: var(--color-text-primary);
+  background: var(--fill-row-selected);
+}
+
+.weather__day:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: -2px;
+}
+
+.weather__day b {
+  font-weight: 700;
+}
+
+.weather__day-symbol {
+  width: 2.5rem;
+  margin-left: -0.125rem;
+}
+
+.weather__day-chance {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.weather__low {
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.weather__high {
+  font-weight: var(--text-title-weight);
+}
+
+.weather__range {
+  position: relative;
+  height: var(--space-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-divider) 45%, transparent);
+}
+
+.weather__no-range {
+  grid-column: span 3;
+  font-weight: var(--text-title-weight);
+  text-align: center;
+}
+
+.weather__range i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+  background: var(--color-weather-accent);
+}
+
+.weather__course {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5) var(--space-6) var(--space-4);
+}
+
+/* Moving from what is on screen, wherever it is, is what transitions do by themselves. */
+.weather__course--moves {
+  --move: var(--motion-duration-long) var(--motion-ease-move);
+}
+
+.weather__course--moves .weather__curve path {
+  transition: d var(--move);
+}
+
+.weather__course--moves .weather__value {
+  transition: top var(--move);
+}
+
+.weather__course--moves .weather__risk i {
+  transition: height var(--move);
+}
+
+/* Without a word to end it, a movement would go on to the values of the day before. */
+.weather__course:not(.weather__course--moves) * {
+  transition: none;
+}
+
+/* The counter rounds what is on its way, as `degrees` does, and knows no "−0". */
+@property --weather-count {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@counter-style weather-count {
+  system: extends decimal;
+  negative: '−';
+}
+
+.weather__count {
+  counter-reset: weather calc(var(--weather-count));
+}
+
+.weather__count::before {
+  content: counter(weather, weather-count) attr(data-unit);
+}
+
+.weather__course--moves .weather__count {
+  transition: --weather-count var(--move);
+}
+
+/* The old one is gone by half the time, the new one comes from a quarter on. */
+.weather__fading {
+  display: grid;
+}
+
+.weather__fading > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.weather__course--moves .weather__fading > * {
+  transition: opacity calc(var(--motion-duration-long) * 0.75) calc(var(--motion-duration-long) / 4);
+}
+
+@starting-style {
+  .weather__course--moves .weather__fading > * {
+    opacity: 0;
+  }
+}
+
+.weather__going {
+  opacity: 0;
+}
+
+.weather__course--moves .weather__fading > .weather__going {
+  transition: opacity calc(var(--motion-duration-long) / 2);
+}
+
+.weather__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+h2 {
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+}
+
+.weather__summary {
+  margin-top: var(--space-1);
+  font-size: var(--text-body-lg);
+  line-height: 1.3;
+  color: var(--color-text-secondary);
+}
+
+.weather__summary > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The curve lies between the topmost number and the symbols. */
+.weather__chart {
+  --curve-top: 2.75rem;
+  --curve-height: calc(100% - 13.5rem);
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin-top: var(--space-4);
+}
+
+.weather__curve {
+  position: absolute;
+  top: var(--curve-top);
+  left: 0;
+  width: 100%;
+  height: var(--curve-height);
+  overflow: visible;
+}
+
+.weather__curve path {
+  fill: none;
+  stroke: var(--color-weather-accent);
+  stroke-width: 0.1875rem;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.weather__chart ol {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.weather__chart li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  border: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather__value {
+  position: absolute;
+  top: calc(var(--curve-top) + var(--curve-height) * var(--top) - 2.125rem);
+  font-size: var(--text-title);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line-height);
+}
+
+/* Keeps its place without a symbol. */
+.weather__symbol {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.weather__risk {
+  width: 1.75rem;
+  height: 3.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+  border-bottom: 1px solid transparent;
+}
+
+.weather__risk--known {
+  border-color: var(--color-text-secondary);
+}
+
+.weather__risk i {
+  border-radius: var(--space-1) var(--space-1) 0 0;
+  background: var(--color-weather-accent);
+}
+
+.weather__chance {
+  height: 1.3em;
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* From 10 % on. */
+.weather__chance .weather__count {
+  opacity: calc(var(--weather-count) - 9);
+}
+
+/* Read first, seen last. */
+.weather__time {
+  order: 1;
+  justify-items: center;
+  font-size: var(--text-body);
+  line-height: var(--text-body-line-height);
+  color: var(--color-text-secondary);
+}
+
+.weather__time--marked {
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+/* Right on the background, where the secondary colour is too faint. */
+.weather__sources {
+  flex: none;
+  font-size: var(--text-label);
+  line-height: var(--text-label-line-height);
+}
+
+/* As the core's in place of a section. */
+.weather__message {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+  text-align: center;
+}
