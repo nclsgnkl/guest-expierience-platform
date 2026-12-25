@@ -303,6 +303,39 @@
             </build>
         </profile>
         <profile>
+            <!-- The manager app, the same way, served under /manage/ -->
+            <id>bundle-manager-app</id>
+            <activation>
+                <file>
+                    <exists>../../frontend/dist/manager/browser/index.html</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>copy-manager-app</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/META-INF/resources/manage</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>../../frontend/dist/manager/browser</directory>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
             <id>native</id>
             <activation>
                 <property>

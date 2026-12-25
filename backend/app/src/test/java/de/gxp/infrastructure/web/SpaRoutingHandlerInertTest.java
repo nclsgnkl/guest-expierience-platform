@@ -1,6 +1,6 @@
 package de.gxp.infrastructure.web;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -9,12 +9,9 @@ import io.vertx.core.Vertx;
 import io.vertx.ext.web.Router;
 
 /**
- * REQ-526 — the fallback's inert half: without a bundled
- * {@code META-INF/resources/index.html} the handler registers NO route at
- * all, so a bundle-less instance ({@code %dev} backend-only) cannot reroute
- * into a 404 loop. A plain unit test (no Quarkus boot): the test classpath
- * carries the fixture, so absence is simulated by overriding the one
- * package-visible probe.
+ * An app that is not packaged gets no route, so that its reroute cannot loop. Without
+ * Quarkus: the test classpath carries both apps as fixtures, so their absence is
+ * simulated.
  */
 class SpaRoutingHandlerInertTest {
 
@@ -25,7 +22,7 @@ class SpaRoutingHandlerInertTest {
             Router router = Router.router(vertx);
             SpaRoutingHandler handler = new SpaRoutingHandler() {
                 @Override
-                boolean bundlePresent() {
+                boolean bundled(String index) {
                     return false;
                 }
             };
@@ -39,13 +36,13 @@ class SpaRoutingHandlerInertTest {
     }
 
     @Test
-    void withABundleTheRouteIsRegistered() {
+    void eachBundledAppGetsItsRoute() {
         Vertx vertx = Vertx.vertx();
         try {
             Router router = Router.router(vertx);
             new SpaRoutingHandler().install(router); // fixture on the test classpath
 
-            assertFalse(router.getRoutes().isEmpty(), "bundle present -> exactly the fallback route");
+            assertEquals(2, router.getRoutes().size());
         } finally {
             vertx.close();
         }
