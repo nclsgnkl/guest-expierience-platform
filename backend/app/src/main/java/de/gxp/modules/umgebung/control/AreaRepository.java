@@ -35,6 +35,11 @@ class AreaRepository {
         entityManager.createNativeQuery("delete from umgebung_tile").executeUpdate();
     }
 
+    boolean hasTiles() {
+        return (boolean) entityManager.createNativeQuery("select exists (select from umgebung_tile)")
+                .getSingleResult();
+    }
+
     void insertTiles(List<Tile> tiles, List<byte[]> data) {
         entityManager.createNativeQuery("insert into umgebung_tile (z, x, y, data)"
                 + " select * from unnest(cast(:z as smallint[]), cast(:x as integer[]), cast(:y as integer[]),"

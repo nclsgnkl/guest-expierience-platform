@@ -5,7 +5,9 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -259,6 +261,26 @@ class UmgebungFilesTest {
         guest(file(current, "14-8646-5552")).statusCode(200);
         sql("delete from module_content");
         guest(file(current, "14-8646-5552")).statusCode(404);
+    }
+
+    /** A backup leaves the tiles out and keeps the rest. */
+    @Test
+    void afterARestoreThereIsNoMapButThePlacesWithTheirDate() {
+        put(content(50, List.of(), List.of())).statusCode(200);
+        places(Set.of(), "node/1");
+        String before = map("one");
+        sql("delete from umgebung_tile");
+
+        assertEquals(null, mapVersion());
+        guest(file(before, "14-8646-5552")).statusCode(404);
+        guest("/modules/umgebung/data").statusCode(200).body("places.id", hasItem("node/1"))
+                .body("loadedAt", notNullValue());
+        given().header("Authorization", "Bearer " + token).when().get(PATH + "/state").then()
+                .body("map.state", equalTo("never-loaded")).body("map.loadedAt", nullValue())
+                .body("map.matchesPosition", equalTo(false))
+                .body("places.state", equalTo("finished")).body("places.loadedAt", notNullValue());
+
+        guest(file(map("one"), "14-8646-5552")).statusCode(200);
     }
 
     @ParameterizedTest

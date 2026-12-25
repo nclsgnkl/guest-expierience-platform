@@ -164,6 +164,35 @@ class AreaUpdatesTest {
         assertEquals(List.of(), check());
     }
 
+    /** A backup leaves the tiles out and keeps the rest. */
+    @Test
+    void afterARestoreTheMapIsLoadedAgainByItself() {
+        offerMap();
+        check();
+        withoutTiles();
+        restart();
+
+        assertNull(loader.state(AreaPart.MAP).area());
+        assertEquals(List.of("map"), check());
+        assertEquals(AREA.key(), loader.state(AreaPart.MAP).area());
+        assertEquals(List.of(), check());
+
+        // the source is down after the next one: a failure like any other, not one try after the other
+        withoutTiles();
+        server.builds("[]");
+        restart();
+        assertEquals(List.of("map"), check());
+        assertEquals(Status.FAILED, loader.state(AreaPart.MAP).status());
+        assertNull(loader.state(AreaPart.MAP).loadedAt());
+        restart();
+        assertEquals(List.of(), check());
+    }
+
+    private void withoutTiles() {
+        QuarkusTransaction.requiringNew()
+                .run(() -> entityManager.createNativeQuery("delete from umgebung_tile").executeUpdate());
+    }
+
     @Test
     void withoutAPositionOrAutomaticUpdatesNothingIsLoaded() {
         wish = new Wish(null, true, Set.of());

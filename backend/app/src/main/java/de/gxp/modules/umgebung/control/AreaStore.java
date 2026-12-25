@@ -31,7 +31,8 @@ class AreaStore {
     }
 
     /**
-     * @param status    of the last run, {@code null} before the first; it says nothing of the data
+     * @param status    of the last run, {@code null} before the first; it says nothing of the data.
+     *                  Also {@code null} when it went well and its data are gone
      * @param error     {@code null} unless it failed
      * @param endedAt   {@code null} while it runs
      * @param area      of the stored data, {@code null} without any
@@ -50,6 +51,12 @@ class AreaStore {
             return new State(Status.FAILED, LoadException.INTERRUPTED, startedAt, null, area, source, loadedAt, tried,
                     attempts, askedAt);
         }
+
+        /** The data are gone, though not the row: a backup leaves out the tiles. */
+        private State withoutData() {
+            return new State(status == Status.FINISHED ? null : status, error, startedAt, endedAt, null, null, null,
+                    tried, attempts, askedAt);
+        }
     }
 
     /** Writing the tiles can take longer than the default on a small box. */
@@ -67,10 +74,13 @@ class AreaStore {
     State state(AreaPart part) {
         return QuarkusTransaction.joiningExisting().call(() -> {
             UmgebungPart row = repository.find(part);
-            return row == null ? State.NONE
-                    : new State(Status.valueOf(row.status.toUpperCase(Locale.ROOT)), row.error,
-                            row.startedAt, row.endedAt, row.area, row.source, row.loadedAt, row.tried,
-                            row.attempts, row.askedAt);
+            if (row == null) {
+                return State.NONE;
+            }
+            State state = new State(Status.valueOf(row.status.toUpperCase(Locale.ROOT)), row.error,
+                    row.startedAt, row.endedAt, row.area, row.source, row.loadedAt, row.tried,
+                    row.attempts, row.askedAt);
+            return part == AreaPart.MAP && row.area != null && !repository.hasTiles() ? state.withoutData() : state;
         });
     }
 

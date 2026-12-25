@@ -616,15 +616,18 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup (the timetable and the map's tiles are left out: the box loads them again.
-# umgebung_part goes with the tiles: it says that they are there. umgebung_place stays:
-# it keeps places the manager added and the source no longer has.)
-docker compose exec db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=umgebung_tile --exclude-table-data=umgebung_part > gxp-backup.dump
+# Backup (without the timetable and the map's tiles, which the box loads again. The other
+# umgebung_* tables stay: they hold places the manager added and the source no longer has.)
+docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=umgebung_tile > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 
-# Restore (into a fresh, running db service)
+# Restore (the app must be down: when it starts it sees that the map is missing and loads
+# it, unless automatic updates are off; until then guests see the places without a map)
+docker compose stop app
+docker compose up -d --wait db
 docker compose exec -T db pg_restore -U gxp -d gxp --clean --if-exists < gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar xzf /backup/gxp-tls.tgz -C /tls
+docker compose up -d
 ```
 
 Binary assets (logo, artwork, images of places) live in the database as `BYTEA` precisely so
