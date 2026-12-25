@@ -1,10 +1,10 @@
 # Plan: Manager-Oberfläche
 
-Nichts ist zum Bauen freigegeben, auch keine Abhängigkeit. Offene Punkte sind mit der Empfehlung eingeplant (Liste am Ende).
+Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem CDK sind freigegeben, sonst keine neue Abhängigkeit.
 
 ## Vorgehen
 - Zweites Angular-Projekt `frontend/projects/manager` (Basis `/manage/`, eigene Größenbudgets, eigene `CLAUDE.md`) mit
-  **Angular Material (O1)**. Ein Grenztest verbietet der Gäste-App Importe von Manager und Material. Kein `packages/ui`.
+  **Angular Material**. Ein Grenztest verbietet der Gäste-App Importe von Manager und Material. Kein `packages/ui`.
 - Bereichseditoren je Modul in eigenem Ordner; nur eine Index-Datei nennt sie. Der Rahmen stellt Speicherleiste,
   de/en-Textfeld mit Platzhaltern, Bildauswahl und Fehleranzeige.
 - Jedes PUT ersetzt alles: Die Seite schickt Felder, die sie nicht zeigt, unverändert mit. `If-Match` mit einem aus dem
@@ -12,10 +12,8 @@ Nichts ist zum Bauen freigegeben, auch keine Abhängigkeit. Offene Punkte sind m
   Seiten mit mehreren PUTs speichern nacheinander und lassen nur den gescheiterten Teil als ungespeichert stehen.
 - Manager-Token nur im Speicher. Jede Anfrage verlängert die Sitzung, also keine Dauerabfragen: nur zeitlich begrenzt,
   solange Koppeln oder ein Laden läuft.
-- Contract-first. Migrationen ab V23, Nummer erst bei Beginn der Scheibe; V22 gehört `feature/auto-appearance`.
-- Scheiben 2, 4, 5 und 9 berühren die Darstellung oder brauchen Migrationen und **warten auf den Merge von
-  `feature/auto-appearance`**. Scheibe 1 braucht beides nicht und kann vorher beginnen.
-- Je Scheibe: erst freigegebenes Mockup, dann API, dann Oberfläche. Ein Navigationspunkt erscheint mit seiner Scheibe.
+- Contract-first. Migrationen ab V23, Nummer erst bei Beginn der Scheibe.
+- Je Scheibe: erst API, dann Oberfläche. Ein Navigationspunkt erscheint mit seiner Scheibe.
 - Prüfung immer: `./mvnw verify`, `ng test` beider Projekte, echter Browser bei PC- und Handybreite, keine Anfrage ins
   Internet. „Prüfung“ unten nennt nur das Besondere.
 
@@ -53,7 +51,7 @@ Nichts ist zum Bauen freigegeben, auch keine Abhängigkeit. Offene Punkte sind m
 - [ ] Rahmen am PC und verkleinert am Handy (`frame-src 'self'`); Beispielgast, vom Server gebildet
 - Prüfung: Gast-PUTs mit Vorschau-Token abgelehnt; nach Abmelden tot; Kiosk im selben Browser bleibt gekoppelt
 - Doku: `specification.md` §6 (Entwurfs-Vorschau); `kiosk-pairing-and-guest-api.md`; `backend/CLAUDE.md` (Rollen);
-  `CLAUDE.md` (Zimmer nur aus dem Geräte-Token, O4)
+  `CLAUDE.md` (Zimmer nur aus dem Geräte-Token, Ausnahme freigegeben)
 
 **5 Begrüßung & Aussehen, Unterkunft, Bilder** – Nutzen: Bildschirm trägt Namen und Bild des Hauses
 - [ ] Bilder mit Name, Datum, Verwendung, Vorschaubild (Migration); Auswahl am Einsatzort, Handyfotos als JPEG
@@ -93,7 +91,7 @@ Nichts ist zum Bauen freigegeben, auch keine Abhängigkeit. Offene Punkte sind m
 - Prüfung: eine Unterkunft von der frischen Box bis zum fertigen Bildschirm nur über die Oberfläche
 - Doku: `module-content.md` (beide Swagger-Sätze); `backend/README.md`; danach „Geplant“ und diesen Plan entfernen
 
-## Vorschlag: Konfigurationsebenen (O2)
+## Konfigurationsebenen
 Regel: Das Haus setzt den Standard, ein Zimmer weicht nur ab, wo sich Zimmer wirklich unterscheiden, ein Aufenthalt enthält
 nur Angaben zum Besuch. Die Grenze verläuft also nicht zwischen Kern und Modulen: Einstellungen am Aufenthalt verschwänden
 mit ihm, wären alle paar Tage neu zu machen, und ein Kalender liefert sie nicht. Das entspricht Entscheidung 2 in `specification.md`.
@@ -103,21 +101,13 @@ mit ihm, wären alle paar Tage neu zu machen, und ein Kalender liefert sie nicht
 | Name, Zeitzone, Farben, Logo, Texte, Sprachen, Uhrzeiten | Haus | Haus |
 | Bild, Startsprache, Startdarstellung, Menü, Karten, Widgets | Haus, Zimmer | gleich |
 | Hausinfos, Wetter, Abfahrten, Umgebung | Haus | Haus |
-| WLAN | Haus | Zimmer, falls es eigene Netze gibt |
+| WLAN | Haus | Haus |
 | Smart Home | – | Zimmer |
 | Gastname, Zeitraum, Startsprache und -darstellung | Aufenthalt | dazu Türcode, Kalenderquelle |
 
-## Offen für den Eigentümer
-- **O1** Angular Material aufnehmen, CDK heben? *Ja.* UI5 lädt ohne Konfiguration aus dem Internet, PrimeNG ist kommerziell.
-- **O2** Ebenen wie oben? *Ja.* Dazu: Haben Zimmer je ein eigenes WLAN? *Nein annehmen.*
-- **O3** Vorschau eines leeren Zimmers mit Beispielgast? *Ja*, nie gespeichert.
-- **O4** Projektregel „Zimmer nur aus dem Geräte-Token“ um das Vorschau-Token ergänzen? *Ja*, sonst keine echte Vorschau.
-- **O5** Standarduhrzeiten der Unterkunft? *Ja, Anreise 15:00, Abreise 11:00* als Startwert.
-- **O6** Speichern ablehnen, wenn jemand dazwischen gespeichert hat? *Ja*, Eingabe bleibt.
-- **O7** Passwort vergessen: Befehl auf der Box? *Ja*, vor dem ersten fremden Gastgeber.
-- **O8** Zertifikatswarnung an eigenen Geräten: Zertifikat mit Kurzanleitung anbieten? *Ja.*
-- **O9** Swagger ab Werk aus, sobald die Oberfläche fertig ist? *Ja*, in Scheibe 10.
-- **O10** Aufenthalt „ohne Abreise“ und „jetzt beenden“ anbieten? *Ja*; Stornieren bleibt dem Kalender-Abgleich.
-- **O11** Vergangene Aufenthalte behalten Gastnamen unbegrenzt. Automatisch löschen? *Ja, 90 Tage nach Abreise*, eigenes Vorhaben.
-- **O12** „Hausinfos“ heißt am Gästebildschirm „Info“. *Im Manager so lassen* und den Namen aus dem Menü daneben zeigen.
-- **O13** Reihenfolge der Scheiben? *Wie oben*; Menü vor den Bereichen, Scheibe 1 vor dem Merge.
+## Entschieden, für spätere Scheiben
+- **2:** Standarduhrzeiten der Unterkunft, Startwerte 15:00 und 11:00. „Ohne Abreise“ und „jetzt beenden“ gibt es;
+  Stornieren bleibt dem Kalender-Abgleich.
+- **4:** Ein leeres Zimmer lässt sich mit Beispielgast ansehen, nie gespeichert.
+- **7:** „Hausinfos“ heißt am Gästebildschirm „Info“: im Manager so lassen, den Namen aus dem Menü daneben zeigen.
+- **Eigenes Vorhaben:** vergangene Aufenthalte 90 Tage nach Abreise löschen.
