@@ -1,8 +1,10 @@
 package de.gxp.modules.umgebung.control;
 
+import static de.gxp.modules.umgebung.control.UmgebungTables.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -13,8 +15,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -62,7 +65,7 @@ class PlaceLoaderTest {
 
     @BeforeEach
     void start() throws IOException {
-        clear();
+        UmgebungTables.clear(entityManager);
         server = new FakeMapServer();
         loader = loader(LIMITS);
         logs.start();
@@ -73,12 +76,7 @@ class PlaceLoaderTest {
         logs.stop();
         loader.close();
         server.close();
-        clear();
-    }
-
-    private void clear() {
-        QuarkusTransaction.requiringNew().run(() -> List.of("umgebung_part", "umgebung_tile", "umgebung_place")
-                .forEach(table -> entityManager.createNativeQuery("delete from " + table).executeUpdate()));
+        UmgebungTables.clear(entityManager);
     }
 
     /** The map fails, unless a test offers one. */
@@ -126,20 +124,8 @@ class PlaceLoaderTest {
     }
 
     private void run(MapArea area) {
-        assertTrue(loader.start(area));
+        assertTrue(loader.start(UmgebungTables.order(area), () -> { }));
         await(() -> !loader.loading());
-    }
-
-    private static void await(BooleanSupplier condition) {
-        Instant giveUp = Instant.now().plus(Duration.ofSeconds(30));
-        while (!condition.getAsBoolean() && Instant.now().isBefore(giveUp)) {
-            try {
-                Thread.sleep(10);
-            } catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-        assertTrue(condition.getAsBoolean(), "waited in vain");
     }
 
     private State state() {
@@ -341,7 +327,7 @@ class PlaceLoaderTest {
                 Thread.currentThread().interrupt();
             }
         });
-        assertTrue(loader.start(AREA));
+        assertTrue(loader.start(UmgebungTables.order(AREA), () -> { }));
         await(() -> !sent().isEmpty());
         assertEquals(List.of(), downloads());
 
@@ -357,5 +343,69 @@ class PlaceLoaderTest {
         server.whole(FakeMapServer::answer);
         run(AREA);
         assertHolds(NEW);
+    }
+
+    /** What is stored of the manager's places, in the order of their ids. */
+    private String known() {
+        return QuarkusTransaction.requiringNew().call(() -> (String) entityManager.createNativeQuery(
+                "select string_agg(id || ' ' || name || case when gone then ' gone' else '' end"
+                        + " || coalesce(' = ' || same_as, ''), ', ' order by id) from umgebung_place")
+                .getSingleResult());
+    }
+
+    private void runKeeping(String... kept) {
+        assertTrue(loader.start(new AreaLoader.Order(AREA, EnumSet.of(AreaPart.PLACES), false, () -> Set.of(kept)),
+                () -> { }));
+        await(() -> !loader.loading());
+        assertNull(state().error());
+    }
+
+    @Test
+    void aPlaceTheManagerNamesStaysKnownAndComesBack() {
+        list(server.url());
+        extract("east", OLD, new PbfFixture().file());
+        extract("west", OLD, new PbfFixture()
+                .node(1, 50, 9.9, "amenity", "cafe", "name", "Krone", "phone", "030 12345")
+                .node(2, 50, 9.9, "amenity", "bar", "name", "Bar").file());
+        runKeeping();
+        extract("west", NEW, new PbfFixture().node(3, 50, 9.9, "amenity", "cafe", "name", "Neu").file());
+
+        runKeeping("node/1", "node/9");
+        assertEquals("node/1 Krone gone, node/3 Neu", known());
+        assertEquals("030 12345", store.places(List.of("node/1")).get("node/1").place().phone());
+
+        extract("west", "261215", new PbfFixture().node(1, 50, 9.9, "amenity", "cafe", "name", "Krone 2").file());
+        runKeeping("node/1", "node/9");
+        assertEquals("node/1 Krone 2", known());
+
+        extract("west", "261222", new PbfFixture().node(3, 50, 9.9, "amenity", "cafe", "name", "Neu").file());
+        runKeeping();
+        assertEquals("node/3 Neu", known());
+    }
+
+    /** What often happens to a place in OpenStreetMap. */
+    @Test
+    void aPointThatBecameABuildingIsStillThePlace() {
+        list(server.url());
+        extract("east", OLD, new PbfFixture().file());
+        PbfFixture both = new PbfFixture()
+                .node(1, 50, 9.9, "amenity", "cafe", "name", "Krone")
+                .node(11, 50.0002, 9.9001).node(12, 50.0004, 9.9003)
+                .way(2, List.of(11L, 12L), "amenity", "cafe", "name", "KRONE", "opening_hours", "09:00-18:00");
+        extract("west", OLD, both.file());
+        runKeeping("node/1");
+        assertEquals("node/1 Krone, way/2 KRONE = node/1", known());
+
+        extract("west", NEW, new PbfFixture().node(11, 50.0002, 9.9001).node(12, 50.0004, 9.9003)
+                .way(2, List.of(11L, 12L), "amenity", "cafe", "name", "Krone neu", "phone", "030 1").file());
+        runKeeping("node/1");
+        assertEquals("node/1 Krone gone, way/2 Krone neu", known());
+        assertNotNull(store.places(List.of("node/1")).get("node/1").place().hours());
+
+        extract("west", "261215", new PbfFixture().node(11, 50.0002, 9.9001).node(12, 50.0004, 9.9003)
+                .way(2, List.of(11L, 12L), "amenity", "cafe", "name", "Krone", "phone", "030 1").file());
+        runKeeping("node/1");
+        assertEquals("node/1 Krone gone = way/2, way/2 Krone", known());
+        assertNull(store.places(List.of("way/2")).get("way/2").place().hours());
     }
 }

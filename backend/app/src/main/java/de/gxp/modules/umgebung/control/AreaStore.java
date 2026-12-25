@@ -5,14 +5,20 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import de.gxp.modules.umgebung.entity.UmgebungPart;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 
-/** What the box keeps of the area, in the module's tables. Every method is its own transaction. */
+/** What the box keeps of the area, in the module's tables. Every change is its own transaction. */
 @ApplicationScoped
 class AreaStore {
 
@@ -31,11 +37,19 @@ class AreaStore {
      * @param area      of the stored data, {@code null} without any
      * @param source    the build or the extracts it was made from
      * @param loadedAt  when it was stored
+     * @param tried     the area of the last run
+     * @param attempts  runs for it since the last one that went well, the last included
+     * @param askedAt   when a manager last asked for a run, {@code null} if never
      */
     record State(Status status, String error, Instant startedAt, Instant endedAt, String area, String source,
-            Instant loadedAt) {
+            Instant loadedAt, String tried, int attempts, Instant askedAt) {
 
-        static final State NONE = new State(null, null, null, null, null, null, null);
+        static final State NONE = new State(null, null, null, null, null, null, null, null, 0, null);
+
+        State interrupted() {
+            return new State(Status.FAILED, LoadException.INTERRUPTED, startedAt, null, area, source, loadedAt, tried,
+                    attempts, askedAt);
+        }
     }
 
     /** Writing the tiles can take longer than the default on a small box. */
@@ -51,11 +65,12 @@ class AreaStore {
     }
 
     State state(AreaPart part) {
-        return QuarkusTransaction.requiringNew().call(() -> {
+        return QuarkusTransaction.joiningExisting().call(() -> {
             UmgebungPart row = repository.find(part);
             return row == null ? State.NONE
                     : new State(Status.valueOf(row.status.toUpperCase(Locale.ROOT)), row.error,
-                            row.startedAt, row.endedAt, row.area, row.source, row.loadedAt);
+                            row.startedAt, row.endedAt, row.area, row.source, row.loadedAt, row.tried,
+                            row.attempts, row.askedAt);
         });
     }
 
@@ -64,7 +79,8 @@ class AreaStore {
         return area.key().equals(state.area()) && source.equals(state.source());
     }
 
-    void started(AreaPart part) {
+    /** @param asked a manager wants it */
+    void started(AreaPart part, MapArea area, boolean asked) {
         QuarkusTransaction.requiringNew().run(() -> {
             UmgebungPart row = repository.find(part);
             boolean first = row == null;
@@ -76,6 +92,11 @@ class AreaStore {
             row.error = null;
             row.startedAt = Instant.now();
             row.endedAt = null;
+            row.attempts = area.key().equals(row.tried) ? row.attempts + 1 : 1;
+            row.tried = area.key();
+            if (asked) {
+                row.askedAt = row.startedAt;
+            }
             if (first) {
                 repository.add(row);
             }
@@ -104,12 +125,17 @@ class AreaStore {
         }
     }
 
-    /** Readers see the old places or the new. */
-    void replacePlaces(MapArea area, String source, Collection<Place> places) {
+    /**
+     * Readers see the old places or the new.
+     *
+     * @param kept ids that stay known as they were when the new places lack them
+     */
+    void replacePlaces(MapArea area, String source, Collection<Place> places, Supplier<Set<String>> kept) {
         QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
+            List<KnownPlace> all = KnownPlace.each(places, lacking(places, kept.get()));
             repository.clearPlaces();
-            List<Place> batch = new ArrayList<>();
-            for (Place place : places) {
+            List<KnownPlace> batch = new ArrayList<>();
+            for (KnownPlace place : all) {
                 batch.add(place);
                 if (batch.size() == BATCH_PLACES) {
                     repository.insertPlaces(batch);
@@ -119,6 +145,30 @@ class AreaStore {
             repository.insertPlaces(batch);
             stored(AreaPart.PLACES, area, source);
         });
+    }
+
+    /** What is stored of the ids and not among the places. */
+    private List<Place> lacking(Collection<Place> places, Set<String> ids) {
+        Set<String> lacking = new HashSet<>(ids);
+        places.forEach(place -> lacking.remove(place.id()));
+        Map<String, KnownPlace> stored = places(lacking);
+        Map<String, KnownPlace> shown = places(stored.values().stream().map(KnownPlace::shownAs).toList());
+        return stored.values().stream().map(known -> known.place().filledFrom(shown.containsKey(known.shownAs())
+                ? shown.get(known.shownAs()).place() : known.place())).toList();
+    }
+
+    /** Those of the ids that are stored, by id. */
+    Map<String, KnownPlace> places(Collection<String> ids) {
+        return ids.isEmpty() ? Map.of() : QuarkusTransaction.joiningExisting().call(() -> repository.places(ids))
+                .stream().collect(Collectors.toMap(known -> known.place().id(), Function.identity()));
+    }
+
+    List<Spot> spots(Collection<String> categories) {
+        return QuarkusTransaction.joiningExisting().call(() -> repository.spots(categories));
+    }
+
+    List<Spot> spotsNamed(Collection<String> words) {
+        return QuarkusTransaction.joiningExisting().call(() -> repository.spotsNamed(words));
     }
 
     private void insert(TileFile file) {
@@ -160,6 +210,9 @@ class AreaStore {
         row.status = status.stored();
         row.error = error;
         row.endedAt = Instant.now();
+        if (status == Status.FINISHED) {
+            row.attempts = 0;
+        }
         return row;
     }
 }

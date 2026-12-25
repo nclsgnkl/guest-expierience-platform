@@ -107,6 +107,10 @@ enum PlaceCategory {
                 || value.indexOf(';') >= 0 && Stream.of(value.split(";")).map(String::strip).anyMatch(values::contains));
     }
 
+    static PlaceCategory ofKey(String key) {
+        return Arrays.stream(values()).filter(category -> category.key.equals(key)).findFirst().orElseThrow();
+    }
+
     /** {@code null}: nothing for a guest, not open to him or not there any more. */
     static PlaceCategory of(Map<String, String> tags) {
         if (has(tags, "access", Set.of("private", "no")) || has(tags, "disused", Set.of("yes"))

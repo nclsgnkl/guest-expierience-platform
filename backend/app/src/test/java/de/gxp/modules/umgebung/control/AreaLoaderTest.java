@@ -1,5 +1,6 @@
 package de.gxp.modules.umgebung.control;
 
+import static de.gxp.modules.umgebung.control.UmgebungTables.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,7 +20,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
@@ -67,7 +67,7 @@ class AreaLoaderTest {
 
     @BeforeEach
     void start() throws IOException {
-        clear();
+        UmgebungTables.clear(entityManager);
         server = new FakeMapServer();
         loader = loader(LIMITS);
         logs.start();
@@ -78,12 +78,7 @@ class AreaLoaderTest {
         logs.stop();
         loader.close();
         server.close();
-        clear();
-    }
-
-    private void clear() {
-        QuarkusTransaction.requiringNew().run(() -> List.of("umgebung_part", "umgebung_tile")
-                .forEach(table -> entityManager.createNativeQuery("delete from " + table).executeUpdate()));
+        UmgebungTables.clear(entityManager);
     }
 
     private AreaLoader loader(Limits limits) {
@@ -112,20 +107,8 @@ class AreaLoaderTest {
     }
 
     private void run(MapArea area) {
-        assertTrue(loader.start(area));
+        assertTrue(loader.start(UmgebungTables.order(area), () -> { }));
         await(() -> !loader.loading());
-    }
-
-    private static void await(BooleanSupplier condition) {
-        Instant giveUp = Instant.now().plus(Duration.ofSeconds(30));
-        while (!condition.getAsBoolean() && Instant.now().isBefore(giveUp)) {
-            try {
-                Thread.sleep(10);
-            } catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-        assertTrue(condition.getAsBoolean(), "waited in vain");
     }
 
     private State state() {
@@ -223,7 +206,7 @@ class AreaLoaderTest {
         offer(NEW);
         run(MapArea.around(51.7501, 10.7501));
         List<String> first = server.rangesAsked();
-        clear();
+        UmgebungTables.clear(entityManager);
         server.requests.clear();
 
         run(MapArea.around(51.8499, 10.8499));
@@ -401,8 +384,8 @@ class AreaLoaderTest {
         offer(NEW);
         server.hold();
 
-        assertTrue(loader.start(AREA));
-        assertFalse(loader.start(OTHER));
+        assertTrue(loader.start(UmgebungTables.order(AREA), () -> { }));
+        assertFalse(loader.start(UmgebungTables.order(OTHER), () -> { }));
         await(() -> !server.requests.isEmpty());
         assertEquals(Status.RUNNING, state().status());
         assertNull(state().endedAt());
@@ -420,7 +403,7 @@ class AreaLoaderTest {
         offer(NEW);
         server.hold();
         server.requests.clear();
-        assertTrue(loader.start(AREA));
+        assertTrue(loader.start(UmgebungTables.order(AREA), () -> { }));
         await(() -> !server.requests.isEmpty());
 
         loader.close();

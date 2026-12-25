@@ -38,11 +38,16 @@ record MapArea(int latTenths, int lonTenths) {
 
     /** Whether a place there belongs to the area: as far as the detailed map reaches. */
     boolean contains(double lat, double lon) {
-        double north = Math.toRadians(lat - latTenths / 10.0);
-        double east = Math.toRadians(lon - lonTenths / 10.0);
+        return km(lat, lon, latTenths / 10.0, lonTenths / 10.0) <= reachKm(MAX_ZOOM);
+    }
+
+    /** As the crow flies. */
+    static double km(double lat, double lon, double otherLat, double otherLon) {
+        double north = Math.toRadians(lat - otherLat);
+        double east = Math.toRadians(lon - otherLon);
         double half = Math.pow(Math.sin(north / 2), 2) + Math.cos(Math.toRadians(lat))
-                * Math.cos(Math.toRadians(latTenths / 10.0)) * Math.pow(Math.sin(east / 2), 2);
-        return 2 * EARTH_KM * Math.asin(Math.sqrt(Math.min(1, half))) <= reachKm(MAX_ZOOM);
+                * Math.cos(Math.toRadians(otherLat)) * Math.pow(Math.sin(east / 2), 2);
+        return 2 * EARTH_KM * Math.asin(Math.sqrt(Math.min(1, half)));
     }
 
     private static int reachKm(int zoom) {

@@ -37,6 +37,17 @@ record Place(String id, String name, PlaceCategory category, double lat, double 
         return new Place(id, name, category, newLat, newLon, address, phone, hours);
     }
 
+    /** With what the other one, the same place, knows and this one does not. */
+    Place filledFrom(Place other) {
+        return new Place(id, name, category, lat, lon, address == null ? other.address : address,
+                phone == null ? other.phone : phone, hours == null ? other.hours : hours);
+    }
+
+    /** Whether a text is one line that shows as it is written. */
+    static boolean printable(String text) {
+        return !UNPRINTABLE.matcher(text).find();
+    }
+
     /** A name, or what somebody types to find it, so that both can be compared: without case, accents and signs. */
     static String searchable(String name) {
         String plain = MARKS.matcher(Normalizer.normalize(name, Normalizer.Form.NFKD)).replaceAll("");

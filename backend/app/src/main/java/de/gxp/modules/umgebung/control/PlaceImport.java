@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.jboss.logging.Logger;
@@ -59,8 +61,12 @@ final class PlaceImport {
         this.limits = limits;
     }
 
-    /** Replaces the stored places, unless they are from these extracts and of this area already. */
-    void load(MapArea area) throws LoadException, IOException, InterruptedException {
+    /**
+     * Replaces the stored places, unless they are from these extracts and of this area already.
+     *
+     * @param kept see {@link AreaStore#replacePlaces}
+     */
+    void load(MapArea area, Supplier<Set<String>> kept) throws LoadException, IOException, InterruptedException {
         // follows no redirect by itself: each must stay on the server
         try (AreaDownload download = new AreaDownload(userAgent, limits.timeout(), HttpClient.Redirect.NEVER)) {
             List<URI> extracts = new ArrayList<>();
@@ -87,7 +93,7 @@ final class PlaceImport {
             if (places.isEmpty()) {
                 throw LoadException.invalid("no place in the area");
             }
-            store.replacePlaces(area, source, places.values());
+            store.replacePlaces(area, source, places.values(), kept);
             LOG.infof("Places loaded: %d out of %d extracts", places.size(), extracts.size());
         }
     }

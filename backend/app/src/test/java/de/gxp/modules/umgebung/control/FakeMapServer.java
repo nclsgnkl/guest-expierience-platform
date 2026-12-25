@@ -51,7 +51,11 @@ final class FakeMapServer implements AutoCloseable {
     private volatile Ranges ranges = FakeMapServer::answer;
 
     FakeMapServer() throws IOException {
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        this(0);
+    }
+
+    FakeMapServer(int port) throws IOException {
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.setExecutor(executor);
         server.createContext("/", exchange -> {
             try (exchange) {
@@ -145,6 +149,14 @@ final class FakeMapServer implements AutoCloseable {
     /** A file sent as a whole, unlike a {@link #file}. */
     void extract(String path, byte[] content) {
         extracts.put(path, content);
+    }
+
+    /** Offers one extract of the whole world, listed under {@code /index.json}. */
+    void places(String date, byte[] extract) {
+        extract("/index.json", ExtractsTest.list(ExtractsTest.region("WORLD", null, -180, -90, 180, 90)
+                .replace("WORLD\"}}", url() + "world-latest.osm.pbf\"}}")).getBytes());
+        redirect("/world-latest.osm.pbf", "/world-" + date + ".osm.pbf");
+        extract("/world-" + date + ".osm.pbf", extract);
     }
 
     void redirect(String path, String location) {

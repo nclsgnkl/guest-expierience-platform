@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The opening hours of an ordinary week.
@@ -135,6 +136,12 @@ record OpeningHours(List<List<String>> days) {
             days.add(spans.stream().map(Span::toString).toList());
         }
         return days.stream().allMatch(List::isEmpty) ? null : new OpeningHours(days);
+    }
+
+    /** From what {@link #json} wrote. */
+    static OpeningHours ofJson(String json) {
+        return new OpeningHours(Stream.of(json.replaceAll("[\\s\"]", "").replaceAll("^\\[\\[|\\]\\]$", "")
+                .split("\\],\\[", -1)).map(day -> day.isEmpty() ? List.<String>of() : List.of(day.split(","))).toList());
     }
 
     /** As stored; there is nothing in it that would need escaping. */

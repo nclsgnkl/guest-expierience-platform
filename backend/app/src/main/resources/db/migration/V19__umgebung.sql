@@ -11,7 +11,10 @@ CREATE TABLE umgebung_part (
     ended_at   timestamptz,
     area       text,                  -- what is stored; all three NULL: nothing yet
     source     text,
-    loaded_at  timestamptz
+    loaded_at  timestamptz,
+    tried      text NOT NULL,         -- the area of the last run
+    attempts   integer NOT NULL,      -- runs for it since the last one that went well
+    asked_at   timestamptz            -- when a manager last asked for a run
 );
 
 -- Vector tiles as the source packs them (gzip).
@@ -34,6 +37,8 @@ CREATE TABLE umgebung_place (
     lon      double precision NOT NULL,
     address  text,
     phone    text,
-    hours    jsonb                    -- NULL: unknown or not understood; else Monday to Sunday,
+    hours    jsonb,                   -- NULL: unknown or not understood; else Monday to Sunday,
                                       -- each a list of "09:00-18:00", empty: closed
+    gone     boolean NOT NULL,        -- the loaded data lack it; kept for the manager's settings
+    same_as  text                     -- this place again, as the row with that id: only that one is shown
 );

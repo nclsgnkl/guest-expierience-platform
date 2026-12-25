@@ -37,4 +37,16 @@ public class UmgebungPart {
 
     @Column(name = "loaded_at")
     public Instant loadedAt;
+
+    /** The area of the last run. */
+    @Column(nullable = false)
+    public String tried;
+
+    /** Runs for that area since the last one that went well, the last included. */
+    @Column(nullable = false)
+    public int attempts;
+
+    /** When a manager last asked for a run; {@code null}: never. */
+    @Column(name = "asked_at")
+    public Instant askedAt;
 }

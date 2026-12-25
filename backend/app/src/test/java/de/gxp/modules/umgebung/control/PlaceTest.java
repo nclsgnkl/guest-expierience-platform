@@ -75,6 +75,7 @@ class PlaceTest {
 
         assertEquals(days, String.join(" ", hours.days().stream()
                 .map(day -> day.isEmpty() ? "-" : String.join(",", day)).toList()));
+        assertEquals(hours, OpeningHours.ofJson(hours.json()));
     }
 
     @ParameterizedTest

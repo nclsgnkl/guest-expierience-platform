@@ -233,6 +233,7 @@
                         <GXP_WEATHER_FORECAST_URL>http://127.0.0.1:1/{station}.kmz</GXP_WEATHER_FORECAST_URL>
                         <GXP_UMGEBUNG_BUILDS_URL>http://127.0.0.1:1/builds.json</GXP_UMGEBUNG_BUILDS_URL>
                         <GXP_UMGEBUNG_MAP_URL>http://127.0.0.1:1/</GXP_UMGEBUNG_MAP_URL>
+                        <GXP_UMGEBUNG_EXTRACTS_URL>http://127.0.0.1:1/index-v1.json</GXP_UMGEBUNG_EXTRACTS_URL>
                     </environmentVariables>
                 </configuration>
             </plugin>
