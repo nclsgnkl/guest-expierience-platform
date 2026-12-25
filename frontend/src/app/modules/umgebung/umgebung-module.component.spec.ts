@@ -1,0 +1,403 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideIcons } from '@ng-icons/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GuestAssetService } from '../../core/guest/guest-asset.service';
+import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
+import { LIVE_WAITING, type LiveState } from '../../core/modules/module-api';
+import { ROWS } from './umgebung-list.component';
+import { UmgebungModuleComponent } from './umgebung-module.component';
+import { UMGEBUNG_LIVE, UMGEBUNG_MODULE } from './umgebung.definition';
+
+/** Friday, 14:20 at the property. */
+const NOW = Date.parse('2026-12-25T13:20:00Z');
+const DAY_MS = 86_400_000;
+
+interface PlaceWire {
+  id: string;
+  name: string;
+  category: string;
+  distance: number;
+  address?: string;
+  phone?: string;
+  hours?: string[][];
+}
+const place = (id: string, category: string, distance: number, rest: Partial<PlaceWire> = {}) => ({
+  id,
+  name: `Ort ${id}`,
+  category,
+  lat: 49,
+  lon: 12,
+  distance,
+  ...rest,
+});
+const PLACES = [
+  place('inn', 'restaurants', 450, {
+    address: 'Dorfstr. 3, 12345 Talbrunn',
+    phone: '+49 9999 12345',
+    hours: [[], ...Array.from({ length: 6 }, () => ['11:30-22:00'])],
+  }),
+  place('market', 'shopping', 250),
+  place('pizza', 'restaurants', 560),
+  place('pharmacy', 'health', 700),
+];
+const EXTRAS: Record<string, object> = {
+  inn: {
+    recommended: true,
+    partner: true,
+    images: [5, 6],
+    note: { de: 'Fragt nach $& am Kamin.', en: 'Ask for the fireplace.' },
+    benefit: {
+      offer: { de: '10 % Rabatt', en: '10% off' },
+      redemption: { de: 'Karte zeigen', en: 'Show your card' },
+      lastDay: '2026-12-25',
+    },
+  },
+  market: { link: 'https://www.markt.example/heute' },
+};
+
+describe('UmgebungModuleComponent', () => {
+  const requested: number[] = [];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    requested.length = 0;
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideIcons(REGISTERED_ICONS),
+        {
+          provide: GuestAssetService,
+          useValue: {
+            use: (id: number) => {
+              requested.push(id);
+              return { url: signal(`blob:${id}`), release: () => undefined };
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const content = (extras = EXTRAS, language = 'de', rest: object = {}) => {
+    const view = {
+      position: { lat: 49, lon: 12 },
+      categories: ['restaurants', 'cafes', 'shopping'],
+      signature: { de: 'Familie Lindner', en: 'The Lindner family' },
+      extras,
+      ...rest,
+    };
+    return UMGEBUNG_MODULE.resolve(UMGEBUNG_MODULE.parse(view, 'de')!, (text) => text[language]!);
+  };
+
+  const live = (
+    places: object[] = PLACES,
+    rest: object = {},
+    state: Partial<LiveState> = {},
+  ): LiveState => ({
+    data: UMGEBUNG_LIVE.parse({
+      loading: false,
+      loadedAt: '2026-12-20T02:10:00Z',
+      timeZone: 'Europe/Berlin',
+      places,
+      ...rest,
+    }),
+    receivedAt: Date.now(),
+    failed: false,
+    ...state,
+  });
+
+  function render(state = live(), screen: object = content()) {
+    const fixture = TestBed.createComponent(UmgebungModuleComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    const set = (name: string, value: unknown) => {
+      fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+    };
+    fixture.componentRef.setInput('content', screen);
+    set('live', state);
+    const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
+    const said = (element: Element | null | undefined) =>
+      element?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+    const tap = (selector: string, text: string) => {
+      all(selector)
+        .find((element) => said(element)!.includes(text))!
+        .click();
+      fixture.detectChanges();
+    };
+    return {
+      fixture,
+      text: () => said(root),
+      setLive: (next: LiveState) => set('live', next),
+      setContent: (next: object) => set('content', next),
+      scroller: () => root.querySelector<HTMLElement>('.list__scroller')!,
+      rows: () => all('.list__row'),
+      names: () => all('.list__title b').map(said),
+      head: () => said(root.querySelector('.list__head')),
+      filters: () => all('.umgebung__filter').map(said),
+      chosen: () => all('.umgebung__filter[aria-pressed=true]').map(said),
+      choose: (name: string) => tap('.umgebung__filter', name),
+      open: (name: string) => tap('.list__row', name),
+      back: () => tap('.place__back', ''),
+      place: () => said(root.querySelector('app-umgebung-place')),
+      root,
+      pass(ms: number) {
+        vi.advanceTimersByTime(ms);
+        fixture.detectChanges();
+      },
+    };
+  }
+
+  it('lists everything first, the recommended place on top', () => {
+    const view = render();
+
+    expect(view.filters()).toEqual(['Alle', 'Empfehlungen', 'Restaurants', 'Einkaufen']);
+    expect(view.chosen()).toEqual(['Alle']);
+    expect(view.head()).toBe('4 Orte · Empfehlungen zuerst, dann nächste');
+    expect(view.names()).toEqual(['Ort inn', 'Ort market', 'Ort pizza', 'Ort pharmacy']);
+    const [inn, market] = view.rows().map(({ textContent }) => textContent.replace(/\s+/g, ' '));
+    expect(inn).toContain('Empfehlung');
+    expect(inn).toContain('Gästevorteil');
+    expect(inn).toContain('450 m · Restaurant · Heute 11:30–22:00');
+    expect(market).toMatch(/250 m · Einkaufen ?$/);
+    expect(view.text()).toContain('© OpenStreetMap-Mitwirkende (ODbL)');
+  });
+
+  it('keeps the recommended place on top in a category, and names the true order', () => {
+    const view = render();
+
+    view.choose('Restaurants');
+    expect(view.names()).toEqual(['Ort inn', 'Ort pizza']);
+    expect(view.head()).toBe('2 Orte · Empfehlungen zuerst, dann nächste');
+
+    view.choose('Empfehlungen');
+    expect(view.head()).toBe('1 Ort · nächste zuerst');
+  });
+
+  it('opens a place over the list with everything that is known', () => {
+    const view = render();
+    view.open('Ort inn');
+    const place = view.place()!;
+
+    for (const known of [
+      'Partner der Unterkunft',
+      'Dorfstr. 3, 12345 Talbrunn',
+      '+49 9999 12345',
+      'Heute 11:30–22:00',
+      'geschlossen',
+      'Stand 20. Dezember 2026 · An Feiertagen oft abweichend',
+      '10 % Rabatt',
+      'Karte zeigen',
+      '„Fragt nach $& am Kamin.“',
+      'Familie Lindner',
+      'Google Maps mit Route, Fotos und Bewertungen',
+    ]) {
+      expect(place).toContain(known);
+    }
+    expect(view.root.querySelectorAll('app-umgebung-place img')).toHaveLength(2);
+    expect(view.root.querySelector('.umgebung__list--covered')).not.toBeNull();
+  });
+
+  it('leaves out what is not known, and names where the code leads', () => {
+    const view = render();
+    view.open('Ort market');
+
+    expect(view.place()).toContain('öffnet markt.example');
+    expect(view.root.querySelector('app-umgebung-place img')).toBeNull();
+    expect(view.place()).not.toMatch(/Heute|Feiertag|Familie Lindner|Vorteil/);
+  });
+
+  describe('with 1,000 places', () => {
+    const many = Array.from({ length: 1000 }, (_, i) => place(`${i}`, 'shopping', i));
+
+    /** jsdom has no layout: rows of 10, a list of 100. */
+    function scrollable(view: ReturnType<typeof render>) {
+      const scroller = view.scroller();
+      Object.defineProperty(scroller, 'clientHeight', { value: 100 });
+      Object.defineProperty(scroller, 'scrollHeight', { get: () => view.rows().length * 10 });
+      return (top: number) => {
+        scroller.scrollTop = top;
+        scroller.dispatchEvent(new Event('scroll'));
+        view.fixture.detectChanges();
+      };
+    }
+
+    it('draws more rows only as the guest nears the end, up to the last place', () => {
+      const view = render(live(many), content({}));
+      const scrollTo = scrollable(view);
+      expect(view.head()).toBe('1.000 Orte · nächste zuerst');
+      expect(view.rows()).toHaveLength(ROWS);
+
+      scrollTo(50);
+      expect(view.rows()).toHaveLength(ROWS);
+
+      for (let i = 0; i < 1000 / ROWS; i++) {
+        scrollTo(view.rows().length * 10 - 100);
+      }
+      expect(view.names().at(-1)).toBe('Ort 999');
+      expect(view.rows()).toHaveLength(1000);
+    });
+
+    it('asks only for the pictures of rows it has drawn', () => {
+      const extras = Object.fromEntries(many.map(({ id }, i) => [id, { images: [i, i + 5000] }]));
+      render(live(many), content(extras));
+
+      expect(requested).toHaveLength(ROWS);
+    });
+
+    it('stays where it was after "Zur Liste" and new answers', () => {
+      const view = render(live(many), content({}));
+      scrollable(view)(350);
+      const scroller = view.scroller();
+      const row = view.rows()[60]!;
+
+      view.open('Ort 60');
+      view.setLive(live(many.slice(1)));
+      view.back();
+
+      expect(view.scroller()).toBe(scroller);
+      expect(scroller.scrollTop).toBe(350);
+      expect(view.rows()).toHaveLength(2 * ROWS);
+      expect(view.rows()[59]).toBe(row);
+    });
+  });
+
+  it('is not touched by the same answer', async () => {
+    const view = render();
+    const changes = vi.fn();
+    const observer = new MutationObserver(changes);
+    observer.observe(view.root, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+
+    view.setLive(live());
+    view.setContent(content());
+    await Promise.resolve();
+    expect(changes).not.toHaveBeenCalled();
+
+    view.setLive(live(PLACES.slice(1)));
+    await Promise.resolve();
+    expect(changes).toHaveBeenCalled();
+    observer.disconnect();
+  });
+
+  it('closes the place and starts at the top with every choice of a filter', () => {
+    const view = render();
+    view.scroller().scrollTop = 40;
+    view.open('Ort inn');
+
+    view.choose('Einkaufen');
+    expect(view.place()).toBeNull();
+    expect(view.names()).toEqual(['Ort market']);
+    expect(view.scroller().scrollTop).toBe(0);
+
+    view.open('Ort market');
+    view.choose('Einkaufen');
+    expect(view.place()).toBeNull();
+  });
+
+  it('goes back to the list, and to everything, when what was chosen is gone', () => {
+    const view = render();
+    view.choose('Empfehlungen');
+    view.open('Ort inn');
+
+    view.setLive(live(PLACES.slice(1)));
+
+    expect(view.place()).toBeNull();
+    expect(view.chosen()).toEqual(['Alle']);
+    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen']);
+  });
+
+  it('keeps the places while changed content waits for its data', () => {
+    const view = render();
+    view.open('Ort inn');
+
+    view.setContent(content({ ...EXTRAS, inn: { note: { de: 'Neu', en: 'New' } } }));
+    view.setLive(LIVE_WAITING);
+    expect(view.place()).toContain('„Neu“');
+
+    view.setLive({ ...LIVE_WAITING, failed: true });
+    expect(view.place()).toContain('„Neu“');
+  });
+
+  it('ends a benefit while the section is open', () => {
+    const view = render();
+    expect(view.text()).toContain('Gästevorteil');
+
+    view.pass(DAY_MS / 2);
+    expect(view.text()).not.toContain('Gästevorteil');
+  });
+
+  it("shows the manager's own places alone, without a source and what they lack", () => {
+    const own = [place('own/1', 'nature', 2300)];
+    const view = render(live(own, { loadedAt: null }), content({}));
+
+    expect(view.names()).toEqual(['Ort own/1']);
+    expect(view.filters()).toEqual([]);
+    expect(view.text()).not.toMatch(/OpenStreetMap|geladen/);
+  });
+
+  it('says that more places are being loaded, but not without the box', () => {
+    const loading = (state: Partial<LiveState>) =>
+      live(PLACES, { loading: true, loadedAt: null }, { pending: true, ...state });
+    const view = render(loading({}));
+    expect(view.text()).toContain('Weitere Orte werden geladen');
+
+    view.setLive(loading({ offline: true }));
+    expect(view.text()).not.toContain('Weitere Orte');
+    expect(view.names()).toHaveLength(4);
+  });
+
+  it('says what is the matter once all places are gone', () => {
+    const view = render();
+
+    view.setLive(live([], { loading: true }, { pending: true }));
+    expect(view.text()).toBe('Wird geladen …');
+    view.setLive(live([]));
+    expect(view.text()).toBe('Umgebung gerade nicht verfügbar');
+    view.setLive({ data: null, receivedAt: NOW, failed: false });
+    expect(view.text()).toBe('Umgebung gerade nicht verfügbar');
+    view.setLive(live());
+    expect(view.names()).toHaveLength(4);
+  });
+
+  it('locks nothing without the box', () => {
+    const view = render(live(PLACES, {}, { offline: true }));
+    view.choose('Restaurants');
+    view.open('Ort inn');
+
+    expect(view.place()).toContain('Ort inn');
+    expect(view.root.querySelector(':disabled')).toBeNull();
+  });
+
+  it('changes the language in place', () => {
+    const view = render();
+    view.open('Ort inn');
+
+    view.setContent(content(EXTRAS, 'en'));
+
+    expect(view.filters()).toEqual(['All', 'Our tips', 'Restaurants', 'Shopping']);
+    expect(view.place()).toContain('“Ask for the fireplace.”');
+    expect(view.place()).toContain('As of 20 December 2026');
+  });
+
+  it('forgets every choice when it is left', () => {
+    const first = render();
+    first.choose('Restaurants');
+    first.open('Ort inn');
+    first.fixture.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const second = render();
+    expect(second.chosen()).toEqual(['Alle']);
+    expect(second.place()).toBeNull();
+  });
+});

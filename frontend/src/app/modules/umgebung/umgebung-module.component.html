@@ -1,0 +1,59 @@
+@switch (view()) {
+  @case ('ready') {
+    <div class="umgebung">
+      @if (filters().length > 1) {
+        <div class="umgebung__filters" role="group" [attr.aria-label]="texts().filters">
+          @for (filter of filters(); track filter.key) {
+            <button
+              type="button"
+              class="umgebung__filter"
+              [attr.aria-pressed]="filter.chosen"
+              (click)="choose(filter.key)"
+            >
+              <ng-icon [name]="filter.icon" size="var(--size-icon-md)" aria-hidden="true" />
+              {{ filter.label }}
+            </button>
+          }
+        </div>
+      }
+      <!-- The map goes beside the places, as the second child of the board. -->
+      <div class="umgebung__board">
+        <div class="umgebung__places">
+          @for (list of [chosen()]; track list) {
+            <app-umgebung-list
+              class="umgebung__panel umgebung__list"
+              [class.umgebung__list--covered]="open().length > 0"
+              [places]="shown()"
+              [moment]="moment()"
+              [loadingMore]="loadingMore()"
+              [texts]="texts()"
+              (opened)="show($event)"
+            />
+          }
+          @for (place of open(); track place.id) {
+            <app-umgebung-place
+              class="umgebung__panel"
+              [place]="place"
+              [moment]="moment()"
+              [signature]="content().signature"
+              [hoursNote]="hoursNote()"
+              [texts]="texts()"
+              (closed)="close()"
+            />
+          }
+        </div>
+      </div>
+      @if (source(); as source) {
+        <p class="umgebung__source">{{ source }}</p>
+      }
+    </div>
+  }
+  @case ('loading') {
+    <app-loading-spinner class="umgebung__panel umgebung__message" role="status">
+      {{ texts().loading }}
+    </app-loading-spinner>
+  }
+  @default {
+    <p class="umgebung__panel umgebung__message" role="status">{{ texts().unavailable }}</p>
+  }
+}

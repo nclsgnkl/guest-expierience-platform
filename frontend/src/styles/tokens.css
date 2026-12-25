@@ -149,6 +149,12 @@
   --weather-drop-1-dark-raw: #cfe0ff;
   --weather-drop-2-dark-raw: #93b6ff;
   --weather-ice-dark-raw: #a9ccff;
+
+  /* Surroundings (docs/design/screens-inhouse/surroundings.md). Not brand
+     colours: they mean the same at every property. */
+  --recommendation-raw: #b03798;
+  --recommendation-dark-raw: #f3a6e2;
+  --benefit-raw: #ffd166;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -229,6 +235,15 @@
   --color-weather-drop-2: var(--weather-drop-2-raw);
   --color-weather-ice: var(--weather-ice-raw);
   --color-weather-fog: var(--weather-edge-raw);
+
+  /* A place the host recommends: a solid fill with its text, the same in both
+     themes, and a glyph without a fill. */
+  --color-recommendation-background: var(--recommendation-raw);
+  --color-recommendation-text: var(--ink-on-dark);
+  --color-recommendation-glyph: var(--recommendation-raw);
+  /* A benefit for guests, a voucher: dark on yellow in both themes. */
+  --color-benefit-background: var(--benefit-raw);
+  --color-benefit-text: var(--ink-900);
 
   /* QR code: dark on light in BOTH themes — scanners expect it, so
      [data-theme='dark'] deliberately leaves these alone. */
@@ -546,6 +561,8 @@
   --color-weather-drop-2: var(--weather-drop-2-dark-raw);
   --color-weather-ice: var(--weather-ice-dark-raw);
   --color-weather-fog: var(--weather-cloud-2-dark-raw);
+
+  --color-recommendation-glyph: var(--recommendation-dark-raw);
 
   /* Same colour, same -74.707deg axis, same 9:5 stop ratio as light, scaled
      to 20% alpha. */

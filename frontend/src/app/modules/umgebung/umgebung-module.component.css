@@ -1,0 +1,124 @@
+:host {
+  display: contents;
+}
+
+p {
+  margin: 0;
+}
+
+/* Takes what the section frame leaves; list and place scroll in themselves. */
+.umgebung {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.umgebung__filters {
+  flex: none;
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Two filters are not as wide as the screen. */
+.umgebung__filter {
+  flex: 1 0 auto;
+  max-width: 13rem;
+  min-width: 5rem;
+  height: 4.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border: var(--border-glass);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-glass);
+  backdrop-filter: var(--blur-glass);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.umgebung__filter[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+}
+
+.umgebung__filter:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+.umgebung__board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-4);
+}
+
+/* The open place covers the list, which keeps its position beneath it. */
+.umgebung__places {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  container-type: inline-size;
+}
+
+.umgebung__places:not(:only-child) {
+  flex: none;
+  width: 41.5rem;
+}
+
+.umgebung__places > * {
+  grid-area: 1 / 1;
+}
+
+.umgebung__panel {
+  border: var(--border-glass);
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface-glass);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: var(--blur-glass);
+}
+
+/* Beside the map as high as it, alone no higher than its rows. */
+.umgebung__places:only-child .umgebung__list {
+  align-self: start;
+  max-height: 100%;
+}
+
+.umgebung__list--covered {
+  visibility: hidden;
+}
+
+/* Primary: the secondary colour is too faint directly on the background. */
+.umgebung__source {
+  flex: none;
+  font-size: var(--text-label);
+  line-height: var(--text-label-line-height);
+}
+
+.umgebung__message {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+  line-height: var(--text-board-line-height);
+  text-align: center;
+}

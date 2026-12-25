@@ -1,0 +1,341 @@
+:host {
+  /* The way back lies over what scrolls. */
+  --back: 3.5rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+p,
+ul,
+dl,
+dd,
+h2,
+figure,
+blockquote {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+ng-icon {
+  flex: none;
+}
+
+.place__back {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  height: var(--back);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-popover);
+  box-shadow: var(--shadow-widget);
+  color: inherit;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.place__back:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+/* Beside the map: one below the other, scrolling together. */
+.place {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+}
+
+.place__gallery {
+  position: relative;
+  flex: none;
+  display: grid;
+  height: 15rem;
+  background: var(--color-surface-glass);
+}
+
+.place__symbol {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0.4;
+}
+
+.place__photos {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.place__photos img {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.place__dots {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface-popover);
+  transform: translateX(-50%);
+}
+
+.place__dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 0.09375rem solid currentColor;
+  border-radius: 50%;
+}
+
+.place__dots .place__dot--shown {
+  background: currentColor;
+}
+
+.place__main {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+}
+
+.place:not(.place--photos) .place__main {
+  margin-top: calc(var(--back) + var(--space-4));
+}
+
+.place__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.place__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: calc(-1 * var(--space-3));
+  font-size: var(--text-body-lg);
+  line-height: 1.35;
+}
+
+.place__facts li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.place__facts li > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.place__hours dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-5);
+  font-size: 1rem;
+}
+
+.place__small {
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+}
+
+.place__benefit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0.6rem var(--space-5);
+  border: 2px dashed var(--color-benefit-text);
+  border-radius: var(--radius-md);
+  background: var(--color-benefit-background);
+  color: var(--color-benefit-text);
+}
+
+.place__benefit-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.7rem;
+  background: var(--color-benefit-text);
+  color: var(--color-benefit-background);
+}
+
+.place__benefit p {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.place__benefit b {
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+}
+
+.place__benefit .place__redemption {
+  max-width: 50%;
+  margin-left: auto;
+  font-size: 1rem;
+}
+
+.place__quote {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-body-lg);
+  line-height: 1.4;
+}
+
+.place__quote ng-icon {
+  color: var(--color-recommendation-glyph);
+}
+
+.place__quote div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+blockquote {
+  white-space: pre-line;
+}
+
+figcaption {
+  margin-top: var(--space-1);
+}
+
+.place__phone {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  margin: auto var(--space-6) 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+/* Whole pixels for each dot of the code, or phones have trouble reading it. */
+.place__code {
+  --dot: round(up, 0.17rem, 1px);
+  flex: none;
+  width: calc(var(--dots) * var(--dot));
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  background: var(--color-qr-background);
+  fill: var(--color-qr-foreground);
+}
+
+.place__phone p {
+  flex: 1 1 9rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.place__phone b {
+  font-size: var(--text-title);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line-height);
+}
+
+.place__phone span {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+/* Without a map: the text scrolls beside pictures and code, which stand still. */
+@container (min-width: 55rem) {
+  .place {
+    display: grid;
+    grid-template: 'main phone' minmax(0, 1fr) / minmax(0, 1fr) 27rem;
+    overflow: hidden;
+  }
+
+  .place--photos {
+    grid-template: 'main gallery' minmax(0, 1fr) 'main phone' auto / minmax(0, 1fr) 27rem;
+  }
+
+  .place__main {
+    grid-area: main;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: calc(var(--back) + var(--space-4));
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-text-secondary) transparent;
+  }
+
+  .place__gallery {
+    grid-area: gallery;
+    height: auto;
+  }
+
+  .place__phone {
+    grid-area: phone;
+    margin: 0;
+    padding: var(--space-5);
+    border-top: 0;
+    border-left: 1px solid var(--color-divider);
+  }
+
+  /* No higher than what there is to say, like a short list. */
+  :host:has(> .place:not(.place--photos)) {
+    align-self: start;
+    max-height: 100%;
+  }
+
+  .place:not(.place--photos) .place__code {
+    --dot: round(up, 0.22rem, 1px);
+  }
+
+  .place:not(.place--photos) .place__phone {
+    flex-flow: column;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .place:not(.place--photos) .place__phone p {
+    flex: none;
+  }
+}
