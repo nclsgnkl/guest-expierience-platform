@@ -71,7 +71,7 @@ describe('guestPlaces', () => {
   });
 });
 
-it('offers only filters that lead to a place, whatever order the box had', () => {
+it('offers only filters that lead to a place, and not to all of them, whatever order the box had', () => {
   const known = [place('pharmacy', 2, { category: 'health' }), place('café', 1)];
   const places = guestPlaces(known, {}, TODAY);
 
@@ -80,7 +80,7 @@ it('offers only filters that lead to a place, whatever order the box had', () =>
   expect(ids(places.filter((entry) => matches(entry, 'cafes')))).toEqual(['café']);
 
   const tip = guestPlaces(known, { pharmacy: extras({ recommended: true }) }, TODAY);
-  expect(filtersOf(tip)).toEqual(['recommendations', 'all', 'cafes', 'health']);
+  expect(filtersOf(tip)).toEqual(['all', 'recommendations', 'cafes', 'health']);
   expect(ids(tip.filter((entry) => matches(entry, 'recommendations')))).toEqual(['pharmacy']);
 });
 
@@ -100,7 +100,7 @@ describe('stops', () => {
     const places = guestPlaces([place('café', 20)], {}, TODAY, [stop('far', 90_000), stop('b', 5)]);
 
     expect(ids(places)).toEqual(['b', 'café', 'far']);
-    expect(filtersOf(places)).toEqual(['all', 'cafes', 'stops']);
+    expect(filtersOf(places)).toEqual(['all', 'stops']);
     expect(ids(places.filter((entry) => matches(entry, 'all')))).toEqual(['café']);
     expect(ids(places.filter((entry) => matches(entry, 'stops')))).toEqual(['b', 'far']);
   });

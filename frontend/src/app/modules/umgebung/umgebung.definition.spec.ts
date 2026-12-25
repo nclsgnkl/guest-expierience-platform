@@ -37,7 +37,6 @@ const PLACE = {
   distance: 600,
 };
 const ANSWER = {
-  loading: false,
   loadedAt: '2026-12-20T02:10:00Z',
   timeZone: 'Europe/Berlin',
   places: [PLACE],
@@ -111,7 +110,6 @@ it('takes stops, filters and a line from a jump, and nothing else', () => {
 describe('UMGEBUNG_LIVE', () => {
   it('reads an answer, what is missing as unknown', () => {
     expect(UMGEBUNG_LIVE.parse(ANSWER)).toEqual({
-      loading: false,
       loadedAt: Date.parse(ANSWER.loadedAt),
       timeZone: 'Europe/Berlin',
       places: [{ ...PLACE, address: null, phone: null, hours: null }],
@@ -221,15 +219,5 @@ describe('UMGEBUNG_LIVE', () => {
     expect(answer).toMatchObject({ loadedAt: null, timeZone: null });
     expect(answer.places).toHaveLength(1);
     expect(answer.places[0]!.hours).toBeNull();
-  });
-
-  it('is of use as soon as there is a place or stop, also while more are being loaded', () => {
-    const own = UMGEBUNG_LIVE.parse({ ...ANSWER, loading: true })!;
-    const none = UMGEBUNG_LIVE.parse({ ...ANSWER, loading: true, places: [] })!;
-    const stops = UMGEBUNG_LIVE.parse({ ...ANSWER, loading: true, places: [], stops: [STOP] })!;
-
-    expect([UMGEBUNG_LIVE.ready!(own), UMGEBUNG_LIVE.pending!(own)]).toEqual([true, true]);
-    expect(UMGEBUNG_LIVE.ready!(stops)).toBe(true);
-    expect([UMGEBUNG_LIVE.ready!(none), UMGEBUNG_LIVE.pending!(none)]).toEqual([false, true]);
   });
 });

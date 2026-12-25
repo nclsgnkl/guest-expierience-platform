@@ -29,7 +29,6 @@ const TRANSIT = {
 };
 const UMGEBUNG = {
   position: { lat: 49, lon: 12 },
-  categories: ['restaurants', 'shopping'],
   mapVersion: null,
   signature: {},
   extras: { inn: { recommended: true } },
@@ -56,16 +55,19 @@ const WAY = {
   ends: [0, 2],
   varies: false,
 };
-function around(stops: readonly Key[], state: Partial<LiveState> = {}): LiveState {
+function around(
+  stops: readonly Key[],
+  state: Partial<LiveState> = {},
+  places = ['inn', 'market'],
+): LiveState {
   const at = { lat: 49, lon: 12, distance: 100 };
   return {
     data: UMGEBUNG_LIVE.parse({
-      loading: false,
       timeZone: 'Europe/Berlin',
       places: [
         { ...at, id: 'inn', name: 'Gasthof', category: 'restaurants' },
         { ...at, id: 'market', name: 'Markt', category: 'shopping' },
-      ],
+      ].filter(({ id }) => places.includes(id)),
       stops: stops.map((id) => ({ ...at, id, name: NAMES[id], kind: 'bus', lines: ['1'] })),
       route: WAY,
     }),
@@ -195,7 +197,7 @@ describe('jumps between the departures and the surroundings', () => {
   }
   const usual = () => {
     expect(place()).toBeNull();
-    expect(filters()).toEqual(['Empfehlungen']);
+    expect(filters()).toEqual(['Alle']);
   };
 
   it('shows the departures of a stop, and comes back to it with the same filters', async () => {
@@ -210,6 +212,22 @@ describe('jumps between the departures and the surroundings', () => {
     expect(place()).toBe('Arkaden');
     expect(filters()).toEqual(['Einkaufen', 'Bus & Bahn']);
     expect(button('Zurück')).toBeUndefined();
+  });
+
+  it('comes back without a filter that is no longer there', async () => {
+    await choose('Einkaufen');
+    await choose('Bus & Bahn');
+    await open('Arkaden');
+    await toDepartures();
+    surroundings.set(around(['a', 'b', 'c'], {}, ['inn']));
+    await back('/umgebung');
+    expect(place()).toBe('Arkaden');
+    expect(filters()).toEqual(['Bus & Bahn']);
+
+    await toDepartures();
+    surroundings.set(around([]));
+    await back('/umgebung');
+    usual();
   });
 
   it('comes back to the way of a line, without the box to its stop', async () => {

@@ -157,18 +157,25 @@ export function isFilter(value: unknown): value is Filter {
   );
 }
 
+const FILTERS: readonly Filter[] = [
+  'all',
+  'recommendations',
+  ...(Object.keys(CATEGORIES) as Category[]),
+  'stops',
+];
+
 /**
- * In their order; the section opens with the first one. A filter without a place is left
- * out: it would lead nowhere.
+ * In their order; the section opens with the first one. Left out is what has no place or
+ * shows the same as "all".
  */
 export function filtersOf(places: readonly GuestPlace[]): Filter[] {
-  const present = new Set(places.map(({ category }) => category));
-  return [
-    ...(places.some(({ recommended }) => recommended) ? (['recommendations'] as const) : []),
-    ...(places.some((place) => matches(place, 'all')) ? (['all'] as const) : []),
-    ...(Object.keys(CATEGORIES) as Category[]).filter((category) => present.has(category)),
-    ...(present.has('stops') ? (['stops'] as const) : []),
-  ];
+  const count = (filter: Filter) => places.filter((place) => matches(place, filter)).length;
+  const all = count('all');
+  return FILTERS.filter((filter) => {
+    const shown = count(filter);
+    // the stops are no part of "all", every other filter is
+    return shown > 0 && (filter === 'all' || filter === 'stops' || shown < all);
+  });
 }
 
 /** What applies after a tap: categories go together, the two others stand alone. Empty is the start. */

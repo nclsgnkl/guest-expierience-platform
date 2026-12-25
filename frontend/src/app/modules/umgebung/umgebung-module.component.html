@@ -36,7 +36,6 @@
               [class.umgebung__list--covered]="open().length > 0"
               [places]="shown()"
               [moment]="moment()"
-              [loadingMore]="loadingMore()"
               [texts]="texts()"
               (opened)="show($event)"
             />
@@ -84,6 +83,6 @@
     </app-loading-spinner>
   }
   @default {
-    <p class="umgebung__panel umgebung__message" role="status">{{ texts().unavailable }}</p>
+    <p class="umgebung__panel umgebung__message" role="status">{{ texts().noPlaces }}</p>
   }
 }

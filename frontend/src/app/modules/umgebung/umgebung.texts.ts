@@ -37,7 +37,6 @@ export const UMGEBUNG_TEXTS = {
   onlyStops: { de: '{n} Haltestellen', en: '{n} stops' },
   nearestFirst: { de: 'nächste zuerst', en: 'nearest first' },
   recommendedFirst: { de: 'Empfehlungen zuerst, dann nächste', en: 'our tips first, then nearest' },
-  morePlaces: { de: 'Weitere Orte werden geladen …', en: 'Loading more places …' },
 
   recommendation: { de: 'Empfehlung', en: 'Our tip' },
   partner: { de: 'Partner der Unterkunft', en: 'Partner of your accommodation' },
@@ -145,9 +144,9 @@ export const UMGEBUNG_TEXTS = {
     en: 'Stops: DELFI e.V. / gtfs.de (CC BY 4.0), filtered',
   },
   loading: { de: 'Wird geladen …', en: 'Loading …' },
-  unavailable: {
-    de: 'Umgebung gerade nicht verfügbar',
-    en: 'Surroundings are not available right now',
+  noPlaces: {
+    de: 'Hier sind noch keine Orte eingetragen',
+    en: 'No places have been added here yet',
   },
 } satisfies Record<string, Localized<string>>;
 

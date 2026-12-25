@@ -161,13 +161,11 @@ export class UmgebungModuleComponent {
     computation: (opening, previous) => previous?.value ?? opening,
   });
 
-  protected readonly view = computed<'ready' | 'loading' | 'unavailable'>(() => {
-    if (this.places().length > 0) {
-      return this.opening() === null ? 'loading' : 'ready';
+  protected readonly view = computed<'ready' | 'loading' | 'empty'>(() => {
+    if (this.opening() === null) {
+      return 'loading';
     }
-    const { data, receivedAt, failed } = this.live();
-    const waiting = data === null ? receivedAt === null : this.surroundings()?.loading === true;
-    return waiting && !failed ? 'loading' : 'unavailable';
+    return this.places().length > 0 ? 'ready' : 'empty';
   });
 
   /** Each starts a list of its own. */
@@ -284,12 +282,6 @@ export class UmgebungModuleComponent {
     source: () => ({ open: this.open(), enlarged: this.enlarged() }),
     computation: ({ open, enlarged }, previous) =>
       enlarged && open[0]?.id !== previous?.value[0]?.id ? [] : open,
-  });
-
-  /** More places are on their way. */
-  protected readonly loadingMore = computed(() => {
-    const { pending, offline } = this.live();
-    return pending === true && offline !== true;
   });
 
   private readonly date = computed(() => {

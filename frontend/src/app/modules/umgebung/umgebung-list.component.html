@@ -1,7 +1,7 @@
 <p class="list__head">
   <b>{{ count() }}</b> · {{ order() }}
 </p>
-<div class="list__scroller" #scroller>
+<div class="list__scroller">
   <ul class="list__rows">
     @for (row of rows(); track row.id) {
       <li>
@@ -55,9 +55,4 @@
       </li>
     }
   </ul>
-  @if (all() && loadingMore()) {
-    <app-loading-spinner class="list__more" role="status">
-      {{ texts().morePlaces }}
-    </app-loading-spinner>
-  }
 </div>

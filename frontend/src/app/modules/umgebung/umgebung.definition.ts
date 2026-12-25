@@ -38,9 +38,7 @@ export interface UmgebungScreen extends UmgebungContent<string> {
 
 /** The live answer. */
 export interface Surroundings {
-  /** Places of the map data may still come. */
-  readonly loading: boolean;
-  /** How old the map data are (epoch ms); `null` without any. */
+  /** How old what the map data say about places is (epoch ms); `null` when none is from there. */
   readonly loadedAt: number | null;
   readonly timeZone: string | null;
   readonly places: readonly Place[];
@@ -218,7 +216,6 @@ export const UMGEBUNG_LIVE: LiveSource<Surroundings> = {
     const loadedAt = Date.parse(String(answer['loadedAt']));
     const stops = answer['stops']; // not in answers stored by earlier versions
     return {
-      loading: answer['loading'] === true,
       loadedAt: Number.isNaN(loadedAt) ? null : loadedAt,
       timeZone: knownZone(answer['timeZone']),
       places: list.map(place).filter((entry) => entry !== null),
@@ -226,9 +223,6 @@ export const UMGEBUNG_LIVE: LiveSource<Surroundings> = {
       route: route(answer['route']),
     };
   },
-  pending: ({ loading }) => loading,
-  // the manager's own places and the stops are there before those of the map data
-  ready: ({ places, stops }) => places.length + stops.length > 0,
 };
 
 export const UMGEBUNG_MODULE: ModuleDefinition<UmgebungContent, UmgebungScreen> = {

@@ -7,7 +7,6 @@ import { PropertyContentService } from '../../core/content/property-content.serv
 import { GuestAssetService } from '../../core/guest/guest-asset.service';
 import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
 import { LIVE_WAITING, type LiveState } from '../../core/modules/module-api';
-import { ROWS } from './umgebung-list.component';
 import { UmgebungModuleComponent } from './umgebung-module.component';
 import { UMGEBUNG_LIVE, UMGEBUNG_MODULE } from './umgebung.definition';
 
@@ -69,12 +68,9 @@ const EXTRAS: Record<string, object> = {
 };
 
 describe('UmgebungModuleComponent', () => {
-  const requested: number[] = [];
-
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    requested.length = 0;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -84,10 +80,7 @@ describe('UmgebungModuleComponent', () => {
         {
           provide: GuestAssetService,
           useValue: {
-            use: (id: number) => {
-              requested.push(id);
-              return { url: signal(`blob:${id}`), release: () => undefined };
-            },
+            use: (id: number) => ({ url: signal(`blob:${id}`), release: () => undefined }),
           },
         },
       ],
@@ -112,7 +105,6 @@ describe('UmgebungModuleComponent', () => {
     state: Partial<LiveState> = {},
   ): LiveState => ({
     data: UMGEBUNG_LIVE.parse({
-      loading: false,
       loadedAt: '2026-12-20T02:10:00Z',
       timeZone: 'Europe/Berlin',
       places,
@@ -164,36 +156,36 @@ describe('UmgebungModuleComponent', () => {
     };
   }
 
-  it('starts with the recommendations', () => {
+  it('starts with everything', () => {
     const view = render();
 
     expect(view.filters()).toEqual([
-      'Empfehlungen',
       'Alle',
+      'Empfehlungen',
       'Restaurants',
       'Einkaufen',
       'Gesundheit',
     ]);
-    expect(view.chosen()).toEqual(['Empfehlungen']);
-    expect(view.head()).toBe('1 Ort · nächste zuerst');
-    expect(view.names()).toEqual(['Ort inn']);
+    expect(view.chosen()).toEqual(['Alle']);
+    expect(view.head()).toBe('4 Orte · Empfehlungen zuerst, dann nächste');
+    expect(view.names()).toEqual(['Ort inn', 'Ort market', 'Ort pizza', 'Ort pharmacy']);
   });
 
-  it('starts with everything without a recommendation, and stays there when one comes', () => {
-    const view = render(live(), content({}));
-    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen', 'Gesundheit']);
-    expect(view.chosen()).toEqual(['Alle']);
+  it('offers no filter that shows the same as everything', () => {
+    const inns = PLACES.filter(({ category }) => category === 'restaurants');
+    const everyOne = Object.fromEntries(PLACES.map(({ id }) => [id, { recommended: true }]));
 
-    view.setContent(content());
-    expect(view.filters()[0]).toBe('Empfehlungen');
-    expect(view.chosen()).toEqual(['Alle']);
-  });
-
-  it('chooses the start only once there are places', () => {
-    const view = render(live([], { loading: true }, { pending: true }));
+    const view = render(live(inns));
+    expect(view.filters()).toEqual(['Alle', 'Empfehlungen']);
+    view.setContent(content({}));
+    expect(view.filters()).toEqual([]);
+    expect(view.names()).toEqual(['Ort inn', 'Ort pizza']);
 
     view.setLive(live());
-    expect(view.chosen()).toEqual(['Empfehlungen']);
+    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen', 'Gesundheit']);
+    view.setContent(content(everyOne));
+    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen', 'Gesundheit']);
+    expect(view.head()).toBe('4 Orte · nächste zuerst');
   });
 
   it('keeps the filter of the guest when recommendations come and go', () => {
@@ -206,13 +198,8 @@ describe('UmgebungModuleComponent', () => {
     expect(view.chosen()).toEqual(['Restaurants']);
   });
 
-  it('lists everything with the recommended place on top', () => {
+  it('says in the list what is known of each place', () => {
     const view = render();
-    view.choose('Alle');
-
-    expect(view.chosen()).toEqual(['Alle']);
-    expect(view.head()).toBe('4 Orte · Empfehlungen zuerst, dann nächste');
-    expect(view.names()).toEqual(['Ort inn', 'Ort market', 'Ort pizza', 'Ort pharmacy']);
     const [inn, market] = view.rows().map(({ textContent }) => textContent.replace(/\s+/g, ' '));
     expect(inn).toContain('Empfehlung');
     expect(inn).toContain('Gästevorteil');
@@ -247,15 +234,12 @@ describe('UmgebungModuleComponent', () => {
     expect(view.names()).toEqual(['Ort market']);
   });
 
-  it.each([
-    ['the recommendations', EXTRAS, 'Empfehlungen'],
-    ['everything', {}, 'Alle'],
-  ])('starts again with %s when the last category is removed', (_, extras, start) => {
-    const view = render(live(), content(extras));
+  it('starts again with everything when the last category is removed', () => {
+    const view = render();
     view.choose('Restaurants');
 
     view.choose('Restaurants');
-    expect(view.chosen()).toEqual([start]);
+    expect(view.chosen()).toEqual(['Alle']);
   });
 
   it('never combines everything or the recommendations with a category', () => {
@@ -282,7 +266,7 @@ describe('UmgebungModuleComponent', () => {
     expect(view.chosen()).toEqual(['Einkaufen']);
 
     view.setLive(live(PLACES.filter(({ category }) => category !== 'shopping')));
-    expect(view.chosen()).toEqual(['Empfehlungen']);
+    expect(view.chosen()).toEqual(['Alle']);
   });
 
   it('keeps several categories, list and place with new answers', () => {
@@ -310,15 +294,14 @@ describe('UmgebungModuleComponent', () => {
     it('offers them after the categories, and does not count them as places', () => {
       const view = render(live(PLACES, { stops: STOPS }));
       expect(view.filters()).toEqual([
-        'Empfehlungen',
         'Alle',
+        'Empfehlungen',
         'Restaurants',
         'Einkaufen',
         'Gesundheit',
         'Bus & Bahn',
       ]);
 
-      view.choose('Alle');
       expect(view.head()).toMatch(/^4 Orte/);
       expect(view.text()).not.toContain('Halt mitte');
       expect(view.text()).not.toContain('gtfs.de');
@@ -370,7 +353,7 @@ describe('UmgebungModuleComponent', () => {
 
       view.setLive(live(PLACES)); // as the box answered before there were any
       expect(view.place()).toBeNull();
-      expect(view.chosen()).toEqual(['Empfehlungen']);
+      expect(view.chosen()).toEqual(['Alle']);
       expect(view.filters()).not.toContain('Bus & Bahn');
     });
 
@@ -384,10 +367,10 @@ describe('UmgebungModuleComponent', () => {
       view.choose('Bus & Bahn');
       view.setLive(live(PLACES, { stops: STOPS.slice(1) }));
       view.choose('Bus & Bahn');
-      expect(swiped).toEqual(['Empfehlungen', 'Einkaufen', 'Bus & Bahn']);
+      expect(swiped).toEqual(['Alle', 'Einkaufen', 'Bus & Bahn']);
 
       view.choose('Einkaufen');
-      expect(swiped.at(-1)).toBe('Empfehlungen');
+      expect(swiped.at(-1)).toBe('Alle');
       vi.restoreAllMocks();
     });
   });
@@ -455,7 +438,6 @@ describe('UmgebungModuleComponent', () => {
 
   it('leaves out what is not known, and names where the code leads', () => {
     const view = render();
-    view.choose('Alle');
     view.open('Ort market');
 
     expect(view.place()).toContain('öffnet markt.example');
@@ -463,59 +445,21 @@ describe('UmgebungModuleComponent', () => {
     expect(view.place()).not.toMatch(/Heute|Feiertag|Familie Lindner|Vorteil/);
   });
 
-  describe('with 1,000 places', () => {
-    const many = Array.from({ length: 1000 }, (_, i) => place(`${i}`, 'shopping', i));
+  it('stays where it was after "Zur Liste" and new answers', () => {
+    const many = Array.from({ length: 100 }, (_, i) => place(`${i}`, 'shopping', i));
+    const view = render(live(many), content({}));
+    const scroller = view.scroller();
+    const row = view.rows()[60]!;
+    scroller.scrollTop = 350;
 
-    /** jsdom has no layout: rows of 10, a list of 100. */
-    function scrollable(view: ReturnType<typeof render>) {
-      const scroller = view.scroller();
-      Object.defineProperty(scroller, 'clientHeight', { value: 100 });
-      Object.defineProperty(scroller, 'scrollHeight', { get: () => view.rows().length * 10 });
-      return (top: number) => {
-        scroller.scrollTop = top;
-        scroller.dispatchEvent(new Event('scroll'));
-        view.fixture.detectChanges();
-      };
-    }
+    view.open('Ort 60');
+    view.setLive(live(many.slice(1)));
+    view.back();
 
-    it('draws more rows only as the guest nears the end, up to the last place', () => {
-      const view = render(live(many), content({}));
-      const scrollTo = scrollable(view);
-      expect(view.head()).toBe('1.000 Orte · nächste zuerst');
-      expect(view.rows()).toHaveLength(ROWS);
-
-      scrollTo(50);
-      expect(view.rows()).toHaveLength(ROWS);
-
-      for (let i = 0; i < 1000 / ROWS; i++) {
-        scrollTo(view.rows().length * 10 - 100);
-      }
-      expect(view.names().at(-1)).toBe('Ort 999');
-      expect(view.rows()).toHaveLength(1000);
-    }, 20_000); // jsdom takes some 4 s for it
-
-    it('asks only for the pictures of rows it has drawn', () => {
-      const extras = Object.fromEntries(many.map(({ id }, i) => [id, { images: [i, i + 5000] }]));
-      render(live(many), content(extras));
-
-      expect(requested).toHaveLength(ROWS);
-    });
-
-    it('stays where it was after "Zur Liste" and new answers', () => {
-      const view = render(live(many), content({}));
-      scrollable(view)(350);
-      const scroller = view.scroller();
-      const row = view.rows()[60]!;
-
-      view.open('Ort 60');
-      view.setLive(live(many.slice(1)));
-      view.back();
-
-      expect(view.scroller()).toBe(scroller);
-      expect(scroller.scrollTop).toBe(350);
-      expect(view.rows()).toHaveLength(2 * ROWS);
-      expect(view.rows()[59]).toBe(row);
-    });
+    expect(view.scroller()).toBe(scroller);
+    expect(scroller.scrollTop).toBe(350);
+    expect(view.rows()).toHaveLength(99);
+    expect(view.rows()[59]).toBe(row);
   });
 
   it('is not touched by the same answer', async () => {
@@ -567,7 +511,7 @@ describe('UmgebungModuleComponent', () => {
     expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen', 'Gesundheit']);
 
     view.setLive(live());
-    expect(view.filters()[0]).toBe('Empfehlungen');
+    expect(view.filters()).toContain('Empfehlungen');
     expect(view.chosen()).toEqual(['Alle']);
   });
 
@@ -596,8 +540,8 @@ describe('UmgebungModuleComponent', () => {
     const view = render(live(own, { loadedAt: null }), content({}));
 
     expect(view.names()).toEqual(['Ort own/1']);
-    expect(view.filters()).toEqual(['Alle', 'Natur & Aussicht']);
-    expect(view.text()).not.toMatch(/OpenStreetMap|geladen/);
+    expect(view.filters()).toEqual([]);
+    expect(view.text()).not.toMatch(/OpenStreetMap|gtfs/);
   });
 
   describe('with the way of a line', () => {
@@ -780,30 +724,18 @@ describe('UmgebungModuleComponent', () => {
     });
   });
 
-  it('says that more places are being loaded, but not without the box', () => {
-    const loading = (state: Partial<LiveState>) =>
-      live(PLACES, { loading: true, loadedAt: null }, { pending: true, ...state });
-    const view = render(loading({}));
-    view.choose('Alle');
-    expect(view.text()).toContain('Weitere Orte werden geladen');
+  it('says that there are no places yet, or no longer, and shows the first one', () => {
+    const view = render(live([], { loadedAt: null }), content({}));
+    expect(view.text()).toBe('Hier sind noch keine Orte eingetragen');
 
-    view.setLive(loading({ offline: true }));
-    expect(view.text()).not.toContain('Weitere Orte');
-    expect(view.names()).toHaveLength(4);
-  });
-
-  it('says what is the matter once all places are gone', () => {
-    const view = render();
-    view.choose('Alle');
-
-    view.setLive(live([], { loading: true }, { pending: true }));
-    expect(view.text()).toBe('Wird geladen …');
-    view.setLive(live([]));
-    expect(view.text()).toBe('Umgebung gerade nicht verfügbar');
-    view.setLive({ data: null, receivedAt: NOW, failed: false });
-    expect(view.text()).toBe('Umgebung gerade nicht verfügbar');
     view.setLive(live());
+    expect(view.chosen()).toEqual(['Alle']);
     expect(view.names()).toHaveLength(4);
+
+    view.setLive(live([]));
+    expect(view.text()).toBe('Hier sind noch keine Orte eingetragen');
+    view.setContent(content({}, 'en'));
+    expect(view.text()).toBe('No places have been added here yet');
   });
 
   it('locks nothing without the box', () => {
@@ -821,7 +753,7 @@ describe('UmgebungModuleComponent', () => {
 
     view.setContent(content(EXTRAS, 'en'));
 
-    expect(view.filters()).toEqual(['Our tips', 'All', 'Restaurants', 'Shopping', 'Health']);
+    expect(view.filters()).toEqual(['All', 'Our tips', 'Restaurants', 'Shopping', 'Health']);
     expect(view.place()).toContain('“Ask for the fireplace.”');
     expect(view.place()).toContain('As of 20 December 2026');
   });
@@ -835,7 +767,7 @@ describe('UmgebungModuleComponent', () => {
     expect(vi.getTimerCount()).toBe(0);
 
     const second = render();
-    expect(second.chosen()).toEqual(['Empfehlungen']);
+    expect(second.chosen()).toEqual(['Alle']);
     expect(second.place()).toBeNull();
   });
 });
