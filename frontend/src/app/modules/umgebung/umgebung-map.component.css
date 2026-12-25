@@ -407,7 +407,7 @@ p {
 .route-card__line {
   flex: none;
   min-width: 3.25rem;
-  max-width: 8rem;
+  max-width: 16rem;
   padding: 0.4rem var(--space-3);
   border-radius: 0.75rem;
   background: var(--color-badge-background);

@@ -13,7 +13,8 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   500 m auseinander, sind sie eine Haltestelle; sonst speichert der Betreiber den Bahnhof eigens.
 - Je Abfahrt: Linie, Ziel (letzter Halt), Verkehrsmittel, Steig oder Gleis, soweit der Fahrplan sie
   nennt, und Zeit in Ortszeit („jetzt“, „in X min“, ab 60 Minuten die Uhrzeit, ggf. „morgen“ oder
-  Wochentag).
+  Wochentag). Lange Liniennamen sind mit „…“ gekürzt; ganz stehen sie bei der gewählten Fahrt, im
+  Filter „Linie“ und in der „Umgebung“ am Weg der Linie.
 - Die Überschrift nennt die gewählte Haltestelle, mehrere als Liste („A, B, C“, zu lang mit „…“
   abgeschnitten), sind alle gewählt „Alle Haltestellen“. Bei mehreren Haltestellen öffnet sie eine
   Auswahl mit Häkchen, Liniennummern und „Alle Haltestellen“: Der Name zeigt nur diese und

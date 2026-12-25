@@ -64,9 +64,9 @@ Blocks `--space-4` apart, filling what the frame leaves:
      the panel is no higher than its rows.
    - **Place:** name with badges · category, distance, today's hours in one line · benefit · note · address, phone, the week.
    - **Stop:** name · "Haltestelle", distance · "Abfahrten ansehen" (the pill of `module-link.component.ts`) · its lines as
-     solid buttons (`--color-badge-*`), `3rem` high with `0.25rem` more to touch on each side, under a heading that says what
+     solid buttons (`--color-badge-*`, a long name cut with "…" at `7rem`), `3rem` high with `0.25rem` more to touch on each side, under a heading that says what
      a tap does. In the list the lines stand where a place has its note.
-   - **Way of a line**, in place of the stop: "Zur Haltestelle", "Abfahrten ansehen" · the line's badge with its ends, or
+   - **Way of a line**, in place of the stop: "Zur Haltestelle", "Abfahrten ansehen" · the line's badge, its name in full, with its ends, or
      "Ringlinie ab …" · notes with `Info` · the stops along a line in `--color-map-route`, the chosen one solid and scrolled
      into view, "nur Richtung …" at the right where only one direction calls · beside a map "Verbindung schematisch …".
    - **Beside a map:** picture (`15rem`, several are swiped, dots below) and text, scrolling together; below them, always in

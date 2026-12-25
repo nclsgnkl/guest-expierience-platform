@@ -93,7 +93,7 @@
 
 /* A line without a number goes by its long name. */
 .filter__open--line .filter__value {
-  max-width: 12rem;
+  max-width: 14rem;
 }
 
 .filter__name {

@@ -169,22 +169,21 @@
   background: var(--fill-row-selected);
 }
 
+/* All as wide, with room for "100/101" and "SEV RB51"; a name in words is cut and stands in full beside the way. */
 .transit__line {
   flex: none;
-  width: 5.5rem;
-  min-height: 2.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-1);
+  width: 7rem;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border-radius: var(--radius-md);
   background: var(--color-badge-background);
   color: var(--color-badge-text);
   font-size: var(--text-board);
   font-weight: var(--text-board-weight);
-  line-height: var(--text-board-line-height);
+  line-height: 2.5rem;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 
 .transit__trip {
