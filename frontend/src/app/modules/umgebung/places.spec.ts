@@ -9,6 +9,7 @@ import {
   type Extras,
   type GuestPlace,
   type Place,
+  type Stop,
 } from './places';
 import { UMGEBUNG_TEXTS, type UmgebungTexts } from './umgebung.texts';
 
@@ -53,7 +54,7 @@ describe('guestPlaces', () => {
   it('ignores extras without a place, and shows a place without extras', () => {
     const places = guestPlaces([place('a', 10)], { gone: extras({ recommended: true }) }, TODAY);
 
-    expect(places).toEqual([{ ...place('a', 10), ...extras() }]);
+    expect(places).toMatchObject([{ ...place('a', 10), ...extras() }]);
   });
 
   it('ends a benefit after its last day', () => {
@@ -71,20 +72,49 @@ describe('guestPlaces', () => {
 });
 
 it('offers only filters that lead to a place, and "all" for every other category', () => {
-  const places = guestPlaces(
-    [place('café', 1), place('pharmacy', 2, { category: 'health' })],
-    {},
-    TODAY,
-  );
+  const known = [place('café', 1), place('pharmacy', 2, { category: 'health' })];
+  const places = guestPlaces(known, {}, TODAY);
   const filters = filtersOf(places, ['restaurants', 'cafes']);
 
   expect(filters).toEqual(['all', 'cafes']);
   expect(places.filter((entry) => matches(entry, 'all'))).toHaveLength(2);
   expect(ids(places.filter((entry) => matches(entry, 'cafes')))).toEqual(['café']);
 
-  const tip = guestPlaces(places, { pharmacy: extras({ recommended: true }) }, TODAY);
+  const tip = guestPlaces(known, { pharmacy: extras({ recommended: true }) }, TODAY);
   expect(filtersOf(tip, ['cafes'])).toEqual(['recommendations', 'all', 'cafes']);
   expect(ids(tip.filter((entry) => matches(entry, 'recommendations')))).toEqual(['pharmacy']);
+});
+
+describe('stops', () => {
+  const stop = (id: string, distance: number, rest: Partial<Stop> = {}): Stop => ({
+    id,
+    name: id,
+    lat: 49,
+    lon: 12,
+    distance,
+    kind: null,
+    lines: null,
+    ...rest,
+  });
+
+  it('are a filter of their own after the categories, and no part of "all"', () => {
+    const places = guestPlaces([place('café', 20)], {}, TODAY, [stop('far', 90_000), stop('b', 5)]);
+
+    expect(ids(places)).toEqual(['b', 'café', 'far']);
+    expect(filtersOf(places, ['cafes'])).toEqual(['all', 'cafes', 'stops']);
+    expect(ids(places.filter((entry) => matches(entry, 'all')))).toEqual(['café']);
+    expect(ids(places.filter((entry) => matches(entry, 'stops')))).toEqual(['b', 'far']);
+  });
+
+  it('are the only filter without a place', () => {
+    const stops = guestPlaces([], {}, TODAY, [stop('a', 5)]);
+    expect(filtersOf(stops, ['cafes'])).toEqual(['stops']);
+  });
+
+  it('show what serves them, neutral while that is not known', () => {
+    const icons = guestPlaces([], {}, TODAY, [stop('a', 1, { kind: 'tram' }), stop('b', 2)]);
+    expect(icons.map(({ icon }) => icon)).toEqual(['phosphorTram', 'phosphorMapPin']);
+  });
 });
 
 it.each([

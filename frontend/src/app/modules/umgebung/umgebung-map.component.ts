@@ -56,7 +56,7 @@ import {
   type Stand,
 } from './map-view';
 import { MapWorker } from './map-worker';
-import { CATEGORIES, distanceTexts, type GuestPlace, type Position } from './places';
+import { PLACE_ICONS, distanceTexts, kindOf, type GuestPlace, type Position } from './places';
 import { UmgebungBadgeComponent } from './umgebung-badge.component';
 import type { UmgebungTexts } from './umgebung.texts';
 
@@ -75,9 +75,9 @@ const WIDEST_ZOOM = 3;
 /** Around the finger, in rem. */
 const FINGER = 0.5;
 
-/** What a view keeps free for buttons and pins, in rem. */
-const FREE_SMALL = { top: 12, right: 6.5, bottom: 5, left: 6.5 };
-const FREE_ENLARGED = { top: 6, right: 13, bottom: 5, left: 10 };
+/** What a view keeps free for buttons, pins and names, in rem. */
+const FREE_SMALL = { top: 12, right: 6.5, bottom: 6.25, left: 6.5 };
+const FREE_ENLARGED = { top: 6, right: 13, bottom: 6.25, left: 10 };
 /** The same around a tapped pin, which only has to be seen. */
 const FREE_TAPPED = { top: 5.25, right: 1, bottom: 3, left: 1 };
 /** Of the buttons at the bottom right, which the card may not cover. */
@@ -109,7 +109,13 @@ interface Shown {
   readonly places: readonly GuestPlace[];
   readonly chosen: GuestPlace | undefined;
   readonly enlarged: boolean;
-  readonly start: unknown;
+  readonly start: Start;
+}
+
+/** What the first view shows: these places if there are any, else the nearest ones. */
+interface Start {
+  /** Their ids. */
+  readonly stops: readonly string[];
 }
 
 /**
@@ -140,7 +146,7 @@ export class UmgebungMapComponent {
   readonly chosen = input.required<GuestPlace | undefined>();
   readonly enlarged = input.required<boolean>();
   /** A new value takes the map back to its first view. */
-  readonly start = input.required<unknown>();
+  readonly start = input.required<Start>();
   /** When the box last answered: tiles that failed are then worth another try. */
   readonly answeredAt = input.required<number | null>();
   readonly texts = input.required<UmgebungTexts>();
@@ -172,6 +178,8 @@ export class UmgebungMapComponent {
   /** The first view, a chosen place, or where the guest went. */
   private view: 'start' | 'place' | 'free' = 'start';
   private tapped: string | null = null;
+  /** The first view that gave way to the usual one. */
+  private leftStart: Start | null = null;
   private dragged = false;
   /** Tiles that could not be had. */
   private missing: TileId[] = [];
@@ -209,7 +217,7 @@ export class UmgebungMapComponent {
           ? place.name
           : null,
       })),
-      at(home),
+      { ...at(home), name: this.texts().home },
       this.crowd().map((one) => ({ ...at(one), cluster: one.cluster })),
     );
     const pin = (place: GuestPlace, rest: Partial<Pin>): Pin => ({
@@ -217,7 +225,7 @@ export class UmgebungMapComponent {
       name: place.name,
       lat: place.lat,
       lon: place.lon,
-      icon: CATEGORIES[place.category].icon,
+      icon: place.icon,
       look: 'plain',
       recommended: place.recommended,
       benefit: place.benefit !== null,
@@ -248,7 +256,7 @@ export class UmgebungMapComponent {
     return place && this.enlarged()
       ? {
           ...place,
-          category: this.texts()[CATEGORIES[place.category].one],
+          category: kindOf(place, this.texts()),
           distance: distanceTexts(this.texts())(place.distance),
         }
       : null;
@@ -282,9 +290,9 @@ export class UmgebungMapComponent {
     });
     afterRenderEffect(() => {
       const map = this.map();
-      const features = this.drawn().map(({ id, lat, lon, category, benefit }) => ({
+      const features = this.drawn().map(({ id, lat, lon, icon, benefit }) => ({
         type: 'Feature' as const,
-        properties: { id, image: imageName(category, benefit !== null) },
+        properties: { id, image: imageName(icon, benefit !== null) },
         geometry: { type: 'Point' as const, coordinates: [lon, lat] },
       }));
       if (map && this.drawable()) {
@@ -340,6 +348,7 @@ export class UmgebungMapComponent {
     const map = this.map();
     if (map) {
       this.view = 'start';
+      this.leftStart = this.start();
       this.toStart(map, true);
     }
   }
@@ -473,10 +482,10 @@ export class UmgebungMapComponent {
       this.rem(),
     );
     const images: [string, MapImage][] = [[CLUSTER_IMAGE, painter.cluster()]];
-    for (const [category, { icon }] of Object.entries(CATEGORIES)) {
+    for (const icon of PLACE_ICONS) {
       for (const benefit of [false, true]) {
         const badge = benefit ? this.glyphs['phosphorPercent']! : null;
-        images.push([imageName(category, benefit), painter.pin(this.glyphs[icon]!, badge)]);
+        images.push([imageName(icon, benefit), painter.pin(this.glyphs[icon]!, badge)]);
       }
     }
     for (const [name, { data, pixelRatio }] of images) {
@@ -605,10 +614,12 @@ export class UmgebungMapComponent {
     );
   }
 
-  /** The property and the places nearest to it. */
+  /** The property and the places nearest to it, or those it was opened for. */
   private toStart(map: MapLibreMap, animated: boolean): void {
     const home = this.home();
-    const places = nearest(this.places());
+    const start = this.start();
+    const wanted = this.places().filter(({ id }) => start.stops.includes(id));
+    const places = wanted.length && start !== this.leftStart ? wanted : nearest(this.places());
     const camera = this.around(map, [home, ...places], places.length ? FIRST_ZOOM : ALONE_ZOOM);
     this.go(map, camera, animated);
   }
@@ -659,10 +670,15 @@ export class UmgebungMapComponent {
       box[left ? 'left' : 'right'] = left ? -beside : beside;
       box.top = Math.min(box.top, 1 - (card?.offsetHeight ?? 0) / rem);
     } else {
-      const name = this.host.querySelector<HTMLElement>('.pin--chosen .map__name');
-      box.right = Math.max(box.right, (name?.offsetWidth ?? 0) / 2 / rem);
-      box.left = -box.right;
-      box.bottom = 2.5;
+      const { turn, arm, name } = this.pins()[0]!.stand;
+      const angle = (turn * Math.PI) / 180;
+      const head = { x: arm * Math.sin(angle), y: -arm * Math.cos(angle) };
+      const label = this.host.querySelector<HTMLElement>('.pin--chosen .map__name');
+      const half = (label?.offsetWidth ?? 0) / 2 / rem;
+      box.left = Math.min(head.x - 2.5, (name?.x ?? 0) - half);
+      box.right = Math.max(head.x + 2.5, (name?.x ?? 0) + half);
+      box.top = Math.min(head.y - 2.5, name?.y ?? 0);
+      box.bottom = Math.max(head.y + 2, (name?.y ?? 0) + 1.9);
     }
     const right = x + box.right * rem;
     const covered = this.enlarged() && right > width - BUTTONS.width * rem;
@@ -679,8 +695,8 @@ export class UmgebungMapComponent {
   }
 }
 
-function imageName(category: string, benefit: boolean): string {
-  return benefit ? `${category} benefit` : category;
+function imageName(icon: string, benefit: boolean): string {
+  return benefit ? `${icon} benefit` : icon;
 }
 
 function crowdOf(map: MapLibreMap): (Position & { cluster: boolean })[] {

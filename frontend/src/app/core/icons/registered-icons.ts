@@ -3,7 +3,9 @@ import {
   phosphorArrowRight,
   phosphorBalloon,
   phosphorBasket,
+  phosphorBoat,
   phosphorBus,
+  phosphorCableCar,
   phosphorCar,
   phosphorCaretDown,
   phosphorCaretRight,
@@ -43,7 +45,10 @@ import {
   phosphorShoppingBag,
   phosphorSquare,
   phosphorSquaresFour,
+  phosphorSubway,
   phosphorSun,
+  phosphorTrain,
+  phosphorTram,
   phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,
@@ -104,7 +109,7 @@ import { phosphorHeartFill, phosphorSparkleFill } from '@ng-icons/phosphor-icons
  * widget's section has nothing set up yet. The radio, square and warning glyphs
  * belong to a widget's settings.
  *
- * Which glyph stands for which category and badge of the surroundings is in
+ * Which glyph stands for which category, stop and badge of the surroundings is in
  * docs/design/screens-inhouse/surroundings.md.
  *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
@@ -116,7 +121,9 @@ export const REGISTERED_ICONS = {
   phosphorArrowRight,
   phosphorBalloon,
   phosphorBasket,
+  phosphorBoat,
   phosphorBus,
+  phosphorCableCar,
   phosphorCar,
   phosphorCaretDown,
   phosphorCaretRight,
@@ -159,7 +166,10 @@ export const REGISTERED_ICONS = {
   phosphorSparkleFill,
   phosphorSquare,
   phosphorSquaresFour,
+  phosphorSubway,
   phosphorSun,
+  phosphorTrain,
+  phosphorTram,
   phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,

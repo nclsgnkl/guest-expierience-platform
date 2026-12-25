@@ -99,11 +99,12 @@ p {
   touch-action: none;
 }
 
-.home {
+.pin--chosen {
   z-index: 1;
 }
 
-.pin--chosen {
+/* Over the pins, whose heads and names keep clear of it (`arrange`): only a tip may lie below. */
+.home {
   z-index: 2;
 }
 
@@ -211,15 +212,6 @@ p {
   border-radius: 0.4rem;
   background: var(--color-benefit-background);
   color: var(--color-benefit-text);
-}
-
-.pin .map__name {
-  top: 0.6rem;
-}
-
-.pin .map__name--above {
-  top: auto;
-  bottom: 0.6rem;
 }
 
 .card-anchor {

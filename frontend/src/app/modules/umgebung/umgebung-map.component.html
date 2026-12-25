@@ -36,9 +36,12 @@
         }
       </span>
       @if (pin.stand.name) {
-        <b class="map__name" [class.map__name--above]="pin.stand.name === 'above'">{{
-          pin.name
-        }}</b>
+        <b
+          class="map__name"
+          [style.left.rem]="pin.stand.name.x"
+          [style.top.rem]="pin.stand.name.y"
+          >{{ pin.name }}</b
+        >
       }
     </button>
   }

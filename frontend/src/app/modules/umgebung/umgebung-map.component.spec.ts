@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideIcons } from '@ng-icons/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PropertyContentService } from '../../core/content/property-content.service';
 import { GuestAssetService } from '../../core/guest/guest-asset.service';
 import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
 import type { LiveState } from '../../core/modules/module-api';
@@ -207,6 +208,7 @@ describe('UmgebungMapComponent, in its module', () => {
             request: (url: string) => ({ url }),
           },
         },
+        { provide: PropertyContentService, useValue: { property: () => ({ menuItems: [] }) } },
         {
           provide: GuestAssetService,
           useValue: { use: () => ({ url: signal(null), release: () => undefined }) },
@@ -240,7 +242,7 @@ describe('UmgebungMapComponent, in its module', () => {
     failed: false,
   });
 
-  async function render(screen = content(), state = live()) {
+  async function render(screen = content(), state = live(), params: object | null = null) {
     const fixture = TestBed.createComponent(UmgebungModuleComponent);
     const root = fixture.nativeElement as HTMLElement;
     const said = (selector: string) =>
@@ -254,6 +256,7 @@ describe('UmgebungMapComponent, in its module', () => {
     };
     fixture.componentRef.setInput('content', screen);
     fixture.componentRef.setInput('live', state);
+    fixture.componentRef.setInput('params', params);
     fixture.autoDetectChanges();
     await import('./umgebung-map.component');
     await settle();
@@ -416,8 +419,8 @@ describe('UmgebungMapComponent, in its module', () => {
 
     expect(view.pins()).toEqual(['Ort castle', 'Ort coast', 'Ort inn']);
     expect(view.map().features.map(({ properties }) => properties)).toEqual([
-      { id: 'market', image: 'shopping' },
-      { id: 'pizza', image: 'restaurants benefit' },
+      { id: 'market', image: 'phosphorBasket' },
+      { id: 'pizza', image: 'phosphorForkKnife benefit' },
     ]);
   });
 
@@ -481,6 +484,60 @@ describe('UmgebungMapComponent, in its module', () => {
 
     await view.tapPin('Ort inn');
     expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+  });
+
+  describe('with stops', () => {
+    const stop = (id: string, east: number, distance: number) => ({
+      ...place(id, 'stops', east, distance),
+      name: `Halt ${id}`,
+      kind: 'bus',
+      lines: null,
+    });
+    const stops = [stop('near', 0.005, 350), stop('far', 0.1, 7000), stop('farther', 0.2, 14_000)];
+    const withStops = () => live(PLACES, 1, { stops });
+
+    it('draws them, and shows the near ones first like places', async () => {
+      const view = await render(content(), withStops());
+      await view.choose('Bus & Bahn');
+
+      expect(view.map().features.map(({ properties }) => properties)).toEqual(
+        ['near', 'far', 'farther'].map((id) => ({ id, image: 'phosphorBus' })),
+      );
+      expect(view.map().sees([12.005, 49])).toBe(true);
+      expect(view.map().sees([12.1, 49])).toBe(false);
+    });
+
+    it('opened for one stop, has it chosen and goes to it', async () => {
+      const view = await render(content(), withStops(), { stops: ['far'], filters: [] });
+      expect(view.chosen()).toBe('Halt far');
+      expect(view.map().sees([12.1, 49])).toBe(true);
+
+      await view.press('.place__back');
+      expect(view.map().sees([12.1, 49])).toBe(false);
+    });
+
+    it('opened for several, shows all of them until another filter or the way home', async () => {
+      const several = { stops: ['near', 'farther'], filters: [] };
+      for (const leave of [
+        (view: Awaited<ReturnType<typeof render>>) => view.choose('Einkaufen'),
+        (view: Awaited<ReturnType<typeof render>>) =>
+          view.press('.map__tools .map__button', 'Zur Unterkunft'),
+      ]) {
+        const view = await render(content(), withStops(), several);
+        const seen = () =>
+          [HOME, [12.005, 49], [12.2, 49]].map((at) => view.map().sees(at as Point));
+        expect(view.chosen()).toBeNull();
+        expect(seen()).toEqual([true, true, true]);
+        await view.enlarge();
+        expect(seen()).toEqual([true, true, true]);
+        await view.set('live', { ...withStops(), receivedAt: 2 });
+        expect(seen()).toEqual([true, true, true]);
+
+        await leave(view);
+        expect(seen()).toEqual([true, true, false]);
+        view.fixture.destroy();
+      }
+    });
   });
 
   it('moves a pin away from a cluster it would hide', async () => {

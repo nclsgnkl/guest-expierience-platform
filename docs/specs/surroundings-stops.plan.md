@@ -50,9 +50,9 @@ Keine neue Abhängigkeit, keine Infrastruktur, keine Migration. Block 1 ist unab
 - [x] Tests: `transit` im Zimmer aus (auch für Wege), nicht eingerichtet, Anbieter wirft; Fahrplan fehlt, wird eingelesen, abgelaufen; unbekannte Haltestelle oder Linie. Wege: Einbahnstück, Schleife am Ende, Kurzfahrt häufiger als die lange, Ast, Ringlinie in einer und in beiden Richtungen, nur eine Richtung, Haltestelle ist Endstation, zwei gleichnamige Linien, Halt ohne Position (nur in der Liste)
 
 **Block 3: Kiosk, Haltestellen und Sprünge**
-- [ ] Filter „Bus & Bahn“ / „Bus & train“ (`Bus`), Zeile, Ort, Pins (`Bus`, `Tram`, `Subway`, `Train`, `Boat`, `CableCar`, sonst `MapPin`), Quellenzeile; Leiste wischbar, Kacheln gleich groß, der weiche Rand darf ihr Glas nicht verändern
-- [ ] Kern: `here`, `from`, Link fehlt auf Wunsch bei Ziel ohne Inhalt; beide Knöpfe, der in „Abfahrten“ rechts neben dem Haltestellennamen. Der Ausschnitt mehrerer Haltestellen gilt bis zum Filterwechsel oder „Zur Unterkunft“. Fehlt eine in der gespeicherten Antwort, die erste frische abwarten
-- [ ] Tests: Antwort ohne `stops`, nur Haltestellen, Filter verschwindet; über den echten Verlauf: eine, mehrere, unbekannte, Zurück in beide Richtungen, Hin und Her, danach normal, neuer Gast, ohne Karte, Box nicht erreichbar. Browser: 1024 × 768, 1280 × 800, de/en, hell/dunkel
+- [x] Filter „Bus & Bahn“ / „Bus & train“ (`Bus`), Zeile, Ort, Pins (`Bus`, `Tram`, `Subway`, `Train`, `Boat`, `CableCar`, sonst `MapPin`), Quellenzeile; Leiste wischbar, Kacheln gleich groß, der weiche Rand darf ihr Glas nicht verändern
+- [x] Kern: `here`, `from`, Link fehlt auf Wunsch bei Ziel ohne Inhalt; beide Knöpfe, der in „Abfahrten“ rechts neben dem Haltestellennamen. Der Ausschnitt mehrerer Haltestellen gilt bis zum Filterwechsel oder „Zur Unterkunft“. Fehlt eine in der gespeicherten Antwort, die erste frische abwarten
+- [x] Tests: Antwort ohne `stops`, nur Haltestellen, Filter verschwindet; über den echten Verlauf: eine, mehrere, unbekannte, Zurück in beide Richtungen, Hin und Her, danach normal, neuer Gast, ohne Karte, Box nicht erreichbar. Browser: 1024 × 768, 1280 × 800, de/en, hell/dunkel
 
 **Block 4: Kiosk, Linienweg**
 - [ ] Linien als Knöpfe im Ort; Tafel mit Linie und Halten (rollt zur Haltestelle); Karte klein und vergrößert, dort mit Infokarte; ein Filterwechsel schließt den Weg

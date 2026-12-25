@@ -15,7 +15,7 @@ import { NgIcon } from '@ng-icons/core';
 import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import { ModuleImageDirective } from '../../core/modules/module-image.directive';
 import { todayText, type Moment } from './opening-hours';
-import { CATEGORIES, distanceTexts, type GuestPlace } from './places';
+import { distanceTexts, kindOf, type GuestPlace } from './places';
 import { UmgebungBadgeComponent } from './umgebung-badge.component';
 import { fill, type UmgebungTexts } from './umgebung.texts';
 
@@ -45,10 +45,12 @@ export class UmgebungListComponent {
   private readonly distance = computed(() => distanceTexts(this.texts()));
 
   protected readonly count = computed(() => {
+    const texts = this.texts();
     const n = this.places().length;
-    return n === 1
-      ? this.texts().onePlace
-      : fill(this.texts().places, { n: n.toLocaleString(this.texts().locale) });
+    const [one, several] = this.places().every(({ category }) => category === 'stops')
+      ? [texts.onlyStop, texts.onlyStops]
+      : [texts.onePlace, texts.places];
+    return n === 1 ? one : fill(several, { n: n.toLocaleString(texts.locale) });
   });
 
   protected readonly order = computed(() => {
@@ -65,11 +67,14 @@ export class UmgebungListComponent {
       .slice(0, this.limit())
       .map((place) => ({
         ...place,
-        icon: CATEGORIES[place.category].icon,
-        category: texts[CATEGORIES[place.category].one],
+        category: kindOf(place, texts),
         distance: distance(place.distance),
         today: place.hours && todayText(place.hours, moment, texts),
         image: place.images[0] ?? null,
+        lines:
+          place.lines && place.lines.length > 0
+            ? `${place.lines.length === 1 ? texts.oneLine : texts.lines} ${place.lines.join(', ')}`
+            : null,
       }));
   });
 

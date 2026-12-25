@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideIcons } from '@ng-icons/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PropertyContentService } from '../../core/content/property-content.service';
 import { GuestAssetService } from '../../core/guest/guest-asset.service';
 import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
 import { LIVE_WAITING, type LiveState } from '../../core/modules/module-api';
@@ -42,6 +43,16 @@ const PLACES = [
   place('pizza', 'restaurants', 560),
   place('pharmacy', 'health', 700),
 ];
+const stop = (id: string, distance: number, rest: object = {}) => ({
+  id,
+  name: `Halt ${id}`,
+  lat: 49,
+  lon: 12,
+  distance,
+  kind: null,
+  lines: null,
+  ...rest,
+});
 const EXTRAS: Record<string, object> = {
   inn: {
     recommended: true,
@@ -69,6 +80,7 @@ describe('UmgebungModuleComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideIcons(REGISTERED_ICONS),
+        { provide: PropertyContentService, useValue: { property: () => ({ menuItems: [] }) } },
         {
           provide: GuestAssetService,
           useValue: {
@@ -280,6 +292,98 @@ describe('UmgebungModuleComponent', () => {
     expect(view.names()).toEqual(['Ort inn', 'Ort kiosk', 'Ort market', 'Ort pizza']);
     expect(view.place()).toContain('Ort market');
     expect(view.scroller()).toBe(scroller);
+  });
+
+  describe('with stops of the departures', () => {
+    const STOPS = [
+      stop('mitte', 300, { kind: 'bus', lines: ['1', '2A'] }),
+      stop('bahnhof', 6000, { kind: 'train', lines: ['RE 5'] }),
+      stop('nachts', 6500, { lines: [] }),
+    ];
+    const GTFS = 'Haltestellen: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert';
+
+    it('offers them after the categories, and does not count them as places', () => {
+      const view = render(live(PLACES, { stops: STOPS }));
+      expect(view.filters()).toEqual([
+        'Empfehlungen',
+        'Alle',
+        'Restaurants',
+        'Einkaufen',
+        'Bus & Bahn',
+      ]);
+
+      view.choose('Alle');
+      expect(view.head()).toMatch(/^4 Orte/);
+      expect(view.text()).not.toContain('Halt mitte');
+      expect(view.text()).not.toContain('gtfs.de');
+    });
+
+    it('shows them with their lines, alone or together with a category', () => {
+      const view = render(live(PLACES, { stops: STOPS }));
+      view.choose('Bus & Bahn');
+      expect(view.head()).toBe('3 Haltestellen · nächste zuerst');
+      const rows = view.rows().map(({ textContent }) => textContent.replace(/\s+/g, ' ').trim());
+      expect(rows).toEqual([
+        'Halt mitte300 m · Haltestelle Linien 1, 2A',
+        'Halt bahnhof6 km · Haltestelle Linie RE 5',
+        'Halt nachts6,5 km · Haltestelle',
+      ]);
+      expect(view.text()).toContain(GTFS);
+
+      view.choose('Einkaufen');
+      expect(view.names()).toEqual(['Ort market', 'Halt mitte', 'Halt bahnhof', 'Halt nachts']);
+      expect(view.head()).toBe('4 Orte · nächste zuerst');
+    });
+
+    it('opens one with its lines, which may come later, and the code of its spot', () => {
+      const view = render(live(PLACES, { stops: [stop('mitte', 300)] }));
+      view.choose('Bus & Bahn');
+      view.open('Halt mitte');
+      expect(view.place()).toContain('Haltestelle · 300 m Luftlinie');
+      expect(view.place()).toContain('öffnet diese Stelle');
+      expect(view.place()).not.toContain('Linie ');
+      const opened = view.root.querySelector('app-umgebung-place');
+
+      view.setLive(live(PLACES, { stops: STOPS }));
+      const lines = [...view.root.querySelectorAll('.place__lines li')];
+      expect(lines.map(({ textContent }) => textContent)).toEqual(['1', '2A']);
+      expect(view.root.querySelector('app-umgebung-place')).toBe(opened);
+    });
+
+    it('opens with them when there is nothing else, and names their source alone', () => {
+      const view = render(live([], { stops: STOPS, loadedAt: null }));
+      expect(view.names()).toHaveLength(3);
+      expect(view.filters()).toEqual([]);
+      expect(view.root.querySelector('.umgebung__source')!.textContent.trim()).toBe(GTFS);
+    });
+
+    it('goes back to the start when they are gone', () => {
+      const view = render(live(PLACES, { stops: STOPS }));
+      view.choose('Bus & Bahn');
+      view.open('Halt mitte');
+
+      view.setLive(live(PLACES)); // as the box answered before there were any
+      expect(view.place()).toBeNull();
+      expect(view.chosen()).toEqual(['Empfehlungen']);
+      expect(view.filters()).not.toContain('Bus & Bahn');
+    });
+
+    it('swipes the bar to a filter once it is chosen, and only then', () => {
+      const swiped: string[] = [];
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+        swiped.push(this.textContent!.trim());
+      });
+      const view = render(live(PLACES, { stops: STOPS }));
+      view.choose('Einkaufen');
+      view.choose('Bus & Bahn');
+      view.setLive(live(PLACES, { stops: STOPS.slice(1) }));
+      view.choose('Bus & Bahn');
+      expect(swiped).toEqual(['Empfehlungen', 'Einkaufen', 'Bus & Bahn']);
+
+      view.choose('Einkaufen');
+      expect(swiped.at(-1)).toBe('Empfehlungen');
+      vi.restoreAllMocks();
+    });
   });
 
   it('opens a place over the list with everything that is known', () => {

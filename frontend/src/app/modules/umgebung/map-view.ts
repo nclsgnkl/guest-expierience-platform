@@ -71,12 +71,10 @@ export function atHome(place: Position, home: Position): boolean {
 
 /** All in rem; the stylesheet draws them like this. */
 const HEAD = 1.7;
-const NAME = { from: 0.5, height: 1.6, letter: 0.56, padding: 1.1, longest: 18 };
-/** The symbol of the property and its name. */
-const HOME = [
-  { left: -2, right: 2, top: -2, bottom: 2 },
-  { left: -4.2, right: 4.2, top: 2.2, bottom: 4 },
-];
+/** `gap`: to its spot or to the head. */
+const NAME = { gap: 0.6, height: 1.6, letter: 0.56, padding: 1.1, longest: 18 };
+/** The symbol of the property, and its name below it with a little room around it. */
+const HOME = { half: 2, name: { top: 2.2, bottom: 4.2 } };
 interface Way {
   /** Degrees. */
   readonly turn: number;
@@ -114,13 +112,14 @@ export interface Drawn {
   readonly cluster: boolean;
 }
 
-/** How a pin stands on its spot, and whether its name has room below or above that. */
+/** How a pin stands on its spot, and where its name goes. */
 export interface Stand {
   /** Degrees. */
   readonly turn: number;
   /** The length, in rem. */
   readonly arm: number;
-  readonly name: 'below' | 'above' | null;
+  /** The middle of its upper edge, from the spot, in rem; `null` without room. */
+  readonly name: { readonly x: number; readonly y: number } | null;
 }
 
 function overlap(one: Box, other: Box): boolean {
@@ -137,14 +136,38 @@ const NUMBER = 0.8;
 /** Half the size of its disc, in rem. */
 const drawnSize = ({ cluster }: Drawn) => (cluster ? 2.1 : 1.375);
 
+const halfWidth = (name: string) =>
+  Math.min(NAME.longest, name.length * NAME.letter + NAME.padding) / 2;
+
+type Offset = Stand['name'] & object;
+
+/** Beside the tip, on the side the head is not. */
+const atTip = (head: Offset): Offset => ({
+  x: 0,
+  y: head.y <= 0 ? NAME.gap : -NAME.gap - NAME.height,
+});
+/** On the other side of the head. */
+const beyond = (head: Offset): Offset => ({
+  x: head.x,
+  y: head.y <= 0 ? head.y - HEAD - 0.3 - NAME.height : head.y + HEAD + 0.3,
+});
+/** More likely to end outside of a small map. */
+const beside = (head: Offset, half: number): Offset[] =>
+  [1, -1].map((side) => ({
+    x: head.x + side * (HEAD + 0.3 + half),
+    y: head.y - NAME.height / 2,
+  }));
+
 /**
  * Turns pins around their tips so that they hide neither the property nor each other,
- * also at one spot, nor, if there is a way close by, what the map draws, and leaves out
- * names without room. Earlier ones come first.
+ * also at one spot, nor, if there is a way close by, what the map draws. Earlier ones
+ * come first. A pin that is `first` also turns until there is room for its name, which
+ * then hides neither the property nor what came before. The others go without a name
+ * where there is no room at their tips.
  */
 export function arrange(
   spots: readonly Spot[],
-  home: { x: number; y: number },
+  home: { readonly x: number; readonly y: number; readonly name: string },
   drawn: readonly Drawn[] = [],
 ): Stand[] {
   const move = ({ left, right, top, bottom }: Box, x: number, y: number): Box => ({
@@ -153,54 +176,77 @@ export function arrange(
     top: top + y,
     bottom: bottom + y,
   });
-  const taken = HOME.map((box) => move(box, home.x, home.y));
-  const crowd = drawn.map((one) => {
-    const half = drawnSize(one);
-    return move({ left: -half, right: half, top: -half, bottom: half }, one.x, one.y);
-  });
+  const square = (half: number): Box => ({ left: -half, right: half, top: -half, bottom: half });
+  const nameBox = (name: string): Box => {
+    const half = halfWidth(name);
+    return { left: -half, right: half, top: 0, bottom: NAME.height };
+  };
+  const taken = [
+    move(square(HOME.half), home.x, home.y),
+    move({ ...nameBox(home.name), ...HOME.name }, home.x, home.y),
+  ];
+  const crowd = drawn.map((one) => move(square(drawnSize(one)), one.x, one.y));
   const free = (box: Box) => !taken.some((other) => overlap(box, other));
   const clear = (box: Box) => free(box) && !crowd.some((other) => overlap(box, other));
-  const head = { left: -HEAD, right: HEAD, top: -HEAD, bottom: HEAD };
 
-  const naming = ({ x, y, name, first }: Spot, turn: number): Stand['name'] => {
-    if (name === null) {
-      return null;
-    }
-    const half = Math.min(NAME.longest, name.length * NAME.letter + NAME.padding) / 2;
-    const above = Math.abs(turn) > 90;
-    const top = above ? -NAME.from - NAME.height : NAME.from;
-    const box = move({ left: -half, right: half, top, bottom: top + NAME.height }, x, y);
-    if (!first && !clear(box)) {
-      return null;
-    }
-    taken.push(box);
-    return above ? 'above' : 'below';
+  const headOf = ({ turn, arm }: Way) => ({
+    x: arm * Math.sin(radians(turn)),
+    y: -arm * Math.cos(radians(turn)),
+  });
+  const headBox = ({ x, y }: Spot, way: Way) => {
+    const head = headOf(way);
+    return move(square(HEAD), x + head.x, y + head.y);
   };
+  /** Where the name of a `first` one could go without hiding anything. */
+  const nameSpots = (spot: Spot, way: Way, offsets: (head: Offset, half: number) => Offset[]) => {
+    const { name, x, y } = spot;
+    return name === null
+      ? []
+      : offsets(headOf(way), halfWidth(name))
+          .map((at) => ({ at, box: move(nameBox(name), x + at.x, y + at.y) }))
+          .filter(({ box }) => free(box) && !overlap(box, headBox(spot, way)));
+  };
+  const close = (head: Offset) => [atTip(head), beyond(head)];
 
   const stands = spots.map((spot): Stand => {
-    const along = (turn: number, far: number) =>
-      [spot.x + far * Math.sin(radians(turn)), spot.y - far * Math.cos(radians(turn))] as const;
-    const at = ({ turn, arm }: Way) => move(head, ...along(turn, arm));
     const strikesNumber = ({ turn, arm }: Way) =>
       drawn.some(({ x, y, cluster }) => {
         for (let far = 0; cluster && far < arm; far += NUMBER / 2) {
-          const [lineX, lineY] = along(turn, far);
-          if (Math.hypot(lineX - x, lineY - y) < NUMBER) {
+          const line = headOf({ turn, arm: far });
+          if (Math.hypot(spot.x + line.x - x, spot.y + line.y - y) < NUMBER) {
             return true;
           }
         }
         return false;
       });
+    const named = (way: Way, offsets: typeof beside = close) =>
+      !spot.first || spot.name === null || nameSpots(spot, way, offsets).length > 0;
     const way =
-      NEAR.find((way) => clear(at(way)) && !strikesNumber(way)) ??
-      WAYS.find((way) => free(at(way))) ??
+      NEAR.find((way) => clear(headBox(spot, way)) && !strikesNumber(way) && named(way)) ??
+      WAYS.find((way) => free(headBox(spot, way)) && named(way)) ??
+      WAYS.find((way) => free(headBox(spot, way)) && named(way, beside)) ??
+      WAYS.find((way) => free(headBox(spot, way))) ??
       WAYS[0]!;
-    taken.push(at(way));
-    return { ...way, name: spot.first ? naming(spot, way.turn) : null };
+    const names = spot.first
+      ? [...nameSpots(spot, way, close), ...nameSpots(spot, way, beside)]
+      : [];
+    const name = names.find(({ box }) => clear(box)) ?? names[0] ?? null;
+    taken.push(headBox(spot, way), ...(name ? [name.box] : []));
+    return { ...way, name: name?.at ?? null };
   });
-  return stands.map((stand, i) =>
-    spots[i]!.first ? stand : { ...stand, name: naming(spots[i]!, stand.turn) },
-  );
+  return stands.map((stand, i) => {
+    const { x, y, name, first } = spots[i]!;
+    if (first || name === null) {
+      return stand;
+    }
+    const at = atTip(headOf(stand));
+    const box = move(nameBox(name), x + at.x, y + at.y);
+    if (!clear(box)) {
+      return stand;
+    }
+    taken.push(box);
+    return { ...stand, name: at };
+  });
 }
 
 /** From one place of a fan to the next, in rem. */

@@ -2,7 +2,7 @@
   @case ('ready') {
     <div class="umgebung">
       @if (filters().length > 1) {
-        <div class="umgebung__filters" role="group" [attr.aria-label]="texts().filters">
+        <div class="umgebung__filters" role="group" [attr.aria-label]="texts().filters" #bar>
           @for (filter of filters(); track filter.key) {
             <button
               type="button"
@@ -45,6 +45,7 @@
               [signature]="content().signature"
               [hoursNote]="hoursNote()"
               [texts]="texts()"
+              [filters]="inUse()"
               (closed)="close()"
             />
           }

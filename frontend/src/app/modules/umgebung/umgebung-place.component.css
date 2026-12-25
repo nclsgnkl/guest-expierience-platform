@@ -213,6 +213,37 @@ ng-icon {
   gap: var(--space-2) var(--space-4);
 }
 
+/* Close to what it leads on from. */
+.place__departures {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.place__lines h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.place__lines ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.place__lines li {
+  min-width: 3rem;
+  padding: 0.3rem var(--space-3);
+  border-radius: 0.6rem;
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 h2 {
   font-size: 1.75rem;
   font-weight: 800;

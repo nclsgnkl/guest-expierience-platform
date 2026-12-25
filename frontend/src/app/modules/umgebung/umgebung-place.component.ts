@@ -2,16 +2,17 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
 import { ModuleImageDirective } from '../../core/modules/module-image.directive';
+import { ModuleLinkComponent } from '../../core/modules/module-link.component';
 import { qrSymbol } from '../../core/modules/qr-symbol';
 import { todayText, weekText, type Moment } from './opening-hours';
-import { CATEGORIES, distanceTexts, phoneTarget, type GuestPlace } from './places';
+import { distanceTexts, kindOf, phoneTarget, type Filter, type GuestPlace } from './places';
 import { UmgebungBadgeComponent } from './umgebung-badge.component';
 import { fill, type UmgebungTexts } from './umgebung.texts';
 
-/** One place, with a QR code to go on with on the phone. */
+/** One place or stop, with a QR code to go on with on the phone. */
 @Component({
   selector: 'app-umgebung-place',
-  imports: [ModuleImageDirective, NgIcon, UmgebungBadgeComponent],
+  imports: [ModuleImageDirective, ModuleLinkComponent, NgIcon, UmgebungBadgeComponent],
   templateUrl: './umgebung-place.component.html',
   styleUrl: './umgebung-place.component.css',
 })
@@ -23,10 +24,11 @@ export class UmgebungPlaceComponent {
   /** What to know about the times. */
   readonly hoursNote = input.required<string>();
   readonly texts = input.required<UmgebungTexts>();
+  /** Those in use, for the way back from the departures of a stop. */
+  readonly filters = input.required<readonly Filter[]>();
   readonly closed = output<void>();
 
-  protected readonly icon = computed(() => CATEGORIES[this.place().category].icon);
-  protected readonly category = computed(() => this.texts()[CATEGORIES[this.place().category].one]);
+  protected readonly category = computed(() => kindOf(this.place(), this.texts()));
   protected readonly distance = computed(() => distanceTexts(this.texts())(this.place().distance));
 
   protected readonly hours = computed(() => {

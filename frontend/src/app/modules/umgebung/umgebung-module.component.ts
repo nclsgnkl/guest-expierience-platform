@@ -1,7 +1,9 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   ViewContainerRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -15,17 +17,10 @@ import { NgIcon } from '@ng-icons/core';
 
 import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import { LIVE_WAITING, type LiveNarrow, type LiveState } from '../../core/modules/module-api';
+import { easeOut } from '../../core/modules/motion';
 import { momentIn } from './opening-hours';
-import {
-  CATEGORIES,
-  choose,
-  filtersOf,
-  guestPlaces,
-  matches,
-  startOf,
-  type Filter,
-} from './places';
-import type { Surroundings, UmgebungScreen } from './umgebung.definition';
+import { CATEGORIES, choose, filtersOf, guestPlaces, matches, type Filter } from './places';
+import type { Arrival, Surroundings, UmgebungScreen } from './umgebung.definition';
 import { UmgebungListComponent } from './umgebung-list.component';
 import { UmgebungPlaceComponent } from './umgebung-place.component';
 import { fill } from './umgebung.texts';
@@ -44,7 +39,24 @@ function canDrawMap(): boolean {
   return gl !== null;
 }
 
-const FILTER_ICONS = { all: 'phosphorSquaresFour', recommendations: 'phosphorHeart' } as const;
+const FILTER_ICONS = {
+  all: 'phosphorSquaresFour',
+  recommendations: 'phosphorHeart',
+  stops: 'phosphorBus',
+} as const;
+
+/** A stored answer older than this may lack a stop that is there by now. */
+const CURRENT_MS = 10_000;
+
+/** What the guest looks at. An object, so that every choice, also of the same filter, is a new one. */
+interface Choice {
+  /** Empty: the start applies. */
+  readonly filters: readonly Filter[];
+  /** The ids of several stops the map shows at first, however far they are. */
+  readonly stops: readonly string[];
+}
+
+const AS_USUAL = { filters: [], stops: [], open: null };
 
 /**
  * The places around the property (`docs/design/screens-inhouse/surroundings.md`):
@@ -62,6 +74,8 @@ export class UmgebungModuleComponent {
   readonly live = input<LiveState>(LIVE_WAITING);
   /** Not used: every place is in the basic view. */
   readonly narrow = input<LiveNarrow>(() => undefined);
+  /** `parseParams` checked them, but the box may know none of the stops. */
+  readonly params = input<Arrival | null>(null);
 
   protected readonly texts = computed(() => this.content().texts);
 
@@ -79,25 +93,53 @@ export class UmgebungModuleComponent {
   protected readonly moment = computed(() => this.momentAt()(this.now()), SAME_CONTENT);
   private readonly today = computed(() => this.moment().date);
 
-  private readonly places = computed(
-    () => guestPlaces(this.surroundings()?.places ?? [], this.content().extras, this.today()),
-    SAME_CONTENT,
-  );
+  /** The stops as well. */
+  private readonly places = computed(() => {
+    const { places = [], stops = [] } = this.surroundings() ?? {};
+    return guestPlaces(places, this.content().extras, this.today(), stops);
+  }, SAME_CONTENT);
+
+  private readonly openedAt = Date.now();
+  /** What the section opens with, settled once; `null` until the answer is current enough. */
+  private readonly opening = linkedSignal<
+    (Choice & { readonly open: string | null }) | null,
+    (Choice & { readonly open: string | null }) | null
+  >({
+    source: () => {
+      const params = this.params();
+      if (params === null) {
+        return AS_USUAL;
+      }
+      const { receivedAt, failed, offline } = this.live();
+      const old = receivedAt === null || receivedAt < this.openedAt - CURRENT_MS;
+      const stops = this.places()
+        .filter(({ category, id }) => category === 'stops' && params.stops.includes(id))
+        .map(({ id }) => id);
+      if (old && !failed && !offline && params.stops.some((id) => !stops.includes(id))) {
+        return null;
+      }
+      if (stops.length === 0) {
+        return AS_USUAL;
+      }
+      const filters: Filter[] = params.filters.includes('stops') ? [...params.filters] : ['stops'];
+      return stops.length === 1
+        ? { filters, stops: [], open: stops[0]! }
+        : { filters, stops, open: null };
+    },
+    computation: (opening, previous) => previous?.value ?? opening,
+  });
 
   protected readonly view = computed<'ready' | 'loading' | 'unavailable'>(() => {
     if (this.places().length > 0) {
-      return 'ready';
+      return this.opening() === null ? 'loading' : 'ready';
     }
     const { data, receivedAt, failed } = this.live();
     const waiting = data === null ? receivedAt === null : this.surroundings()?.loading === true;
     return waiting && !failed ? 'loading' : 'unavailable';
   });
 
-  /**
-   * Empty: the start applies. An object, so that every choice, also of the same
-   * filter, starts a list of its own.
-   */
-  protected readonly chosen = signal<{ readonly filters: readonly Filter[] }>({ filters: [] });
+  /** Each starts a list of its own. */
+  protected readonly chosen = linkedSignal<Choice>(() => this.opening() ?? AS_USUAL);
   private readonly available = computed(
     () => filtersOf(this.places(), this.content().categories),
     SAME_CONTENT,
@@ -107,7 +149,7 @@ export class UmgebungModuleComponent {
    * has no places any more, and with the last of them the start applies again. Empty
    * before the first places.
    */
-  private readonly inUse = linkedSignal<
+  protected readonly inUse = linkedSignal<
     { chosen: { filters: readonly Filter[] }; available: readonly Filter[] | null },
     readonly Filter[]
   >({
@@ -121,7 +163,7 @@ export class UmgebungModuleComponent {
         return filters;
       }
       const left = filters.filter((filter) => available.includes(filter));
-      return left.length > 0 ? left : [startOf(available)];
+      return left.length > 0 ? left : available.slice(0, 1);
     },
     ...SAME_CONTENT,
   });
@@ -129,16 +171,21 @@ export class UmgebungModuleComponent {
     this.available().map((key) => ({
       key,
       label: this.texts()[key],
-      icon: key === 'all' || key === 'recommendations' ? FILTER_ICONS[key] : CATEGORIES[key].icon,
+      icon:
+        key === 'all' || key === 'recommendations' || key === 'stops'
+          ? FILTER_ICONS[key]
+          : CATEGORIES[key].icon,
       chosen: this.inUse().includes(key),
     })),
   );
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+
   protected readonly shown = computed(() => {
     const filters = this.inUse();
     return this.places().filter((place) => filters.some((filter) => matches(place, filter)));
   });
 
-  private readonly openId = signal<string | null>(null);
+  private readonly openId = linkedSignal<string | null>(() => this.opening()?.open ?? null);
   /** None or one: a list, so that each place gets a view of its own. */
   protected readonly open = computed(() => this.places().filter(({ id }) => id === this.openId()));
 
@@ -173,10 +220,13 @@ export class UmgebungModuleComponent {
       }).format(loadedAt)
     );
   });
-  /** The map data's; the manager's own places need no source. */
+  /** The map data's and the timetable's; the manager's own places need no source. */
   protected readonly source = computed(() => {
-    const { source, mapLicence, mapLicenceAsOf } = this.texts();
-    return this.map() === null ? this.dated(source) : (this.dated(mapLicenceAsOf) ?? mapLicence);
+    const { source, mapLicence, mapLicenceAsOf, stopsSource } = this.texts();
+    const ofMap =
+      this.map() === null ? this.dated(source) : (this.dated(mapLicenceAsOf) ?? mapLicence);
+    const ofStops = this.shown().some(({ category }) => category === 'stops') ? stopsSource : null;
+    return [ofMap, ofStops].filter((text) => text !== null).join(' · ');
   });
   protected readonly hoursNote = computed(
     () => this.dated(this.texts().hoursAsOf) ?? this.texts().hoursNote,
@@ -191,10 +241,33 @@ export class UmgebungModuleComponent {
         void untracked(() => this.addMap(outlet));
       }
     });
+    this.keepChosenInView();
+  }
+
+  /** Swipes the bar to a filter that has just been chosen. */
+  private keepChosenInView(): void {
+    let before: readonly Filter[] = [];
+    afterRenderEffect(() => {
+      const tiles = this.bar()?.nativeElement.children;
+      const inUse = this.inUse();
+      if (!tiles) {
+        return;
+      }
+      const added = inUse.filter((filter) => !before.includes(filter)).at(-1);
+      const opening = before.length === 0;
+      before = inUse;
+      const at = untracked(this.filters).findIndex(({ key }) => key === added);
+      const tile = tiles[at];
+      tile?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: opening || easeOut(tile) === null ? 'instant' : 'smooth',
+      });
+    });
   }
 
   protected choose(filter: Filter): void {
-    this.chosen.set({ filters: choose(this.inUse(), filter) });
+    this.chosen.set({ filters: choose(this.inUse(), filter), stops: [] });
     this.close();
   }
 

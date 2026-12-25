@@ -77,7 +77,9 @@ function install(name: 'localStorage' | 'sessionStorage'): void {
 install('localStorage');
 install('sessionStorage');
 
-/** jsdom has no layout and so no `ResizeObserver`; this one never reports. */
+/** jsdom has no layout and so neither this nor `ResizeObserver`, which never reports here. */
+Element.prototype.scrollIntoView ??= () => undefined;
+
 globalThis.ResizeObserver ??= class implements ResizeObserver {
   observe(): void {}
   unobserve(): void {}

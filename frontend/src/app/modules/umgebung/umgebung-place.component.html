@@ -3,7 +3,7 @@
     @if (photos().length > 0) {
       <div class="place__gallery">
         <!-- Behind the pictures, until they are there. -->
-        <ng-icon class="place__symbol" [name]="icon()" size="5rem" aria-hidden="true" />
+        <ng-icon class="place__symbol" [name]="place().icon" size="5rem" aria-hidden="true" />
         <div class="place__photos" (scroll)="swiped($event)">
           @for (photo of photos(); track photo.id) {
             <img [appModuleImage]="photo.id" [alt]="photo.name" />
@@ -32,7 +32,7 @@
       </div>
       <ul class="place__facts">
         <li>
-          <ng-icon [name]="icon()" size="1.5rem" aria-hidden="true" />
+          <ng-icon [name]="place().icon" size="1.5rem" aria-hidden="true" />
           <p>
             {{ category() }} · <b>{{ distance() }}</b> {{ texts().crowFlies }}
             @if (hours(); as hours) {
@@ -41,6 +41,26 @@
           </p>
         </li>
       </ul>
+      @if (place().category === 'stops') {
+        <div class="place__departures">
+          <app-module-link
+            to="transit"
+            [params]="{ stops: [place().id] }"
+            [here]="{ stops: [place().id], filters: filters() }"
+            [label]="texts().departures"
+          />
+        </div>
+        @if (place().lines?.length) {
+          <div class="place__lines">
+            <h3>{{ place().lines!.length === 1 ? texts().oneLine : texts().lines }}</h3>
+            <ul>
+              @for (line of place().lines; track line) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+          </div>
+        }
+      }
       @if (place().benefit; as benefit) {
         <div class="place__benefit">
           <span class="place__benefit-symbol">

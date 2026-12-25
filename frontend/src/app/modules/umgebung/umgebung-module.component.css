@@ -16,14 +16,72 @@ p {
   gap: var(--space-4);
 }
 
+/* Swiped sideways where the filters do not fit. */
 .umgebung__filters {
+  position: relative;
   flex: none;
   display: flex;
   gap: var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  container-type: inline-size;
+}
+
+/* 0 where a tile comes in at the end of the bar, 1 where it is gone at its start. */
+@property --filter-start-along {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --filter-end-along {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --filter-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --filter-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes filter-along {
+  from {
+    --filter-start-along: 0;
+    --filter-end-along: 0;
+  }
+
+  to {
+    --filter-start-along: 1;
+    --filter-end-along: 1;
+  }
+}
+
+@keyframes filter-fade-start {
+  to {
+    --filter-fade-start: 2.5rem;
+  }
+}
+
+@keyframes filter-fade-end {
+  from {
+    --filter-fade-end: 2.5rem;
+  }
 }
 
 /* Two filters are not as wide as the screen. */
 .umgebung__filter {
+  /* The edges of the bar, from the start of the tile. */
+  --bar-start: calc(var(--filter-start-along) * (100cqi + 100%) - 100cqi);
+  --bar-end: calc(var(--filter-end-along) * (100cqi + 100%));
   position: relative;
   flex: 1 0 auto;
   max-width: 13rem;
@@ -47,6 +105,33 @@ p {
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+  scroll-margin-inline: 2.5rem;
+  /*
+   * Fades out towards the edge beyond which there are more. Each tile by itself: a mask
+   * on the bar would switch off the blur of their glass. Where all of them fit the
+   * timelines stand still, and nothing fades.
+   */
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent var(--bar-start),
+      black calc(var(--bar-start) + var(--filter-fade-start))
+    ),
+    linear-gradient(
+      to right,
+      black calc(var(--bar-end) - var(--filter-fade-end)),
+      transparent var(--bar-end)
+    );
+  mask-composite: intersect;
+  animation:
+    filter-along linear both,
+    filter-fade-start linear both,
+    filter-fade-end linear both;
+  animation-timeline: view(inline), scroll(inline), scroll(inline);
+  animation-range:
+    cover,
+    0 2.5rem,
+    calc(100% - 2.5rem) 100%;
 }
 
 .umgebung__filter[aria-pressed='true'] {
@@ -62,9 +147,10 @@ p {
   right: var(--space-2);
 }
 
+/* Within the tile: the bar would cut it off. */
 .umgebung__filter:focus-visible {
-  outline: 2px solid var(--color-text-primary);
-  outline-offset: 2px;
+  outline: 2px solid currentColor;
+  outline-offset: -0.4rem;
 }
 
 .umgebung__board {

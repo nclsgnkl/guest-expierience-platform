@@ -11,7 +11,9 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   zeigen alles, was zu einer von ihnen gehört. „Empfehlungen“ und „Alle“ gelten allein: Sie heben die Kategorien auf
   und umgekehrt. Der Bereich öffnet mit „Empfehlungen“, ohne solche mit „Alle“; das gilt auch wieder, wenn der Gast die
   letzte Kategorie abwählt oder es keine Orte mehr dazu gibt. Sonst wechselt nur der Gast den Filter. Gewählte tragen
-  einen Haken.
+  einen Haken. Gibt es nur Haltestellen, öffnet der Bereich mit „Bus & Bahn“.
+- Passen die Filter nicht nebeneinander, lassen sie sich seitlich wischen: Ein weicher Rand zeigt, wo weitere folgen,
+  der gewählte rückt ganz ins Bild.
 - Der Betreiber wählt bis zu 6 Kategorien samt Reihenfolge und sieht, wie viele Orte jede hat. Ab Werk: Restaurants,
   Cafés, Sehenswürdigkeiten, Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur, Baden, Wintersport
   und Gesundheit.
@@ -31,7 +33,8 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   unverständliche Zeiten fehlen.
 - Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers. Ohne
   Adresse mit Ort öffnet er nur die Stelle: Nach dem Namen allein fände Google womöglich eine andere Filiale.
-- Nach dem Verlassen gelten wieder der erste Filter, die normale Ansicht und der anfängliche Kartenausschnitt.
+- Nach dem Verlassen gelten wieder der erste Filter, die normale Ansicht und der anfängliche Kartenausschnitt. Nur
+  „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle mit den Filtern von vorher.
 
 ### Orte des Betreibers
 - Über die Manager-API ergänzt er Orte der Kartendaten, die er nach Namen sucht, oder legt eigene mit Name, Kategorie,
@@ -51,6 +54,16 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
 - Seine Orte stehen unter „Alle“, auch wenn ihre Kategorie kein Filter ist. Orte der Kartendaten kann er ausblenden.
   Fehlt ein ergänzter in neuen, bleibt er mit den letzten Angaben stehen und der Betreiber sieht einen Hinweis.
 
+### Haltestellen
+- „Bus & Bahn“ zeigt die in „Abfahrten“ gespeicherten Haltestellen, egal wie weit entfernt, solange dieser Bereich im
+  Zimmer aktiv ist. Der Filter steht nach den Kategorien, verhält sich wie eine und zählt nicht zu den 6. Unter „Alle“
+  stehen Haltestellen nicht.
+- Eine Haltestelle zeigt Name, Entfernung, den QR-Code ihrer Stelle und „Abfahrten ansehen“, bei gültigem Fahrplan auch
+  ihre Linien und das Symbol ihres Verkehrsmittels, bei mehreren das der Bahn. Sind Haltestellen zu sehen, ist auch
+  gtfs.de als Quelle genannt.
+- Aus „Abfahrten“ öffnet der Bereich mit „Bus & Bahn“: bei einer gewählten Haltestelle ist sie offen, bei mehreren
+  keine, und die Karte zeigt anfangs die Unterkunft und alle gewählten.
+
 ### Kartendaten
 - Karte und Orte liegen auf der Box: bis 25 km in vollem Detail, bis 50 km gröber, bis 250 km als Übersicht. Daraus
   erscheinen je Kategorie die 150 nächsten Orte mit Namen, höchstens 25 km entfernt.
@@ -58,18 +71,21 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   nur, wenn es Neues gibt. Der Betreiber kann das abschalten und das Laden selbst starten, höchstens einmal je Stunde.
 - Scheitert es, gelten die bisherigen ohne Ablauf weiter, Karte und Orte unabhängig voneinander, und die Box versucht es
   in wachsenden Abständen erneut. Der Betreiber sieht das Alter beider, ob sie lädt, und den letzten Fehler.
-- Vor dem ersten Laden stehen nur seine Orte da; ohne solche lädt der Bereich oder ist „gerade nicht verfügbar“. Danach
-  fehlt ohne Internet nichts, ohne Box nur, was von Karte und Bildern noch nicht zu sehen war; gesperrt ist nichts.
+- Vor dem ersten Laden stehen nur seine Orte und die Haltestellen da; ohne beides lädt der Bereich oder ist „gerade
+  nicht verfügbar“. Danach fehlt ohne Internet nichts, ohne Box nur, was von Karte und Bildern noch nicht zu sehen war;
+  gesperrt ist nichts.
 - Quelle: OpenStreetMap (ODbL), auch ohne Karte genannt. Die Server erfahren nur einen grob gerundeten Ausschnitt.
 
 ## Nicht enthalten
 Wanderrouten, Wegbeschreibung und Gehzeit, Suche für Gäste, Bewertungen, Fotos fremder Anbieter, Satellitenbild,
-Haltestellen, Buchung, Aktionskarte und Widget, Zugriffszahlen, Manager-Oberfläche.
+weitere Haltestellen, Abfahrtszeiten, Notiz, Vorteil und Empfehlung an Haltestellen, Buchung, Aktionskarte und Widget,
+Zugriffszahlen, Manager-Oberfläche.
 
 ## Entscheidungen
 - OpenStreetMap statt Google: Google verlangt eine Verbindung vom Bildschirm zu Google, erlaubt kein Speichern
   und im EWR keine Karte mit eigens abgerufenen Ortsdaten. Bewertungen gibt es deshalb nur auf dem Handy.
 - Ganze Ausschnitte statt einzelner Abfragen: Die öffentlichen Abfragedienste schließen gewerbliche Apps aus. Die Box
   lädt sie selbst, damit neben den Boxen nichts betrieben werden muss.
+- Haltestellen kommen aus dem Fahrplan, nicht aus OpenStreetMap: So gehört jede sicher zu ihren Abfahrten.
 - Ergänzen statt überschreiben: So bleiben die Angaben eines Orts mit jedem Laden aktuell.
 - Die Liste folgt dem Kartenausschnitt nicht: Sonst verschwänden Orte beim Verschieben der kleinen Karte.

@@ -101,6 +101,19 @@ describe('UMGEBUNG_MODULE', () => {
   });
 });
 
+it('takes stops and filters from a jump, and nothing else', () => {
+  const opened = (params: unknown) => UMGEBUNG_MODULE.parseParams!(params);
+
+  expect(opened({ stops: ['a'] })).toEqual({ stops: ['a'], filters: [] });
+  expect(opened({ stops: ['a'], filters: ['cafes', 'stops', 'space travel', 7] })).toEqual({
+    stops: ['a'],
+    filters: ['cafes', 'stops'],
+  });
+  for (const broken of [null, 'a', {}, { stops: 'a' }, { stops: [7] }]) {
+    expect(opened(broken)).toBeNull();
+  }
+});
+
 describe('UMGEBUNG_LIVE', () => {
   it('reads an answer, what is missing as unknown', () => {
     expect(UMGEBUNG_LIVE.parse(ANSWER)).toEqual({
@@ -108,7 +121,31 @@ describe('UMGEBUNG_LIVE', () => {
       loadedAt: Date.parse(ANSWER.loadedAt),
       timeZone: 'Europe/Berlin',
       places: [{ ...PLACE, address: null, phone: null, hours: null }],
+      stops: [],
     });
+  });
+
+  const STOP = { id: 'a1', name: 'Ortsmitte', kind: 'tram', lat: 49, lon: 12, distance: 90 };
+
+  it('reads the stops, and what is not known of one as unknown', () => {
+    const answer = UMGEBUNG_LIVE.parse({
+      ...ANSWER,
+      stops: [
+        { ...STOP, lines: ['1', '2'] },
+        { ...STOP, lines: [], kind: 'rocket' },
+        { ...STOP, lines: 'all', kind: 'constructor' },
+        { ...STOP, name: null },
+        { ...STOP, lat: null },
+        null,
+      ],
+    })!;
+
+    expect(answer.stops).toEqual([
+      { ...STOP, lines: ['1', '2'] },
+      { ...STOP, lines: [], kind: null },
+      { ...STOP, lines: null, kind: null },
+    ]);
+    expect(UMGEBUNG_LIVE.parse({ ...ANSWER, stops: 'many' })!.stops).toEqual([]);
   });
 
   it('refuses what is no answer', () => {
@@ -137,11 +174,13 @@ describe('UMGEBUNG_LIVE', () => {
     expect(answer.places[0]!.hours).toBeNull();
   });
 
-  it('is of use as soon as there is a place, also while more are being loaded', () => {
+  it('is of use as soon as there is a place or stop, also while more are being loaded', () => {
     const own = UMGEBUNG_LIVE.parse({ ...ANSWER, loading: true })!;
     const none = UMGEBUNG_LIVE.parse({ ...ANSWER, loading: true, places: [] })!;
+    const stops = UMGEBUNG_LIVE.parse({ ...ANSWER, loading: true, places: [], stops: [STOP] })!;
 
     expect([UMGEBUNG_LIVE.ready!(own), UMGEBUNG_LIVE.pending!(own)]).toEqual([true, true]);
+    expect(UMGEBUNG_LIVE.ready!(stops)).toBe(true);
     expect([UMGEBUNG_LIVE.ready!(none), UMGEBUNG_LIVE.pending!(none)]).toEqual([false, true]);
   });
 });

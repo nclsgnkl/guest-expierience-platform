@@ -18,6 +18,35 @@ export const CATEGORIES = {
 
 export type Category = keyof typeof CATEGORIES;
 
+/** What serves a stop, as the box names it. */
+const STOP_ICONS = {
+  train: 'phosphorTrain',
+  subway: 'phosphorSubway',
+  tram: 'phosphorTram',
+  boat: 'phosphorBoat',
+  'cable-car': 'phosphorCableCar',
+  bus: 'phosphorBus',
+} as const;
+
+export type StopKind = keyof typeof STOP_ICONS;
+
+export function isStopKind(value: unknown): value is StopKind {
+  return typeof value === 'string' && Object.hasOwn(STOP_ICONS, value);
+}
+
+/** Of a stop of which that is not known. */
+const NEUTRAL_ICON = 'phosphorMapPin';
+
+type Icon =
+  (typeof CATEGORIES)[Category]['icon'] | (typeof STOP_ICONS)[StopKind] | typeof NEUTRAL_ICON;
+
+/** Every glyph that stands for a place or a stop. */
+export const PLACE_ICONS: readonly Icon[] = [
+  ...Object.values(CATEGORIES).map(({ icon }) => icon),
+  ...Object.values(STOP_ICONS),
+  NEUTRAL_ICON,
+];
+
 export interface Position {
   readonly lat: number;
   readonly lon: number;
@@ -33,6 +62,16 @@ export interface Place extends Position {
   readonly address: string | null;
   readonly phone: string | null;
   readonly hours: Week | null;
+}
+
+/** A stored stop of the departures; its id is what they know it by. */
+export interface Stop extends Position {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: StopKind | null;
+  readonly distance: number;
+  /** `null`: not known yet; empty: nothing leaves there. */
+  readonly lines: readonly string[] | null;
 }
 
 export interface Benefit<TText = string> {
@@ -54,7 +93,13 @@ export interface Extras<TText = string> {
   readonly benefit: Benefit<TText> | null;
 }
 
-export type GuestPlace = Place & Extras;
+/** A place or a stop, which has nothing of what is only known about places. */
+export type GuestPlace = Omit<Place, 'category'> &
+  Extras & {
+    readonly category: Category | 'stops';
+    readonly icon: Icon;
+    readonly lines: Stop['lines'];
+  };
 
 const NO_EXTRAS: Extras = {
   note: null,
@@ -66,8 +111,8 @@ const NO_EXTRAS: Extras = {
 };
 
 /**
- * The places with what the manager says about them, the recommended ones first,
- * each group by distance. Both come apart from each other, so either may know a
+ * The places with what the manager says about them, and the stops: the recommended
+ * ones first, each group by distance. Both come apart from each other, so either may know a
  * place the other does not (yet), and the box's order may be out of date.
  *
  * @param today as `2026-12-24`: a benefit ends after its last day
@@ -76,22 +121,46 @@ export function guestPlaces(
   places: readonly Place[],
   extras: Readonly<Record<string, Extras>>,
   today: string,
+  stops: readonly Stop[] = [],
 ): GuestPlace[] {
-  return places
-    .map((place) => {
+  return [
+    ...places.map((place): GuestPlace => {
       const said = extras[place.id] ?? NO_EXTRAS;
       const over = said.benefit?.lastDay != null && said.benefit.lastDay < today;
-      return { ...place, ...said, benefit: over ? null : said.benefit };
-    })
-    .sort(
-      (one, other) =>
-        Number(other.recommended) - Number(one.recommended) || one.distance - other.distance,
-    );
+      const benefit = over ? null : said.benefit;
+      return { ...place, ...said, benefit, icon: CATEGORIES[place.category].icon, lines: null };
+    }),
+    ...stops.map(({ kind, ...stop }): GuestPlace => {
+      const icon = kind ? STOP_ICONS[kind] : NEUTRAL_ICON;
+      const unknown = { address: null, phone: null, hours: null };
+      return { ...stop, ...unknown, ...NO_EXTRAS, category: 'stops', icon };
+    }),
+  ].sort(
+    (one, other) =>
+      Number(other.recommended) - Number(one.recommended) || one.distance - other.distance,
+  );
 }
 
-export type Filter = 'all' | 'recommendations' | Category;
+/** What one of its kind is called. */
+export function kindOf({ category }: GuestPlace, texts: UmgebungTexts): string {
+  return texts[category === 'stops' ? 'oneStop' : CATEGORIES[category].one];
+}
 
-/** In their order. A filter without a place is left out: it would lead nowhere. */
+export type Filter = 'all' | 'recommendations' | Category | 'stops';
+
+export function isFilter(value: unknown): value is Filter {
+  return (
+    value === 'all' ||
+    value === 'recommendations' ||
+    value === 'stops' ||
+    (typeof value === 'string' && Object.hasOwn(CATEGORIES, value))
+  );
+}
+
+/**
+ * In their order; the section opens with the first one. A filter without a place is left
+ * out: it would lead nowhere.
+ */
 export function filtersOf(
   places: readonly GuestPlace[],
   categories: readonly Category[],
@@ -99,14 +168,10 @@ export function filtersOf(
   const present = new Set(places.map(({ category }) => category));
   return [
     ...(places.some(({ recommended }) => recommended) ? (['recommendations'] as const) : []),
-    'all',
+    ...(places.some((place) => matches(place, 'all')) ? (['all'] as const) : []),
     ...categories.filter((category) => present.has(category)),
+    ...(present.has('stops') ? (['stops'] as const) : []),
   ];
-}
-
-/** Where the section opens. */
-export function startOf(available: readonly Filter[]): Filter {
-  return available.includes('recommendations') ? 'recommendations' : 'all';
 }
 
 /** What applies after a tap: categories go together, the two others stand alone. Empty is the start. */
@@ -123,10 +188,14 @@ function alone(filter: Filter): boolean {
 }
 
 export function matches(place: GuestPlace, filter: Filter): boolean {
-  return (
-    filter === 'all' ||
-    (filter === 'recommendations' ? place.recommended : place.category === filter)
-  );
+  switch (filter) {
+    case 'all':
+      return place.category !== 'stops';
+    case 'recommendations':
+      return place.recommended;
+    default:
+      return place.category === filter;
+  }
 }
 
 /** For many places: a formatter is dear. */
@@ -150,7 +219,7 @@ const MAX_QUERY = 400;
 
 /** What the QR code opens, and what it is called. */
 export function phoneTarget(
-  { name, address, lat, lon, link }: GuestPlace,
+  { name, address, lat, lon, link }: Pick<GuestPlace, 'name' | 'address' | 'lat' | 'lon' | 'link'>,
   texts: UmgebungTexts,
 ): { address: string; caption: string } {
   if (link !== null) {

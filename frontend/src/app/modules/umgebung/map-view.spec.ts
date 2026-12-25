@@ -51,7 +51,7 @@ describe('nearest', () => {
 });
 
 describe('arrange', () => {
-  const home = { x: 0, y: 0 };
+  const home = { x: 0, y: 0, name: 'Eure Unterkunft' };
   const spot = (x: number, y: number, rest: Partial<Spot> = {}): Spot => ({
     x,
     y,
@@ -114,13 +114,58 @@ describe('arrange', () => {
   it('shows a name only where it covers nothing', () => {
     const named = { name: 'Wirtshaus Fuchsgrund' };
     const stands = arrange([spot(20, 0, named), spot(24, 0.5, named), spot(40, 0, named)], home);
-    expect(stands.map(({ name }) => name)).toEqual(['below', null, 'below']);
+    expect(stands.map(({ name }) => name && name.y > 0)).toEqual([true, null, true]);
   });
 
-  it('always shows the name of the chosen one', () => {
+  it('shows the name of the chosen one also where the map draws something', () => {
     const spots = [spot(20, 0, { name: 'Hofladen', first: true }), spot(20, 0), spot(20, 0)];
-    expect(arrange(spots, home)[0]!.name).toBe('below');
+    const everywhere = [-4, 0, 4].flatMap((x) =>
+      [-8, -4, 0, 4, 8].map((y) => ({ x: 20 + x, y, cluster: false })),
+    );
+    expect(arrange(spots, home, everywhere)[0]!.name).not.toBeNull();
   });
+
+  it.each(['Eure Unterkunft', 'Your accommodation'])(
+    'keeps the names of the chosen ones off the property and "%s", however near they are',
+    (name) => {
+      const size = (text: string) => Math.min(18, text.length * 0.56 + 1.1);
+      type Box = { x: number; y: number; width: number; height: number };
+      const apart = (one: Box, other: Box) =>
+        Math.abs(one.x - other.x) >= (one.width + other.width) / 2 - 1e-6 ||
+        Math.abs(one.y - other.y) >= (one.height + other.height) / 2 - 1e-6;
+      const property = [
+        { x: 0, y: 0, width: 4, height: 4 },
+        { x: 0, y: 3, width: size(name), height: 1.6 },
+      ];
+      const names = ['Trattoria Sonnenhof', 'Mobilitätsdrehscheibe Unterer Wöhrd'];
+      for (let x = -6; x <= 6; x++) {
+        for (let y = -6; y <= 6; y++) {
+          const spots = names.map((name, i) => spot(x + i / 2, y, { name, first: true }));
+          const boxes = arrange(spots, { ...home, name }).flatMap((stand, i) => {
+            const at = spots[i]!;
+            const angle = (stand.turn * Math.PI) / 180;
+            const label = { width: size(names[i]!), height: 1.6 };
+            expect(stand.name).not.toBeNull();
+            return [
+              {
+                x: at.x + stand.arm * Math.sin(angle),
+                y: at.y - stand.arm * Math.cos(angle),
+                width: 3.4,
+                height: 3.4,
+              },
+              { x: at.x + stand.name!.x, y: at.y + stand.name!.y + 0.8, ...label },
+            ];
+          });
+          const all = [...property, ...boxes];
+          for (const [i, one] of all.entries()) {
+            for (const other of all.slice(Math.max(i + 1, property.length))) {
+              expect(apart(one, other), `${x} ${y} ${i}`).toBe(true);
+            }
+          }
+        }
+      }
+    },
+  );
 });
 
 it('spreads out a cluster so that each place can be tapped', () => {

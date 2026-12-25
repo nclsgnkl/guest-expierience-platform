@@ -19,16 +19,22 @@ export const UMGEBUNG_TEXTS = {
   family: { de: 'Familie', en: 'Family' },
   shopping: { de: 'Einkaufen', en: 'Shopping' },
   health: { de: 'Gesundheit', en: 'Health' },
+  /** The stops of the departures. */
+  stops: { de: 'Bus & Bahn', en: 'Bus & train' },
 
   /** The category of one place, where it differs from the filter's name. */
   oneRestaurant: { de: 'Restaurant', en: 'Restaurant' },
   oneCafe: { de: 'Café', en: 'Café' },
   oneBar: { de: 'Bar', en: 'Bar' },
   oneSight: { de: 'Sehenswürdigkeit', en: 'Sight' },
+  oneStop: { de: 'Haltestelle', en: 'Stop' },
 
   /** On top of the list, before how it is ordered. */
   onePlace: { de: '1 Ort', en: '1 place' },
   places: { de: '{n} Orte', en: '{n} places' },
+  /** With stops alone. */
+  onlyStop: { de: '1 Haltestelle', en: '1 stop' },
+  onlyStops: { de: '{n} Haltestellen', en: '{n} stops' },
   nearestFirst: { de: 'nächste zuerst', en: 'nearest first' },
   recommendedFirst: { de: 'Empfehlungen zuerst, dann nächste', en: 'our tips first, then nearest' },
   morePlaces: { de: 'Weitere Orte werden geladen …', en: 'Loading more places …' },
@@ -53,6 +59,11 @@ export const UMGEBUNG_TEXTS = {
     en: 'As of {date} · Often different on public holidays',
   },
   hoursNote: { de: 'An Feiertagen oft abweichend', en: 'Often different on public holidays' },
+
+  /** Of a stop: what leaves there, before the lines in a row of the list. */
+  lines: { de: 'Linien', en: 'Lines' },
+  oneLine: { de: 'Linie', en: 'Line' },
+  departures: { de: 'Abfahrten ansehen', en: 'See departures' },
 
   benefitTitle: { de: 'Vorteil für unsere Gäste', en: 'A benefit for our guests' },
   quote: { de: '„{note}“', en: '“{note}”' },
@@ -96,6 +107,11 @@ export const UMGEBUNG_TEXTS = {
   source: {
     de: 'Orte: © OpenStreetMap-Mitwirkende (ODbL), openstreetmap.org/copyright · Stand {date}',
     en: 'Places: © OpenStreetMap contributors (ODbL), openstreetmap.org/copyright · As of {date}',
+  },
+  /** After it, or alone, while stops are shown. */
+  stopsSource: {
+    de: 'Haltestellen: DELFI e.V. / gtfs.de (CC BY 4.0), gefiltert',
+    en: 'Stops: DELFI e.V. / gtfs.de (CC BY 4.0), filtered',
   },
   loading: { de: 'Wird geladen …', en: 'Loading …' },
   unavailable: {

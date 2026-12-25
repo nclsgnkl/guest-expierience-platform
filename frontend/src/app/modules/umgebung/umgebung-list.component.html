@@ -38,6 +38,11 @@
                 · {{ row.today }}
               }
             </span>
+            @if (row.lines) {
+              <span class="list__note">
+                <span>{{ row.lines }}</span>
+              </span>
+            }
             @if (row.note) {
               <span class="list__note">
                 <ng-icon name="phosphorQuotes" size="1.125rem" aria-hidden="true" />

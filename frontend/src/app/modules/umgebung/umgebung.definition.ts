@@ -7,11 +7,15 @@ import {
 import { parseWeek } from './opening-hours';
 import {
   CATEGORIES,
+  isFilter,
+  isStopKind,
   type Benefit,
   type Category,
   type Extras,
+  type Filter,
   type Place,
   type Position,
+  type Stop,
 } from './places';
 import { UmgebungModuleComponent } from './umgebung-module.component';
 import { UMGEBUNG_TEXTS, type UmgebungTexts } from './umgebung.texts';
@@ -41,6 +45,14 @@ export interface Surroundings {
   readonly loadedAt: number | null;
   readonly timeZone: string | null;
   readonly places: readonly Place[];
+  /** Those of the departures, while that section is there. */
+  readonly stops: readonly Stop[];
+}
+
+/** What a jump, or the way back, opens the section with (`JumpParams`). */
+export interface Arrival {
+  readonly stops: readonly string[];
+  readonly filters: readonly Filter[];
 }
 
 type Fields = Record<string, unknown>;
@@ -135,6 +147,28 @@ function place(value: unknown): Place | null {
   };
 }
 
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function stop(value: unknown): Stop | null {
+  const entry = fields(value) ?? {};
+  const where = position(entry);
+  const name = text(entry['name']);
+  const { id, kind, distance, lines } = entry;
+  if (where === null || name === null || typeof id !== 'string' || typeof distance !== 'number') {
+    return null;
+  }
+  return {
+    ...where,
+    id,
+    name,
+    distance,
+    kind: isStopKind(kind) ? kind : null,
+    lines: strings(lines) ? lines : null,
+  };
+}
+
 function knownZone(value: unknown): string | null {
   try {
     return typeof value === 'string' && new Intl.DateTimeFormat('en', { timeZone: value })
@@ -153,16 +187,18 @@ export const UMGEBUNG_LIVE: LiveSource<Surroundings> = {
       return null;
     }
     const loadedAt = Date.parse(String(answer['loadedAt']));
+    const stops = answer['stops']; // not in answers stored by earlier versions
     return {
       loading: answer['loading'] === true,
       loadedAt: Number.isNaN(loadedAt) ? null : loadedAt,
       timeZone: knownZone(answer['timeZone']),
       places: list.map(place).filter((entry) => entry !== null),
+      stops: Array.isArray(stops) ? stops.map(stop).filter((entry) => entry !== null) : [],
     };
   },
   pending: ({ loading }) => loading,
-  // the manager's own places are there before those of the map data
-  ready: ({ places }) => places.length > 0,
+  // the manager's own places and the stops are there before those of the map data
+  ready: ({ places, stops }) => places.length + stops.length > 0,
 };
 
 export const UMGEBUNG_MODULE: ModuleDefinition<UmgebungContent, UmgebungScreen> = {
@@ -193,4 +229,10 @@ export const UMGEBUNG_MODULE: ModuleDefinition<UmgebungContent, UmgebungScreen> 
   }),
   component: UmgebungModuleComponent,
   live: UMGEBUNG_LIVE,
+  parseParams(params): Arrival | null {
+    const { stops, filters } = fields(params) ?? {};
+    return strings(stops)
+      ? { stops, filters: Array.isArray(filters) ? filters.filter(isFilter) : [] }
+      : null;
+  },
 };
