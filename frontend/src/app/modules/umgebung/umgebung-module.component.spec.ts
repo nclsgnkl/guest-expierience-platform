@@ -241,7 +241,7 @@ describe('UmgebungModuleComponent', () => {
       }
       expect(view.names().at(-1)).toBe('Ort 999');
       expect(view.rows()).toHaveLength(1000);
-    });
+    }, 20_000); // jsdom takes some 4 s for it
 
     it('asks only for the pictures of rows it has drawn', () => {
       const extras = Object.fromEntries(many.map(({ id }, i) => [id, { images: [i, i + 5000] }]));
@@ -394,6 +394,7 @@ describe('UmgebungModuleComponent', () => {
     first.choose('Restaurants');
     first.open('Ort inn');
     first.fixture.destroy();
+    vi.advanceTimersByTime(100); // Angular's own
     expect(vi.getTimerCount()).toBe(0);
 
     const second = render();

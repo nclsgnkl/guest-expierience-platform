@@ -72,6 +72,27 @@ export const UMGEBUNG_TEXTS = {
   },
   opensLink: { de: 'Code scannen: öffnet {host}', en: 'Scan the code to open {host}' },
 
+  map: { de: 'Karte der Umgebung', en: 'Map of the surroundings' },
+  home: { de: 'Eure Unterkunft', en: 'Your accommodation' },
+  enlarge: { de: 'Karte vergrößern', en: 'Enlarge map' },
+  toHome: { de: 'Zur Unterkunft', en: 'To your accommodation' },
+  closer: { de: 'Näher heran', en: 'Zoom in' },
+  farther: { de: 'Weiter weg', en: 'Zoom out' },
+  details: { de: 'Details', en: 'Details' },
+  close: { de: 'Schließen', en: 'Close' },
+
+  /** On the map, whose data it is as well. */
+  mapSource: { de: '© OpenStreetMap-Mitwirkende', en: '© OpenStreetMap contributors' },
+  /** Below the map, which names OpenStreetMap already; the date is that of the places. */
+  mapLicence: {
+    de: 'Karte und Orte: ODbL, openstreetmap.org/copyright',
+    en: 'Map and places: ODbL, openstreetmap.org/copyright',
+  },
+  mapLicenceAsOf: {
+    de: 'Karte und Orte: ODbL, openstreetmap.org/copyright · Orte vom {date}',
+    en: 'Map and places: ODbL, openstreetmap.org/copyright · Places as of {date}',
+  },
+  /** Without a map. */
   source: {
     de: 'Orte: © OpenStreetMap-Mitwirkende (ODbL), openstreetmap.org/copyright · Stand {date}',
     en: 'Places: © OpenStreetMap contributors (ODbL), openstreetmap.org/copyright · As of {date}',

@@ -16,13 +16,12 @@
           }
         </div>
       }
-      <!-- The map goes beside the places, as the second child of the board. -->
       <div class="umgebung__board">
         <div class="umgebung__places">
           @for (list of [chosen()]; track list) {
             <app-umgebung-list
               class="umgebung__panel umgebung__list"
-              [class.umgebung__list--covered]="open().length > 0"
+              [class.umgebung__list--covered]="open().length > 0 || enlarged()"
               [places]="shown()"
               [moment]="moment()"
               [loadingMore]="loadingMore()"
@@ -30,7 +29,7 @@
               (opened)="show($event)"
             />
           }
-          @for (place of open(); track place.id) {
+          @for (place of enlarged() ? [] : open(); track place.id) {
             <app-umgebung-place
               class="umgebung__panel"
               [place]="place"
@@ -42,6 +41,11 @@
             />
           }
         </div>
+        @if (map() !== null) {
+          <div class="umgebung__map" [class.umgebung__map--enlarged]="enlarged()">
+            <ng-container #mapOutlet />
+          </div>
+        }
       </div>
       @if (source(); as source) {
         <p class="umgebung__source">{{ source }}</p>

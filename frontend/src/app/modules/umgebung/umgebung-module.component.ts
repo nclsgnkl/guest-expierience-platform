@@ -1,11 +1,15 @@
 import {
   Component,
   DestroyRef,
+  ViewContainerRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
@@ -25,12 +29,19 @@ const SAME_CONTENT = {
   equal: (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other),
 };
 
+/** MapLibre needs WebGL2. Asked before the library is loaded, which does not even load without. */
+function canDrawMap(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext(); // a browser has only few of them
+  return gl !== null;
+}
+
 const FILTER_ICONS = { all: 'phosphorSquaresFour', recommendations: 'phosphorHeart' } as const;
 
 /**
  * The places around the property (`docs/design/screens-inhouse/surroundings.md`):
- * filters, the list and, in its place, the one the guest opened. Leaving the
- * section destroys this component and with it every choice.
+ * filters, the list and, in its place, the one the guest opened, and the map. Leaving
+ * the section destroys this component and with it every choice.
  */
 @Component({
   selector: 'app-umgebung-module',
@@ -101,6 +112,21 @@ export class UmgebungModuleComponent {
   /** None or one: a list, so that each place gets a view of its own. */
   protected readonly open = computed(() => this.places().filter(({ id }) => id === this.openId()));
 
+  private readonly drawing = computed(canDrawMap);
+  private readonly mapFailed = signal(false);
+  /** Its version while there is a map to show. */
+  protected readonly map = computed(() => {
+    const { mapVersion } = this.content();
+    return mapVersion !== null && !this.mapFailed() && this.drawing() ? mapVersion : null;
+  });
+  private readonly mapOutlet = viewChild('mapOutlet', { read: ViewContainerRef });
+  private readonly home = computed(() => this.content().position, SAME_CONTENT);
+  /** The map fills the board; the normal view lies unchanged beneath it. */
+  protected readonly enlarged = linkedSignal<string | null, boolean>({
+    source: this.map,
+    computation: (map, previous) => map !== null && (previous?.value ?? false),
+  });
+
   /** More places are on their way. */
   protected readonly loadingMore = computed(() => {
     const { pending, offline } = this.live();
@@ -118,7 +144,10 @@ export class UmgebungModuleComponent {
     );
   });
   /** The map data's; the manager's own places need no source. */
-  protected readonly source = computed(() => this.dated(this.texts().source));
+  protected readonly source = computed(() => {
+    const { source, mapLicence, mapLicenceAsOf } = this.texts();
+    return this.map() === null ? this.dated(source) : (this.dated(mapLicenceAsOf) ?? mapLicence);
+  });
   protected readonly hoursNote = computed(
     () => this.dated(this.texts().hoursAsOf) ?? this.texts().hoursNote,
   );
@@ -126,6 +155,12 @@ export class UmgebungModuleComponent {
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(() => {
+      const outlet = this.mapOutlet();
+      if (outlet) {
+        void untracked(() => this.addMap(outlet));
+      }
+    });
   }
 
   protected choose(filter: Filter): void {
@@ -139,6 +174,40 @@ export class UmgebungModuleComponent {
 
   protected close(): void {
     this.openId.set(null);
+  }
+
+  /**
+   * Its code is loaded only now; without it there is no map. `@defer` would do the
+   * same, but adds more to what every start of the app loads.
+   */
+  private async addMap(outlet: ViewContainerRef): Promise<void> {
+    try {
+      const { UmgebungMapComponent } = await import('./umgebung-map.component');
+      if (outlet !== this.mapOutlet()) {
+        return; // gone while loading
+      }
+      const map = outlet.createComponent(UmgebungMapComponent);
+      const inputs = {
+        version: this.map,
+        home: this.home,
+        places: this.shown,
+        chosen: () => this.open()[0],
+        enlarged: this.enlarged,
+        start: this.chosen,
+        answeredAt: () => this.live().receivedAt,
+        texts: this.texts,
+      };
+      const handOver = () =>
+        Object.entries(inputs).forEach(([name, value]) => map.setInput(name, value()));
+      handOver();
+      effect(handOver, { injector: map.injector });
+      map.instance.opened.subscribe((id) => this.show(id));
+      map.instance.closed.subscribe(() => this.close());
+      map.instance.enlarge.subscribe((enlarged) => this.enlarged.set(enlarged));
+      map.instance.failed.subscribe(() => this.mapFailed.set(true));
+    } catch {
+      this.mapFailed.set(true);
+    }
   }
 
   private dated(text: string): string | null {

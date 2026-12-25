@@ -1,0 +1,122 @@
+<div class="map__canvas" #canvas></div>
+<div class="map__overlay" #overlay>
+  <div class="home" #anchored>
+    <span class="home__symbol">
+      <ng-icon name="phosphorHouseFill" size="1.875rem" aria-hidden="true" />
+    </span>
+    <b class="map__name home__name">{{ texts().home }}</b>
+  </div>
+  @for (pin of pins(); track pin.place) {
+    <button
+      type="button"
+      #anchored
+      [class]="'pin pin--' + pin.look"
+      [class.pin--fan]="pin.x || pin.y"
+      [style.--turn.deg]="pin.stand.turn"
+      [style.--arm.rem]="pin.stand.arm"
+      [style.--x.rem]="pin.x"
+      [style.--y.rem]="pin.y"
+      [attr.aria-label]="pin.name"
+      [attr.aria-pressed]="pin.look === 'chosen'"
+      (click)="tap($event, pin)"
+    >
+      <span class="pin__head">
+        <ng-icon class="pin__symbol" [name]="pin.icon" aria-hidden="true" />
+        @if (pin.recommended) {
+          <ng-icon class="pin__badge" name="phosphorHeartFill" size="1em" aria-hidden="true" />
+        }
+        @if (pin.benefit) {
+          <ng-icon
+            class="pin__badge pin__badge--benefit"
+            name="phosphorPercent"
+            size="1em"
+            aria-hidden="true"
+          />
+        }
+      </span>
+      @if (pin.stand.name) {
+        <b class="map__name" [class.map__name--above]="pin.stand.name === 'above'">{{
+          pin.name
+        }}</b>
+      }
+    </button>
+  }
+  @if (card(); as card) {
+    <div
+      class="card-anchor"
+      #anchored
+      [style.--turn.deg]="pins()[0]?.stand.turn"
+      [style.--arm.rem]="pins()[0]?.stand.arm"
+    >
+      <div class="card" [class.card--left]="cardLeft()" (click)="$event.stopPropagation()">
+        <h2>{{ card.name }}</h2>
+        <p>
+          {{ card.category }} · <b>{{ card.distance }}</b>
+        </p>
+        @if (card.recommended || card.benefit) {
+          <p class="card__badges">
+            @if (card.recommended) {
+              <app-umgebung-badge kind="recommendation">{{
+                texts().recommendation
+              }}</app-umgebung-badge>
+            }
+            @if (card.benefit) {
+              <app-umgebung-badge kind="benefit">{{ texts().benefit }}</app-umgebung-badge>
+            }
+          </p>
+        }
+        <button type="button" class="map__button map__button--solid" (click)="enlarge.emit(false)">
+          {{ texts().details }}
+          <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="card__close"
+          [attr.aria-label]="texts().close"
+          (click)="closed.emit()"
+        >
+          <ng-icon name="phosphorX" size="1.375rem" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  }
+</div>
+@if (enlarged()) {
+  <button
+    type="button"
+    class="map__button map__button--solid map__button--over map__to-list"
+    (click)="toList()"
+  >
+    <ng-icon name="phosphorListBullets" size="1.75rem" aria-hidden="true" />{{ texts().back }}
+  </button>
+  <div class="map__tools">
+    <button
+      type="button"
+      class="map__button map__button--over"
+      [attr.aria-label]="texts().closer"
+      (click)="zoom(1)"
+    >
+      <ng-icon name="phosphorPlus" size="1.75rem" aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      class="map__button map__button--over"
+      [attr.aria-label]="texts().farther"
+      (click)="zoom(-1)"
+    >
+      <ng-icon name="phosphorMinus" size="1.75rem" aria-hidden="true" />
+    </button>
+    <button type="button" class="map__button map__button--over" (click)="toHome()">
+      <ng-icon name="phosphorHouse" size="1.75rem" aria-hidden="true" />{{ texts().toHome }}
+    </button>
+  </div>
+} @else {
+  <button
+    type="button"
+    class="map__button map__button--solid map__button--over map__enlarge"
+    (click)="enlarge.emit(true)"
+  >
+    <ng-icon name="phosphorArrowsOut" size="1.75rem" aria-hidden="true" />{{ texts().enlarge }}
+  </button>
+}
+<small class="map__source">{{ texts().mapSource }}</small>

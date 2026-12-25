@@ -23,6 +23,8 @@ interface UmgebungContent<TText = Localized<string>> {
   readonly categories: readonly Category[];
   /** Below the notes; `null` without one. */
   readonly signature: TText | null;
+  /** Names the map on the box (`ModuleFiles`); `null` without one. */
+  readonly mapVersion: string | null;
   /** By the id of the place. */
   readonly extras: Readonly<Record<string, Extras<TText>>>;
 }
@@ -99,6 +101,7 @@ function parse(view: unknown, defaultLanguage: string): UmgebungContent | null {
   return {
     position: where,
     categories: categories.filter(category),
+    mapVersion: text(entry?.['mapVersion']),
     signature: localizedOrNull(entry?.['signature'], defaultLanguage),
     extras: Object.fromEntries(
       Object.entries(said).map(([place, value]) => [place, extras(value, defaultLanguage)]),
@@ -165,9 +168,10 @@ export const UMGEBUNG_LIVE: LiveSource<Surroundings> = {
 export const UMGEBUNG_MODULE: ModuleDefinition<UmgebungContent, UmgebungScreen> = {
   key: 'umgebung',
   parse,
-  resolve: ({ position, categories, signature, extras }, text) => ({
+  resolve: ({ position, categories, mapVersion, signature, extras }, text) => ({
     position,
     categories,
+    mapVersion,
     signature: signature && text(signature),
     extras: Object.fromEntries(
       Object.entries(extras).map(([place, { note, benefit, ...rest }]) => [

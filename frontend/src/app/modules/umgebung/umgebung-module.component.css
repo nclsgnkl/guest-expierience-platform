@@ -60,6 +60,7 @@ p {
 }
 
 .umgebung__board {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -100,6 +101,22 @@ p {
 
 .umgebung__list--covered {
   visibility: hidden;
+}
+
+.umgebung__map {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 2px solid var(--color-surface-glass-border);
+  border-radius: var(--radius-2xl);
+  background: var(--color-map-ground);
+  box-shadow: var(--shadow-panel);
+}
+
+.umgebung__map--enlarged {
+  position: absolute;
+  inset: 0;
 }
 
 /* Primary: the secondary colour is too faint directly on the background. */

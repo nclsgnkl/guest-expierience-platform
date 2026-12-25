@@ -1,0 +1,582 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideIcons } from '@ng-icons/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GuestAssetService } from '../../core/guest/guest-asset.service';
+import { REGISTERED_ICONS } from '../../core/icons/registered-icons';
+import type { LiveState } from '../../core/modules/module-api';
+import { ModuleFiles } from '../../core/modules/module-files';
+import { ModuleTheme } from '../../core/modules/module-theme';
+import { MAP_LIBRARY } from './umgebung-map.component';
+import { UmgebungModuleComponent } from './umgebung-module.component';
+import { UMGEBUNG_LIVE, UMGEBUNG_MODULE } from './umgebung.definition';
+
+type Point = [lon: number, lat: number];
+interface Camera {
+  center?: Point | { lng: number; lat: number };
+  zoom?: number;
+}
+interface Feature {
+  properties: Record<string, unknown>;
+  geometry: { coordinates: Point };
+}
+
+const HOME: Point = [12, 49];
+const SMALL = { width: 316, height: 560 };
+const ENLARGED = { width: 857, height: 560 };
+/** Pixels per degree at zoom 0; as wide as high, which is all these tests need. */
+const DEGREE = 512 / 360;
+
+/** What of MapLibre the module uses, with a camera that is always there at once. */
+class FakeMap {
+  static readonly all: FakeMap[] = [];
+  center: Point;
+  zoom: number;
+  removed = false;
+  resized = 0;
+  tiles: string[];
+  features: Feature[] = [];
+  /** What a tap finds. */
+  found: Feature[] = [];
+  expansionZoom = 15;
+  leaves: Feature[] = [];
+  private readonly listeners = new Map<string, ((event: object) => void)[]>();
+  private readonly canvases = document.createElement('div');
+  readonly touchZoomRotate = { disableRotation: () => undefined };
+  readonly keyboard = { disableRotation: () => undefined };
+
+  constructor(private readonly options: any) {
+    this.center = options.center;
+    this.zoom = options.zoom;
+    this.tiles = options.style.sources.map.tiles;
+    options.container.append(this.canvases);
+    FakeMap.all.push(this);
+    queueMicrotask(() => this.fire('style.load'));
+  }
+
+  on(name: string, listener: (event: object) => void): void {
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+  }
+  fire(name: string, event: object = {}): void {
+    this.listeners.get(name)?.forEach((listener) => listener(event));
+  }
+
+  private get size() {
+    return this.canvases.closest('.umgebung__map--enlarged') ? ENLARGED : SMALL;
+  }
+  private get scale() {
+    return DEGREE * 2 ** this.zoom;
+  }
+  project(at: Point | { lng: number; lat: number }) {
+    const [lon, lat] = Array.isArray(at) ? at : [at.lng, at.lat];
+    const { width, height } = this.size;
+    return {
+      x: width / 2 + (lon - this.center[0]) * this.scale,
+      y: height / 2 - (lat - this.center[1]) * this.scale,
+    };
+  }
+  sees(at: Point): boolean {
+    const { x, y } = this.project(at);
+    return x > 0 && y > 0 && x < this.size.width && y < this.size.height;
+  }
+  cameraForBounds([[west, south], [east, north]]: [Point, Point], options: any) {
+    const { top, right, bottom, left } = options.padding;
+    const fits = Math.min(
+      (this.size.width - left - right) / Math.max(1e-9, east - west),
+      (this.size.height - top - bottom) / Math.max(1e-9, north - south),
+    );
+    const zoom = Math.min(options.maxZoom, Math.log2(fits / DEGREE));
+    const scale = DEGREE * 2 ** zoom;
+    return {
+      center: {
+        lng: (west + east) / 2 + (right - left) / 2 / scale,
+        lat: (south + north) / 2 + (top - bottom) / 2 / scale,
+      },
+      zoom,
+    };
+  }
+  jumpTo({ center, zoom }: Camera): void {
+    if (center) {
+      this.center = Array.isArray(center) ? center : [center.lng, center.lat];
+    }
+    const next = {
+      center: { lng: this.center[0], lat: this.center[1] },
+      zoom: zoom ?? this.zoom,
+    };
+    this.zoom = this.options.transformCameraUpdate(next).zoom;
+    this.fire('move');
+    this.fire('moveend');
+  }
+  easeTo(camera: Camera): void {
+    this.fire('zoomstart');
+    this.jumpTo(camera);
+  }
+  panBy([x, y]: Point): void {
+    this.jumpTo({ center: [this.center[0] + x / this.scale, this.center[1] - y / this.scale] });
+  }
+  /** By the guest. */
+  swipe(center: Point, zoom = this.zoom): void {
+    this.fire('movestart', { originalEvent: new Event('touchmove') });
+    this.jumpTo({ center, zoom });
+  }
+
+  getZoom = () => this.zoom;
+  isMoving = () => false;
+  resize = () => this.resized++;
+  remove = () => (this.removed = true);
+  getCanvas = () => document.createElement('canvas');
+  getCanvasContainer = () => this.canvases;
+  hasImage = () => true;
+  updateImage = () => undefined;
+  setPaintProperty = () => undefined;
+  queryRenderedFeatures = () => this.found;
+  getSource = () => ({
+    setData: ({ features }: { features: Feature[] }) => (this.features = features),
+    setTiles: (tiles: string[]) => (this.tiles = tiles),
+    getClusterExpansionZoom: () => Promise.resolve(this.expansionZoom),
+    getClusterLeaves: () => Promise.resolve(this.leaves),
+  });
+}
+
+/** `east` in degrees; 0.01 is some 700 m. */
+const place = (id: string, category: string, east: number, distance: number) => ({
+  id,
+  name: `Ort ${id}`,
+  category,
+  lat: HOME[1],
+  lon: HOME[0] + east,
+  distance,
+});
+const PLACES = [
+  place('inn', 'restaurants', 0.01, 700),
+  place('market', 'shopping', 0.004, 300),
+  place('pizza', 'restaurants', 0.02, 1400),
+  place('castle', 'sights', 0.55, 40_000),
+  place('coast', 'sights', 5.5, 400_000),
+];
+const EXTRAS = {
+  inn: { recommended: true },
+  castle: { recommended: true },
+  coast: { recommended: true },
+  pizza: {
+    benefit: { offer: { de: 'Espresso' }, redemption: { de: 'Karte zeigen' }, lastDay: null },
+  },
+};
+
+describe('UmgebungMapComponent, in its module', () => {
+  let library: () => Promise<any>;
+  let webgl2: object | null;
+
+  beforeEach(() => {
+    FakeMap.all.length = 0;
+    webgl2 = { getExtension: () => null };
+    library = vi.fn(() =>
+      Promise.resolve({ Map: FakeMap, getVersion: () => '6.0.0', setWorkerUrl: () => undefined }),
+    );
+    const pen = new Proxy({}, { get: () => () => null, set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((kind: string) =>
+      kind === 'webgl2' ? webgl2 : pen) as never);
+    vi.stubGlobal('Path2D', class {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true })),
+    );
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (this.closest('.umgebung__map--enlarged') ? ENLARGED : SMALL) as DOMRect;
+    });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideIcons(REGISTERED_ICONS),
+        { provide: MAP_LIBRARY, useValue: () => library() },
+        { provide: ModuleTheme, useValue: { current: signal('light') } },
+        {
+          provide: ModuleFiles,
+          useValue: {
+            address: (key: string, version: string, name: string) => `${key}/${version}/${name}`,
+            request: (url: string) => ({ url }),
+          },
+        },
+        {
+          provide: GuestAssetService,
+          useValue: { use: () => ({ url: signal(null), release: () => undefined }) },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const content = (mapVersion: string | null = 'v1') =>
+    UMGEBUNG_MODULE.resolve(
+      UMGEBUNG_MODULE.parse(
+        {
+          position: { lat: HOME[1], lon: HOME[0] },
+          categories: ['restaurants', 'shopping', 'sights'],
+          mapVersion,
+          signature: {},
+          extras: EXTRAS,
+        },
+        'de',
+      )!,
+      (text) => text['de']!,
+    );
+  const live = (places: object[] = PLACES, receivedAt = 1, rest: object = {}): LiveState => ({
+    data: UMGEBUNG_LIVE.parse({ places, loadedAt: '2026-12-20T02:10:00Z', ...rest }),
+    receivedAt,
+    failed: false,
+  });
+
+  async function render(screen = content(), state = live()) {
+    const fixture = TestBed.createComponent(UmgebungModuleComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    const said = (selector: string) =>
+      root.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+    /** Loading the code of the map takes a real moment. */
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+        await fixture.whenStable();
+      }
+    };
+    fixture.componentRef.setInput('content', screen);
+    fixture.componentRef.setInput('live', state);
+    fixture.autoDetectChanges();
+    await import('./umgebung-map.component');
+    await settle();
+    const press = async (selector: string, text = '') => {
+      const found = [...root.querySelectorAll<HTMLElement>(selector)].find((element) =>
+        (element.getAttribute('aria-label') ?? element.textContent).includes(text),
+      );
+      expect(found, `${selector} ${text}`).toBeDefined();
+      found!.click();
+      await settle();
+    };
+    return {
+      fixture,
+      root,
+      said,
+      press,
+      map: () => FakeMap.all.at(-1)!,
+      set: async (name: string, value: unknown) => {
+        fixture.componentRef.setInput(name, value);
+        await settle();
+      },
+      pins: () =>
+        [...root.querySelectorAll('.pin')].map((pin) => pin.getAttribute('aria-label')).sort(),
+      chosen: () =>
+        root.querySelector('.pin[aria-pressed=true]')?.getAttribute('aria-label') ?? null,
+      enlarged: () => root.querySelector('.umgebung__map--enlarged') !== null,
+      tapMap: async (...found: Feature[]) => {
+        FakeMap.all.at(-1)!.found = found;
+        FakeMap.all.at(-1)!.fire('click', { point: { x: 0, y: 0 } });
+        await settle();
+      },
+      choose: (filter: string) => press('.umgebung__filter', filter),
+      open: (name: string) => press('.list__row', name),
+      tapPin: (name: string) => press('.pin', name),
+      enlarge: () => press('.map__enlarge'),
+    };
+  }
+  const cluster: Feature = {
+    properties: { cluster_id: 7, point_count: 2 },
+    geometry: { coordinates: [12.02, 49] },
+  };
+
+  describe('without a map', () => {
+    const list = async (view: Awaited<ReturnType<typeof render>>) => {
+      expect(view.root.querySelector('.umgebung__places')!.nextElementSibling).toBeNull();
+      expect(view.said('.umgebung__source')).toContain('Orte: © OpenStreetMap-Mitwirkende');
+      await view.open('Ort inn');
+      expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+    };
+
+    it('stays with the list when the screen has no WebGL2, and loads nothing for it', async () => {
+      webgl2 = null;
+      await list(await render());
+      expect(library).not.toHaveBeenCalled();
+    });
+
+    it('stays with the list when the box has no map', async () => {
+      await list(await render(content(null)));
+      expect(library).not.toHaveBeenCalled();
+    });
+
+    it('goes back to the list when the library cannot be loaded or started', async () => {
+      library = () => Promise.reject(new Error('offline'));
+      await list(await render());
+
+      library = () =>
+        Promise.resolve({
+          Map: class {
+            constructor() {
+              throw new Error('no context');
+            }
+          },
+          getVersion: () => '6.0.0',
+          setWorkerUrl: () => undefined,
+        });
+      await list(await render());
+    });
+  });
+
+  it('goes back to the list when the box is switched off before the worker is there', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    const view = await render();
+
+    expect(FakeMap.all).toEqual([]);
+    expect(view.root.querySelector('.umgebung__map')).toBeNull();
+    await view.open('Ort inn');
+    expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+  });
+
+  it('first shows the property and what is near, not what is recommended far away', async () => {
+    const view = await render();
+    const { map } = view;
+
+    expect(map().sees(HOME)).toBe(true);
+    expect(map().sees([12.01, 49])).toBe(true);
+    expect(map().sees([12.55, 49])).toBe(false);
+    expect(map().zoom).toBeGreaterThan(12);
+    expect(view.chosen()).toBeNull();
+  });
+
+  it('draws recommended places apart from those it clusters, benefits told by their pin', async () => {
+    const view = await render();
+
+    expect(view.pins()).toEqual(['Ort castle', 'Ort coast', 'Ort inn']);
+    expect(view.map().features.map(({ properties }) => properties)).toEqual([
+      { id: 'market', image: 'shopping' },
+      { id: 'pizza', image: 'restaurants benefit' },
+    ]);
+  });
+
+  it('shows the places of the filter, in the first view again', async () => {
+    const view = await render();
+    const first = { zoom: view.map().zoom, center: view.map().center };
+    view.map().swipe([12.3, 49.2], 11);
+
+    await view.choose('Restaurants');
+    expect(view.map().sees(HOME)).toBe(true);
+    expect(view.pins()).toEqual(['Ort inn']);
+    expect(view.map().features.map(({ properties }) => properties['id'])).toEqual(['pizza']);
+
+    view.map().swipe([12.3, 49.2], 11);
+    await view.choose('Alle');
+    expect(view.map()).toMatchObject(first);
+    expect(FakeMap.all).toHaveLength(1);
+  });
+
+  it('stays where the guest moved it when new data come', async () => {
+    const view = await render();
+    view.map().swipe([12.3, 49.2], 11);
+
+    await view.set('live', live(PLACES.slice(1), 2));
+
+    expect(view.map()).toMatchObject({ center: [12.3, 49.2], zoom: 11 });
+    expect(view.pins()).toEqual(['Ort castle', 'Ort coast']);
+  });
+
+  it('goes to a place opened in the list and back with it', async () => {
+    const view = await render();
+    const first = view.map().center;
+
+    await view.open('Ort castle');
+    expect(view.chosen()).toBe('Ort castle');
+    expect(view.map().sees([12.55, 49])).toBe(true);
+    // 40 km away the box has tiles to z13 only
+    expect(view.map().zoom).toBeLessThanOrEqual(15);
+    view.map().swipe([12.55, 49], 17);
+    expect(view.map().zoom).toBe(15);
+
+    await view.press('.place__back');
+    await view.open('Ort coast');
+    expect(view.map().sees([17.5, 49])).toBe(true);
+    expect(view.map().zoom).toBeLessThanOrEqual(10);
+    await view.press('.place__back');
+    expect(view.map().center).toEqual(first);
+    expect(view.chosen()).toBeNull();
+  });
+
+  it('opens a tapped place in place of the list', async () => {
+    const view = await render();
+
+    await view.tapMap({ properties: { id: 'pizza' }, geometry: { coordinates: [12.02, 49] } });
+    expect(view.said('app-umgebung-place h2')).toBe('Ort pizza');
+    expect(view.chosen()).toBe('Ort pizza');
+    // never in a cluster
+    expect(view.map().features.map(({ properties }) => properties['id'])).toEqual(['market']);
+
+    await view.tapPin('Ort inn');
+    expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+  });
+
+  it('zooms into a cluster', async () => {
+    const view = await render();
+    await view.tapMap(cluster);
+
+    expect(view.map()).toMatchObject({ zoom: 15, center: [12.02, 49] });
+    expect(view.said('app-umgebung-place')).toBeNull();
+  });
+
+  it('spreads out a cluster that no zoom breaks up', async () => {
+    const view = await render();
+    view.map().expansionZoom = 18;
+    view.map().leaves = ['market', 'pizza'].map((id) => ({ ...cluster, properties: { id } }));
+
+    await view.tapMap(cluster);
+    expect(view.pins()).toContain('Ort market');
+    await view.tapPin('Ort pizza');
+
+    expect(view.chosen()).toBe('Ort pizza');
+    expect(view.pins()).not.toContain('Ort market');
+  });
+
+  describe('enlarged', () => {
+    it('is the same map, resized, over the untouched list', async () => {
+      const view = await render();
+      view.root.querySelector('.list__scroller')!.scrollTop = 80;
+      const { resized } = view.map();
+      await view.enlarge();
+
+      expect(view.enlarged()).toBe(true);
+      expect(view.map().resized).toBe(resized + 1);
+      await view.press('.map__to-list');
+      expect(view.enlarged()).toBe(false);
+      expect(view.root.querySelector('.list__scroller')!.scrollTop).toBe(80);
+      expect(FakeMap.all).toHaveLength(1);
+    });
+
+    it('tells about a tapped place in a card, and opens it with "Details"', async () => {
+      const view = await render();
+      await view.enlarge();
+      await view.tapMap({ properties: { id: 'pizza' }, geometry: { coordinates: [12.02, 49] } });
+
+      expect(view.enlarged()).toBe(true);
+      expect(view.said('app-umgebung-place')).toBeNull();
+      expect(view.said('.card')).toMatch(/^Ort pizza Restaurant · 1,4 km ?Gästevorteil Details$/);
+
+      await view.press('.card .map__button', 'Details');
+      expect(view.enlarged()).toBe(false);
+      expect(view.said('app-umgebung-place h2')).toBe('Ort pizza');
+      expect(view.map().sees([12.02, 49])).toBe(true);
+    });
+
+    it('keeps an open place chosen; "Zur Liste" and the cross let go of it', async () => {
+      const view = await render();
+      await view.open('Ort inn');
+      await view.enlarge();
+      expect(view.said('.card h2')).toBe('Ort inn');
+      expect(view.map().sees([12.01, 49])).toBe(true);
+
+      await view.press('.map__to-list');
+      expect(view.said('app-umgebung-place')).toBeNull();
+      expect(view.chosen()).toBeNull();
+
+      await view.enlarge();
+      await view.tapPin('Ort inn');
+      await view.press('.card__close');
+      expect(view.said('.card')).toBeNull();
+      expect(view.enlarged()).toBe(true);
+    });
+
+    it('stays enlarged with another filter', async () => {
+      const view = await render();
+      await view.enlarge();
+      await view.tapPin('Ort inn');
+      await view.choose('Einkaufen');
+
+      expect(view.enlarged()).toBe(true);
+      expect(view.said('.card')).toBeNull();
+    });
+
+    it('goes back to the property', async () => {
+      const view = await render();
+      await view.enlarge();
+      view.map().swipe([13, 50], 9);
+
+      await view.press('.map__tools .map__button', 'Zur Unterkunft');
+      expect(view.map().sees(HOME)).toBe(true);
+    });
+
+    it('is over, and the map released, once the section is left', async () => {
+      const view = await render();
+      await view.enlarge();
+      view.fixture.destroy();
+      expect(view.map().removed).toBe(true);
+
+      const next = await render();
+      expect(next.enlarged()).toBe(false);
+      expect(next.map().removed).toBe(false);
+    });
+
+    it('is over when the map is gone', async () => {
+      const view = await render();
+      await view.enlarge();
+      await view.set('content', content(null));
+
+      expect(view.map().removed).toBe(true);
+      await view.open('Ort inn');
+      expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+    });
+  });
+
+  it('starts no map when the section was left while its code was loading', async () => {
+    let loaded = (_: unknown): void => undefined;
+    library = () => new Promise((resolve) => (loaded = resolve));
+    const view = await render();
+    view.fixture.destroy();
+    loaded({ Map: FakeMap, getVersion: () => '6.0.0', setWorkerUrl: () => undefined });
+    await Promise.resolve();
+
+    expect(FakeMap.all).toEqual([]);
+  });
+
+  it('exchanges the tiles for a new map on the box, and nothing else', async () => {
+    const view = await render();
+    view.map().swipe([12.3, 49.2], 11);
+    expect(view.map().tiles).toEqual(['umgebung/v1/{z}-{x}-{y}']);
+
+    await view.set('content', content('v2'));
+
+    expect(view.map().tiles).toEqual(['umgebung/v2/{z}-{x}-{y}']);
+    expect(view.map()).toMatchObject({ center: [12.3, 49.2], zoom: 11 });
+    expect(FakeMap.all).toHaveLength(1);
+  });
+
+  it('asks again for tiles it could not get, once the box answers', async () => {
+    const view = await render();
+    const source = { setTiles: vi.fn(), setData: vi.fn() };
+    view.map().getSource = () => source as never;
+
+    await view.set('live', live(PLACES, 2));
+    expect(source.setTiles).not.toHaveBeenCalled();
+
+    view.map().fire('error');
+    await view.set('live', { ...live(PLACES, 2), offline: true });
+    expect(source.setTiles).not.toHaveBeenCalled();
+    await view.set('live', live(PLACES, 3));
+    expect(source.setTiles).toHaveBeenCalledOnce();
+    await view.set('live', live(PLACES, 4));
+    expect(source.setTiles).toHaveBeenCalledOnce();
+  });
+
+  it('names the source of the map, also without places of the map data', async () => {
+    const own = [place('own', 'sights', 0.01, 700)];
+    const view = await render(content(), live(own, 1, { loadedAt: null }));
+
+    expect(view.said('.map__source')).toBe('© OpenStreetMap-Mitwirkende');
+    expect(view.said('.umgebung__source')).toBe(
+      'Karte und Orte: ODbL, openstreetmap.org/copyright',
+    );
+    await view.set('live', live());
+    expect(view.said('.umgebung__source')).toContain('Orte vom 20. Dezember 2026');
+  });
+});
