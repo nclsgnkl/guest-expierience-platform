@@ -11,7 +11,8 @@ const ICONS = {
 @Component({
   selector: 'app-umgebung-badge',
   imports: [NgIcon],
-  template: '<ng-icon [name]="icon()" size="1em" aria-hidden="true" /><ng-content />',
+  template:
+    '<ng-icon [name]="icon()" size="round(1em, 2px)" aria-hidden="true" /><span><ng-content /></span>',
   host: { '[class]': 'kind()' },
   styles: `
     :host {
@@ -19,13 +20,24 @@ const ICONS = {
       display: inline-flex;
       align-items: center;
       gap: 0.3rem;
-      height: 1.625rem;
+      /* Some 1.625rem, but whole pixels above and below capitals and glyph: half ones are rounded. */
+      height: calc(round(1cap, 1px) + 2 * round((1.625rem - 1cap) / 2, 1px));
       padding: 0 0.6rem;
       border: 0.09375rem solid transparent;
       border-radius: 999px;
       font-size: var(--text-body);
       font-weight: 700;
       white-space: nowrap;
+    }
+
+    /* Centred by the capitals: the font's line has more room above them than below. */
+    span {
+      text-box: trim-both cap alphabetic;
+    }
+
+    /* Otherwise the glyph stands on the baseline of a line of text, too low. */
+    ng-icon {
+      display: grid;
     }
 
     :host(.recommendation) {

@@ -51,14 +51,15 @@ p {
   width: max-content;
   max-width: 18rem;
   overflow: hidden;
-  padding: 0.15rem 0.55rem;
+  /* Around the capitals, which stand in the middle: their line has more room above than below. */
+  padding: round((1.5625rem - 1cap) / 2, 1px) 0.55rem;
   border-radius: 999px;
   background: var(--color-map-pin);
   box-shadow: var(--shadow-map);
   color: var(--color-text-primary);
   font-size: 0.9375rem;
   font-weight: 800;
-  line-height: 1.35;
+  text-box: trim-both cap alphabetic;
   text-overflow: ellipsis;
   white-space: nowrap;
   transform: translateX(-50%);
@@ -181,20 +182,21 @@ p {
   outline-offset: 2px;
 }
 
-.pin__symbol,
-.pin__badge {
+/* A grid: otherwise the glyph stands on the baseline of a line of text, too low. */
+.pin__symbol {
   position: relative;
+  display: grid;
 }
 
+/* The glyph is as large as the badge without its edge, which is a shadow therefore. */
 .pin__badge {
   position: absolute;
-  top: -0.5rem;
-  right: -0.5rem;
-  width: 1.5rem;
-  height: 1.5rem;
+  top: -0.4rem;
+  right: -0.4rem;
+  width: 1.3125rem;
+  height: 1.3125rem;
   display: grid;
-  place-items: center;
-  border: 0.09375rem solid currentColor;
+  box-shadow: 0 0 0 0.09375rem currentColor;
   border-radius: 50%;
   background: var(--color-recommendation-text);
   color: var(--color-recommendation-background);
@@ -203,7 +205,7 @@ p {
 
 .pin__badge--benefit {
   right: auto;
-  left: -0.6rem;
+  left: -0.5rem;
   border-radius: 0.4rem;
   background: var(--color-benefit-background);
   color: var(--color-benefit-text);

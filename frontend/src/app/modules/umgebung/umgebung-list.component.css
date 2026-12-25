@@ -95,6 +95,11 @@ li + li {
   font-size: 2rem;
 }
 
+/* Otherwise the glyph stands on the baseline of a line of text, too low. */
+.list__category ng-icon {
+  display: grid;
+}
+
 .list__symbol--photo .list__category {
   inset: auto -0.5rem -0.35rem auto;
   width: 2rem;
