@@ -37,7 +37,6 @@ export class SettingsComponent {
 
   protected readonly language = this.preferences.language;
   protected readonly theme = this.preferences.resolvedTheme;
-  protected readonly followsSystem = computed(() => this.preferences.appearance() === 'system');
 
   /** Endonyms from the property config — a language's own name, untranslated. */
   protected readonly languageOptions = computed<SettingChoiceOption[]>(() =>
@@ -49,6 +48,11 @@ export class SettingsComponent {
 
   protected readonly offersSystem = computed(() =>
     this.content.settingsConfig().appearances.some((option) => option.mode === 'system'),
+  );
+
+  /** The guest's choice outlasts the offer: withdrawn, `system` must not lock the buttons. */
+  protected readonly followsSystem = computed(
+    () => this.offersSystem() && this.preferences.appearance() === 'system',
   );
 
   /** `system` is the checkbox beside them. */

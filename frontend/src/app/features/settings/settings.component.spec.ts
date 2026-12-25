@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection, signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -33,6 +33,7 @@ import { GuestDataService } from '../../core/guest/guest-data.service';
 import {
   PREFERENCE_GATEWAY,
   type PreferenceGateway,
+  type StoredPreferences,
 } from '../../core/preferences/preference-gateway';
 import { GUEST_MODULES } from '../../core/modules/module-api';
 import { PreferencesService } from '../../core/preferences/preferences.service';
@@ -48,7 +49,7 @@ import { SettingsComponent } from './settings.component';
  * is the property config — except in the routing block, which drives the real
  * app routes through the real shell.
  *
- * No persistence is asserted (that is S39), so the gateway is inert.
+ * How a choice is stored is not asserted (that is S39), so the gateway only notes it.
  */
 const SILENT_GATEWAY: PreferenceGateway = {
   load: () => Promise.resolve(null),
@@ -94,11 +95,15 @@ function installMatchMedia(dark: boolean): (dark: boolean) => void {
 describe('SettingsComponent', () => {
   let fixture: ComponentFixture<SettingsComponent>;
   let preferences: PreferencesService;
+  let settingsConfig: WritableSignal<PropertySettingsConfig>;
+  let saved: StoredPreferences[];
 
   async function setup(config: PropertySettingsConfig = TEST_CONFIG): Promise<void> {
     // One case re-runs setup with a different config; the module built by
     // `beforeEach` has to go first.
     TestBed.resetTestingModule();
+    settingsConfig = signal(config);
+    saved = [];
     await TestBed.configureTestingModule({
       imports: [SettingsComponent],
       providers: [
@@ -111,8 +116,14 @@ describe('SettingsComponent', () => {
           phosphorSquare,
           phosphorSun,
         }),
-        { provide: PREFERENCE_GATEWAY, useValue: SILENT_GATEWAY },
-        { provide: PropertyContentService, useValue: { settingsConfig: signal(config) } },
+        {
+          provide: PREFERENCE_GATEWAY,
+          useValue: {
+            ...SILENT_GATEWAY,
+            save: (value: StoredPreferences) => Promise.resolve(void saved.push(value)),
+          },
+        },
+        { provide: PropertyContentService, useValue: { settingsConfig } },
       ],
     }).compileComponents();
 
@@ -292,6 +303,24 @@ describe('SettingsComponent', () => {
       switchSystem(false);
       await settle();
       expect(preferences.resolvedTheme()).toBe('dark');
+    });
+
+    it('gives the buttons back when the property withdraws it while it is chosen', async () => {
+      installMatchMedia(true);
+      await setup(SYSTEM_CONFIG);
+      await toggle();
+
+      settingsConfig.set(TEST_CONFIG);
+      preferences.applyPropertyDefaults(TEST_CONFIG);
+      await settle();
+      expect(checkbox()).toBeNull();
+      expect(optionsOf(groups()[1]).map((option) => option.disabled)).toEqual([false, false]);
+
+      optionsOf(groups()[1])[0].click();
+      await settle();
+      expect(preferences.resolvedTheme()).toBe('light');
+      expect(selectedOf(groups()[1])!.textContent).toContain('Hell');
+      expect(saved.at(-1)?.appearance).toBe('light');
     });
 
     it('can be left where the property does not offer the theme on screen', async () => {
