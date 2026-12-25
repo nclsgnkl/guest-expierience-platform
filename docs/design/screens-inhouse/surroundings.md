@@ -14,6 +14,8 @@ Frame, title, "loading" and "not available" are the core's ([module-system.md](m
 | "nächste zuerst" | recommended first; the line above the list says "Empfehlungen zuerst, dann nächste" where it holds both |
 | "Wandern" | "Natur & Aussicht", with the same glyph |
 | contour lines on the map | none: the map data have no heights |
+| "© OpenStreetMap-Mitwirkende" on the map only | there too, and below the board licence, address and date |
+| pins always upright | turned around their tip where they would hide the property or each other |
 | today's hours, "Montag Ruhetag" | today's in the list; in the place also the whole week, date and holiday note |
 | no partner | badge "Partner der Unterkunft", only in the place |
 | a chosen row in the list | none: a tap opens the place instead of the list |
@@ -56,8 +58,28 @@ Blocks `--space-4` apart, filling what the frame leaves:
    - **Place without a map:** text at the left, scrolling if need be; at the right (`27rem`) the picture over the code, or the
      code alone, larger. Without a picture the panel is no higher than its content.
 3. **Source** with the date of the data (`--text-label`, primary as in [weather.md](weather.md)); missing without map data.
+   Beside the map, which names OpenStreetMap itself, it only adds the licence.
 
 A dot of the QR code is a whole number of pixels, at least `0.17rem`. With uneven dots phones have trouble reading it.
+
+## Map
+
+In the colours `--color-map-*`, names in Plus Jakarta Sans. No attribution but OpenStreetMap's is needed: Protomaps asks for
+none with a style of one's own, and its one layer from elsewhere (`landcover`) is not drawn.
+
+| On the map | Look |
+|---|---|
+| Property | solid square with `HouseFill` and halo, "Eure Unterkunft" below; over the other pins |
+| Place | disc, `2.75rem`, with the category's glyph; with a benefit the yellow `Percent` at its top left |
+| Recommended | drop, `3.5rem`, in the recommendation's colour, `HeartFill` at its top right; enlarged with its name, if there is room |
+| Chosen | drop, solid, always over the others; its name below, enlarged the info card beside it |
+| Close together | double ring with the number; a tap zooms in, or spreads them out where no zoom would part them |
+
+- **Small:** one wide button "Karte vergrößern". **Enlarged:** "Zur Liste" at the top left; at the bottom right plus, minus,
+  "Zur Unterkunft". The board keeps its place, the list its position beneath.
+- **View:** the property with the 20 nearest places, never closer than some 600 m across. A place from the list comes with the
+  property, if that is near. Back in the list the map returns to the first view, unless the guest has moved it meanwhile.
+  A tapped pin moves the map only as far as it takes to see pin and card.
 
 ## Dark
 
@@ -69,6 +91,8 @@ their own. Only the quotation marks, a glyph on glass, are lighter (`--color-rec
 | State | Screen |
 |---|---|
 | own places there, those of the map data loading | below the last row a small spinner, "Weitere Orte werden geladen …" |
+| no map, or none can be drawn | list or place over the full width, nothing to enlarge |
+| parts of the map not there | coarser or the ground's colour, until the box answers again |
 | a picture not there | list: the glyph's tile; place: the glyph, faint, in the picture's place |
 | all places gone while open | one panel, "Wird geladen …" or "Umgebung gerade nicht verfügbar" |
 | the box cannot be reached | unchanged, nothing is locked |
@@ -78,4 +102,4 @@ Texts (de/en) are in `frontend/src/app/modules/umgebung/umgebung.texts.ts`. Noth
 ## Contrast
 
 Measured in the app, worst point: light 4.9 : 1 for text, 3.6 : 1 for the quotation marks, dark 5.1 : 1; on the badges
-5.5 : 1 (recommendation) and 10.4 : 1 (benefit).
+5.5 : 1 (recommendation) and 10.4 : 1 (benefit). On the map: see [tokens.md](../tokens.md).

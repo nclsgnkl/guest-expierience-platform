@@ -55,18 +55,18 @@ tests of the places write their own small PBF files.
 - Tests: malformed answer, today's hours after midnight, recommended first in every filter, last of 1,000 places, position kept after
   "Zur Liste" and a new answer, filter change closes the place, no data with and without own places, offline, both languages, leaving
 ## Block 6: map (kiosk)
-- [ ] Set-up: detect support with `canvas.getContext('webgl2')` before the `import()`, plus `try/catch` around the constructor. Ship
+- [x] Set-up: detect support with `canvas.getContext('webgl2')` before the `import()`, plus `try/catch` around the constructor. Ship
       `maplibre-gl-worker.mjs` as an asset and call `setWorkerUrl`; no `maplibre-gl.css`, a few own rules suffice
-- [ ] One source with `sparse: true` falls back to the coarser ring; free zooming keeps the zoom limit per ring too. No glyph files:
+- [x] One source with `sparse: true` falls back to the coarser ring; free zooming keeps the zoom limit per ring too. No glyph files:
       `text-font: ['Plus Jakarta Sans Bold', 'Plus Jakarta Sans']`, `name:de` first, other characters come from the system font
-- [ ] Places and clusters are map layers; HTML markers only for the property, the chosen place and recommendations
-- [ ] Small map: light and dark style from our tokens, home marker, clusters, selection in both directions, section per filter
+- [x] Places and clusters are map layers; HTML markers only for the property, the chosen place and recommendations
+- [x] Small map: light and dark style from our tokens, home marker, clusters, selection in both directions, section per filter
       from the nearest places within 25 km only. For a chosen place outside the detailed map it zooms no closer than its ring allows
-- [ ] Enlarged: the same map resized, never a second one; info card, "Details", "Zur Liste"; an open place stays chosen.
+- [x] Enlarged: the same map resized, never a second one; info card, "Details", "Zur Liste"; an open place stays chosen.
       Without WebGL2 or map: block 5 as it is, nothing to enlarge. Release the map on leaving: the screen runs for weeks
 - Tests: filter change, recommended place at 40 and 400 km (first view, chosen), "Details" and "Zur Liste" while enlarged,
   normal view after leaving enlarged (menu, 3-minute return), no WebGL2
-- [ ] Browser check at 1024 × 768 and 1280 × 832: normal, place, enlarged, no map; light/dark, de/en, box switched off
+- [x] Browser check at 1024 × 768 and 1280 × 832: normal, place, enlarged, no map; light/dark, de/en, box switched off
 ## Block 7: finish
 - [ ] Source of the places (owner): Geofabrik's `robots.txt` allows `*.osm.pbf` only to `pyosmium`. Ask them for leave or choose
       another source with a list in the same format. Then set `GXP_UMGEBUNG_EXTRACTS_URL`, as a default or in `compose.yaml`, which
