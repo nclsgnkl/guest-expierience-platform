@@ -39,10 +39,9 @@ const SILENT_GATEWAY: PreferenceGateway = {
 };
 
 /**
- * A test double, not the shipped property: it offers `system`, which the real
- * one deliberately does not (decision #4), because "the glyph follows the
- * *resolved* theme, not the selected mode" is only observable when the two
- * can differ.
+ * A test double, not the shipped property. It offers `system`, because "the glyph
+ * follows the *resolved* theme, not the selected mode" is only observable when the
+ * two can differ.
  */
 const TEST_CONFIG: PropertySettingsConfig = {
   languages: [

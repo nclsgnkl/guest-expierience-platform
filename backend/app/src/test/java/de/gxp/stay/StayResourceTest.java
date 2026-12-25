@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.PropertyFixtures;
 
 /**
  * Stays CRUD + invariant 5 (REQ-309, REQ-315, REQ-323): range check, offered
@@ -130,12 +131,12 @@ class StayResourceTest {
         int roomId = createRoom(token, "T22-app");
         try {
             Map<String, Object> body = stay(roomId, "Nachtmensch", "2027-03-01T15:00:00Z", "2027-03-02T11:00:00Z");
-            body.put("appearance", "system"); // valid contract value, not offered by the seed property
-            given().header("Authorization", "Bearer " + token)
+            body.put("appearance", "system"); // a valid contract value
+            PropertyFixtures.withoutSystemAppearance(token, () -> given().header("Authorization", "Bearer " + token)
                     .contentType("application/json").body(body)
                     .when().post("/api/manager/stays")
                     .then().statusCode(400)
-                    .body("code", equalTo("appearance-not-offered"));
+                    .body("code", equalTo("appearance-not-offered")));
         } finally {
             deleteRoom(token, roomId);
         }

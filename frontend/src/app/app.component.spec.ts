@@ -7,12 +7,11 @@ import { App } from './app.component';
 import { PropertyContentService } from './core/content/property-content.service';
 import type { PropertyBranding } from './core/content/property.model';
 import { GuestStateRoutingService } from './core/guest/guest-state-routing.service';
+import { ModuleTheme } from './core/modules/module-theme';
 import type { LanguageCode } from './core/i18n/translation.model';
 import { PreferencesService } from './core/preferences/preferences.service';
 
 /**
- * S30 — `App` (REQ-124, REQ-110 → REQ-512).
- *
  * `App` is the only code in `src/` allowed to touch `document.documentElement`
  * (`frontend/CLAUDE.md`), so this spec owns the proof that it does: branding
  * primitives whenever a validated brand is held, `data-theme` and `lang` on
@@ -82,7 +81,7 @@ describe('App', () => {
     expect(root.style.getPropertyValue('--brand-secondary')).toBe('#8a5cf6');
   });
 
-  it('a null brand writes nothing — the token-layer defaults stay (REQ-512)', async () => {
+  it('a null brand writes nothing — the token-layer defaults stay', async () => {
     await setup('light', 'de', null);
     expect(root.style.getPropertyValue('--brand-primary')).toBe('');
     expect(root.style.getPropertyValue('--brand-secondary')).toBe('');
@@ -97,7 +96,7 @@ describe('App', () => {
     expect(root.style.getPropertyValue('--brand-primary')).toBe('#f45aa8');
   });
 
-  it('un-applies the primitives when the brand goes away (401 wipe — REQ-509/512)', async () => {
+  it('un-applies the primitives when the brand goes away (401 wipe)', async () => {
     const { fixture, branding } = await setup();
     expect(root.style.getPropertyValue('--brand-primary')).toBe('#f45aa8');
 
@@ -105,7 +104,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     // The pairing screen is deliberately brandless: nothing of the revoked
-    // property may survive on <html> (review finding 🟡-1).
+    // property may survive on <html>.
     expect(root.style.getPropertyValue('--brand-primary')).toBe('');
     expect(root.style.getPropertyValue('--brand-primary-deep')).toBe('');
     expect(root.style.getPropertyValue('--brand-secondary')).toBe('');
@@ -137,6 +136,94 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(root.dataset['theme']).toBe('light');
+  });
+
+  describe('with a browser that can crossfade', () => {
+    /** The browser takes its picture first and calls these afterwards, in order. */
+    let updates: (() => void)[];
+    /** The crossfades that were ended early, by their number. */
+    let skipped: number[];
+
+    function install(reducedMotion: boolean): void {
+      updates = [];
+      skipped = [];
+      Object.assign(document, {
+        startViewTransition: (update: () => void) => {
+          const index = updates.push(update) - 1;
+          return {
+            ready: Promise.reject(new DOMException('skipped', 'AbortError')),
+            skipTransition: () => skipped.push(index),
+          };
+        },
+      });
+      Object.assign(globalThis, { matchMedia: () => ({ matches: reducedMotion }) });
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'startViewTransition');
+      Reflect.deleteProperty(globalThis, 'matchMedia');
+    });
+
+    it('crossfades a change but not the first theme, and tells the modules with it', async () => {
+      install(false);
+      const { fixture, resolvedTheme } = await setup('light');
+      expect(root.dataset['theme']).toBe('light');
+      expect(updates.length).toBe(0);
+
+      resolvedTheme.set('dark');
+      await fixture.whenStable();
+      expect(updates.length).toBe(1);
+      expect(TestBed.inject(ModuleTheme).current()).toBe('light');
+
+      updates[0]();
+      expect(root.dataset['theme']).toBe('dark');
+      expect(TestBed.inject(ModuleTheme).current()).toBe('dark');
+    });
+
+    it('ends on the last theme when changes overtake each other', async () => {
+      install(false);
+      const { fixture, resolvedTheme } = await setup('light');
+
+      for (const theme of ['dark', 'light', 'dark', 'light'] as const) {
+        resolvedTheme.set(theme);
+        await fixture.whenStable();
+      }
+      updates.forEach((update) => update());
+
+      expect(root.dataset['theme']).toBe('light');
+    });
+
+    it('ends the crossfade on a touch, wherever it lands, until the app is gone', async () => {
+      install(false);
+      const { fixture, resolvedTheme } = await setup('light');
+      const touch = () => root.dispatchEvent(new Event('pointerdown'));
+      touch();
+      expect(skipped).toEqual([]);
+
+      resolvedTheme.set('dark');
+      await fixture.whenStable();
+      updates[0]();
+      resolvedTheme.set('light');
+      await fixture.whenStable();
+      expect(skipped).toEqual([]);
+      touch();
+      expect(skipped).toEqual([1]);
+
+      fixture.destroy();
+      touch();
+      expect(skipped).toEqual([1]);
+    });
+
+    it('switches at once with reduced motion', async () => {
+      install(true);
+      const { fixture, resolvedTheme } = await setup('light');
+
+      resolvedTheme.set('dark');
+      await fixture.whenStable();
+
+      expect(updates.length).toBe(0);
+      expect(root.dataset['theme']).toBe('dark');
+    });
   });
 
   it('updates <html lang> when the language changes', async () => {

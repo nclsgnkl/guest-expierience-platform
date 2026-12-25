@@ -29,10 +29,8 @@ import type { LanguageCode } from '../i18n/translation.model';
  */
 
 /**
- * `system` means "follow the operating system". It stays representable, but
- * the shipped configuration does not offer it (decision #4, 2026-08-18) — the
- * startup appearance is the property/backend default, and what reaches
- * `<html data-theme>` is always a resolved `light` or `dark` (REQ-105).
+ * `system` means "follow the operating system". What reaches
+ * `<html data-theme>` is always a resolved `light` or `dark`.
  */
 export type AppearanceMode = 'light' | 'dark' | 'system';
 

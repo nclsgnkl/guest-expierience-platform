@@ -28,7 +28,7 @@ export const en: TranslationCatalog = {
   'statusBar.time.aria': 'Current time',
   'appearance.light': 'Light',
   'appearance.dark': 'Dark',
-  'appearance.system': 'Automatic',
+  'appearance.system': 'System default',
   'settings.title': 'Settings',
   'settings.language.title': 'Language',
   'settings.language.hint': 'Language for menus, text and notices on this screen.',

@@ -48,7 +48,7 @@ class MigrationTest {
     }
 
     @Test
-    void flywayHeadIsV21UmgebungAdoptedPlaces() {
+    void flywayHeadIsV22SystemAppearance() {
         // The head is pinned as a LITERAL on purpose: a migration cannot be
         // added silently, and updating this line is the conscious step.
         // What V8 and V9 do is asserted in de.gxp.menu, not here: this class
@@ -58,7 +58,7 @@ class MigrationTest {
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
                         + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
                 .getSingleResult();
-        assertEquals("21", head, "Flyway head must be V21 (umgebung adopted places)");
+        assertEquals("22", head, "Flyway head must be V22 (system appearance)");
         java.util.List<?> contentTables = entityManager
                 .createNativeQuery("SELECT table_name FROM information_schema.tables"
                         + " WHERE table_name IN ('module_content', 'info_module_row',"

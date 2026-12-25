@@ -68,6 +68,11 @@
   font-weight: var(--text-title-weight);
 }
 
+/* Over `.lock-surface` in global.css, which knows a chosen control only by ARIA. */
+.setting-choice__option--selected:disabled {
+  background: var(--color-disabled-fill) !important;
+}
+
 /* Reserves the bold width on every option: the `::after` carries the same
    text at the selected weight, in a second grid row of zero height, so the
    column is always as wide as the bold string and the weight switch moves
@@ -102,7 +107,7 @@
   outline-offset: 2px;
 }
 
-.setting-choice__option:active {
+.setting-choice__option:enabled:active {
   transform: scale(0.98);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
