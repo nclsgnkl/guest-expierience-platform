@@ -41,11 +41,10 @@ tests of the places write their own small PBF files.
 - Tests: an addition leaves imported data unchanged, no duplicate, additions survive an update and show its new data, hidden, vanished
   and returning place, limits, last day in the property's time zone, automatic off, parallel and repeated POST, error intervals
 ## Block 4: what the core must offer modules (backend and kiosk)
-- [ ] SPI: a module names the images it uses, so that guests may fetch them and they cannot be deleted; asset kind `PLACE`, at most 1600 px.
-      Until then `images` takes any id: check on saving that the asset exists and has that kind
-- [ ] SPI and guest endpoint for files of a module (tiles): device role, version in the path, long private cache. `core/modules/`:
+- [x] SPI: a module names the images it uses, so that guests may fetch them and they cannot be deleted; asset kind `PLACE`, at most 1600 px.
+- [x] SPI and guest endpoint for files of a module (tiles): device role, version in the path, long private cache. `core/modules/`:
       image by id, address plus header for module files; the token itself stays in the core
-- [ ] A missing tile answers 404: with 204 its area stays blank. Tiles are stored gzip-compressed: send `Content-Encoding: gzip` or unpack
+- [x] A missing tile answers 404: with 204 its area stays blank. Tiles are stored gzip-compressed: send `Content-Encoding: gzip` or unpack
 - Tests: image of another module or none → 404, tile without token → 401, delete guard
 ## Block 5: section without the map (kiosk)
 - [ ] Design doc from the mock-ups. To draw: badge "Partner der Unterkunft". To change: recommended first, not "nächste zuerst";

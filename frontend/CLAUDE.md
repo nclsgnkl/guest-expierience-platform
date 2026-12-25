@@ -36,6 +36,8 @@ half is in `backend/CLAUDE.md`. Only the screen is required.
   has an entry in `JumpParams`; what it takes it checks in `parseParams`, and a
   removed or unknown choice opens it as usual. No codes or passwords in
   it, and never log it.
+- **Images and files** of the module come from the box with the device token, never
+  by a plain address: `<img [appModuleImage]>` and `ModuleFiles`.
 - **`staysOpen`** only for a screen that is watched without a touch; it switches
   off the return to Home after 3 minutes.
 

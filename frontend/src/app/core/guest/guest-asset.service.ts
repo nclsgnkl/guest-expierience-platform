@@ -1,81 +1,150 @@
-import { DestroyRef, Injectable, inject, signal, type Signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  inject,
+  signal,
+  type Signal,
+  type WritableSignal,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { GuestService } from '@gxp/api-client';
+import type { Subscription } from 'rxjs';
+
+/** What images nobody shows any more may take up in memory. */
+export const UNUSED_IMAGE_BYTES = 32 * 1024 * 1024;
+
+/** An image on loan: `url` is `null` until it is there, and counts only until `release()`. */
+export interface HeldImage {
+  readonly url: Signal<string | null>;
+  release(): void;
+}
+
+interface Entry {
+  readonly url: WritableSignal<string | null>;
+  /** Asked for with `url()`: stays for good. */
+  kept: boolean;
+  /** Not yet released. */
+  users: number;
+  bytes: number;
+  request?: Subscription;
+  /** The box did not answer, or not properly; it may next time. */
+  failed: boolean;
+}
 
 /**
- * Authorized asset delivery (guest-frontend-integration REQ-513): every
- * image is fetched through `GuestService.getGuestAsset` — carrying the
- * device bearer — and handed to templates as an **object URL signal**. A bare
- * `<img src="/api/…">` can not authenticate and must never exist.
+ * Every image is fetched with the device token and handed out as an object URL: a
+ * bare `<img src="/api/…">` cannot authenticate and must never exist.
  *
- * Lifecycle rules (02-design.md §2/§12):
- *
- *   - **Per-id memo.** Asset content per id is immutable by contract (the id
- *     changes when the content does), so one fetch per id per app lifetime is
- *     correct — the ETag/Cache-Control story matters only across reloads.
- *   - **Revoke-on-replace + revoke-on-destroy.** Object URLs pin blobs in
- *     memory; on a 24/7 kiosk a leak is slow but certain. Replacing an id's
- *     URL revokes the old one, and `DestroyRef` teardown revokes everything.
- *   - **404 → `null`**, and the component renders its existing fallback
- *     (placeholder logo / no-artwork) — never a broken image.
- *
- * Verify-at-implementation (a) — blob fetch vs. the browser HTTP cache —
- * is recorded in the feature handoff: within a session the memo makes
- * revalidation moot; across reloads the browser cache serves the authorized
- * GET per its immutable Cache-Control, with `HttpClient` uninvolved.
+ * An id's content never changes, so each is fetched once. What was dropped here
+ * comes back from the browser's own bounded cache (the box allows it for a month),
+ * also while the box cannot be reached. Object URLs pin their image in memory and
+ * the kiosk runs for weeks: the few of the property stay (`url`), those of the
+ * modules are lent (`use`) and dropped, the longest unused first, beyond
+ * `UNUSED_IMAGE_BYTES`. An image the box does not have stays `null`.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestAssetService {
   private readonly api = inject(GuestService);
-  private readonly destroyRef = inject(DestroyRef);
 
-  private readonly urls = new Map<number, ReturnType<typeof signal<string | null>>>();
+  /** Those released last are at the end. */
+  private readonly entries = new Map<number, Entry>();
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.clear());
+    inject(DestroyRef).onDestroy(() => this.clear());
   }
 
-  /**
-   * Revokes every object URL and forgets the memo — the asset half of the
-   * 401 wipe (REQ-509, review finding 🟡-2). Without it a revoked device
-   * keeps the previous property's logo/artwork blobs alive in memory and,
-   * after a re-pair, would re-serve them from the memo for the same asset
-   * ids: "a revoked device renders nothing it learned before" must hold for
-   * bytes as much as for JSON. Also the destroy-time teardown.
-   */
+  /** Forgets every image: a revoked device shows nothing it learned before. */
   clear(): void {
-    for (const url of this.urls.values()) {
-      revoke(url());
+    for (const assetId of [...this.entries.keys()]) {
+      this.drop(assetId);
     }
-    this.urls.clear();
   }
 
-  /**
-   * The object URL for an asset id — `null` until loaded (and forever, when
-   * the asset 404s). The first call per id triggers the fetch.
-   */
+  /** For the few images of the property, which stay. */
   url(assetId: number): Signal<string | null> {
-    let holder = this.urls.get(assetId);
-    if (!holder) {
-      holder = signal<string | null>(null);
-      this.urls.set(assetId, holder);
-      this.fetch(assetId, holder);
-    }
-    return holder.asReadonly();
+    const entry = this.entry(assetId);
+    entry.kept = true;
+    return entry.url.asReadonly();
   }
 
-  private fetch(assetId: number, holder: ReturnType<typeof signal<string | null>>): void {
-    this.api.getGuestAsset(assetId).subscribe({
-      next: (blob) => {
-        revoke(holder()); // replace = revoke first (defensive; normally null)
-        holder.set(URL.createObjectURL(blob));
+  /** For one of many images; give it back when it is no longer shown. */
+  use(assetId: number): HeldImage {
+    const entry = this.entry(assetId);
+    entry.users += 1;
+    let held = true;
+    return {
+      url: entry.url.asReadonly(),
+      release: () => {
+        if (held) {
+          held = false;
+          this.release(assetId, entry);
+        }
       },
-      error: () => holder.set(null), // 404/network → fallback rendering
-    });
+    };
   }
-}
 
-function revoke(url: string | null): void {
-  if (url !== null) {
-    URL.revokeObjectURL(url);
+  /** Asks again for what is wanted and could not be fetched. */
+  retryFailed(): void {
+    for (const [assetId, entry] of this.entries) {
+      if (entry.failed) {
+        this.fetch(assetId, entry);
+      }
+    }
+  }
+
+  private entry(assetId: number): Entry {
+    let entry = this.entries.get(assetId);
+    if (!entry) {
+      entry = { url: signal(null), kept: false, users: 0, bytes: 0, failed: false };
+      this.entries.set(assetId, entry);
+      this.fetch(assetId, entry);
+    }
+    return entry;
+  }
+
+  private release(assetId: number, entry: Entry): void {
+    entry.users -= 1;
+    if (entry.users > 0 || entry.kept || this.entries.get(assetId) !== entry) {
+      return;
+    }
+    if (entry.url() === null) {
+      this.drop(assetId);
+      return;
+    }
+    this.entries.delete(assetId);
+    this.entries.set(assetId, entry);
+    const unused = [...this.entries].filter(([, { users, kept }]) => users === 0 && !kept);
+    let bytes = unused.reduce((sum, [, { bytes }]) => sum + bytes, 0);
+    for (const [id, { bytes: freed }] of unused) {
+      if (bytes <= UNUSED_IMAGE_BYTES) {
+        break;
+      }
+      this.drop(id);
+      bytes -= freed;
+    }
+  }
+
+  private drop(assetId: number): void {
+    const entry = this.entries.get(assetId);
+    this.entries.delete(assetId);
+    entry?.request?.unsubscribe();
+    const url = entry?.url() ?? null;
+    if (url !== null) {
+      entry!.url.set(null);
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  private fetch(assetId: number, entry: Entry): void {
+    entry.failed = false;
+    entry.request = this.api.getGuestAsset(assetId).subscribe({
+      next: (blob) => {
+        entry.bytes = blob.size;
+        entry.url.set(URL.createObjectURL(blob));
+      },
+      error: (error: unknown) => {
+        entry.failed = !(error instanceof HttpErrorResponse && error.status === 404);
+      },
+    });
   }
 }
