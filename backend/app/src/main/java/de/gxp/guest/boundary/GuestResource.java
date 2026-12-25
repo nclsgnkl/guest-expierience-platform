@@ -43,6 +43,11 @@ public class GuestResource implements GuestApi {
     }
 
     @Override
+    public File getGuestModuleFile(String key, String version, String name) {
+        return guestControl.moduleFile(key, version, name);
+    }
+
+    @Override
     public Map<String, Object> getGuestWidgetData(String module, String widget) {
         return guestControl.widgetData(module, widget);
     }

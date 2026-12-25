@@ -9,9 +9,13 @@
  */
 
 
+/**
+ * PLACE is for the images in the content of modules.
+ */
 export const AssetKind = {
     Logo: 'LOGO',
-    Artwork: 'ARTWORK'
+    Artwork: 'ARTWORK',
+    Place: 'PLACE'
 } as const;
 export type AssetKind = typeof AssetKind[keyof typeof AssetKind];
 

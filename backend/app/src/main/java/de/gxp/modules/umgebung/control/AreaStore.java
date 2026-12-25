@@ -126,6 +126,14 @@ class AreaStore {
     }
 
     /**
+     * The tile as the source packs it; {@code null} when the map has none there or is
+     * no longer the one loaded at that time.
+     */
+    byte[] tile(Tile tile, Instant loadedAt) {
+        return QuarkusTransaction.joiningExisting().call(() -> repository.tile(tile, loadedAt)).orElse(null);
+    }
+
+    /**
      * Readers see the old places or the new.
      *
      * @param kept ids that stay known as they were when the new places lack them

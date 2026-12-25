@@ -42,6 +42,7 @@ import de.gxp.modulehost.control.ModuleHostControl;
 import de.gxp.modulespi.HomeCard;
 import de.gxp.modulespi.HomeWidget;
 import de.gxp.modulespi.ModuleContext;
+import de.gxp.modulespi.ModuleFile;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.stay.control.StayControl;
@@ -52,6 +53,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.CacheControl;
 import jakarta.ws.rs.core.EntityTag;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
@@ -294,9 +296,10 @@ public class GuestControl {
     }
 
     /**
-     * Guest asset delivery (REQ-422): only ids reachable from the device's
+     * Guest asset delivery: only ids reachable from the device's
      * own resolved view — property logo, property default artwork, own-room
-     * artwork. ANY other id, existing or not, is the same 404: asset ids are
+     * artwork, images in the content of the menu's modules. ANY other id, existing
+     * or not, is the same 404: asset ids are
      * sequential, and a guest device must not be able to enumerate stored
      * images. Delegates to {@link AssetControl}'s thrown-Response binary path
      * (ETag / 304 / long private cache).
@@ -316,7 +319,8 @@ public class GuestControl {
         if (room.getArtworkAssetId() != null) {
             reachable.add(room.getArtworkAssetId());
         }
-        if (assetId == null || !reachable.contains(assetId)) {
+        if (assetId == null || !reachable.contains(assetId)
+                && !moduleHostControl.showsImage(menuControl.guestActiveKeys(roomId), assetId)) {
             throw ApiErrors.notFound("asset-not-found", "No such asset");
         }
         return assetControl.guestBinary(assetId, ifNoneMatch);
@@ -332,6 +336,26 @@ public class GuestControl {
                 .anyMatch(item -> item.getKey().equals(key));
         return (offered ? moduleHostControl.liveData(key, filter) : Optional.<Map<String, Object>>empty())
                 .orElseThrow(() -> ApiErrors.notFound("module-data-not-found", "No such data"));
+    }
+
+    /**
+     * One file of a section's module, only while the room's menu offers it. Whatever
+     * is wrong is the same 404. Always throws the built 200 Response, like
+     * {@link AssetControl}'s: a kiosk asks for dozens at once and keeps them, as the
+     * version in the address changes with the files.
+     */
+    @Transactional
+    public File moduleFile(String key, String version, String name) {
+        boolean offered = menuControl.guestActiveKeys(roomId()).contains(key);
+        ModuleFile file = (offered ? moduleHostControl.file(key, version, name) : Optional.<ModuleFile>empty())
+                .orElseThrow(() -> ApiErrors.notFound("module-file-not-found", "No such file"));
+        CacheControl cacheControl = new CacheControl();
+        cacheControl.setPrivate(true);
+        cacheControl.setMaxAge(AssetControl.GUEST_MAX_AGE_SECONDS);
+        throw new WebApplicationException(Response.ok(file.data(), file.mediaType())
+                .header(HttpHeaders.CONTENT_ENCODING, file.gzip() ? "gzip" : null)
+                .cacheControl(cacheControl)
+                .build());
     }
 
     /**

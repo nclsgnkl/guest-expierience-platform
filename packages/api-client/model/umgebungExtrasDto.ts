@@ -16,7 +16,7 @@ import { UmgebungBenefitDto } from './umgebungBenefitDto';
 export interface UmgebungExtrasDto { 
     note?: { [key: string]: string; };
     /**
-     * Asset ids, in order, each once.
+     * Ids of assets of the kind PLACE, in order, each once.
      */
     images?: Array<number>;
     recommended?: boolean;

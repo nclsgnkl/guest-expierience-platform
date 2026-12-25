@@ -114,6 +114,7 @@ class UmgebungModuleTest {
     @AfterEach
     void cleanUp() {
         sql("delete from module_content");
+        sql("delete from asset where kind = 'PLACE'");
         await(() -> !loader.loading());
         updates.forget();
         UmgebungTables.clear(entityManager);
@@ -323,8 +324,10 @@ class UmgebungModuleTest {
         assertEquals(2000, before.get("distance"));
         assertEquals(List.of(), ((List<?>) before.get("hours")).get(6));
 
+        int first = PlaceImages.upload(token);
+        int second = PlaceImages.upload(token);
         put(content("additions", List.of(addition("node/1", "recommended", true, "partner", true, "images",
-                List.of(7, 3), "link", "https://example.org", "note", Map.of("de", "Gut", "en", "Good")))))
+                List.of(second, first), "link", "https://example.org", "note", Map.of("de", "Gut", "en", "Good")))))
                 .statusCode(200);
 
         live().body("places.id", contains("node/1", "node/2"))
@@ -333,7 +336,7 @@ class UmgebungModuleTest {
         view().body(GUEST + ".extras.size()", equalTo(1))
                 .body(GUEST + ".extras['node/1'].recommended", equalTo(true))
                 .body(GUEST + ".extras['node/1'].partner", equalTo(true))
-                .body(GUEST + ".extras['node/1'].images", contains(7, 3))
+                .body(GUEST + ".extras['node/1'].images", contains(second, first))
                 .body(GUEST + ".extras['node/1'].link", equalTo("https://example.org"))
                 .body(GUEST + ".extras['node/1'].note", hasEntry("de", "Gut"));
     }

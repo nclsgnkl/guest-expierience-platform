@@ -21,15 +21,13 @@ import javax.imageio.stream.ImageOutputStream;
 
 /**
  * JDK-only image pipeline (REQ-316, no new dependency): content-type
- * verification by decoding, downscaling of anything over 2560 px longest
+ * verification by decoding, downscaling of anything over the given longest
  * edge (bilinear, re-encoded in the source format — JPEG q 0.85, PNG
  * lossless with alpha preserved), SHA-256/size/dimensions over the STORED
  * bytes. PNG and JPEG only: both are ImageIO-verifiable; SVG is a stored-XSS
  * vector and WebP has no JDK decoder.
  */
 final class ImageProcessor {
-
-    static final int MAX_EDGE_PX = 2560;
 
     /** The stored form of an accepted upload. */
     record ProcessedImage(byte[] bytes, int width, int height, String sha256) {
@@ -55,21 +53,21 @@ final class ImageProcessor {
     }
 
     /**
-     * Decodes, downscales when needed and re-encodes in {@code formatName}
+     * Decodes, downscales beyond {@code maxEdge} pixels and re-encodes in {@code formatName}
      * ("png" or "jpeg"). Bytes that fit within the edge cap are stored
      * exactly as uploaded (no lossy round trip).
      *
      * @return the stored image, or {@code null} when the bytes do not decode
      */
-    static ProcessedImage process(byte[] uploadedBytes, String formatName) throws IOException {
+    static ProcessedImage process(byte[] uploadedBytes, String formatName, int maxEdge) throws IOException {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(uploadedBytes));
         if (image == null) {
             return null;
         }
-        if (image.getWidth() <= MAX_EDGE_PX && image.getHeight() <= MAX_EDGE_PX) {
+        if (image.getWidth() <= maxEdge && image.getHeight() <= maxEdge) {
             return new ProcessedImage(uploadedBytes, image.getWidth(), image.getHeight(), sha256Hex(uploadedBytes));
         }
-        double scale = (double) MAX_EDGE_PX / Math.max(image.getWidth(), image.getHeight());
+        double scale = (double) maxEdge / Math.max(image.getWidth(), image.getHeight());
         int targetWidth = Math.max(1, (int) Math.round(image.getWidth() * scale));
         int targetHeight = Math.max(1, (int) Math.round(image.getHeight() * scale));
 

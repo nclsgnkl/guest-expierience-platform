@@ -52,7 +52,8 @@ endpoint:
       "400":
         description: >-
           ApiError: validation-failed, invalid-language-key,
-          missing-main-language, invalid-text or unknown-placeholder.
+          missing-main-language, invalid-text, unknown-placeholder,
+          unknown-asset or asset-kind-mismatch.
       "401":
         description: Missing, unknown or expired token.
 
@@ -352,7 +353,7 @@ components:
             maxLength: 500
         images:
           type: array
-          description: Asset ids, in order, each once.
+          description: Ids of assets of the kind PLACE, in order, each once.
           maxItems: 5
           items:
             type: integer
@@ -506,7 +507,10 @@ components:
           description: Changes with the content and with the places of the map data.
         mapVersion:
           type: [string, "null"]
-          description: Changes with the map; null without one of these surroundings.
+          description: >-
+            The version for getGuestModuleFile, whose names here are `z-x-y`: vector
+            tiles (MVT) in the schema of Protomaps 4. Changes with the map; null
+            without one of these surroundings.
         position:
           $ref: "#/components/schemas/UmgebungPositionDto"
         categories:

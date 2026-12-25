@@ -45,7 +45,7 @@ export class GuestService extends BaseService {
 
     /**
      * Read an asset reachable from the device\&#39;s own resolved view
-     * Serves ONLY the property logo, the property default artwork and the own room\&#39;s artwork; any other id — existing or not — is the same 404 (no enumeration of stored assets from a guest device). Asset content per id is immutable, so clients may cache long.
+     * Serves ONLY the property logo, the property default artwork, the own room\&#39;s artwork and the images in the content (&#x60;module&#x60;) of the room\&#39;s menu entries; any other id — existing or not — is the same 404 (no enumeration of stored assets from a guest device). Asset content per id is immutable, so clients may cache long.
      * @endpoint get /api/guest/assets/{assetId}
      * @param assetId 
      * @param ifNoneMatch 
@@ -222,6 +222,64 @@ export class GuestService extends BaseService {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * One file of a section in the device\&#39;s room, such as a map tile
+     * The key is the menu entry\&#39;s, the version comes from its content; what the files are named and hold is the module\&#39;s own (the schemas in api/modules/). A file never changes under its version, so clients may cache long. The same 404 for a key that is unknown, has no files, is not in the room\&#39;s menu or is not configured, for another version than the current one and for a file there is not.
+     * @endpoint get /api/guest/modules/{key}/files/{version}/{name}
+     * @param key 
+     * @param version 
+     * @param name 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getGuestModuleFile(key: string, version: string, name: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public getGuestModuleFile(key: string, version: string, name: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public getGuestModuleFile(key: string, version: string, name: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public getGuestModuleFile(key: string, version: string, name: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (key === null || key === undefined) {
+            throw new Error('Required parameter key was null or undefined when calling getGuestModuleFile.');
+        }
+        if (version === null || version === undefined) {
+            throw new Error('Required parameter version was null or undefined when calling getGuestModuleFile.');
+        }
+        if (name === null || name === undefined) {
+            throw new Error('Required parameter name was null or undefined when calling getGuestModuleFile.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/octet-stream',
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let localVarPath = `/api/guest/modules/${this.configuration.encodeParam({name: "key", value: key, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/files/${this.configuration.encodeParam({name: "version", value: version, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}/${this.configuration.encodeParam({name: "name", value: name, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: undefined})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: "blob",
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
                 observe: observe,

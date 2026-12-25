@@ -1,7 +1,9 @@
 package de.gxp.modules.umgebung.control;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -42,6 +44,15 @@ class AreaRepository {
                 .setParameter("y", tiles.stream().map(Tile::y).toArray(Integer[]::new))
                 .setParameter("data", data.toArray(byte[][]::new))
                 .executeUpdate();
+    }
+
+    /** @return empty as well when the map stored at that time was replaced since */
+    Optional<byte[]> tile(Tile tile, Instant loadedAt) {
+        return entityManager.createNativeQuery("select data from umgebung_tile where z = :z and x = :x and y = :y"
+                + " and exists (select from umgebung_part where part = :part and loaded_at = :loadedAt)", byte[].class)
+                .setParameter("z", tile.z()).setParameter("x", tile.x()).setParameter("y", tile.y())
+                .setParameter("part", AreaPart.MAP.key).setParameter("loadedAt", loadedAt)
+                .getResultStream().map(byte[].class::cast).findFirst();
     }
 
     void clearPlaces() {

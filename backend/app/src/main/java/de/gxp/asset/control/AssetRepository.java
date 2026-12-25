@@ -1,6 +1,9 @@
 package de.gxp.asset.control;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import de.gxp.asset.entity.Asset;
 import de.gxp.asset.entity.AssetMetaRow;
@@ -23,9 +26,17 @@ class AssetRepository implements PanacheRepository<Asset> {
                 AssetMetaRow.class).getResultList();
     }
 
+    /** The kinds of those of the assets that exist. */
+    Map<Long, String> kindsOf(Collection<Long> assetIds) {
+        return getEntityManager()
+                .createQuery("select a.id, a.kind from Asset a where a.id in :ids", Object[].class)
+                .setParameter("ids", assetIds).getResultStream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (String) row[1]));
+    }
+
     /**
      * Who references this asset (delete guard, REQ-324)? Deliberately a
-     * native query on the referencing TABLES: the property/room entities
+     * native query on the referencing TABLES: the property/room/module entities
      * belong to their own packages and never leave them; injecting those
      * Controls here would make the dependency circular (they already inject
      * {@link AssetControl} for kind checks). The FKs are ON DELETE RESTRICT
@@ -39,6 +50,8 @@ class AssetRepository implements PanacheRepository<Asset> {
                 select 'property (artwork)' from property where artwork_asset_id = :id
                 union all
                 select 'room ' || code || ' (artwork)' from room where artwork_asset_id = :id
+                union all
+                select 'module ' || menu_item_key from module_image where asset_id = :id
                 order by referrer
                 """).setParameter("id", assetId).getResultList();
     }

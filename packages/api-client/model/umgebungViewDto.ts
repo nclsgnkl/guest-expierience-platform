@@ -20,7 +20,7 @@ export interface UmgebungViewDto {
      */
     version: string;
     /**
-     * Changes with the map; null without one of these surroundings.
+     * The version for getGuestModuleFile, whose names here are `z-x-y`: vector tiles (MVT) in the schema of Protomaps 4. Changes with the map; null without one of these surroundings.
      */
     mapVersion?: string | null;
     position: UmgebungPositionDto;

@@ -264,6 +264,16 @@ public class MenuControl {
 
     // ------------------------------------------------------------ guest reads
 
+    /** The keys of {@link #guestResolvedMenu} alone, for requests that come by the dozen. */
+    @Transactional
+    public Set<String> guestActiveKeys(long roomId) {
+        List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
+        List<MenuItemConfig> roomConfigs = repository.configsOf(roomId);
+        return repository.catalogue().stream().map(definition -> definition.key)
+                .filter(key -> enabled(propertyConfigs, roomConfigs, key))
+                .collect(Collectors.toSet());
+    }
+
     /**
      * Guest-read resolution: the room's resolved menu. Resolved-ENABLED items only —
      * through {@link #enabled}, THE ceiling implementation, never

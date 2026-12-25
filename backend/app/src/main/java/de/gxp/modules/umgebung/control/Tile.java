@@ -1,7 +1,19 @@
 package de.gxp.modules.umgebung.control;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /** A map tile, counted from the north-west as in every web map. */
 record Tile(int z, int x, int y) {
+
+    private static final Pattern NAME = Pattern.compile("(\\d{1,2})-(\\d{1,8})-(\\d{1,8})");
+
+    /** The tile that {@code z-x-y} names, or {@code null}. */
+    static Tile named(String name) {
+        Matcher numbers = NAME.matcher(name);
+        return !numbers.matches() ? null : new Tile(Integer.parseInt(numbers.group(1)),
+                Integer.parseInt(numbers.group(2)), Integer.parseInt(numbers.group(3)));
+    }
 
     /** Its number in a PMTiles archive: along the Hilbert curve of its zoom, after all lower zooms. */
     long id() {

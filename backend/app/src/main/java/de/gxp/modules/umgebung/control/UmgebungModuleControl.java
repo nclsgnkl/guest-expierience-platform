@@ -11,12 +11,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import de.gxp.api.model.UmgebungAdditionDto;
 import de.gxp.api.model.UmgebungBenefitDto;
 import de.gxp.api.model.UmgebungCategoryCountDto;
 import de.gxp.api.model.UmgebungExtrasDto;
 import de.gxp.api.model.UmgebungLiveDto;
 import de.gxp.api.model.UmgebungModuleContentDto;
+import de.gxp.api.model.UmgebungOwnPlaceDto;
 import de.gxp.api.model.UmgebungPartDto;
 import de.gxp.api.model.UmgebungPlaceHitDto;
 import de.gxp.api.model.UmgebungPositionDto;
@@ -24,9 +28,12 @@ import de.gxp.api.model.UmgebungStateDto;
 import de.gxp.api.model.UmgebungVanishedPlaceDto;
 import de.gxp.api.model.UmgebungViewDto;
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.modulespi.FileModule;
+import de.gxp.modulespi.ImageModule;
 import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
+import de.gxp.modulespi.ModuleFile;
 import de.gxp.modulespi.ModuleTexts;
 import de.gxp.modulespi.NightlyModule;
 import de.gxp.modulespi.PropertyTimeZone;
@@ -39,9 +46,11 @@ import jakarta.enterprise.event.Observes;
  * data the box loads itself and from the manager. No request waits for a load.
  */
 @ApplicationScoped
-public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleContentDto>, NightlyModule {
+public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleContentDto>,
+        ImageModule<UmgebungModuleContentDto>, FileModule<UmgebungModuleContentDto>, NightlyModule {
 
     private static final int MIN_QUERY_LENGTH = 2;
+    private static final String TILE_TYPE = "application/vnd.mapbox-vector-tile";
 
     private final ModuleContentStore contents;
     private final ModuleTexts texts;
@@ -84,19 +93,51 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
             return null;
         }
         Surroundings.Listing listing = surroundings.listing(content);
-        AreaStore.State map = store.state(AreaPart.MAP);
         LocalDate today = LocalDate.now(property.timeZone());
         Map<String, UmgebungExtrasDto> extras = new LinkedHashMap<>();
         listing.extras().forEach((id, extra) -> extras.put(id, resolved(extra, context, today)));
         return new UmgebungViewDto()
                 .version(listing.version())
-                .mapVersion(area(content).key().equals(map.area())
-                        ? Long.toString(map.loadedAt().toEpochMilli(), Character.MAX_RADIX) : null)
+                .mapVersion(mapVersion(content, store.state(AreaPart.MAP)))
                 .position(content.getPosition())
                 .categories(content.getCategories().stream()
                         .map(category -> UmgebungViewDto.CategoriesEnum.fromValue(category.value())).toList())
                 .signature(resolved(content.getSignature(), context))
                 .extras(extras);
+    }
+
+    /** @param content with a position; {@code null} unless the map is that of its surroundings */
+    private static String mapVersion(UmgebungModuleContentDto content, AreaStore.State map) {
+        return area(content).key().equals(map.area())
+                ? Long.toString(map.loadedAt().toEpochMilli(), Character.MAX_RADIX) : null;
+    }
+
+    /** The tiles of the map, by {@code z-x-y}; the version is the {@code mapVersion} of the guest view. */
+    @Override
+    public ModuleFile file(UmgebungModuleContentDto content, String version, String name) {
+        Tile tile = Tile.named(name);
+        if (tile == null || content.getPosition() == null) {
+            return null;
+        }
+        AreaStore.State map = store.state(AreaPart.MAP);
+        byte[] data = version.equals(mapVersion(content, map)) ? store.tile(tile, map.loadedAt()) : null;
+        return data == null ? null : new ModuleFile(data, TILE_TYPE, true);
+    }
+
+    @Override
+    public Set<Long> images(UmgebungModuleContentDto content) {
+        return images(Stream.concat(content.getAdditions().stream().map(UmgebungAdditionDto::getExtras),
+                content.getOwnPlaces().stream().map(UmgebungOwnPlaceDto::getExtras)));
+    }
+
+    @Override
+    public Set<Long> guestImages(UmgebungModuleContentDto content) {
+        return content.getPosition() == null ? Set.of()
+                : images(surroundings.listing(content).extras().values().stream());
+    }
+
+    private static Set<Long> images(Stream<UmgebungExtrasDto> extras) {
+        return extras.flatMap(extra -> extra.getImages().stream()).collect(Collectors.toSet());
     }
 
     private static UmgebungExtrasDto resolved(UmgebungExtrasDto extras, ModuleContext context, LocalDate today) {

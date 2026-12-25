@@ -437,12 +437,12 @@ no multipart) and are strictly checked server-side:
   JDK decoder and cannot be content-verified.
 - **10 MiB cap** (app-enforced → `413`; the HTTP layer's limit is set to
   12M so the app's error answers, not the transport's).
-- Anything over **2560 px** longest edge is downscaled server-side and
+- Anything over **2560 px** longest edge (`PLACE`: 1600 px) is downscaled server-side and
   re-encoded; the stored sha-256/size/dimensions describe the stored bytes.
 - Delivery uses the sha-256 as a **strong `ETag`** (`304` on
   `If-None-Match`); metadata lists never read the payload column.
-- Deleting an asset still referenced by the property or a room is a `409`
-  naming the referrer.
+- Deleting an asset still referenced by the property, a room or a module's content is a
+  `409` naming the referrer.
 
 No manual database setup, ever: Flyway migrations under
 `app/src/main/resources/db/migration/` run at startup.

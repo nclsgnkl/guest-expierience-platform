@@ -21,7 +21,8 @@ Java 21 + Quarkus + Maven, imperative (no reactive).
 ## Section modules
 The Javadoc in `de.gxp.modulespi` is the contract; the kiosk's half is in
 `frontend/CLAUDE.md`. `SectionModule` is required, the rest is added as needed:
-`LiveDataModule`, `HomeModule` (cards), `WidgetModule`, `NightlyModule`.
+`LiveDataModule`, `HomeModule` (cards), `WidgetModule`, `NightlyModule`,
+`ImageModule` (uploaded images), `FileModule` (files such as map tiles).
 - What a room is offered and can set comes only from here; the kiosk just shows
   it. A new card or widget is only offered: a manager has to choose it.
 - Keys of cards, widgets and fields and the values of choices are stored: renaming
