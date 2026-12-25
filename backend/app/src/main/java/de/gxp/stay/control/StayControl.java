@@ -5,11 +5,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.infrastructure.json.FieldValues;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
+import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.stay.entity.GuestWidgetSettings;
@@ -65,12 +66,14 @@ public class StayControl {
     }
 
     @Transactional
-    public StayDto update(Long stayId, StayDto dto) {
-        Stay stay = require(stayId);
+    public StayDto update(Long stayId, StayDto dto, String ifMatch) {
+        // the stay before the room: whoever needs both rows takes them in this order
+        Stay stay = found(repository.locked(stayId), stayId);
+        StayDto before = StayMapper.toDto(stay);
+        ContentTag.requireMatch(ifMatch, before);
         validate(dto);
         roomControl.lockForStayWrite(dto.getRoomId());
         requireNoOverlap(dto, stay.id);
-        StayDto before = StayMapper.toDto(stay);
         StayMapper.apply(dto, stay);
         StayDto after = StayMapper.toDto(stay);
         auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_STAY, String.valueOf(stay.id),
@@ -167,7 +170,10 @@ public class StayControl {
     }
 
     private Stay require(Long stayId) {
-        Stay stay = repository.findById(stayId);
+        return found(repository.findById(stayId), stayId);
+    }
+
+    private static Stay found(Stay stay, Long stayId) {
         if (stay == null) {
             throw ApiErrors.notFound("unknown-stay", "No stay " + stayId);
         }
@@ -176,9 +182,9 @@ public class StayControl {
 
     private void validate(StayDto dto) {
         if (!dto.getCheckIn().toInstant().isBefore(dto.getCheckOut().toInstant())) {
-            throw ApiErrors.badRequest("invalid-stay-range", "checkIn must be before checkOut");
+            throw ApiErrors.badField("checkOut", "invalid-stay-range", "checkIn must be before checkOut");
         }
-        propertyControl.requireOffered(dto.getLanguage(), dto.getAppearance());
+        propertyControl.requireOffered("language", dto.getLanguage(), "appearance", dto.getAppearance());
     }
 
     private void requireNoOverlap(StayDto dto, Long selfId) {

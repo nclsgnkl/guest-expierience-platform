@@ -646,6 +646,9 @@ paths:
       responses:
         "200":
           description: The property.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -664,6 +667,8 @@ paths:
         empty falls back to it.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -673,6 +678,9 @@ paths:
       responses:
         "200":
           description: The stored property.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -685,6 +693,14 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "401":
           description: Missing, unknown or expired token.
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/rooms:
     get:
       tags: [manager-rooms]
@@ -718,6 +734,9 @@ paths:
       responses:
         "201":
           description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -748,6 +767,9 @@ paths:
       responses:
         "200":
           description: The room.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -766,6 +788,8 @@ paths:
       summary: Replace one room
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -775,6 +799,9 @@ paths:
       responses:
         "200":
           description: The stored room.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -795,6 +822,14 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: Room code already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -1314,6 +1349,9 @@ paths:
       responses:
         "201":
           description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1351,6 +1389,9 @@ paths:
       responses:
         "200":
           description: The stay.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1369,6 +1410,8 @@ paths:
       summary: Replace one stay
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1378,6 +1421,9 @@ paths:
       responses:
         "200":
           description: The stored stay.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1398,6 +1444,14 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: Overlaps a non-cancelled stay of the room — named.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -2232,7 +2286,21 @@ components:
       schema:
         type: integer
         format: int64
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: >-
+        The ETag of the state the change is based on. If that is no longer
+        the stored one, the answer is 412 and nothing is written. Without the
+        header the change replaces whatever is stored.
+      schema:
+        type: string
   headers:
+    ContentTag:
+      description: Changes with the content; compared, never parsed. Send it back as If-Match.
+      schema:
+        type: string
     RetryAfter:
       description: Seconds until the address is admitted again (whole number).
       schema:
@@ -2778,7 +2846,7 @@ components:
           description: Principal username; absent when nobody was authenticated (a failed login).
         address:
           type: string
-          description: Attributed client address (socket peer, or the trusted proxy's forwarded address).
+          description: Attributed client address (socket peer, or the trusted proxy's forwarded address); `console` for the reset command on the box.
         viaProxy:
           type: boolean
         action:
@@ -3193,3 +3261,8 @@ components:
         reference:
           type: string
           description: Machine-usable reference (module/card, key, stay id, …).
+        field:
+          type: string
+          description: >-
+            The field of the request body at fault, as a path such as
+            `timezone` or `headline.de`; absent when it is not about one field.

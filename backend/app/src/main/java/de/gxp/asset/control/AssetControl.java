@@ -177,10 +177,10 @@ public class AssetControl {
         }
         Asset asset = repository.findById(assetId);
         if (asset == null) {
-            throw ApiErrors.badRequest("unknown-asset", fieldName + " references a nonexistent asset");
+            throw ApiErrors.badField(fieldName, "unknown-asset", fieldName + " references a nonexistent asset");
         }
         if (!expectedKind.name().equals(asset.kind)) {
-            throw ApiErrors.badRequest("asset-kind-mismatch",
+            throw ApiErrors.badField(fieldName, "asset-kind-mismatch",
                     fieldName + " must reference an asset of kind " + expectedKind.name());
         }
     }

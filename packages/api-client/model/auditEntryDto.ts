@@ -20,7 +20,7 @@ export interface AuditEntryDto {
      */
     actor?: string;
     /**
-     * Attributed client address (socket peer, or the trusted proxy\'s forwarded address).
+     * Attributed client address (socket peer, or the trusted proxy\'s forwarded address); `console` for the reset command on the box.
      */
     address: string;
     viaProxy: boolean;

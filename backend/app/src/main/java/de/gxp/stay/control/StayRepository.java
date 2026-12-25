@@ -17,6 +17,11 @@ import jakarta.persistence.LockModeType;
 @ApplicationScoped
 class StayRepository implements PanacheRepository<Stay> {
 
+    /** Held until the transaction ends, so that nobody else changes it between reading and writing. */
+    Stay locked(Long stayId) {
+        return findById(stayId, LockModeType.PESSIMISTIC_WRITE);
+    }
+
     List<Stay> allOrdered() {
         return list("order by checkIn");
     }

@@ -2,12 +2,13 @@ package de.gxp.room.control;
 
 import java.util.List;
 
-import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.AssetKind;
 import de.gxp.api.model.RoomDto;
 import de.gxp.asset.control.AssetControl;
 import de.gxp.audit.control.AuditControl;
+import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.entity.Room;
 import de.gxp.room.entity.RoomMapper;
@@ -61,14 +62,15 @@ public class RoomControl {
     }
 
     @Transactional
-    public RoomDto update(Long roomId, RoomDto dto) {
-        Room room = require(roomId);
+    public RoomDto update(Long roomId, RoomDto dto, String ifMatch) {
+        Room room = found(repository.locked(roomId), roomId);
+        RoomDto before = RoomMapper.toDto(room);
+        ContentTag.requireMatch(ifMatch, before);
         validateOverrides(dto);
         Room sameCode = repository.byCode(dto.getCode());
         if (sameCode != null && !sameCode.id.equals(room.id)) {
             throw duplicateCode(dto.getCode());
         }
-        RoomDto before = RoomMapper.toDto(room);
         RoomMapper.apply(dto, room);
         RoomDto after = RoomMapper.toDto(room);
         auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_ROOM, String.valueOf(room.id),
@@ -132,13 +134,16 @@ public class RoomControl {
     @Transactional
     public void lockForStayWrite(Long roomId) {
         if (repository.findById(roomId) == null) {
-            throw ApiErrors.badRequest("unknown-room", "No room " + roomId);
+            throw ApiErrors.badField("roomId", "unknown-room", "No room " + roomId);
         }
         repository.lockRow(roomId);
     }
 
     private Room require(Long roomId) {
-        Room room = repository.findById(roomId);
+        return found(repository.findById(roomId), roomId);
+    }
+
+    private static Room found(Room room, Long roomId) {
         if (room == null) {
             throw ApiErrors.notFound("unknown-room", "No room " + roomId);
         }
@@ -146,11 +151,13 @@ public class RoomControl {
     }
 
     private void validateOverrides(RoomDto dto) {
-        propertyControl.requireOffered(dto.getDefaultLanguage(), dto.getDefaultAppearance());
+        propertyControl.requireOffered("defaultLanguage", dto.getDefaultLanguage(),
+                "defaultAppearance", dto.getDefaultAppearance());
         assetControl.requireKind(dto.getArtworkAssetId(), AssetKind.ARTWORK, "artworkAssetId");
     }
 
     private static RuntimeException duplicateCode(String code) {
-        return ApiErrors.conflict("room-code-exists", "A room with code '" + code + "' already exists");
+        String message = "A room with code '" + code + "' already exists";
+        return ApiErrors.conflict("room-code-exists", message, List.of(new ApiErrorDetail(message).field("code")));
     }
 }

@@ -1,6 +1,9 @@
 package de.gxp.stay.entity;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 import de.gxp.api.model.AppearanceMode;
 import de.gxp.api.model.LanguageCode;
@@ -32,10 +35,15 @@ public final class StayMapper {
     public static void apply(StayDto dto, Stay stay) {
         stay.roomId = dto.getRoomId();
         stay.displayName = dto.getDisplayName();
-        stay.checkIn = dto.getCheckIn().toInstant();
-        stay.checkOut = dto.getCheckOut().toInstant();
+        stay.checkIn = stored(dto.getCheckIn());
+        stay.checkOut = stored(dto.getCheckOut());
         stay.language = dto.getLanguage() == null ? null : dto.getLanguage().toString();
         stay.appearance = dto.getAppearance() == null ? null : dto.getAppearance().toString();
         stay.status = dto.getStatus().toString();
+    }
+
+    /** As precise as the database, so that the answer to saving equals what is read later. */
+    private static Instant stored(OffsetDateTime time) {
+        return time.toInstant().truncatedTo(ChronoUnit.MICROS);
     }
 }
