@@ -1367,7 +1367,11 @@ paths:
         "401":
           description: Missing, unknown or expired token.
         "409":
-          description: Overlaps a non-cancelled stay of the room — named.
+          description: >-
+            Overlaps non-cancelled stays of the room (code `stay-overlap`): one
+            detail for each, by check-in, with its id as `reference` and as
+            `field` where this stay runs into it: `checkOut` when the other one
+            begins later, else `checkIn`.
           content:
             application/json:
               schema:
@@ -1443,7 +1447,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Overlaps a non-cancelled stay of the room — named.
+          description: >-
+            Overlaps non-cancelled stays of the room (code `stay-overlap`): one
+            detail for each, by check-in, with its id as `reference` and as
+            `field` where this stay runs into it: `checkOut` when the other one
+            begins later, else `checkIn`.
           content:
             application/json:
               schema:
@@ -2532,6 +2540,18 @@ components:
           type: integer
           format: int64
           description: Optional house default; must be kind ARTWORK.
+        defaultCheckInTime:
+          description: >-
+            Local time that new stays start with in the manager app. Always
+            answered; absent when saving keeps the stored one.
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "15:00"
+        defaultCheckOutTime:
+          description: Like `defaultCheckInTime`, for the end of a stay.
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "11:00"
         languages:
           type: array
           description: Offered languages, in display order; must contain mainLanguage.
@@ -2580,9 +2600,12 @@ components:
         checkOut:
           type: string
           format: date-time
+          description: From the year 9999 on it means "without departure".
         language:
+          description: What the stay starts with; the guest's own choice is not part of this.
           $ref: "#/components/schemas/LanguageCode"
         appearance:
+          description: Like `language`.
           $ref: "#/components/schemas/AppearanceMode"
         status:
           $ref: "#/components/schemas/StayStatus"
@@ -3013,7 +3036,9 @@ components:
           type: string
     GuestSettings:
       type: object
-      description: The kiosk's settingsConfig plus resolved defaults (room override, else property).
+      description: >-
+        The kiosk's settingsConfig plus resolved defaults (start value of the
+        active stay, else room override, else property), always offered ones.
       required: [languages, appearances, defaultLanguage, defaultAppearance]
       properties:
         languages:

@@ -175,8 +175,8 @@ Conventions to write down once and then enforce at review:
 
 **`Property`** — exactly one row per instance, enforced by a check constraint.
 Name, main language, timezone, brand primitives (`--brand-primary`,
-`--brand-primary-deep`, `--brand-secondary`), default theme, logo asset,
-greeting texts, and the standby-screen texts.
+`--brand-primary-deep`, `--brand-secondary`), default theme, usual check-in
+and check-out times, logo asset, greeting texts, and the standby-screen texts.
 
 **`Room`** — code (`"101"`), display name, plus optional overrides: artwork
 asset, default language, default theme.
@@ -201,8 +201,10 @@ without a limit, plus the start values of the widget's fields (JSON).
 **`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
-language and theme override, status, and a random key the kiosk tells stays apart
-by. At most one *active* stay per room at any instant.
+start values for language and theme set by the manager, the guest's own choice of
+both, status, and a random key the kiosk tells stays apart by. The guest's choice
+goes before the start value, and saving a stay never changes it. At most one
+*active* stay per room at any instant.
 
 **`Asset`** — MIME type, byte size, dimensions, SHA-256, `BYTEA` payload, kind
 (`LOGO` | `ARTWORK`). The SHA-256 doubles as the strong ETag.

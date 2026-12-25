@@ -10,6 +10,8 @@ Der Gast stellt Sprache und Hell/Dunkel am Bildschirm selbst ein.
 - Unter "Einstellungen" ist es ein Häkchen neben Hell und Dunkel. Solange es gesetzt ist, zeigen die beiden Knöpfe nur, was gerade gilt. Wer es entfernt, behält die Darstellung, die er gerade sieht.
 - Im Schnellzugriff ist es der dritte Eintrag; Hell oder Dunkel beendet es dort.
 - Schnellzugriff (Sprache, Darstellung, Uhr) oben rechts auf jeder Seite, zusätzlich unter "Einstellungen".
+- Solange der Gast nichts wählt, gilt der Startwert des Aufenthalts, sonst der des Zimmers, sonst der der Unterkunft. Einen Startwert, den die Unterkunft nicht mehr anbietet, übergeht die Box.
+- Ändert der Gastgeber den Aufenthalt, bleibt die Wahl des Gastes erhalten.
 - Die Wahl wird gespeichert und gilt für den laufenden Aufenthalt. Ohne Backend bedienbar bleiben.
 
 ## Entscheidungen

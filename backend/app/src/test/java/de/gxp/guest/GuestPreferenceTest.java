@@ -3,6 +3,7 @@ package de.gxp.guest;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -13,17 +14,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
+import de.gxp.infrastructure.testsupport.PropertyFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
+import io.restassured.response.ValidatableResponse;
+import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 
 /**
- * T-23 (REQ-424): the whole-record preference write — 204 lands on the
+ * The whole-record preference write — 204 lands on the
  * active stay and shows in the next session read; nulls clear the override;
  * a value outside the offered set is the named 400; a vacant room the named
- * 409 (the kiosk's fire-and-forget write treats both as normal).
+ * 409 (the kiosk's fire-and-forget write treats both as normal). What the
+ * manager sets for a stay is only where it starts.
  */
 @QuarkusTest
 class GuestPreferenceTest {
@@ -52,15 +58,36 @@ class GuestPreferenceTest {
                 .setParameter("id", roomId).executeUpdate());
     }
 
-    private void createActiveStay() {
-        given().header("Authorization", "Bearer " + adminToken)
-                .contentType("application/json")
-                .body(Map.of("roomId", roomId, "displayName", "Gast",
-                        "checkIn", OffsetDateTime.now().minusHours(1).toString(),
-                        "checkOut", OffsetDateTime.now().plusHours(3).toString(),
-                        "status", "BOOKED"))
+    private Response createActiveStay() {
+        return createActiveStay(Map.of());
+    }
+
+    private Response createActiveStay(Map<String, Object> startValues) {
+        Map<String, Object> stay = new HashMap<>(Map.of("roomId", roomId, "displayName", "Gast",
+                "checkIn", OffsetDateTime.now().minusHours(1).toString(),
+                "checkOut", OffsetDateTime.now().plusHours(3).toString(),
+                "status", "BOOKED"));
+        stay.putAll(startValues);
+        return asManager().body(stay)
                 .when().post("/api/manager/stays")
-                .then().statusCode(201);
+                .then().statusCode(201).extract().response();
+    }
+
+    private RequestSpecification asManager() {
+        return given().header("Authorization", "Bearer " + adminToken).contentType("application/json");
+    }
+
+    private ValidatableResponse content() {
+        return given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/content")
+                .then().statusCode(200);
+    }
+
+    private void defaultsOfTheRoom(String language, String appearance) {
+        Map<String, Object> room = new HashMap<>(Map.of("code", "1", "displayName", "Zimmer 1"));
+        room.put("defaultLanguage", language);
+        room.put("defaultAppearance", appearance);
+        asManager().body(room).when().put("/api/manager/rooms/" + roomId).then().statusCode(200);
     }
 
     private String stayKey() {
@@ -69,12 +96,12 @@ class GuestPreferenceTest {
                 .then().statusCode(200).extract().path("stayKey");
     }
 
-    private io.restassured.response.Response putPreferences(Map<String, Object> preferences) {
+    private Response putPreferences(Map<String, Object> preferences) {
         String key = stayKey();
         return putPreferences(key == null ? "of-no-stay" : key, preferences);
     }
 
-    private io.restassured.response.Response putPreferences(String stayKey, Map<String, Object> preferences) {
+    private Response putPreferences(String stayKey, Map<String, Object> preferences) {
         Map<String, Object> body = new HashMap<>(preferences);
         body.put("stayKey", stayKey);
         return given().header("Authorization", "Bearer " + deviceToken)
@@ -87,7 +114,7 @@ class GuestPreferenceTest {
     void theWriteLandsOnTheActiveStayAndShowsInTheNextSession() {
         createActiveStay();
         var write = putPreferences(Map.of("language", "en", "appearance", "dark"));
-        org.junit.jupiter.api.Assertions.assertEquals(204, write.statusCode());
+        assertEquals(204, write.statusCode());
         given().header("Authorization", "Bearer " + deviceToken)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
@@ -98,7 +125,7 @@ class GuestPreferenceTest {
         Map<String, Object> clear = new HashMap<>();
         clear.put("language", null);
         clear.put("appearance", null);
-        org.junit.jupiter.api.Assertions.assertEquals(204, putPreferences(clear).statusCode());
+        assertEquals(204, putPreferences(clear).statusCode());
         given().header("Authorization", "Bearer " + deviceToken)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
@@ -107,9 +134,67 @@ class GuestPreferenceTest {
     }
 
     @Test
+    void whatTheGuestChoseSurvivesWhatTheManagerSaves() {
+        Response created = createActiveStay(Map.of("language", "de"));
+        assertEquals(204, putPreferences(Map.of("language", "en")).statusCode());
+
+        // the version the manager read before the guest chose is still the current one
+        Map<String, Object> extended = new HashMap<>(created.jsonPath().getMap("$"));
+        extended.put("checkOut", OffsetDateTime.now().plusDays(2).toString());
+        extended.put("appearance", "dark");
+        asManager().header("If-Match", created.header("ETag")).body(extended)
+                .when().put("/api/manager/stays/" + created.path("id"))
+                .then().statusCode(200)
+                .body("language", equalTo("de"));
+
+        content().body("preference.language", equalTo("en"))
+                .body("preference.appearance", nullValue())
+                .body("settings.defaultLanguage", equalTo("de"))
+                .body("settings.defaultAppearance", equalTo("dark"));
+    }
+
+    @Test
+    void theStayStartsWithItsOwnValuesThenThoseOfTheRoomThenThoseOfTheProperty() {
+        defaultsOfTheRoom("en", null);
+        try {
+            createActiveStay(Map.of("language", "de"));
+            content().body("settings.defaultLanguage", equalTo("de"))
+                    .body("settings.defaultAppearance", equalTo("light"))
+                    .body("preference.language", nullValue());
+
+            QuarkusTransaction.requiringNew().run(() -> entityManager
+                    .createNativeQuery("update stay set check_out = now() where room_id = :id")
+                    .setParameter("id", roomId).executeUpdate());
+            content().body("settings.defaultLanguage", equalTo("en"));
+
+            createActiveStayFromNow();
+            content().body("settings.defaultLanguage", equalTo("en"));
+        } finally {
+            defaultsOfTheRoom(null, null);
+        }
+    }
+
+    private void createActiveStayFromNow() {
+        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
+                "insert into stay (room_id, display_name, check_in, check_out, status)"
+                        + " values (:id, 'Gast', now(), now() + interval '1 hour', 'BOOKED')")
+                .setParameter("id", roomId).executeUpdate());
+    }
+
+    @Test
+    void aStartValueThatIsNoLongerOfferedGivesWayToTheNextOne() {
+        createActiveStay(Map.of("appearance", "system"));
+
+        // a kiosk refuses content whose default is not among the options
+        PropertyFixtures.withoutSystemAppearance(adminToken,
+                () -> content().body("settings.defaultAppearance", equalTo("light")));
+        content().body("settings.defaultAppearance", equalTo("system"));
+    }
+
+    @Test
     void theSystemDefaultIsStoredLikeAnyOtherChoice() {
         createActiveStay();
-        org.junit.jupiter.api.Assertions.assertEquals(204, putPreferences(Map.of("appearance", "system")).statusCode());
+        assertEquals(204, putPreferences(Map.of("appearance", "system")).statusCode());
         given().header("Authorization", "Bearer " + deviceToken)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
@@ -120,18 +205,18 @@ class GuestPreferenceTest {
     void aValueOutsideTheOfferedSetIsTheNamed400() {
         createActiveStay();
         var response = putPreferences(Map.of("language", "fr"));
-        org.junit.jupiter.api.Assertions.assertEquals(400, response.statusCode());
-        org.junit.jupiter.api.Assertions.assertEquals("value-not-offered", response.path("code"));
+        assertEquals(400, response.statusCode());
+        assertEquals("value-not-offered", response.path("code"));
         var appearance = putPreferences(Map.of("appearance", "sepia"));
-        org.junit.jupiter.api.Assertions.assertEquals(400, appearance.statusCode());
-        org.junit.jupiter.api.Assertions.assertEquals("value-not-offered", appearance.path("code"));
+        assertEquals(400, appearance.statusCode());
+        assertEquals("value-not-offered", appearance.path("code"));
     }
 
     @Test
     void aVacantRoomIsTheNamed409() {
         var response = putPreferences(Map.of("language", "en"));
-        org.junit.jupiter.api.Assertions.assertEquals(409, response.statusCode());
-        org.junit.jupiter.api.Assertions.assertEquals("room-vacant", response.path("code"));
+        assertEquals(409, response.statusCode());
+        assertEquals("room-vacant", response.path("code"));
     }
 
     @Test
@@ -141,15 +226,12 @@ class GuestPreferenceTest {
         QuarkusTransaction.requiringNew().run(() -> entityManager
                 .createNativeQuery("update stay set check_out = now() - interval '1 second' where room_id = :id")
                 .setParameter("id", roomId).executeUpdate());
-        QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
-                "insert into stay (room_id, display_name, check_in, check_out, status)"
-                        + " values (:id, 'Gast', now(), now() + interval '1 hour', 'BOOKED')")
-                .setParameter("id", roomId).executeUpdate());
+        createActiveStayFromNow();
 
         var response = putPreferences(before, Map.of("language", "en", "appearance", "dark"));
 
-        org.junit.jupiter.api.Assertions.assertEquals(409, response.statusCode());
-        org.junit.jupiter.api.Assertions.assertEquals("stay-changed", response.path("code"));
+        assertEquals(409, response.statusCode());
+        assertEquals("stay-changed", response.path("code"));
         given().header("Authorization", "Bearer " + deviceToken)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
@@ -161,7 +243,7 @@ class GuestPreferenceTest {
     void withoutTheStayItBelongsToNothingIsWritten() {
         createActiveStay();
         var response = putPreferences(null, Map.of("language", "en"));
-        org.junit.jupiter.api.Assertions.assertEquals(400, response.statusCode());
-        org.junit.jupiter.api.Assertions.assertEquals("validation-failed", response.path("code"));
+        assertEquals(400, response.statusCode());
+        assertEquals("validation-failed", response.path("code"));
     }
 }

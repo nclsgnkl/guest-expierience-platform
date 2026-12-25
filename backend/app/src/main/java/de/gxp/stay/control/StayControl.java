@@ -7,6 +7,7 @@ import java.util.TreeMap;
 
 import de.gxp.infrastructure.json.FieldValues;
 import de.gxp.api.model.ApiErrorDetail;
+import de.gxp.api.model.GuestPreference;
 import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.infrastructure.http.ApiErrors;
@@ -20,7 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 /**
- * Control — stays (REQ-309, REQ-315, REQ-323). Invariant 5 runs under the
+ * Control — stays. Invariant 5 runs under the
  * per-room row lock ({@link RoomControl#lockForStayWrite}): two concurrent
  * overlapping writes serialize, the second sees the first — race-free at any
  * isolation level. Adjacent stays pass by strict inequalities; CANCELLED
@@ -88,7 +89,7 @@ public class StayControl {
     }
 
     /**
-     * Guest-read (REQ-419): the room's ACTIVE stay — or {@code null} when
+     * Guest-read: the room's ACTIVE stay — or {@code null} when
      * vacant. The occupancy
      * derivation lives HERE (with the repository's range query), never
      * re-implemented; not HTTP-mapped, {@code GuestControl} composes it.
@@ -108,8 +109,14 @@ public class StayControl {
     @Transactional
     public void writePreference(long roomId, String stayKey, String language, String appearance) {
         Stay stay = lockActive(roomId, stayKey);
-        stay.language = language;
-        stay.appearance = appearance;
+        stay.guestLanguage = language;
+        stay.guestAppearance = appearance;
+    }
+
+    /** What the guest chose, both fields nullable; the manager's start values are in the {@link StayDto}. */
+    @Transactional
+    public GuestPreference preferenceOf(long stayId) {
+        return StayMapper.toPreference(require(stayId));
     }
 
     /** The random key the kiosk recognises the stay by and sends with a guest's choice; managers never see it. */
@@ -199,7 +206,8 @@ public class StayControl {
                     conflicts.stream().map(conflict -> new ApiErrorDetail(
                             "Overlaps stay '" + conflict.displayName + "' (id " + conflict.id + ", "
                                     + conflict.checkIn + " – " + conflict.checkOut + ")")
-                            .reference(String.valueOf(conflict.id)))
+                            .reference(String.valueOf(conflict.id))
+                            .field(conflict.checkIn.isAfter(dto.getCheckIn().toInstant()) ? "checkOut" : "checkIn"))
                             .toList());
         }
     }

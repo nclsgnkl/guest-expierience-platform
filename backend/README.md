@@ -729,9 +729,9 @@ five-digit year that still formats but is not what this convention intends.
   conflicts with nothing. Attempting to create an overlapping stay without
   doing so answers `409 stay-overlap`, naming the permanent stay by its
   `displayName`.
-- **The guest's language/appearance preference is never reset.** That
-  override lives on the stay row, and under normal operation a new stay
-  starts clean by construction. A permanent stay removes that reset — a
+- **The guest's language/appearance choice is never reset.** It lives on
+  the stay row and goes before the start values a manager sets there; under
+  normal operation a new stay starts clean by construction. A permanent stay removes that reset — a
   kiosk's language/appearance choice persists indefinitely, which is
   probably what a single, stable household wants anyway.
 - **What guests set in a widget is never reset either**, and goes before start

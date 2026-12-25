@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
+import de.gxp.api.model.GuestPreference;
 import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -89,13 +90,15 @@ class GuestContentVersion {
      * The stamp for one room's content.
      *
      * @param stay           the active stay or null
+     * @param preference     what its guest chose, null without a stay
      * @param widgetSettings what its guests set, by widget
      */
-    String stampFor(long roomId, StayDto stay, Map<String, Map<String, List<String>>> widgetSettings) {
+    String stampFor(long roomId, StayDto stay, GuestPreference preference,
+            Map<String, Map<String, List<String>>> widgetSettings) {
         String stamp = bootId
                 + '|' + auditControl.latestSequence()
                 + '|' + roomId
-                + '|' + fingerprintOf(stay)
+                + '|' + fingerprintOf(stay, preference)
                 + '|' + widgetSettings
                 + '|' + Instant.now().getEpochSecond() / STAMP_REFRESH_SECONDS;
         return sha256Hex(stamp);
@@ -106,7 +109,7 @@ class GuestContentVersion {
      * out rather than hashed from the DTO: only these fields reach the guest
      * payload, and an unrelated stay column must not churn every kiosk ETag.
      */
-    private static String fingerprintOf(StayDto stay) {
+    private static String fingerprintOf(StayDto stay, GuestPreference preference) {
         if (stay == null) {
             return VACANT;
         }
@@ -115,7 +118,9 @@ class GuestContentVersion {
                 + ":" + stay.getCheckIn().toInstant().toEpochMilli()
                 + ":" + stay.getCheckOut().toInstant().toEpochMilli()
                 + ":" + stay.getLanguage()
-                + ":" + stay.getAppearance();
+                + ":" + stay.getAppearance()
+                + ":" + preference.getLanguage()
+                + ":" + preference.getAppearance();
     }
 
     /** Changes with the values; they themselves cannot be read from it. */

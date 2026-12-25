@@ -33,6 +33,14 @@ export interface PropertyDto {
      */
     artworkAssetId?: number;
     /**
+     * Local time that new stays start with in the manager app. Always answered; absent when saving keeps the stored one.
+     */
+    defaultCheckInTime?: string;
+    /**
+     * Like `defaultCheckInTime`, for the end of a stay.
+     */
+    defaultCheckOutTime?: string;
+    /**
      * Offered languages, in display order; must contain mainLanguage.
      */
     languages: Array<LanguageOptionDto>;
