@@ -8,8 +8,12 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   Haltestellen nach Namen (optional eine Gegend bevorzugt) und speichert bis zu 8 in fester
   Reihenfolge; die erste ist der Standard. Er sieht eine Vorschau über alle, den Stand des
   Fahrplans, Fehler und Haltestellen ohne Daten. Ohne Haltestelle steht der Platzhalter da.
-- Je Abfahrt: Linie, Ziel (letzter Halt), Verkehrsmittel, Steig oder Gleis und Zeit in Ortszeit
-  („jetzt“, „in X min“, ab 60 Minuten die Uhrzeit, ggf. „morgen“ oder Wochentag).
+- Enthalten sind Bus, Tram, U-Bahn, Fähre und die Züge des Regionalverkehrs samt S-Bahn. Führt der
+  Fahrplan Bahnhof und Bushaltestelle als eine Station oder heißen sie gleich und liegen höchstens
+  500 m auseinander, sind sie eine Haltestelle; sonst speichert der Betreiber den Bahnhof eigens.
+- Je Abfahrt: Linie, Ziel (letzter Halt), Verkehrsmittel, Steig oder Gleis, soweit der Fahrplan sie
+  nennt, und Zeit in Ortszeit („jetzt“, „in X min“, ab 60 Minuten die Uhrzeit, ggf. „morgen“ oder
+  Wochentag).
 - Die Überschrift nennt die gewählte Haltestelle, mehrere als Liste („A, B, C“, zu lang mit „…“
   abgeschnitten), sind alle gewählt „Alle Haltestellen“. Bei mehreren Haltestellen öffnet sie eine
   Auswahl mit Häkchen, Liniennummern und „Alle Haltestellen“: Der Name zeigt nur diese und
@@ -79,8 +83,8 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 
 ## Nicht enthalten
 Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, im Bereich
-gemerkte oder zimmerabhängige Auswahl, Fernverkehr, eigene Karte, Störungsmeldungen, Fußweg,
-Zugangsdaten für Datenquellen, Manager-Oberfläche.
+gemerkte oder zimmerabhängige Auswahl, Fernzüge (ICE, IC, EC, Nachtzüge, Flixtrain und ähnliche),
+eigene Karte, Störungsmeldungen, Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
 
 ## Entscheidungen
 - Offene Daten selbst auswerten: Die Bedingungen der Auskunftsdienste passen nicht zu einem
@@ -88,5 +92,7 @@ Zugangsdaten für Datenquellen, Manager-Oberfläche.
 - Der Bereich filtert nach Linie, Ziel und Zeit: Gäste fragen „wohin“ und „wann“ oder kennen
   ihre Linie. Mehrere Linien zugleich gibt es nur im Widget, um die gewohnten im Blick zu behalten.
 - Gleiche Fahrten werden nicht zusammengefasst: Der Gast wählt, wo er einsteigt.
+- Was Fernverkehr ist, entscheidet die Box nach Betreiber und Linienname, weil der Fahrplan es nicht
+  kennzeichnet. Im Zweifel zeigt sie den Zug, damit kein Regionalzug fehlt.
 - „Pünktlich“ nur mit Echtzeit. Verfrühungen gelten wie gemeldet; nur Verspätungen über
   12 Stunden werden verworfen.

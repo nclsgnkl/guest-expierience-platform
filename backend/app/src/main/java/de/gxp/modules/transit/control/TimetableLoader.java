@@ -34,7 +34,7 @@ class TimetableLoader {
 
     private static final Logger LOG = Logger.getLogger(TimetableLoader.class);
 
-    private static final String DEFAULT_URL = "https://download.gtfs.de/germany/nv_free/latest.zip";
+    private static final String DEFAULT_URL = "https://download.gtfs.de/germany/free/latest.zip";
     private static final Duration RETRY_AFTER = Duration.ofHours(1);
     private static final Duration MAX_RETRY_AFTER = Duration.ofDays(1);
     private static final String[] NEEDED = { "agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt" };

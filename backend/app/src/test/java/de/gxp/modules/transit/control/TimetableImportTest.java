@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -143,6 +144,73 @@ class TimetableImportTest {
                 () -> read(GtfsFixture.feed().rows("stop_times.txt", "t1,soon,soon,end,9,0")));
         assertThrows(GtfsException.class,
                 () -> read(GtfsFixture.feed().rows("stop_times.txt", "t1,09:00:00,09:00:00,end,last,0")));
+    }
+
+    /** One trip per line from the stop to the end, on a train unless the type is given. */
+    private StopTimetable lines(GtfsFixture feed, String... routes) throws IOException {
+        feed.table("trips.txt", "route_id,service_id,trip_id");
+        feed.table("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type");
+        for (String route : routes) {
+            String id = route.substring(0, route.indexOf(','));
+            feed.rows("trips.txt", id + ",daily," + id);
+            feed.rows("stop_times.txt", id + ",08:00:00,08:00:00,p2,1,0", id + ",09:00:00,09:00:00,end,2,0");
+        }
+        return read(feed.rows("routes.txt", routes)).orElseThrow();
+    }
+
+    private static List<String> names(StopTimetable timetable) {
+        return timetable.trips().stream().map(StopTimetable.Trip::line).toList();
+    }
+
+    private static GtfsFixture agencies() {
+        return GtfsFixture.feed()
+                .table("agency.txt", "agency_id,agency_name,agency_url,agency_timezone",
+                        "far,DB Fernverkehr AG,http://localhost,Europe/Berlin",
+                        "shared,DB Fernverkehr (Codesharing),http://localhost,Europe/Berlin",
+                        "fr,SNCF,http://localhost,Europe/Berlin",
+                        "at,ÖBB,http://localhost,Europe/Berlin")
+                .table("routes.txt", "route_id,agency_id,route_short_name,route_long_name,route_type");
+    }
+
+    /** Of a platform with another name than the stored stop, as the trains' platforms have. */
+    @Test
+    void keepsTheRegionalTrainsAndLeavesOutTheLongDistanceOnes() throws IOException {
+        StopTimetable timetable = lines(agencies(),
+                "r1,at,RE50,,2", "r2,at,S1,,2", "r3,shared,IC56,,2", "r4,at,1,,2", "r5,at,,Weißeritztalbahn,2",
+                "f1,far,ICE 24,,2", "f2,fr,ICE,,100", "f3,at,FLX10,,2", "f4,fr,83,,2", "f5,far,Sylt,,2",
+                "f6,at,,NJ 40,2", "f7,at,X,,102");
+
+        assertEquals(List.of("RE50", "S1", "IC56", "1", "Weißeritztalbahn"), names(timetable));
+        assertEquals(List.of("REGIONAL_RAIL", "SUBURBAN", "RAIL", "RAIL", "RAIL"),
+                timetable.trips().stream().map(StopTimetable.Trip::mode).toList());
+    }
+
+    @Test
+    void whatIsNoTrainMayBeNamedLikeALongDistanceOne() throws IOException {
+        assertEquals(List.of("90", "EC", "Nachtbus"),
+                names(lines(agencies(), "b1,at,90,,3", "b2,at,EC,,3", "b3,far,Nachtbus,,3")));
+    }
+
+    @Test
+    void theAgencyMayBeNamedWithoutItsId() throws IOException {
+        for (String[] agency : new String[][] {
+                { "agency_name,agency_url,agency_timezone", "DB Fernverkehr AG,http://localhost,Europe/Berlin" },
+                { "agency_id,agency_name,agency_url,agency_timezone",
+                        "far,DB Fernverkehr AG,http://localhost,Europe/Berlin" } }) {
+            GtfsFixture feed = GtfsFixture.feed().table("agency.txt", agency)
+                    .table("routes.txt", "route_id,route_short_name,route_long_name,route_type");
+
+            assertEquals(List.of("5"), names(lines(feed, "r1,Sylt,,2", "r2,5,,3")));
+        }
+    }
+
+    @Test
+    void aStopWithLongDistanceTrainsOnlyHasNoDepartures() throws IOException {
+        StopTimetable timetable = lines(agencies(), "f1,far,ICE 24,,2");
+
+        assertEquals(List.of(), timetable.trips());
+        assertTrue(timetable.serves(TimetableStore.key(GtfsFixture.stops().getFirst())));
+        assertEquals(List.of(), Departures.at(timetable, Map.of(), BUILT).getDepartures());
     }
 
     @Test

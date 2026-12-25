@@ -20,17 +20,25 @@ import java.util.regex.Pattern;
 
 import de.gxp.api.model.TransitStopDto;
 
-/** Cuts the trips of the stored stops out of a feed archive. */
+/** Cuts the trips of the stored stops out of a feed archive, all but those of long-distance trains. */
 final class TimetableImport {
 
     private static final Pattern TIME = Pattern.compile("(\\d{1,3}):([0-5]\\d):([0-5]\\d)");
     private static final Pattern SUBURBAN_LINE = Pattern.compile("S ?\\d+");
     private static final Pattern REGIONAL_LINE = Pattern.compile("(RB|RE) ?\\d*");
 
+    /**
+     * The whole name of a line of long-distance trains. The feed does not mark them:
+     * it gives every train the same type.
+     */
+    private static final Pattern LONG_DISTANCE_LINE = Pattern.compile(
+            "(ICE|IC|ECE|EC|EN|NJ|RJX|RJ|ES|TGV|TGD|THA|UEX|BTE|WS|LEO)( .*)?|FLX.*|8[234]|90");
+    private static final String LONG_DISTANCE_AGENCY = "DB Fernverkehr AG";
+
     private record TripRow(String routeId, String serviceId) {
     }
 
-    private record Route(String line, String mode) {
+    private record Route(String line, String mode, boolean longDistance) {
     }
 
     private static final class Calendar {
@@ -64,11 +72,12 @@ final class TimetableImport {
             Set<String> stopIds = new HashSet<>();
             platforms.values().forEach(stopIds::addAll);
             String timeZone = timeZone(zip);
-            Set<String> tripIds = tripsCallingAt(zip, stopIds);
-            Map<String, List<StopTimetable.Call>> calls = calls(zip, tripIds);
-            Map<String, TripRow> rows = trips(zip, tripIds);
+            Map<String, TripRow> rows = trips(zip, tripsCallingAt(zip, stopIds));
             Map<String, Route> routes = routes(zip,
                     new HashSet<>(rows.values().stream().map(TripRow::routeId).toList()));
+            Route unknown = new Route("", "OTHER", false);
+            rows.values().removeIf(row -> routes.getOrDefault(row.routeId(), unknown).longDistance());
+            Map<String, List<StopTimetable.Call>> calls = calls(zip, rows.keySet());
             Map<String, Calendar> calendars = calendars(zip,
                     new HashSet<>(rows.values().stream().map(TripRow::serviceId).toList()));
 
@@ -86,7 +95,7 @@ final class TimetableImport {
                     services.add(calendar.service(id));
                     return services.size() - 1;
                 });
-                Route route = routes.getOrDefault(row.routeId(), new Route("", "OTHER"));
+                Route route = routes.getOrDefault(row.routeId(), unknown);
                 List<StopTimetable.Call> way = calls.get(tripId);
                 way.forEach(call -> called.add(call.stopId()));
                 trips.add(new StopTimetable.Trip(tripId, row.routeId(), route.line(), route.mode(), service, way));
@@ -109,6 +118,23 @@ final class TimetableImport {
             }
             return ZoneId.of(csv.get(zone)).getId();
         }
+    }
+
+    /** The names of the agencies by id. */
+    private static Map<String, String> agencies(GtfsZip zip) throws IOException {
+        Map<String, String> agencies = new HashMap<>();
+        try (Csv csv = zip.table("agency.txt")) {
+            int id = csv.column("agency_id");
+            int name = csv.column("agency_name");
+            while (csv.next()) {
+                agencies.put(csv.get(id), csv.get(name));
+            }
+        }
+        if (agencies.size() == 1) {
+            // of a single agency the routes need not name the id
+            agencies.putIfAbsent("", agencies.values().iterator().next());
+        }
+        return agencies;
     }
 
     /** First pass over {@code stop_times}: which trips concern the stops at all. */
@@ -176,17 +202,21 @@ final class TimetableImport {
     }
 
     private static Map<String, Route> routes(GtfsZip zip, Set<String> routeIds) throws IOException {
+        Map<String, String> agencies = agencies(zip);
         Map<String, Route> routes = new HashMap<>();
         try (Csv csv = zip.table("routes.txt")) {
             int id = csv.require("route_id");
             int type = csv.require("route_type");
             int shortName = csv.column("route_short_name");
             int longName = csv.column("route_long_name");
+            int agency = csv.column("agency_id");
             while (csv.next()) {
                 String routeId = csv.get(id);
                 if (routeIds.contains(routeId)) {
                     String line = csv.get(shortName).isEmpty() ? csv.get(longName) : csv.get(shortName);
-                    routes.put(routeId, new Route(line, mode(Integer.parseInt(csv.get(type)), line)));
+                    int routeType = Integer.parseInt(csv.get(type));
+                    routes.put(routeId, new Route(line, mode(routeType, line),
+                            longDistance(routeType, agencies.getOrDefault(csv.get(agency), ""), line)));
                 }
             }
         }
@@ -256,6 +286,15 @@ final class TimetableImport {
         }
         return Integer.parseInt(parts.group(1)) * 3600 + Integer.parseInt(parts.group(2)) * 60
                 + Integer.parseInt(parts.group(3));
+    }
+
+    /** Whether these are long-distance trains; in doubt they are not, so that no regional train is missing. */
+    private static boolean longDistance(int type, String agency, String line) {
+        return switch (type) {
+            case 101, 102, 105 -> true;
+            case 2, 100 -> agency.equals(LONG_DISTANCE_AGENCY) || LONG_DISTANCE_LINE.matcher(line).matches();
+            default -> false;
+        };
     }
 
     /** The GTFS route type, basic or extended, as the screen's mode of transport. */

@@ -184,7 +184,9 @@ names sources and licences and says that the data is filtered. Change that line
 with the source.
 
 - `GXP_TRANSIT_STATIC_URL` — the whole address of the GTFS archive; default the
-  gtfs.de local transport feed of Germany.
+  gtfs.de feed of all Germany. Long-distance trains are left out; what counts as
+  one is in `TimetableImport`. An address set here stays in use: with the one of
+  the local transport feed (`nv_free`), the default before, there are no trains.
 - `GXP_TRANSIT_REALTIME_URL` — the whole address of the GTFS-realtime feed that
   belongs to that archive (same ids); default gtfs.de. Its trip updates must
   name `trip_id` and `start_date`.
@@ -192,14 +194,16 @@ with the source.
   minutes: about 7 MB each time, so up to some 200 MB per hour of viewing.
   Without it the screen shows the timetable.
 - The box loads nothing until a stop is searched or stored. A load is about
-  300 MB of download, needs 1 GB of free disk space for it (the file is deleted
-  afterwards), takes about two minutes on a Raspberry Pi 5 with a fast line and
-  keeps about 100 MB in the database, up to about 300 MB with 8 busy stops
-  (the backend then uses up to about 1 GB of memory). It happens after the first
+  300 MB of download, needs 1 GB of free disk space for it (nothing of the file
+  stays), takes up to two minutes on a Raspberry Pi 5 with a fast line and
+  keeps about 130 MB in the database, up to about 400 MB with 8 busy stops
+  (for which a Java heap of 1 GB is enough; without a limit the backend may take
+  2 GB while loading). It happens after the first
   search, after every change of which stops are stored (not of their order), and
   at night when the source has something newer.
-- A load takes at most 40,000 trips and a million stop times for all stops
-  together. Eight stops in a city centre come to about two thirds of that.
+- A load takes at most 48,000 trips and 1.2 million stop times for all stops
+  together. Eight stops in a big city's centre come to half of that, in Berlin to
+  four fifths; eight of the busiest all over Berlin are too many.
 
 To set it up, as a manager:
 
@@ -209,7 +213,9 @@ To set it up, as a manager:
    `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
    load has ended, or why it failed. Send up to 8 chosen hits back unchanged,
    the default stop first: `PUT` with `{"region":"…","stops":[{…},{…}]}`. That
-   loads the timetable once more.
+   loads the timetable once more. About half of the railway stations are a stop of
+   their own, apart from the bus stop in front of them (`Regensburg-Prüfening` and
+   `Prüfening, Bahnhof`): store both.
 3. When `GET …/transit/timetable` shows `builtAt`, check
    `GET /api/manager/modules/transit/preview`. `stopsWithoutData` names the
    stops the timetable has nothing for.
