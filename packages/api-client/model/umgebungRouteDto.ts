@@ -32,7 +32,7 @@ export interface UmgebungRouteDto {
      */
     ends: Array<number>;
     /**
-     * Some trips go another way.
+     * At least every fourth trip goes another way.
      */
     varies: boolean;
 }

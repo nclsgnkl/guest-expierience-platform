@@ -12,7 +12,7 @@ import java.util.List;
  * @param legs   the connections of both directions, each once and only between points
  *               with a position
  * @param ends   where the directions begin and end, each once: one for a ring
- * @param varies whether some trips go another way
+ * @param varies whether so many trips go another way that it is worth saying
  */
 public record OfferedRoute(List<Point> points, int here, List<Leg> legs, List<Integer> ends, boolean varies) {
 

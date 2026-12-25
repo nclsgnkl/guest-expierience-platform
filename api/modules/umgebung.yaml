@@ -641,7 +641,7 @@ components:
             type: integer
         varies:
           type: boolean
-          description: Some trips go another way.
+          description: At least every fourth trip goes another way.
     UmgebungRoutePointDto:
       title: UmgebungRoutePointDto
       type: object

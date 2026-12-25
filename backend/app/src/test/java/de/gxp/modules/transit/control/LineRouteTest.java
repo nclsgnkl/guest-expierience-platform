@@ -162,7 +162,14 @@ class LineRouteTest {
         route = trips(9, "A B C D E").trips(5, "Y C B A").trips(2, "X E D C B A").route();
         assertEquals("A B C D E Y>A", list(route));
         assertEquals("A E Y", ends(route));
-        assertTrue(route.varies());
+    }
+
+    @Test
+    void aLineVariesOnceEveryFourthTripGoesAnotherWay() {
+        assertFalse(trips(4, "A B C D").trips(3, "D C B A").trips(2, "A B C X").route().varies());
+
+        trips.clear();
+        assertTrue(trips(3, "A B C D").trips(3, "D C B A").trips(1, "A B C X").trips(1, "Y C B A").route().varies());
     }
 
     @Test

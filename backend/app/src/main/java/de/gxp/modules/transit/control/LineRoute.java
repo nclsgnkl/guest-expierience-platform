@@ -30,6 +30,12 @@ import de.gxp.modulespi.OfferedRoute.Point;
  */
 final class LineRoute {
 
+    /**
+     * From this share of its trips on that go another way, a line is said to vary. Most
+     * lines have a few such trips: said of nearly all of them, it would tell nothing.
+     */
+    private static final double VARYING = 0.25;
+
     /** A stop on the way: all platforms that count as one, and one of them for name and position. */
     private record Place(String id, StopTimetable.Stop stop) {
     }
@@ -88,7 +94,9 @@ final class LineRoute {
         List<Way> others = ways.stream().filter(way -> way != there && way.route().equals(there.route())).toList();
         Way back = others.stream().filter(way -> against(there, way)).max(frequent).orElse(null);
         String place = here.stream().map(places::get).filter(Objects::nonNull).findAny().orElse(null);
-        return picture(there, back, others, place, stop, ways.size() > (back == null ? 1 : 2));
+        int all = ways.stream().mapToInt(Way::runs).sum();
+        int shown = there.runs() + (back == null ? 0 : back.runs());
+        return picture(there, back, others, place, stop, all - shown >= all * VARYING);
     }
 
     /**
