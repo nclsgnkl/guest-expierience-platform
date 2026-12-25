@@ -48,7 +48,7 @@ class TokenStoreTest {
 
     @Test
     void issuedTokenSlidesAndReturnsTheNewExpiry() {
-        TokenStore.IssuedToken issued = store.issue("admin");
+        TokenStore.IssuedToken issued = store.issue("admin", "credential");
         assertEquals(clock.instant().plusSeconds(600), issued.expiresAt());
 
         clock.advance(Duration.ofSeconds(500));
@@ -62,7 +62,7 @@ class TokenStoreTest {
 
     @Test
     void slidingKeepsATokenAliveBeyondTheOriginalWindow() {
-        TokenStore.IssuedToken issued = store.issue("admin");
+        TokenStore.IssuedToken issued = store.issue("admin", "credential");
         String hash = TokenStore.sha256Hex(issued.rawToken());
         for (int i = 0; i < 3; i++) {
             clock.advance(Duration.ofSeconds(500)); // each within the window
@@ -73,7 +73,7 @@ class TokenStoreTest {
 
     @Test
     void idledOutTokenIsRejectedAndDropped() {
-        TokenStore.IssuedToken issued = store.issue("admin");
+        TokenStore.IssuedToken issued = store.issue("admin", "credential");
         String hash = TokenStore.sha256Hex(issued.rawToken());
         clock.advance(Duration.ofSeconds(601));
         assertNull(store.slide(hash));
@@ -83,7 +83,7 @@ class TokenStoreTest {
 
     @Test
     void storeNeverContainsTheRawToken() {
-        TokenStore.IssuedToken issued = store.issue("admin");
+        TokenStore.IssuedToken issued = store.issue("admin", "credential");
         // the raw value is not a key: presenting it as if it were the stored
         // hash misses; only its SHA-256 hits (REQ-327: hashes only)
         assertNull(store.slide(issued.rawToken()));
@@ -97,8 +97,8 @@ class TokenStoreTest {
 
     @Test
     void removeKillsExactlyThatToken() {
-        TokenStore.IssuedToken keep = store.issue("admin");
-        TokenStore.IssuedToken drop = store.issue("admin");
+        TokenStore.IssuedToken keep = store.issue("admin", "credential");
+        TokenStore.IssuedToken drop = store.issue("admin", "credential");
         store.remove(TokenStore.sha256Hex(drop.rawToken()));
         assertNull(store.slide(TokenStore.sha256Hex(drop.rawToken())));
         assertNotNull(store.slide(TokenStore.sha256Hex(keep.rawToken())));
@@ -107,9 +107,9 @@ class TokenStoreTest {
     @Test
     void removeAllOfKillsEverySessionOfThatUserAndNobodyElses() {
         // REQ-611 / D13: a password change or deactivation hits ONE user
-        TokenStore.IssuedToken adminOne = store.issue("admin");
-        TokenStore.IssuedToken adminTwo = store.issue("admin");
-        TokenStore.IssuedToken other = store.issue("other");
+        TokenStore.IssuedToken adminOne = store.issue("admin", "credential");
+        TokenStore.IssuedToken adminTwo = store.issue("admin", "credential");
+        TokenStore.IssuedToken other = store.issue("other", "credential");
         store.removeAllOf("admin");
         assertNull(store.slide(TokenStore.sha256Hex(adminOne.rawToken())));
         assertNull(store.slide(TokenStore.sha256Hex(adminTwo.rawToken())));
@@ -121,7 +121,7 @@ class TokenStoreTest {
 
     @Test
     void removeAllOfAnUnknownUserIsANoOp() {
-        store.issue("admin");
+        store.issue("admin", "credential");
         store.removeAllOf("nobody");
         assertEquals(1, store.size());
     }
@@ -138,9 +138,9 @@ class TokenStoreTest {
      */
     @Test
     void purgeExpiredDropsIdledOutEntries() {
-        TokenStore.IssuedToken stale = store.issue("admin");
+        TokenStore.IssuedToken stale = store.issue("admin", "credential");
         clock.advance(Duration.ofSeconds(700));
-        TokenStore.IssuedToken fresh = store.issue("admin");
+        TokenStore.IssuedToken fresh = store.issue("admin", "credential");
         assertEquals(2, store.size(), "both entries are still in the map — nothing purges on issue any more");
 
         store.purgeExpired();
@@ -157,7 +157,7 @@ class TokenStoreTest {
      */
     @Test
     void anUnpurgedExpiredEntryIsStillRefusedAndDropped() {
-        TokenStore.IssuedToken issued = store.issue("admin");
+        TokenStore.IssuedToken issued = store.issue("admin", "credential");
         clock.advance(Duration.ofSeconds(700));
         assertEquals(1, store.size(), "the expired entry is still in the map until something purges it");
 
@@ -167,7 +167,7 @@ class TokenStoreTest {
 
     @Test
     void rawTokensAreBase64UrlWithoutPadding() {
-        TokenStore.IssuedToken issued = store.issue("admin");
+        TokenStore.IssuedToken issued = store.issue("admin", "credential");
         // 32 bytes -> 43 base64url chars, no '=', no '+', no '/'
         assertEquals(43, issued.rawToken().length());
         assertTrue(issued.rawToken().matches("[A-Za-z0-9_-]{43}"));

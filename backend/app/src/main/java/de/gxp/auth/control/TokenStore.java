@@ -38,8 +38,11 @@ class TokenStore {
     record IssuedToken(String rawToken, Instant expiresAt) {
     }
 
-    /** What the store keeps per token hash: whose session it is, and until when. */
-    record Session(String username, Instant expiry) {
+    /**
+     * What the store keeps per token hash: whose session it is, the credential it began
+     * with ({@code UserControl.Verdict}), and until when.
+     */
+    record Session(String username, String credential, Instant expiry) {
     }
 
     private final ConcurrentHashMap<String, Session> sessionByTokenHash = new ConcurrentHashMap<>();
@@ -72,12 +75,12 @@ class TokenStore {
      * on the spot, so an entry that outlives its expiry in the map is already
      * dead as a credential.
      */
-    IssuedToken issue(String username) {
+    IssuedToken issue(String username, String credential) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         Instant expiresAt = clock.instant().plus(idleTimeout);
-        sessionByTokenHash.put(sha256Hex(raw), new Session(username, expiresAt));
+        sessionByTokenHash.put(sha256Hex(raw), new Session(username, credential, expiresAt));
         return new IssuedToken(raw, expiresAt);
     }
 
@@ -90,7 +93,7 @@ class TokenStore {
         Instant now = clock.instant();
         return sessionByTokenHash.computeIfPresent(tokenSha256Hex,
                 (hash, session) -> session.expiry().isAfter(now)
-                        ? new Session(session.username(), now.plus(idleTimeout))
+                        ? new Session(session.username(), session.credential(), now.plus(idleTimeout))
                         : null);
     }
 

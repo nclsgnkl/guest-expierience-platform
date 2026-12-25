@@ -33,6 +33,7 @@ import javax.crypto.spec.PBEKeySpec;
 class Pbkdf2PasswordHasher {
 
     static final String PREFIX = "pbkdf2-sha256";
+    static final int DEFAULT_ITERATIONS = 600_000;
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
 
@@ -42,7 +43,7 @@ class Pbkdf2PasswordHasher {
     private final AtomicLong verifications = new AtomicLong();
 
     Pbkdf2PasswordHasher(
-            @ConfigProperty(name = "gxp.auth.pbkdf2-iterations", defaultValue = "600000") int iterations) {
+            @ConfigProperty(name = "gxp.auth.pbkdf2-iterations", defaultValue = "" + DEFAULT_ITERATIONS) int iterations) {
         this.iterations = iterations;
     }
 

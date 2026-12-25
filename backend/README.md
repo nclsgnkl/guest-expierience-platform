@@ -370,8 +370,26 @@ Deactivating an account, resetting its password or resetting its second
 factor drops **that account's** tokens on the next request; you cannot
 deactivate, password-reset or factor-reset **yourself** (`409`) — another
 admin does it, so the last working account can never lock itself out. A
-locked-out user recovers through another admin, never through the
-environment variables.
+locked-out user recovers through another admin or, if there is none, with the
+command below, never through the environment variables.
+
+### Forgotten password
+
+On the box, in the folder of `compose.yaml`, while the app is running:
+
+```bash
+docker compose exec app java -cp '/deployments/app/*:/deployments/lib/main/*' \
+  de.gxp.user.control.ResetPassword
+```
+
+It names the active accounts and asks for the new password in the terminal, where it
+stays invisible; it takes no arguments, so that no password ends up in the shell's
+history or the list of processes. The account's open sessions end at once, and the audit log
+records it with `console` as the address. The second factor stays as it is.
+
+Whoever can run this has Docker access and with it the database; there is no
+endpoint for it. After many failed attempts the login may still ask to wait
+up to 15 minutes; `docker compose restart app` ends that as well.
 
 ### Second factor (TOTP + recovery codes) — required through the proxy only
 

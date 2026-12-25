@@ -117,7 +117,7 @@ public class AuthControl {
         }
         throttle.recordSuccess(address);
         auditControl.recordLoginSuccess(verdict.username(), attribution);
-        TokenStore.IssuedToken issued = tokenStore.issue(verdict.username());
+        TokenStore.IssuedToken issued = tokenStore.issue(verdict.username(), verdict.credential());
         return new LoginResponse()
                 .token(issued.rawToken())
                 .username(verdict.username())
