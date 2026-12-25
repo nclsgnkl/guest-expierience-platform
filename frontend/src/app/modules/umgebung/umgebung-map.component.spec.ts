@@ -37,6 +37,8 @@ class FakeMap {
   resized = 0;
   tiles: string[];
   features: Feature[] = [];
+  /** Tiles asked for once more. */
+  readonly refreshed: object[] = [];
   /** What a tap finds. */
   found: Feature[] = [];
   expansionZoom = 15;
@@ -130,6 +132,7 @@ class FakeMap {
   hasImage = () => true;
   updateImage = () => undefined;
   setPaintProperty = () => undefined;
+  refreshTiles = (_: string, tiles: object[]) => this.refreshed.push(...tiles);
   queryRenderedFeatures = () => this.found;
   querySourceFeatures = () => this.found;
   getSource = () => ({
@@ -630,19 +633,19 @@ describe('UmgebungMapComponent, in its module', () => {
 
   it('asks again for tiles it could not get, once the box answers', async () => {
     const view = await render();
-    const source = { setTiles: vi.fn(), setData: vi.fn() };
-    view.map().getSource = () => source as never;
+    const { refreshed } = view.map();
+    const tile = { z: 13, x: 4371, y: 2803 };
 
     await view.set('live', live(PLACES, 2));
-    expect(source.setTiles).not.toHaveBeenCalled();
+    expect(refreshed).toEqual([]);
 
-    view.map().fire('error');
+    view.map().fire('error', { tile: { tileID: { canonical: tile } } });
     await view.set('live', { ...live(PLACES, 2), offline: true });
-    expect(source.setTiles).not.toHaveBeenCalled();
+    expect(refreshed).toEqual([]);
     await view.set('live', live(PLACES, 3));
-    expect(source.setTiles).toHaveBeenCalledOnce();
+    expect(refreshed).toEqual([tile]);
     await view.set('live', live(PLACES, 4));
-    expect(source.setTiles).toHaveBeenCalledOnce();
+    expect(refreshed).toEqual([tile]);
   });
 
   it('names the source of the map, also without places of the map data', async () => {

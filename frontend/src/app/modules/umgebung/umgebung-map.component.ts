@@ -97,6 +97,12 @@ interface Pin extends Position {
   readonly y: number;
 }
 
+interface TileId {
+  readonly z: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 /** What the map shows, to tell what of it has changed. */
 interface Shown {
   readonly home: Position;
@@ -167,7 +173,8 @@ export class UmgebungMapComponent {
   private view: 'start' | 'place' | 'free' = 'start';
   private tapped: string | null = null;
   private dragged = false;
-  private incomplete = false;
+  /** Tiles that could not be had. */
+  private missing: TileId[] = [];
 
   /** A cluster no zoom breaks up, spread out by a tap. */
   private readonly fan = linkedSignal<unknown, { at: Position; ids: readonly string[] } | null>({
@@ -295,8 +302,8 @@ export class UmgebungMapComponent {
     afterRenderEffect(() => {
       this.answeredAt();
       const map = this.map();
-      if (map && this.incomplete) {
-        this.exchange(map, untracked(this.tiles), true);
+      if (map && this.missing.length > 0) {
+        this.retry(map);
       }
     });
     afterRenderEffect(() => {
@@ -407,8 +414,13 @@ export class UmgebungMapComponent {
       map.on('mousedown', () => (this.dragged = false));
       map.on('dragstart', () => (this.dragged = true));
       map.on('click', (event) => void this.find(map, event));
-      // a tile that could not be had; one the box does not have is no error
-      map.on('error', () => (this.incomplete = true));
+      // one the box does not have is no error
+      map.on('error', (event: object) => {
+        const { tile } = event as { tile?: { tileID: { canonical: TileId } } };
+        if (tile) {
+          this.missing.push(tile.tileID.canonical);
+        }
+      });
       this.map.set(map);
     } catch {
       if (!this.destroyed) {
@@ -428,12 +440,22 @@ export class UmgebungMapComponent {
   /** In pixels. */
   private readonly rem = computed(() => parseFloat(getComputedStyle(this.host).fontSize) || 16);
 
-  private exchange(map: MapLibreMap, tiles: string, again = false): void {
-    if (tiles !== this.asked || again) {
+  private exchange(map: MapLibreMap, tiles: string): void {
+    if (tiles !== this.asked) {
       this.asked = tiles;
-      this.incomplete = false;
       map.getSource<VectorTileSource>(TILES)?.setTiles([tiles]);
+      this.retry(map);
     }
+  }
+
+  /**
+   * Names each tile: when MapLibre reloads the whole source, failed ones wait for a
+   * request that has ended long ago, and their part of the map stays blank.
+   */
+  private retry(map: MapLibreMap): void {
+    const missing = this.missing;
+    this.missing = [];
+    map.refreshTiles(TILES, missing);
   }
 
   /** Images, and the colours of the theme. */
