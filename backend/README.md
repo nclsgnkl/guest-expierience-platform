@@ -428,7 +428,7 @@ the throttled path stays free of database work.
 
 ## Assets
 
-Uploads are raw binary bodies (`POST /api/manager/assets?kind=LOGO|ARTWORK`,
+Uploads are raw binary bodies (`POST /api/manager/assets?kind=LOGO|ARTWORK|PLACE`,
 no multipart) and are strictly checked server-side:
 
 - **Allow-list `image/png` + `image/jpeg` only**, verified by decoding the
@@ -439,6 +439,9 @@ no multipart) and are strictly checked server-side:
   12M so the app's error answers, not the transport's).
 - Anything over **2560 px** longest edge (`PLACE`: 1600 px) is downscaled server-side and
   re-encoded; the stored sha-256/size/dimensions describe the stored bytes.
+- A photo is turned upright by its EXIF orientation, and all metadata is removed (EXIF
+  with GPS, XMP, comments, whatever follows the image); the colour profile stays. Only
+  what must be turned or downscaled, or cannot be taken apart, is compressed anew.
 - Delivery uses the sha-256 as a **strong `ETag`** (`304` on
   `If-None-Match`); metadata lists never read the payload column.
 - Deleting an asset still referenced by the property, a room or a module's content is a

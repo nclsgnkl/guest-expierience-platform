@@ -66,7 +66,7 @@ tags:
   - name: manager-assets
     description: >-
       Binary assets (PNG/JPEG only, content-verified, 10 MiB cap, server-side
-      downscaled to 2560 px longest edge, PLACE to 1600 px), stored in PostgreSQL.
+      downscaled to 2560 px longest edge, PLACE to 1600 px, turned upright, without metadata), stored in PostgreSQL.
   - name: pairing
     description: >-
       Kiosk-facing pairing surface — unauthenticated by design. A kiosk
@@ -1444,7 +1444,8 @@ paths:
       description: >-
         PNG or JPEG only; the declared content type must match the decoded
         format. Images over 2560 px longest edge, for PLACE 1600 px, are
-        downscaled server-side;
+        downscaled server-side, photos turned upright by their EXIF
+        orientation, and all metadata removed;
         sha256/size/dimensions describe the STORED bytes.
       security:
         - bearerAuth: []
@@ -1467,7 +1468,7 @@ paths:
               format: binary
       responses:
         "201":
-          description: Stored; metadata reflects the stored (possibly downscaled) bytes.
+          description: Stored; metadata reflects the stored (possibly changed) bytes.
           content:
             application/json:
               schema:
