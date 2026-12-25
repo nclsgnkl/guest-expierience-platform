@@ -1,0 +1,50 @@
+<div class="bar">
+  <p class="bar__name">{{ t('app.name') }}</p>
+
+  <nav class="bar__entries" [attr.aria-label]="t('nav.label')">
+    @for (entry of navigation; track entry.path) {
+      <a
+        class="entry"
+        [routerLink]="entry.path"
+        routerLinkActive="entry--current"
+        [routerLinkActiveOptions]="{ exact: entry.path === '/' }"
+        ariaCurrentWhenActive="page"
+      >
+        <ng-icon [name]="entry.icon" size="1.25rem" aria-hidden="true" />
+        <span>{{ t(entry.label) }}</span>
+      </a>
+    }
+  </nav>
+
+  <button type="button" class="entry entry--account" [matMenuTriggerFor]="account">
+    <span class="entry__wide">
+      <ng-icon name="phosphorUser" size="1.25rem" aria-hidden="true" />
+      {{ t('account.language') }}: {{ languageName() }}
+    </span>
+    <span class="entry__narrow">
+      <ng-icon name="phosphorList" size="1.25rem" aria-hidden="true" />
+      {{ t('nav.more') }}
+    </span>
+  </button>
+</div>
+
+<mat-menu #account="matMenu">
+  @for (language of languages; track language.code) {
+    <button
+      mat-menu-item
+      role="menuitemradio"
+      [attr.aria-checked]="language.code === texts.language()"
+      [attr.lang]="language.code"
+      (click)="texts.choose(language.code)"
+    >
+      {{ language.name }}
+      @if (language.code === texts.language()) {
+        <ng-icon class="chosen" name="phosphorCheck" size="1.25rem" aria-hidden="true" />
+      }
+    </button>
+  }
+</mat-menu>
+
+<main class="page">
+  <router-outlet />
+</main>

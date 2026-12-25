@@ -1,0 +1,17 @@
+# frontend/projects/manager — the manager app
+
+Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the guest app; of it only
+"Icons" and "Tests" apply here.
+
+- **Boundaries:** nothing is imported from the guest app (`frontend/src`) and nothing there from here.
+  Shared is only `@gxp/api-client`.
+- **Look:** `docs/design/screens-manager.md` and the mockups beside it. Colours are the variables in
+  `src/styles.css`; `src/theme.scss` hands them to Angular Material and is the only Sass file.
+- **Angular Material** for what needs behaviour (menus, dialogs, selects, dates). Import the module of the
+  component, no icon font: icons are `@ng-icons`.
+- **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`.
+- **Navigation:** an entry in `shell/navigation.ts` comes with its page, never before it. Pages load lazily.
+- **Sizes:** PC first, phone below 48rem; pages may scroll. Touch targets are at least `--size-target`.
+- **Content security policy:** no inline scripts and nothing from another origin (`ContentSecurityPolicy.java`).
+  `ng serve` doesn't send it: check with the packaged app.
+- **Secrets and drafts** are never put into browser storage, addresses or logs.

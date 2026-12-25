@@ -1,0 +1,72 @@
+/* docs/design/screens-manager.md */
+:root {
+  color-scheme: light;
+
+  --color-accent: #33287a;
+  --color-on-accent: #ffffff;
+  --color-accent-tint: #e9e6f7;
+  --color-text: #1d1b26;
+  --color-text-muted: #5d5a69;
+  --color-warning: #8a4100;
+  --color-warning-surface: #fff0dc;
+  --color-ok: #1f6b4a;
+  --color-surface: #ffffff;
+  --color-side-bar: #f4f3f6;
+  --color-line: #dcdae2;
+
+  --size-target: 2.75rem;
+}
+
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF,
+    U+20A0-20AB, U+20AD-20C0;
+}
+
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font:
+    400 0.9375rem / 1.4 Inter,
+    system-ui,
+    sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (max-width: 47.99rem) {
+  h1 {
+    font-size: 1.375rem;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

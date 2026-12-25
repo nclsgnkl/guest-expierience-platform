@@ -12,13 +12,15 @@ const SRC = resolve(process.cwd(), 'src', 'app');
 const MODULES = `${resolve(SRC, 'modules')}/`;
 const MODULE_API = `${resolve(SRC, 'core', 'modules')}/`;
 
-function sources(directory: string): string[] {
+function sources(directory: string, endings = ['.ts']): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = resolve(directory, entry.name);
     if (entry.isDirectory()) {
-      return sources(path);
+      return sources(path, endings);
     }
-    return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+    return endings.some((ending) => path.endsWith(ending)) && !path.endsWith('.spec.ts')
+      ? [path]
+      : [];
   });
 }
 
@@ -79,5 +81,42 @@ describe('module boundary', () => {
     ).toHaveLength(1);
     expect(violations(inModule, "import type { D } from '@gxp/api-client';")).toHaveLength(1);
     expect(violations(inModule, "import { E } from '../../core/modules/module-api';")).toEqual([]);
+  });
+});
+
+/** The guest app stays free of the manager app and of its component library. */
+describe('manager boundary', () => {
+  const ROOT = resolve(process.cwd(), 'src');
+  const MANAGER = `${resolve(process.cwd(), 'projects')}/`;
+
+  function managerImports(file: string, source: string): string[] {
+    return specifiers(source).filter(
+      (specifier) =>
+        specifier.startsWith('@angular/material') ||
+        (specifier.startsWith('.') && resolve(file, '..', specifier).startsWith(MANAGER)),
+    );
+  }
+
+  it('holds in every source file and style sheet', () => {
+    const offenders = sources(ROOT, ['.ts', '.css']).flatMap((file) =>
+      managerImports(file, readFileSync(file, 'utf8')).map(
+        (specifier) => `${file.slice(ROOT.length + 1)} imports ${specifier}`,
+      ),
+    );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('catches each forbidden import', () => {
+    const file = resolve(ROOT, 'app', 'x.ts');
+
+    for (const line of [
+      "import { MatMenuModule } from '@angular/material/menu';",
+      "import { App } from '../../projects/manager/src/app/app.component';",
+      "@import '@angular/material/prebuilt-themes/azure-blue.css';",
+    ]) {
+      expect(managerImports(file, line)).toHaveLength(1);
+    }
+    expect(managerImports(file, "import { CdkMenu } from '@angular/cdk/menu';")).toEqual([]);
   });
 });

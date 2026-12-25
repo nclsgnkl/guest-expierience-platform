@@ -1,5 +1,8 @@
 # frontend/ — Angular conventions
 
+For the guest app in `src/`. The manager app has its own rules:
+`projects/manager/CLAUDE.md`.
+
 ## Structure
 - Standalone components only.
 - Components reference semantic tokens (`src/styles/tokens.css`) only, never a
