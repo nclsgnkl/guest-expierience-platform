@@ -85,16 +85,34 @@ export class UmgebungModuleComponent {
     return waiting && !failed ? 'loading' : 'unavailable';
   });
 
-  /** An object, so that every choice, also of the same filter, starts a list of its own. */
-  protected readonly chosen = signal<{ readonly filter: Filter }>({ filter: 'all' });
+  /**
+   * `null`: the guest has not chosen yet. An object, so that every choice, also of the
+   * same filter, starts a list of its own.
+   */
+  protected readonly chosen = signal<{ readonly filter: Filter | null }>({ filter: null });
   private readonly available = computed(
     () => filtersOf(this.places(), this.content().categories),
     SAME_CONTENT,
   );
-  /** Everything once the chosen one has no places any more. */
-  private readonly filter = computed<Filter>(() => {
-    const { filter } = this.chosen();
-    return this.available().includes(filter) ? filter : 'all';
+  /**
+   * Starts with the recommendations and never changes under the guest's hands: only to
+   * everything once it has no places any more. `null` before the first places.
+   */
+  private readonly filter = linkedSignal<
+    { chosen: { filter: Filter | null }; available: readonly Filter[] | null },
+    Filter | null
+  >({
+    source: () => ({
+      chosen: this.chosen(),
+      available: this.places().length > 0 ? this.available() : null,
+    }),
+    computation: ({ chosen, available }, previous) => {
+      const filter = previous?.source.chosen === chosen ? previous.value : chosen.filter;
+      if (available === null || (filter !== null && available.includes(filter))) {
+        return filter;
+      }
+      return filter === null && available.includes('recommendations') ? 'recommendations' : 'all';
+    },
   });
   protected readonly filters = computed(() =>
     this.available().map((key) => ({
@@ -104,9 +122,10 @@ export class UmgebungModuleComponent {
       chosen: key === this.filter(),
     })),
   );
-  protected readonly shown = computed(() =>
-    this.places().filter((place) => matches(place, this.filter())),
-  );
+  protected readonly shown = computed(() => {
+    const filter = this.filter();
+    return this.places().filter((place) => filter !== null && matches(place, filter));
+  });
 
   private readonly openId = signal<string | null>(null);
   /** None or one: a list, so that each place gets a view of its own. */

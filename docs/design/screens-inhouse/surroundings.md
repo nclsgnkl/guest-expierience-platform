@@ -11,6 +11,7 @@ Frame, title, "loading" and "not available" are the core's ([module-system.md](m
 
 | Mock-up | Built |
 |---|---|
+| opens with "Alle" | opens with "Empfehlungen", which stands before "Alle"; without any, with "Alle" |
 | "nächste zuerst" | recommended first; the line above the list says "Empfehlungen zuerst, dann nächste" where it holds both |
 | "Wandern" | "Natur & Aussicht", with the same glyph |
 | contour lines on the map | none: the map data have no heights |
@@ -34,7 +35,7 @@ Phosphor, regular, as in the mock-ups; those marked * had none there and come fr
 | Einkaufen | `Basket` | Wintersport * | `PersonSimpleSki` |
 | | | Gesundheit * | `FirstAid` |
 
-Filters "Alle" `SquaresFour`, "Empfehlungen" `Heart`.
+Filters "Empfehlungen" `Heart`, "Alle" `SquaresFour`, in this order before the categories.
 
 | Badge | Glyph | Look |
 |---|---|---|
@@ -77,7 +78,7 @@ none with a style of one's own, and its one layer from elsewhere (`landcover`) i
 
 - **Small:** one wide button "Karte vergrößern". **Enlarged:** "Zur Liste" at the top left; at the bottom right plus, minus,
   "Zur Unterkunft". The board keeps its place, the list its position beneath.
-- **View:** the property with the 20 nearest places, never closer than some 600 m across. A place from the list comes with the
+- **View:** the property with the 20 nearest places of the filter within 25 km, never closer than some 600 m across. A place from the list comes with the
   property, if that is near. Back in the list the map returns to the first view, unless the guest has moved it meanwhile.
   A tapped pin moves the map only as far as it takes to see pin and card.
 

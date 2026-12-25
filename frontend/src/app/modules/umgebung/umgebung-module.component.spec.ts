@@ -153,10 +153,46 @@ describe('UmgebungModuleComponent', () => {
     };
   }
 
-  it('lists everything first, the recommended place on top', () => {
+  it('starts with the recommendations', () => {
     const view = render();
 
-    expect(view.filters()).toEqual(['Alle', 'Empfehlungen', 'Restaurants', 'Einkaufen']);
+    expect(view.filters()).toEqual(['Empfehlungen', 'Alle', 'Restaurants', 'Einkaufen']);
+    expect(view.chosen()).toEqual(['Empfehlungen']);
+    expect(view.head()).toBe('1 Ort · nächste zuerst');
+    expect(view.names()).toEqual(['Ort inn']);
+  });
+
+  it('starts with everything without a recommendation, and stays there when one comes', () => {
+    const view = render(live(), content({}));
+    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen']);
+    expect(view.chosen()).toEqual(['Alle']);
+
+    view.setContent(content());
+    expect(view.filters()[0]).toBe('Empfehlungen');
+    expect(view.chosen()).toEqual(['Alle']);
+  });
+
+  it('chooses the start only once there are places', () => {
+    const view = render(live([], { loading: true }, { pending: true }));
+
+    view.setLive(live());
+    expect(view.chosen()).toEqual(['Empfehlungen']);
+  });
+
+  it('keeps the filter of the guest when recommendations come and go', () => {
+    const view = render(live(), content({}));
+    view.choose('Restaurants');
+
+    view.setContent(content());
+    expect(view.chosen()).toEqual(['Restaurants']);
+    view.setContent(content({}));
+    expect(view.chosen()).toEqual(['Restaurants']);
+  });
+
+  it('lists everything with the recommended place on top', () => {
+    const view = render();
+    view.choose('Alle');
+
     expect(view.chosen()).toEqual(['Alle']);
     expect(view.head()).toBe('4 Orte · Empfehlungen zuerst, dann nächste');
     expect(view.names()).toEqual(['Ort inn', 'Ort market', 'Ort pizza', 'Ort pharmacy']);
@@ -205,6 +241,7 @@ describe('UmgebungModuleComponent', () => {
 
   it('leaves out what is not known, and names where the code leads', () => {
     const view = render();
+    view.choose('Alle');
     view.open('Ort market');
 
     expect(view.place()).toContain('öffnet markt.example');
@@ -314,6 +351,10 @@ describe('UmgebungModuleComponent', () => {
     expect(view.place()).toBeNull();
     expect(view.chosen()).toEqual(['Alle']);
     expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen']);
+
+    view.setLive(live());
+    expect(view.filters()[0]).toBe('Empfehlungen');
+    expect(view.chosen()).toEqual(['Alle']);
   });
 
   it('keeps the places while changed content waits for its data', () => {
@@ -349,6 +390,7 @@ describe('UmgebungModuleComponent', () => {
     const loading = (state: Partial<LiveState>) =>
       live(PLACES, { loading: true, loadedAt: null }, { pending: true, ...state });
     const view = render(loading({}));
+    view.choose('Alle');
     expect(view.text()).toContain('Weitere Orte werden geladen');
 
     view.setLive(loading({ offline: true }));
@@ -358,6 +400,7 @@ describe('UmgebungModuleComponent', () => {
 
   it('says what is the matter once all places are gone', () => {
     const view = render();
+    view.choose('Alle');
 
     view.setLive(live([], { loading: true }, { pending: true }));
     expect(view.text()).toBe('Wird geladen …');
@@ -384,7 +427,7 @@ describe('UmgebungModuleComponent', () => {
 
     view.setContent(content(EXTRAS, 'en'));
 
-    expect(view.filters()).toEqual(['All', 'Our tips', 'Restaurants', 'Shopping']);
+    expect(view.filters()).toEqual(['Our tips', 'All', 'Restaurants', 'Shopping']);
     expect(view.place()).toContain('“Ask for the fireplace.”');
     expect(view.place()).toContain('As of 20 December 2026');
   });
@@ -398,7 +441,7 @@ describe('UmgebungModuleComponent', () => {
     expect(vi.getTimerCount()).toBe(0);
 
     const second = render();
-    expect(second.chosen()).toEqual(['Alle']);
+    expect(second.chosen()).toEqual(['Empfehlungen']);
     expect(second.place()).toBeNull();
   });
 });

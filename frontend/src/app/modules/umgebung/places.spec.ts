@@ -83,7 +83,7 @@ it('offers only filters that lead to a place, and "all" for every other category
   expect(ids(places.filter((entry) => matches(entry, 'cafes')))).toEqual(['café']);
 
   const tip = guestPlaces(places, { pharmacy: extras({ recommended: true }) }, TODAY);
-  expect(filtersOf(tip, ['cafes'])).toEqual(['all', 'recommendations', 'cafes']);
+  expect(filtersOf(tip, ['cafes'])).toEqual(['recommendations', 'all', 'cafes']);
   expect(ids(tip.filter((entry) => matches(entry, 'recommendations')))).toEqual(['pharmacy']);
 });
 

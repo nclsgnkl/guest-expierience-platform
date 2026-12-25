@@ -375,7 +375,7 @@ describe('UmgebungMapComponent, in its module', () => {
     }
   });
 
-  it('first shows the property and what is near, not what is recommended far away', async () => {
+  it('first shows the property and what is recommended near, not far away', async () => {
     const view = await render();
     const { map } = view;
 
@@ -388,6 +388,7 @@ describe('UmgebungMapComponent, in its module', () => {
 
   it('draws recommended places apart from those it clusters, benefits told by their pin', async () => {
     const view = await render();
+    await view.choose('Alle');
 
     expect(view.pins()).toEqual(['Ort castle', 'Ort coast', 'Ort inn']);
     expect(view.map().features.map(({ properties }) => properties)).toEqual([
@@ -398,6 +399,7 @@ describe('UmgebungMapComponent, in its module', () => {
 
   it('shows the places of the filter, in the first view again', async () => {
     const view = await render();
+    await view.choose('Alle');
     const first = { zoom: view.map().zoom, center: view.map().center };
     view.map().swipe([12.3, 49.2], 11);
 
@@ -445,6 +447,7 @@ describe('UmgebungMapComponent, in its module', () => {
 
   it('opens a tapped place in place of the list', async () => {
     const view = await render();
+    await view.choose('Alle');
 
     await view.tapMap({ properties: { id: 'pizza' }, geometry: { coordinates: [12.02, 49] } });
     expect(view.said('app-umgebung-place h2')).toBe('Ort pizza');
@@ -466,6 +469,7 @@ describe('UmgebungMapComponent, in its module', () => {
 
   it('spreads out a cluster that no zoom breaks up', async () => {
     const view = await render();
+    await view.choose('Alle');
     view.map().expansionZoom = 18;
     view.map().leaves = ['market', 'pizza'].map((id) => ({ ...cluster, properties: { id } }));
 

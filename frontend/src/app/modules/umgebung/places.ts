@@ -91,15 +91,15 @@ export function guestPlaces(
 
 export type Filter = 'all' | 'recommendations' | Category;
 
-/** A filter without a place is left out: it would lead nowhere. */
+/** In their order. A filter without a place is left out: it would lead nowhere. */
 export function filtersOf(
   places: readonly GuestPlace[],
   categories: readonly Category[],
 ): Filter[] {
   const present = new Set(places.map(({ category }) => category));
   return [
-    'all',
     ...(places.some(({ recommended }) => recommended) ? (['recommendations'] as const) : []),
+    'all',
     ...categories.filter((category) => present.has(category)),
   ];
 }
