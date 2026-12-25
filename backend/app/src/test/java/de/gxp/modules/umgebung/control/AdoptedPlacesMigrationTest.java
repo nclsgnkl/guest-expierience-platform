@@ -6,6 +6,9 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import de.gxp.api.model.UmgebungAdoptedPlaceDto;
 import de.gxp.api.model.UmgebungModuleContentDto;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -86,6 +90,14 @@ class AdoptedPlacesMigrationTest {
         }
     }
 
+    private String text(String query) throws SQLException {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement();
+                ResultSet row = statement.executeQuery(query)) {
+            row.next();
+            return row.getString(1);
+        }
+    }
+
     private void assertSame(String expected, String actual) throws JsonProcessingException {
         assertEquals(mapper.readTree(expected), mapper.readTree(actual));
     }
@@ -103,6 +115,37 @@ class AdoptedPlacesMigrationTest {
         UmgebungModuleContentDto content = mapper.readValue(stored("umgebung"), UmgebungModuleContentDto.class);
         assertEquals("Gut", content.getAdoptedPlaces().get(0).getExtras().getNote().get("de"));
         assertEquals("way/2", content.getAdoptedPlaces().get(1).getPlace());
+    }
+
+    /** Hiding won over adding, and its note and images are no reason to show the place now. */
+    @Test
+    void aPlaceTheManagerHadHiddenStaysOutOfSight() throws Exception {
+        execute("insert into " + SCHEMA + ".asset (id, mime_type, byte_size, width, height, sha256, kind, data)"
+                + " select id, 'image/png', 0, 1, 1, '', 'PLACE', '' from generate_series(3, 7) id");
+        store("umgebung", "{" + KEPT + ", \"categories\": [], \"hiddenPlaces\": [\"node/1\", \"node/9\"],"
+                + " \"additions\": " + PLACES + "}");
+        execute("insert into " + SCHEMA + ".module_image values ('umgebung', 3), ('umgebung', 4), ('umgebung', 7)");
+
+        migrateTo("21");
+
+        UmgebungModuleContentDto content = mapper.readValue(stored("umgebung"), UmgebungModuleContentDto.class);
+        assertEquals(List.of("way/2"), content.getAdoptedPlaces().stream().map(UmgebungAdoptedPlaceDto::getPlace)
+                .toList());
+        assertEquals(1, content.getOwnPlaces().size());
+        // those of the hidden place can be deleted again
+        assertEquals("7", text("select string_agg(asset_id::text, ' ') from " + SCHEMA + ".module_image"));
+    }
+
+    @Test
+    void theOrderOfTheAdditionsStays() throws Exception {
+        String places = IntStream.of(5, 3, 9, 1).mapToObj(i -> "{\"place\": \"node/" + i + "\"}")
+                .collect(Collectors.joining(", "));
+        store("umgebung", "{\"additions\": [" + places + "], \"hiddenPlaces\": [\"node/3\"]}");
+
+        migrateTo("21");
+
+        assertSame("{\"adoptedPlaces\": [{\"place\": \"node/5\"}, {\"place\": \"node/9\"},"
+                + " {\"place\": \"node/1\"}]}", stored("umgebung"));
     }
 
     @Test
