@@ -89,14 +89,17 @@ const WRAPPED = 11;
 /** The symbol of the property, and its name below it with a little room around it. */
 const HOME = { half: 2, name: { top: 2.2, bottom: 4.2 } };
 interface Way {
-  /** Degrees. */
+  /** Degrees; -90 and 270 are the same. */
   readonly turn: number;
   /** From the tip to the middle of the head, in rem. */
   readonly arm: number;
 }
+const SHORT = 2.45;
 const TURNS = [0, 45, -45, 90, -90, 135, -135, 180];
 /** Tried one after the other: upright as long as there is room. The longer arms go around the property, in two rings. */
-const NEAR: readonly Way[] = [2.45, 4.9].flatMap((arm) => TURNS.map((turn) => ({ turn, arm })));
+const NEAR: readonly Way[] = [SHORT, 2 * SHORT].flatMap((arm) =>
+  TURNS.map((turn) => ({ turn, arm })),
+);
 const WAYS: readonly Way[] = [
   ...NEAR,
   ...[0, 30, -30, 60, -60, 90, -90].map((turn) => ({ turn, arm: 9 })),
@@ -118,6 +121,10 @@ export interface Spot {
   readonly size?: number;
   /** The name before anything else. */
   readonly first?: boolean;
+  /** How it stands so far: it only turns where it has to. */
+  readonly kept?: Stand | null;
+  /** Not even then. */
+  readonly held?: boolean;
 }
 
 /** What the map itself draws there: a cluster, or a single place. */
@@ -196,11 +203,19 @@ const beside = (head: Offset, { half, height, headHalf }: Size): Offset[] =>
   }));
 
 /**
+ * What of a stand counts at another zoom: a long arm led around something that may no
+ * longer be there.
+ */
+export function keptAcross(stand: Stand): Stand | null {
+  return stand.arm > SHORT ? null : stand;
+}
+
+/**
  * Turns pins around their tips so that they hide neither the property nor each other,
  * also at one spot, nor, if there is a way close by, what the map draws. Earlier ones
  * come first. A pin that is `first` also turns until there is room for its name, which
  * then hides neither the property nor what came before. The others go without a name
- * where there is no room at their tips.
+ * where there is no room at their tips. Those with a stand so far keep it if they can.
  */
 export function arrange(
   spots: readonly Spot[],
@@ -271,13 +286,20 @@ function place(
         }
         return false;
       });
+    const { size = 1, kept = null } = spot;
     const named = (way: Way, offsets: typeof beside = close) =>
-      !spot.first || spot.name === null || nameSpots(spot, way, offsets).length > 0;
-    const { size = 1 } = spot;
+      !spot.first ||
+      spot.name === null ||
+      nameSpots(spot, way, offsets).length > 0 ||
+      (way === kept && nameSpots(spot, way, beside).length > 0);
     const scaled = (ways: readonly Way[]) =>
       size === 1 ? ways : ways.map(({ turn, arm }) => ({ turn, arm: arm * size }));
-    const [near, all] = [scaled(NEAR), scaled(WAYS)];
+    const [near, all] = [NEAR, WAYS].map((ways) => [...(kept ? [kept] : []), ...scaled(ways)]) as [
+      Way[],
+      Way[],
+    ];
     const way =
+      (spot.held ? kept : null) ??
       near.find((way) => clear(headBox(spot, way)) && !strikesNumber(way) && named(way)) ??
       all.find((way) => free(headBox(spot, way)) && named(way)) ??
       all.find((way) => free(headBox(spot, way)) && named(way, beside)) ??
@@ -286,9 +308,13 @@ function place(
     const names = spot.first
       ? [...nameSpots(spot, way, close), ...nameSpots(spot, way, beside)]
       : [];
-    const name = names.find(({ box }) => clear(box)) ?? names[0] ?? null;
+    const same = names.find(({ at }) => at.x === kept?.name?.x && at.y === kept.name.y);
+    const wanted = same ? [same, ...names] : names;
+    const name = wanted.find(({ box }) => clear(box)) ?? wanted[0] ?? null;
     taken.push(headBox(spot, way), ...(name ? [name.box] : []));
-    return { ...way, name: name?.at ?? null };
+    // from how it stood the short way round
+    const round = kept ? 360 * Math.round((kept.turn - way.turn) / 360) : 0;
+    return { turn: way.turn + round, arm: way.arm, name: name?.at ?? null };
   });
   const named = stands.map((stand, i) => {
     const { x, y, name, first } = spots[i]!;

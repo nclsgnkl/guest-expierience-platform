@@ -77,6 +77,18 @@ describe('arrange', () => {
       return [x + arm * Math.sin(angle), y - arm * Math.cos(angle)] as const;
     });
 
+  it('leaves a pin as it stands as long as that hides nothing, then turns it the short way', () => {
+    const kept = { turn: 180, arm: 2.45, name: null };
+    expect(arrange([spot(20, 0, { kept })], home)[0]).toEqual(kept);
+
+    const below = { x: 20, y: 2.45, cluster: true };
+    const [turned] = arrange([spot(20, 0, { kept })], home, [below]);
+    expect(turned!.turn).not.toBe(180);
+    expect(Math.abs(turned!.turn - 180)).toBeLessThanOrEqual(180);
+    // unless it has to wait
+    expect(arrange([spot(20, 0, { kept, held: true })], home, [below])[0]).toEqual(kept);
+  });
+
   it('leaves pins upright that have room', () => {
     expect(arrange([spot(20, 0), spot(-20, 5)], home).map(({ turn }) => turn)).toEqual([0, 0]);
   });

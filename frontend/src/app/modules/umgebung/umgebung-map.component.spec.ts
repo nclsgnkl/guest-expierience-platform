@@ -113,9 +113,19 @@ class FakeMap {
     this.fire('move');
     this.fire('moveend');
   }
+  /** Set: a movement takes until it is called. */
+  arrive: (() => void) | null = null;
+  slow = false;
   easeTo(camera: Camera): void {
     this.fire('zoomstart');
-    this.jumpTo(camera);
+    if (this.slow) {
+      this.arrive = () => {
+        this.arrive = null;
+        this.jumpTo(camera);
+      };
+    } else {
+      this.jumpTo(camera);
+    }
   }
   panBy([x, y]: Point): void {
     this.jumpTo({ center: [this.center[0] + x / this.scale, this.center[1] - y / this.scale] });
@@ -128,7 +138,10 @@ class FakeMap {
 
   getZoom = () => this.zoom;
   getCenter = () => ({ lng: this.center[0], lat: this.center[1] });
-  isMoving = () => false;
+  isMoving = () => this.arrive !== null;
+  /** The places are clustered for the zoom. */
+  clustered = true;
+  isSourceLoaded = () => this.clustered;
   resize = () => this.resized++;
   remove = () => (this.removed = true);
   getCanvas = () => document.createElement('canvas');
@@ -686,18 +699,85 @@ describe('UmgebungMapComponent, in its module', () => {
     });
   });
 
-  it('moves a pin away from a cluster it would hide', async () => {
-    const view = await render();
-    const inn = view.root.querySelector<HTMLElement>('[aria-label="Ort inn"]')!;
-    const stand = () => ['--turn', '--arm'].map((name) => inn.style.getPropertyValue(name));
-    const upright = stand();
+  describe('has pins that', () => {
+    const standOf = (view: Awaited<ReturnType<typeof render>>, name: string) => {
+      const pin = view.root.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+      return ['--turn', '--arm'].map((name) => pin.style.getPropertyValue(name)).join(' ');
+    };
+    /** Where the head of a pin is, 2.5 rem above its tip; for jsdom a rem is a pixel. */
+    const above = (view: Awaited<ReturnType<typeof render>>, [lon, lat]: Point): Point => {
+      const degrees = (2.5 * 360 * Math.cos((49 * Math.PI) / 180)) / (512 * 2 ** view.map().zoom);
+      return [lon, lat + degrees];
+    };
 
-    // where the head of the pin is, 2.5 rem above its tip; for jsdom a rem is a pixel
-    const up = (2.5 * 360 * Math.cos((49 * Math.PI) / 180)) / (512 * 2 ** view.map().zoom);
-    view.map().found = [{ ...cluster, geometry: { coordinates: [12.01, 49 + up] } }];
-    view.map().fire('idle');
-    await view.settle();
-    expect(stand()).not.toEqual(upright);
+    it('move away from a cluster they would hide', async () => {
+      const view = await render();
+      const upright = standOf(view, 'Ort inn');
+
+      view.map().found = [{ ...cluster, geometry: { coordinates: above(view, [12.01, 49]) } }];
+      view.map().fire('idle');
+      await view.settle();
+      expect(standOf(view, 'Ort inn')).not.toBe(upright);
+    });
+
+    it('stand upright at once where the map had drawn the tapped place itself', async () => {
+      const view = await render();
+      await view.choose('Restaurants');
+      const pizza = {
+        properties: { id: 'pizza' },
+        geometry: { coordinates: [12.02, 49] as Point },
+      };
+      view.map().found = [pizza];
+      view.map().fire('idle');
+      await view.settle();
+      await view.tapMap(pizza);
+      const stand = standOf(view, 'Ort pizza');
+      expect(stand).toBe('0deg 2.45rem');
+
+      view.map().found = [];
+      view.map().fire('idle');
+      await view.settle();
+      expect(standOf(view, 'Ort pizza')).toBe(stand);
+    });
+
+    it('stay as they are on the way to them, and turn once the map rests', async () => {
+      const view = await render();
+      const map = view.map();
+      const upright = standOf(view, 'Ort inn');
+      map.slow = true;
+      await view.open('Ort inn');
+      map.clustered = false;
+      expect(standOf(view, 'Ort inn')).toBe(upright);
+
+      map.arrive!();
+      // still those of the zoom before
+      map.found = [{ ...cluster, geometry: { coordinates: above(view, [12.01, 49]) } }];
+      map.fire('idle');
+      await view.settle();
+      expect(standOf(view, 'Ort inn')).toBe(upright);
+
+      map.clustered = true;
+      map.fire('sourcedata', { sourceId: 'places' });
+      await view.settle();
+      const turned = standOf(view, 'Ort inn');
+      expect(turned).not.toBe(upright);
+
+      map.found = [];
+      map.fire('idle');
+      await view.settle();
+      expect(standOf(view, 'Ort inn')).toBe(turned);
+    });
+
+    it('stay the same elements in the same order when one is chosen', async () => {
+      const view = await render();
+      const pins = () => [...view.root.querySelectorAll('.pin')];
+      const before = pins();
+      const moved = vi.spyOn(Node.prototype, 'insertBefore');
+      await view.tapPin('Ort coast');
+      expect(view.chosen()).toBe('Ort coast');
+      expect(pins()).toEqual(before);
+      expect(moved.mock.calls.filter(([node]) => before.includes(node as Element))).toEqual([]);
+    });
   });
 
   it('zooms into a cluster', async () => {

@@ -17,6 +17,7 @@
       [style.--level]="level(pin)"
       [style.--x.rem]="pin.x"
       [style.--y.rem]="pin.y"
+      [animate.enter]="pin.look === 'chosen' ? 'pin--in' : ''"
       [attr.aria-label]="pin.name"
       [attr.aria-pressed]="pin.look === 'end' ? null : pin.look === 'chosen'"
       (click)="tap($event, pin)"
@@ -36,7 +37,10 @@
         }
       </span>
       @if (pin.stand.name) {
-        <b class="map__name" [style.left.rem]="pin.stand.name.x" [style.top.rem]="pin.stand.name.y">
+        <b
+          class="map__name"
+          [style.translate]="pin.stand.name.x + 'rem ' + pin.stand.name.y + 'rem'"
+        >
           @for (line of pin.lines; track $index) {
             <span>{{ line }}</span>
           }
@@ -48,8 +52,8 @@
     <div
       class="card-anchor"
       #anchored
-      [style.--turn.deg]="pins()[0]?.stand.turn"
-      [style.--arm.rem]="pins()[0]?.stand.arm"
+      [style.--turn.deg]="chosenPin()?.stand.turn"
+      [style.--arm.rem]="chosenPin()?.stand.arm"
     >
       <div class="card" [class.card--left]="cardLeft()" (click)="$event.stopPropagation()">
         <h2>{{ card.name }}</h2>

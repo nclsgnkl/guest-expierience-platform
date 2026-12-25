@@ -54,6 +54,7 @@ import {
   atHome,
   closestZoom,
   fitting,
+  keptAcross,
   fromMap,
   fanOut,
   kilometres,
@@ -61,6 +62,7 @@ import {
   onMap,
   wrapped,
   type Box,
+  type Side,
   type Stand,
 } from './map-view';
 import { MapWorker } from './map-worker';
@@ -74,6 +76,11 @@ type Library = Pick<typeof import('maplibre-gl'), 'Map' | 'getVersion' | 'setWor
 export const MAP_LIBRARY = new InjectionToken<() => Promise<Library>>('MAP_LIBRARY', {
   factory: () => () => import('maplibre-gl'),
 });
+
+/** The same again must not touch the map: it would come to rest anew. */
+const SAME = {
+  equal: (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other),
+};
 
 const MOVE_MS = 500;
 const ALONE_ZOOM = 13;
@@ -134,6 +141,39 @@ interface Shown {
   readonly line: string | null;
   readonly enlarged: boolean;
   readonly start: Start;
+}
+
+interface Rest {
+  readonly zoom: number;
+  readonly centre: Position | null;
+  /** The clusters (without an id) and single places the map has drawn. */
+  readonly crowd: readonly (Position & { readonly cluster: boolean; readonly id: string | null })[];
+  /** Counts the choices it has come to rest after. */
+  readonly round: number;
+}
+
+/** What the pins depend on. */
+interface Setting {
+  readonly home: Position;
+  readonly places: readonly GuestPlace[];
+  readonly chosen: GuestPlace | undefined;
+  readonly way: Route | null;
+  readonly enlarged: boolean;
+  readonly rest: Rest;
+  readonly pointed: number | null;
+}
+
+interface Scene {
+  readonly pins: readonly Pin[];
+  /** Of the route. */
+  readonly stops: readonly (Position & {
+    readonly point: number;
+    readonly name: string;
+    readonly side: Side | null;
+    readonly tapped: boolean;
+  })[];
+  /** Why the chosen pin stays as it is until the map rests. */
+  readonly held: 'choice' | 'way' | null;
 }
 
 /** What the first view shows: these places if there are any, else the nearest ones. */
@@ -219,14 +259,15 @@ export class UmgebungMapComponent {
     computation: () => null,
   });
 
-  /** Of the last movement: how the pins stand depends on it. */
-  private readonly zoomed = signal(ALONE_ZOOM);
-  private readonly centred = signal<Position | null>(null);
-
-  /** The clusters and single places the map has drawn. */
-  private readonly crowd = signal<readonly (Position & { readonly cluster: boolean })[]>([], {
-    equal: (one, other) => JSON.stringify(one) === JSON.stringify(other),
-  });
+  /** The map as it last came to rest: how the pins stand depends on it. */
+  private readonly rest = signal<Rest>(
+    { zoom: ALONE_ZOOM, centre: null, crowd: [], round: 0 },
+    SAME,
+  );
+  /** `follow` is at work: where the map is in between does not count. */
+  private steering = false;
+  /** Something was chosen: once the map rests, its pin may have to turn. */
+  private awaited = false;
 
   private readonly way = computed(() => this.route()?.route ?? null);
 
@@ -239,27 +280,71 @@ export class UmgebungMapComponent {
     computation: () => null,
   });
 
-  /** How the pins of the route stand, and the names of its stops. */
-  private readonly arranged = computed(() => {
-    const way = this.way();
-    const chosen = this.chosen();
-    const zoom = this.zoomed();
-    const centre = this.centred();
-    if (way === null || !chosen) {
+  /**
+   * The pins, and the names of the stops of a route. A pin that has just been chosen
+   * stays as it is until the map rests again, or it would turn for every step on the
+   * way there; only a tap, which hardly moves the map, may turn it at once.
+   */
+  private readonly scene = linkedSignal<Setting, Scene>({
+    source: () => ({
+      home: this.home(),
+      places: this.places(),
+      chosen: this.chosen(),
+      way: this.way(),
+      enlarged: this.enlarged(),
+      rest: this.rest(),
+      pointed: this.pointed()?.point ?? null,
+    }),
+    computation: (now, previous) => {
+      const { chosen, way, enlarged, places, rest } = now;
+      const { source: was, value: before } = previous ?? {};
+      const waited = before?.held ?? null;
+      let held = rest.round === was?.rest.round ? waited : null;
+      if ((way !== null) !== Boolean(was?.way)) {
+        held = 'way';
+      } else if (chosen?.id !== was?.chosen?.id || enlarged !== was?.enlarged) {
+        held = chosen?.id === this.tapped ? null : 'choice';
+      }
+      const zoomed = was === undefined || Math.abs(rest.zoom - was.rest.zoom) > 0.01;
+      const kept = (id: string): Stand | null => {
+        const stand = before?.pins.find(({ place }) => place === id)?.stand ?? null;
+        if (id !== chosen?.id) {
+          return zoomed || places !== was?.places ? null : stand;
+        }
+        return stand && zoomed && !held && waited !== 'choice' ? keptAcross(stand) : stand;
+      };
+      return {
+        held,
+        ...(way && chosen
+          ? this.arrangeWay(way, chosen, rest.zoom, kept(chosen.id), this.seen(rest), held !== null)
+          : { pins: this.arrangePlaces(now, kept, held !== null), stops: [] }),
+      };
+    },
+  });
+
+  /** The part of the map in view, in rem. */
+  private seen({ centre, zoom }: Rest): Box | null {
+    if (centre === null) {
       return null;
     }
-    const { x, y } = onMap(centre ?? this.home(), zoom, this.rem());
+    const { x, y } = onMap(centre, zoom, this.rem());
     const { width, height } = this.room();
-    const seen = {
+    return {
       left: x - width / 2,
       right: x + width / 2,
       top: y - height / 2,
       bottom: y + height / 2,
     };
-    return this.arrangeWay(way, chosen, zoom, centre && seen);
-  });
+  }
 
-  private arrangeWay(way: Route, chosen: GuestPlace, zoom: number, seen: Box | null) {
+  private arrangeWay(
+    way: Route,
+    chosen: GuestPlace,
+    zoom: number,
+    kept: Stand | null,
+    seen: Box | null = null,
+    held = false,
+  ) {
     const { points, here } = way;
     const at = (position: Position) => onMap(position, zoom, this.rem());
     const pin = (point: number): Pin => ({
@@ -286,6 +371,7 @@ export class UmgebungMapComponent {
         name: pin.lines,
         first: way.ends.includes(pin.point!),
         size: pin.look === 'end' ? END_SIZE : 1,
+        ...(pin.look === 'chosen' && { kept, held }),
       })),
       { ...at(this.home()), name: this.texts().home },
       shown.map((point) => ({
@@ -316,22 +402,28 @@ export class UmgebungMapComponent {
     return { width: width / this.rem(), height: height / this.rem() };
   }
 
-  protected readonly pins = computed<Pin[]>(() => {
-    const arranged = this.arranged();
-    if (arranged) {
-      return arranged.pins;
-    }
-    const home = this.home();
-    const chosen = this.chosen();
-    const fan = this.fan();
-    const enlarged = this.enlarged();
-    const others = this.places().filter(
+  /** The chosen one comes first, but stands in the list where it did: a moved element would jump. */
+  private arrangePlaces(
+    { home, places, chosen, enlarged, rest }: Setting,
+    kept: (id: string) => Stand | null,
+    held: boolean,
+  ): Pin[] {
+    const apart = places.filter(
       (place) =>
-        place.id !== chosen?.id &&
-        (place.recommended || place.category === 'stops' || atHome(place, home)),
+        place.id === chosen?.id ||
+        place.recommended ||
+        place.category === 'stops' ||
+        atHome(place, home),
     );
+    const others = apart.filter(({ id }) => id !== chosen?.id);
     const standing = [...(chosen ? [chosen] : []), ...others];
-    const at = (position: Position) => onMap(position, this.zoomed(), this.rem());
+    const inOrder = chosen && others.length === apart.length ? [...others, chosen] : apart;
+    const at = (position: Position) => onMap(position, rest.zoom, this.rem());
+    // one that has just got its pin may still be among what the map had drawn; on the
+    // way to another view that says nothing at all
+    const drawn = rest.crowd.filter(
+      ({ id }) => id === null || !standing.some((place) => place.id === id),
+    );
     const stands = arrange(
       standing.map((place) => ({
         ...at(place),
@@ -344,41 +436,32 @@ export class UmgebungMapComponent {
         )
           ? place.name
           : null,
+        kept: kept(place.id),
+        held: held && place === chosen,
       })),
       { ...at(home), name: this.texts().home },
-      this.crowd().map((one) => ({ ...at(one), cluster: one.cluster })),
+      held ? [] : drawn.map((one) => ({ ...at(one), cluster: one.cluster })),
     );
-    const pin = (place: GuestPlace, rest: Partial<Pin>): Pin => ({
-      place: place.id,
-      name: place.name,
-      lines: [place.name],
-      lat: place.lat,
-      lon: place.lon,
-      icon: place.icon,
-      look: 'plain',
-      point: null,
-      recommended: place.recommended,
-      benefit: place.benefit !== null,
-      stand: { turn: 0, arm: 0, name: null },
-      x: 0,
-      y: 0,
-      ...rest,
-    });
-    const pins = standing.map((place, i) =>
-      pin(place, {
-        look: place === chosen ? 'chosen' : place.recommended ? 'recommended' : 'plain',
-        stand: stands[i]!,
-      }),
-    );
+    return inOrder.map((place) => ({
+      ...pinOf(place),
+      look: place === chosen ? 'chosen' : place.recommended ? 'recommended' : 'plain',
+      stand: stands[standing.indexOf(place)]!,
+    }));
+  }
+
+  protected readonly pins = computed<Pin[]>(() => {
+    const { pins } = this.scene();
+    const fan = this.way() ? null : this.fan();
     const spots = fanOut(fan?.ids.length ?? 0);
-    for (const [i, id] of (fan?.ids ?? []).entries()) {
-      const place = this.places().find((place) => place.id === id);
-      if (place) {
-        pins.push({ ...pin(place, { ...spots[i] }), ...fan!.at });
-      }
-    }
-    return pins;
+    return [
+      ...pins,
+      ...(fan?.ids ?? []).flatMap((id, i) => {
+        const place = this.places().find((place) => place.id === id);
+        return place ? [{ ...pinOf(place), ...spots[i], ...fan!.at }] : [];
+      }),
+    ];
   });
+  protected readonly chosenPin = computed(() => this.pins().find(({ look }) => look === 'chosen'));
 
   /** The info card, beside the chosen pin. */
   protected readonly card = computed(() => {
@@ -425,13 +508,20 @@ export class UmgebungMapComponent {
     return [this.home(), ...this.pins(), ...(last ? [last] : [])];
   });
 
+  /** What the map draws itself. */
   private readonly drawn = computed(() => {
-    if (this.arranged()) {
+    if (this.way() !== null && this.chosen()) {
       return [];
     }
     const standing = new Set(this.pins().map(({ place }) => place));
-    return this.places().filter(({ id }) => !standing.has(id));
-  });
+    return this.places()
+      .filter(({ id }) => !standing.has(id))
+      .map(({ id, lat, lon, icon, benefit }) => ({
+        type: 'Feature' as const,
+        properties: { id, image: imageName(icon, benefit !== null) },
+        geometry: { type: 'Point' as const, coordinates: [lon, lat] },
+      }));
+  }, SAME);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -449,11 +539,7 @@ export class UmgebungMapComponent {
     });
     afterRenderEffect(() => {
       const map = this.map();
-      const features = this.drawn().map(({ id, lat, lon, icon, benefit }) => ({
-        type: 'Feature' as const,
-        properties: { id, image: imageName(icon, benefit !== null) },
-        geometry: { type: 'Point' as const, coordinates: [lon, lat] },
-      }));
+      const features = this.drawn();
       if (map && this.drawable()) {
         const source = map.getSource<GeoJSONSource>(PLACES);
         source?.setData({ type: 'FeatureCollection', features });
@@ -577,7 +663,7 @@ export class UmgebungMapComponent {
 
   private readonly routeFeatures = computed(() => {
     const way = this.way();
-    const stops = this.arranged()?.stops ?? [];
+    const { stops } = this.scene();
     const lonLat = ({ lat, lon }: Position) => [lon, lat];
     return [
       ...(way?.legs ?? []).map((leg) => ({
@@ -599,7 +685,7 @@ export class UmgebungMapComponent {
         geometry: { type: 'Point' as const, coordinates: lonLat(stop) },
       })),
     ];
-  });
+  }, SAME);
 
   private readonly tiles = computed(() =>
     this.files.address('umgebung', this.version(), '{z}-{x}-{y}'),
@@ -650,11 +736,15 @@ export class UmgebungMapComponent {
       });
       map.on('zoomstart', () => this.fan.set(null));
       map.on('moveend', () => {
-        const { lat, lng } = map.getCenter();
-        this.zoomed.set(map.getZoom());
-        this.centred.set({ lat, lon: lng });
+        this.place(map);
+        this.settle(map);
       });
-      map.on('idle', () => this.crowd.set(crowdOf(map)));
+      map.on('sourcedata', ({ sourceId }) => {
+        if (sourceId === PLACES) {
+          this.settle(map);
+        }
+      });
+      map.on('idle', () => this.settle(map));
       map.on('mousedown', () => (this.dragged = false));
       map.on('dragstart', () => (this.dragged = true));
       map.on('click', (event) => void this.find(map, event));
@@ -671,6 +761,18 @@ export class UmgebungMapComponent {
         this.failed.emit();
       }
     }
+  }
+
+  /** Once the map rests and has clustered the places for its zoom: both at once, or pins would turn twice. */
+  private settle(map: MapLibreMap): void {
+    if (this.steering || map.isMoving() || !map.isSourceLoaded(PLACES)) {
+      return;
+    }
+    const { lat, lng } = map.getCenter();
+    const round = this.rest().round + Number(this.awaited);
+    this.awaited = false;
+    const crowd = crowdOf(map);
+    this.rest.set({ zoom: map.getZoom(), centre: { lat, lon: lng }, crowd, round });
   }
 
   private closest(at: Position): number {
@@ -815,6 +917,8 @@ export class UmgebungMapComponent {
     const rerouted = now.line !== (was?.line ?? null);
     const byTap = rechosen && now.chosen !== undefined && now.chosen.id === this.tapped;
     this.tapped = null;
+    this.awaited ||= rechosen || rerouted || resized;
+    this.steering = true;
     if (resized) {
       map.resize();
     }
@@ -842,6 +946,8 @@ export class UmgebungMapComponent {
     if (now.chosen && !now.route && (resized || byTap)) {
       this.reveal(map, now.chosen);
     }
+    this.steering = false;
+    this.settle(map);
   }
 
   private padding(): { top: number; right: number; bottom: number; left: number } {
@@ -883,8 +989,12 @@ export class UmgebungMapComponent {
     const rem = this.rem();
     const { width, height } = this.room();
     const { top, right, bottom, left } = this.enlarged() ? FREE_ROUTE_ENLARGED : FREE_ROUTE;
+    const stand = this.chosenPin()?.stand ?? null;
     const { zoom, whole } = fitting(
-      (zoom) => this.arrangeWay(route, chosen, zoom, null).whole[withHome ? 'withHome' : 'alone'],
+      (zoom) =>
+        this.arrangeWay(route, chosen, zoom, stand && keptAcross(stand)).whole[
+          withHome ? 'withHome' : 'alone'
+        ],
       { width: width - left - right, height: height - top - bottom },
       FIRST_ZOOM,
     );
@@ -893,6 +1003,8 @@ export class UmgebungMapComponent {
       y: (whole.top + whole.bottom + bottom - top) / 2,
     };
     const { lat, lon } = fromMap(middle, zoom, rem);
+    // no cluster is in its way: the pins can stand from the start as they will there
+    this.rest.update(({ round }) => ({ zoom, centre: { lat, lon }, crowd: [], round: round + 1 }));
     this.go(map, { center: { lat, lng: lon }, zoom }, animated);
   }
 
@@ -942,7 +1054,7 @@ export class UmgebungMapComponent {
       box[left ? 'left' : 'right'] = left ? -beside : beside;
       box.top = Math.min(box.top, 1 - (card?.offsetHeight ?? 0) / rem);
     } else {
-      const { turn, arm, name } = this.pins()[0]!.stand;
+      const { turn, arm, name } = this.chosenPin()!.stand;
       const angle = (turn * Math.PI) / 180;
       const head = { x: arm * Math.sin(angle), y: -arm * Math.cos(angle) };
       const label = this.host.querySelector<HTMLElement>('.pin--chosen .map__name');
@@ -971,11 +1083,31 @@ function imageName(icon: string, benefit: boolean): string {
   return benefit ? `${icon} benefit` : icon;
 }
 
-function crowdOf(map: MapLibreMap): (Position & { cluster: boolean })[] {
+function crowdOf(map: MapLibreMap): Rest['crowd'] {
   return map.querySourceFeatures(PLACES).map(({ geometry, properties }) => {
     const [lon, lat] = coordinates(geometry);
-    return { lat, lon, cluster: 'cluster_id' in properties };
+    const cluster = 'cluster_id' in properties;
+    return { lat, lon, cluster, id: cluster ? null : String(properties['id']) };
   });
+}
+
+/** Upright on its spot. */
+function pinOf(place: GuestPlace): Pin {
+  return {
+    place: place.id,
+    name: place.name,
+    lines: [place.name],
+    lat: place.lat,
+    lon: place.lon,
+    icon: place.icon,
+    look: 'plain',
+    point: null,
+    recommended: place.recommended,
+    benefit: place.benefit !== null,
+    stand: { turn: 0, arm: 0, name: null },
+    x: 0,
+    y: 0,
+  };
 }
 
 /** Of a point. */

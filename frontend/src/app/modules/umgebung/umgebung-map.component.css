@@ -49,6 +49,7 @@ p {
 
 .map__name {
   position: absolute;
+  top: 0;
   left: 0;
   width: max-content;
   max-width: 18rem;
@@ -131,6 +132,28 @@ p {
   transform-origin: bottom;
 }
 
+/* All of a pin turns as one. */
+.pin::before,
+.pin__head,
+.pin__head::before,
+.pin .map__name,
+.card {
+  transition: var(--motion-duration-medium) var(--motion-ease-move);
+  transition-property: transform, translate, height, background-color, color;
+}
+
+/* Out of the spot, where the map had drawn the place. */
+.pin--in {
+  animation: pin-in var(--motion-duration-medium) var(--motion-ease-out);
+}
+
+@keyframes pin-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
 .pin--fan::before {
   display: none;
 }
@@ -149,7 +172,6 @@ p {
   color: var(--ink);
   font-size: 1.75rem;
   pointer-events: auto;
-  transition: transform var(--motion-duration-medium) var(--motion-ease-out);
   transform: rotate(var(--turn)) translateY(calc(-1 * var(--arm))) rotate(calc(-1 * var(--turn)));
 }
 
@@ -162,7 +184,6 @@ p {
   border-radius: 50% 50% 50% 0;
   background: var(--fill);
   box-shadow: var(--shadow-map);
-  transition: transform var(--motion-duration-medium) var(--motion-ease-out);
   transform: rotate(calc(var(--turn) - 45deg));
 }
 
