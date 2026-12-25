@@ -1,7 +1,46 @@
 :host {
   position: absolute;
-  inset: 0;
+  inset: 2px;
   font-size: 1rem;
+}
+
+/*
+ * What is seen of the map. While it grows or shrinks its left edge moves alone: stage and
+ * controls keep their width and the right edge, so that nothing is laid out or drawn anew.
+ */
+.map__window {
+  position: absolute;
+  inset: -2px;
+  overflow: hidden;
+  border: 2px solid var(--color-surface-glass-border);
+  border-radius: var(--radius-2xl);
+  background: var(--color-map-ground);
+  box-shadow: var(--shadow-panel);
+}
+
+.map__stage,
+.map__controls {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+}
+
+.map__controls {
+  pointer-events: none;
+}
+
+.map__controls > * {
+  pointer-events: auto;
+}
+
+.map__in {
+  animation: map-in var(--motion-duration-medium) var(--motion-ease-out);
+}
+
+@keyframes map-in {
+  from {
+    opacity: 0;
+  }
 }
 
 h2,

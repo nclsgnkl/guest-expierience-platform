@@ -1,161 +1,179 @@
-<div class="map__canvas" #canvas></div>
-<div class="map__overlay" #overlay>
-  <div class="home" #anchored>
-    <span class="home__symbol">
-      <ng-icon name="phosphorHouseFill" size="1.875rem" aria-hidden="true" />
-    </span>
-    <b class="map__name home__name">{{ texts().home }}</b>
-  </div>
-  @for (pin of pins(); track pin.place) {
-    <button
-      type="button"
-      #anchored
-      [class]="'pin pin--' + pin.look"
-      [class.pin--fan]="pin.x || pin.y"
-      [style.--turn.deg]="pin.stand.turn"
-      [style.--arm.rem]="pin.stand.arm"
-      [style.--level]="level(pin)"
-      [style.--x.rem]="pin.x"
-      [style.--y.rem]="pin.y"
-      [animate.enter]="pin.look === 'chosen' ? 'pin--in' : ''"
-      [attr.aria-label]="pin.name"
-      [attr.aria-pressed]="pin.look === 'end' ? null : pin.look === 'chosen'"
-      (click)="tap($event, pin)"
-    >
-      <span class="pin__head">
-        <ng-icon class="pin__symbol" [name]="pin.icon" aria-hidden="true" />
-        @if (pin.recommended) {
-          <ng-icon class="pin__badge" name="phosphorHeartFill" size="1em" aria-hidden="true" />
-        }
-        @if (pin.benefit) {
-          <ng-icon
-            class="pin__badge pin__badge--benefit"
-            name="phosphorPercent"
-            size="1em"
-            aria-hidden="true"
-          />
-        }
-      </span>
-      @if (pin.stand.name) {
-        <b
-          class="map__name"
-          [style.translate]="pin.stand.name.x + 'rem ' + pin.stand.name.y + 'rem'"
+<div class="map__window" #window>
+  <div class="map__stage" #stage>
+    <div class="map__canvas" #canvas></div>
+    <div class="map__overlay" #overlay>
+      <div class="home" #anchored>
+        <span class="home__symbol">
+          <ng-icon name="phosphorHouseFill" size="1.875rem" aria-hidden="true" />
+        </span>
+        <b class="map__name home__name">{{ texts().home }}</b>
+      </div>
+      @for (pin of pins(); track pin.place) {
+        <button
+          type="button"
+          #anchored
+          [class]="'pin pin--' + pin.look"
+          [class.pin--fan]="pin.x || pin.y"
+          [style.--turn.deg]="pin.stand.turn"
+          [style.--arm.rem]="pin.stand.arm"
+          [style.--level]="level(pin)"
+          [style.--x.rem]="pin.x"
+          [style.--y.rem]="pin.y"
+          [animate.enter]="pin.look === 'chosen' ? 'pin--in' : ''"
+          [attr.aria-label]="pin.name"
+          [attr.aria-pressed]="pin.look === 'end' ? null : pin.look === 'chosen'"
+          (click)="tap($event, pin)"
         >
-          @for (line of pin.lines; track $index) {
-            <span>{{ line }}</span>
+          <span class="pin__head">
+            <ng-icon class="pin__symbol" [name]="pin.icon" aria-hidden="true" />
+            @if (pin.recommended) {
+              <ng-icon class="pin__badge" name="phosphorHeartFill" size="1em" aria-hidden="true" />
+            }
+            @if (pin.benefit) {
+              <ng-icon
+                class="pin__badge pin__badge--benefit"
+                name="phosphorPercent"
+                size="1em"
+                aria-hidden="true"
+              />
+            }
+          </span>
+          @if (pin.stand.name) {
+            <b
+              class="map__name"
+              [style.translate]="pin.stand.name.x + 'rem ' + pin.stand.name.y + 'rem'"
+            >
+              @for (line of pin.lines; track $index) {
+                <span>{{ line }}</span>
+              }
+            </b>
           }
-        </b>
+        </button>
       }
-    </button>
-  }
-  @if (card(); as card) {
-    <div
-      class="card-anchor"
-      #anchored
-      [style.--turn.deg]="chosenPin()?.stand.turn"
-      [style.--arm.rem]="chosenPin()?.stand.arm"
-    >
-      <div class="card" [class.card--left]="cardLeft()" (click)="$event.stopPropagation()">
-        <h2>{{ card.name }}</h2>
-        <p>
-          {{ card.category }} · <b>{{ card.distance }}</b>
-        </p>
-        @if (card.recommended || card.benefit) {
-          <p class="card__badges">
-            @if (card.recommended) {
-              <app-umgebung-badge kind="recommendation">{{
-                texts().recommendation
-              }}</app-umgebung-badge>
+      @if (card(); as card) {
+        <div
+          class="card-anchor"
+          #anchored
+          [style.--turn.deg]="chosenPin()?.stand.turn"
+          [style.--arm.rem]="chosenPin()?.stand.arm"
+        >
+          <div class="card" [class.card--left]="cardLeft()" (click)="$event.stopPropagation()">
+            <h2>{{ card.name }}</h2>
+            <p>
+              {{ card.category }} · <b>{{ card.distance }}</b>
+            </p>
+            @if (card.recommended || card.benefit) {
+              <p class="card__badges">
+                @if (card.recommended) {
+                  <app-umgebung-badge kind="recommendation">{{
+                    texts().recommendation
+                  }}</app-umgebung-badge>
+                }
+                @if (card.benefit) {
+                  <app-umgebung-badge kind="benefit">{{ texts().benefit }}</app-umgebung-badge>
+                }
+              </p>
             }
-            @if (card.benefit) {
-              <app-umgebung-badge kind="benefit">{{ texts().benefit }}</app-umgebung-badge>
-            }
-          </p>
-        }
-        <button type="button" class="map__button map__button--solid" (click)="enlarge.emit(false)">
-          {{ texts().details }}
-          <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+            <button
+              type="button"
+              class="map__button map__button--solid"
+              (click)="enlarge.emit(false)"
+            >
+              {{ texts().details }}
+              <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="card__close"
+              [attr.aria-label]="texts().close"
+              (click)="closed.emit()"
+            >
+              <ng-icon name="phosphorX" size="1.375rem" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      } @else if (pointed(); as pointed) {
+        <div class="pointed" #anchored role="status">
+          <b
+            class="map__name pointed__name"
+            [class.pointed__name--above]="pointed.above"
+            [style.left.rem]="pointed.x"
+            >{{ pointed.name }}</b
+          >
+        </div>
+      }
+    </div>
+  </div>
+  <div class="map__controls" #controls>
+    @if (enlarged()) {
+      @if (routeCard(); as card) {
+        <div class="map__route" animate.enter="map__in">
+          <button
+            type="button"
+            class="map__button map__button--solid map__button--over"
+            (click)="toStop()"
+          >
+            <ng-icon name="phosphorArrowLeft" size="1.5rem" aria-hidden="true" />{{
+              texts().toStop
+            }}
+          </button>
+          <div class="route-card">
+            <b class="route-card__line">{{ card.line }}</b>
+            <div class="route-card__text">
+              <h2>{{ card.title }}</h2>
+              <p role="status">{{ card.note }}</p>
+            </div>
+            <button
+              type="button"
+              class="map__button map__button--solid"
+              (click)="enlarge.emit(false)"
+            >
+              {{ texts().routeStops }}
+              <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="map__button map__button--solid map__button--over map__to-list"
+          animate.enter="map__in"
+          (click)="toList()"
+        >
+          <ng-icon name="phosphorListBullets" size="1.75rem" aria-hidden="true" />{{ texts().back }}
+        </button>
+      }
+      <div class="map__tools" animate.enter="map__in">
+        <button
+          type="button"
+          class="map__button map__button--over"
+          [attr.aria-label]="texts().closer"
+          (click)="zoom(1)"
+        >
+          <ng-icon name="phosphorPlus" size="1.75rem" aria-hidden="true" />
         </button>
         <button
           type="button"
-          class="card__close"
-          [attr.aria-label]="texts().close"
-          (click)="closed.emit()"
+          class="map__button map__button--over"
+          [attr.aria-label]="texts().farther"
+          (click)="zoom(-1)"
         >
-          <ng-icon name="phosphorX" size="1.375rem" aria-hidden="true" />
+          <ng-icon name="phosphorMinus" size="1.75rem" aria-hidden="true" />
+        </button>
+        <button type="button" class="map__button map__button--over" (click)="toHome()">
+          <ng-icon name="phosphorHouse" size="1.75rem" aria-hidden="true" />{{ texts().toHome }}
         </button>
       </div>
-    </div>
-  } @else if (pointed(); as pointed) {
-    <div class="pointed" #anchored role="status">
-      <b
-        class="map__name pointed__name"
-        [class.pointed__name--above]="pointed.above"
-        [style.left.rem]="pointed.x"
-        >{{ pointed.name }}</b
-      >
-    </div>
-  }
-</div>
-@if (enlarged()) {
-  @if (routeCard(); as card) {
-    <div class="map__route">
+    } @else {
       <button
         type="button"
-        class="map__button map__button--solid map__button--over"
-        (click)="toStop()"
+        class="map__button map__button--solid map__button--over map__enlarge"
+        animate.enter="map__in"
+        (click)="enlarge.emit(true)"
       >
-        <ng-icon name="phosphorArrowLeft" size="1.5rem" aria-hidden="true" />{{ texts().toStop }}
+        <ng-icon name="phosphorArrowsOut" size="1.75rem" aria-hidden="true" />{{ texts().enlarge }}
       </button>
-      <div class="route-card">
-        <b class="route-card__line">{{ card.line }}</b>
-        <div class="route-card__text">
-          <h2>{{ card.title }}</h2>
-          <p role="status">{{ card.note }}</p>
-        </div>
-        <button type="button" class="map__button map__button--solid" (click)="enlarge.emit(false)">
-          {{ texts().routeStops }}
-          <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  } @else {
-    <button
-      type="button"
-      class="map__button map__button--solid map__button--over map__to-list"
-      (click)="toList()"
-    >
-      <ng-icon name="phosphorListBullets" size="1.75rem" aria-hidden="true" />{{ texts().back }}
-    </button>
-  }
-  <div class="map__tools">
-    <button
-      type="button"
-      class="map__button map__button--over"
-      [attr.aria-label]="texts().closer"
-      (click)="zoom(1)"
-    >
-      <ng-icon name="phosphorPlus" size="1.75rem" aria-hidden="true" />
-    </button>
-    <button
-      type="button"
-      class="map__button map__button--over"
-      [attr.aria-label]="texts().farther"
-      (click)="zoom(-1)"
-    >
-      <ng-icon name="phosphorMinus" size="1.75rem" aria-hidden="true" />
-    </button>
-    <button type="button" class="map__button map__button--over" (click)="toHome()">
-      <ng-icon name="phosphorHouse" size="1.75rem" aria-hidden="true" />{{ texts().toHome }}
-    </button>
+    }
+    <small class="map__source">{{ texts().mapSource }}</small>
   </div>
-} @else {
-  <button
-    type="button"
-    class="map__button map__button--solid map__button--over map__enlarge"
-    (click)="enlarge.emit(true)"
-  >
-    <ng-icon name="phosphorArrowsOut" size="1.75rem" aria-hidden="true" />{{ texts().enlarge }}
-  </button>
-}
-<small class="map__source">{{ texts().mapSource }}</small>
+</div>

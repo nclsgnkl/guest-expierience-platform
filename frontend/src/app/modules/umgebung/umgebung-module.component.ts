@@ -26,7 +26,15 @@ import {
 } from '../../core/modules/module-api';
 import { easeOut } from '../../core/modules/motion';
 import { momentIn } from './opening-hours';
-import { CATEGORIES, choose, filtersOf, guestPlaces, matches, type Filter } from './places';
+import {
+  CATEGORIES,
+  choose,
+  filtersOf,
+  guestPlaces,
+  matches,
+  type Filter,
+  type GuestPlace,
+} from './places';
 import type { OpenRoute, Route } from './route';
 import type { Arrival, Surroundings, UmgebungScreen } from './umgebung.definition';
 import { UmgebungListComponent } from './umgebung-list.component';
@@ -269,6 +277,16 @@ export class UmgebungModuleComponent {
   protected readonly enlarged = linkedSignal<string | null, boolean>({
     source: this.map,
     computation: (map, previous) => map !== null && (previous?.value ?? false),
+  });
+
+  /** The open place beside the map; beneath the enlarged one only what was already there. */
+  protected readonly beside = linkedSignal<
+    { open: readonly GuestPlace[]; enlarged: boolean },
+    readonly GuestPlace[]
+  >({
+    source: () => ({ open: this.open(), enlarged: this.enlarged() }),
+    computation: ({ open, enlarged }, previous) =>
+      enlarged && open[0]?.id !== previous?.value[0]?.id ? [] : open,
   });
 
   /** More places are on their way. */

@@ -25,11 +25,15 @@
         </div>
       }
       <div class="umgebung__board">
-        <div class="umgebung__places">
+        <div
+          class="umgebung__places"
+          [class.umgebung__places--beneath]="enlarged()"
+          [inert]="enlarged()"
+        >
           @for (list of [chosen()]; track list) {
             <app-umgebung-list
               class="umgebung__panel umgebung__list"
-              [class.umgebung__list--covered]="open().length > 0 || enlarged()"
+              [class.umgebung__list--covered]="open().length > 0"
               [places]="shown()"
               [moment]="moment()"
               [loadingMore]="loadingMore()"
@@ -37,7 +41,7 @@
               (opened)="show($event)"
             />
           }
-          @for (place of enlarged() || route() ? [] : open(); track place.id) {
+          @for (place of route() ? [] : beside(); track place.id) {
             <app-umgebung-place
               class="umgebung__panel"
               [place]="place"
@@ -51,7 +55,7 @@
               (closed)="close()"
             />
           }
-          @if (!enlarged() && route(); as route) {
+          @if (route(); as route) {
             <app-umgebung-route
               class="umgebung__panel"
               [open]="route"

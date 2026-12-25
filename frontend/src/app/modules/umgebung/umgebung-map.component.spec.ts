@@ -67,8 +67,16 @@ class FakeMap {
     this.listeners.get(name)?.forEach((listener) => listener(event));
   }
 
-  private get size() {
-    return this.canvases.closest('.umgebung__map--enlarged') ? ENLARGED : SMALL;
+  /** Known to it only after `resize`. */
+  private size = SMALL;
+  private measured() {
+    const { height, width } = this.canvases.closest('.umgebung__map--enlarged') ? ENLARGED : SMALL;
+    // its own while the map grows or shrinks
+    const stage = this.canvases.closest<HTMLElement>('.map__stage')?.style.width;
+    return { height, width: parseFloat(stage ?? '') || width };
+  }
+  get stageWidth() {
+    return this.size.width;
   }
   private get scale() {
     return DEGREE * 2 ** this.zoom;
@@ -127,8 +135,12 @@ class FakeMap {
       this.jumpTo(camera);
     }
   }
-  panBy([x, y]: Point): void {
-    this.jumpTo({ center: [this.center[0] + x / this.scale, this.center[1] - y / this.scale] });
+  unproject([x, y]: Point) {
+    const { width, height } = this.size;
+    return {
+      lng: this.center[0] + (x - width / 2) / this.scale,
+      lat: this.center[1] - (y - height / 2) / this.scale,
+    };
   }
   /** By the guest. */
   swipe(center: Point, zoom = this.zoom): void {
@@ -142,7 +154,11 @@ class FakeMap {
   /** The places are clustered for the zoom. */
   clustered = true;
   isSourceLoaded = () => this.clustered;
-  resize = () => this.resized++;
+  resize = () => {
+    this.resized++;
+    this.size = this.measured();
+  };
+  redraw = () => undefined;
   remove = () => (this.removed = true);
   getCanvas = () => document.createElement('canvas');
   getCanvasContainer = () => this.canvases;
@@ -200,6 +216,13 @@ describe('UmgebungMapComponent, in its module', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((kind: string) =>
       kind === 'webgl2' ? webgl2 : pen) as never);
     vi.stubGlobal('Path2D', class {});
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve('worker') })),
@@ -815,6 +838,136 @@ describe('UmgebungMapComponent, in its module', () => {
       expect(view.enlarged()).toBe(false);
       expect(view.root.querySelector('.list__scroller')!.scrollTop).toBe(80);
       expect(FakeMap.all).toHaveLength(1);
+    });
+
+    it('keeps what was open beside the map beneath it, out of reach', async () => {
+      const view = await render();
+      await view.open('Ort inn');
+      const place = view.root.querySelector('app-umgebung-place');
+      const places = view.root.querySelector<HTMLElement>('.umgebung__places')!;
+      await view.enlarge();
+      expect(places.inert).toBe(true);
+      await view.press('.card .map__button--solid');
+      expect(view.root.querySelector('app-umgebung-place')).toBe(place);
+      expect(places.inert).toBe(false);
+    });
+
+    describe('by an animation', () => {
+      let running: { from: string; onfinish: () => void; cancel: () => void }[];
+      let duration: string;
+      /** To the end, the camera first. */
+      const finish = async (view: Awaited<ReturnType<typeof render>>) => {
+        view.map().arrive?.();
+        running.at(-1)?.onfinish();
+        await view.settle();
+      };
+      const cameraOf = (view: Awaited<ReturnType<typeof render>>) => {
+        const [lon, lat] = view.map().center;
+        return [lon, lat, view.map().zoom].map((n) => n.toFixed(6));
+      };
+      /** How far the property is from the right edge, which stays where it is. */
+      const homeOf = (view: Awaited<ReturnType<typeof render>>) => {
+        const { x, y } = view.map().project(HOME);
+        return [view.map().stageWidth - x, y].map(Math.round);
+      };
+
+      beforeEach(() => {
+        running = [];
+        duration = '250ms';
+        // jsdom does not hand on custom properties
+        const read = CSSStyleDeclaration.prototype.getPropertyValue;
+        vi.spyOn(CSSStyleDeclaration.prototype, 'getPropertyValue').mockImplementation(function (
+          this: CSSStyleDeclaration,
+          name: string,
+        ) {
+          return name === '--motion-duration-medium' ? duration : read.call(this, name);
+        });
+        Element.prototype.animate = vi.fn((frames: any) => {
+          const animation = {
+            from: frames[0].marginLeft,
+            onfinish: () => undefined,
+            cancel: vi.fn(),
+          };
+          running.push(animation);
+          return animation as never;
+        });
+      });
+      afterEach(() => {
+        delete (Element.prototype as Partial<Element>).animate;
+      });
+
+      async function moving() {
+        const view = await render();
+        view.map().slow = true;
+        return view;
+      }
+
+      it('draws the map at each size only once, and what is seen stays where it is', async () => {
+        const view = await moving();
+        const { resized } = view.map();
+        const home = homeOf(view);
+        await view.enlarge();
+        expect(running.map(({ from }) => from)).toEqual(['541px']);
+        expect(view.map().resized).toBe(resized + 1);
+        expect(homeOf(view)).toEqual(home);
+        await finish(view);
+        expect(view.map().resized).toBe(resized + 1);
+
+        await view.press('.map__to-list');
+        expect(running.at(-1)!.from).toBe('-541px');
+        expect(view.map().resized).toBe(resized + 1);
+        view.map().arrive!();
+        const before = homeOf(view);
+        await finish(view);
+        expect(view.map().resized).toBe(resized + 2);
+        expect(homeOf(view)).toEqual(before);
+      });
+
+      it('ends with the view it has without, there and back', async () => {
+        for (const start of [
+          async () => undefined,
+          (view: Awaited<ReturnType<typeof render>>) => view.open('Ort inn'),
+          async (view: Awaited<ReturnType<typeof render>>) => view.map().swipe([12.3, 49.2], 11),
+        ]) {
+          const views = [];
+          for (const slow of [false, true]) {
+            duration = slow ? '250ms' : '0ms';
+            running = [];
+            const view = await render();
+            await start(view);
+            view.map().slow = slow;
+            const seen = [];
+            await view.enlarge();
+            await finish(view);
+            seen.push(cameraOf(view));
+            await view.press('.map__to-list');
+            await finish(view);
+            seen.push(cameraOf(view));
+            expect(running).toHaveLength(slow ? 2 : 0);
+            views.push(seen);
+            view.fixture.destroy();
+          }
+          expect(views[1]).toEqual(views[0]);
+        }
+      });
+
+      it('may be turned back on its way, and tapped', async () => {
+        const view = await moving();
+        const first = cameraOf(view);
+        await view.enlarge();
+        await view.press('.map__to-list');
+        expect(running[0]!.cancel).toHaveBeenCalled();
+        await finish(view);
+        expect(view.enlarged()).toBe(false);
+        expect(cameraOf(view)).toEqual(first);
+
+        await view.enlarge();
+        await view.tapPin('Ort inn');
+        await finish(view);
+        expect(view.said('.card h2')).toBe('Ort inn');
+        expect(view.map().sees([12.01, 49])).toBe(true);
+        expect(FakeMap.all).toHaveLength(1);
+      });
     });
 
     it('tells about a tapped place in a card, and opens it with "Details"', async () => {

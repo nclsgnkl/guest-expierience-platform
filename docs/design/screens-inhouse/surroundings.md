@@ -106,7 +106,9 @@ With the way of a line open only these and the property are there:
 | Chosen stop | as chosen, with its name |
 
 - **Small:** one wide button "Karte vergrößern". **Enlarged:** "Zur Liste" at the top left; at the bottom right plus, minus,
-  "Zur Unterkunft". The board keeps its place, the list its position beneath.
+  "Zur Unterkunft". The board keeps its place, the list its position beneath. Between the two the left edge of the map
+  moves (`--motion-duration-medium`, `--motion-ease-move`), what it shows along with it; what is beneath fades, and so do
+  the new buttons. With reduced motion it is there at once.
 - **View:** the property with the near places of the filter, as in the spec, or with the stops chosen in "Abfahrten" until
   another filter or "Zur Unterkunft"; never closer than some 600 m across. A place from the list comes with the
   property, if that is near. Back in the list the map returns to the first view, unless the guest has moved it meanwhile.

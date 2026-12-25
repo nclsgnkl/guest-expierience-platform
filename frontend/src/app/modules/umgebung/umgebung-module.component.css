@@ -179,6 +179,16 @@ p {
   grid-area: 1 / 1;
 }
 
+.umgebung__places {
+  transition: var(--motion-duration-medium) var(--motion-ease-out);
+  transition-property: opacity, visibility;
+}
+
+.umgebung__places--beneath {
+  visibility: hidden;
+  opacity: 0;
+}
+
 .umgebung__panel {
   border: var(--border-glass);
   border-radius: var(--radius-2xl);
@@ -201,7 +211,10 @@ p {
   position: relative;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+}
+
+/* Until its code is there it looks like the map does. */
+.umgebung__map:empty {
   border: 2px solid var(--color-surface-glass-border);
   border-radius: var(--radius-2xl);
   background: var(--color-map-ground);

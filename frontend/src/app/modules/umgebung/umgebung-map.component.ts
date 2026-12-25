@@ -33,6 +33,7 @@ import type {
 
 import { ModuleFiles } from '../../core/modules/module-files';
 import { ModuleTheme } from '../../core/modules/module-theme';
+import { easeMove } from '../../core/modules/motion';
 import { pinPainter, type MapImage } from './map-images';
 import {
   CLUSTER_IMAGE,
@@ -123,6 +124,21 @@ interface Pin extends Position {
   /** Beside its spot, in rem. */
   readonly x: number;
   readonly y: number;
+}
+
+/** What the map shows once it neither moves nor grows: the middle of its place. */
+interface Camera extends Position {
+  readonly zoom: number;
+}
+
+interface Offset {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
 }
 
 interface TileId {
@@ -234,6 +250,9 @@ export class UmgebungMapComponent {
   private readonly theme = inject(ModuleTheme);
   private readonly glyphs = Object.assign({}, ...injectNgIcons()) as Record<string, string>;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly window = viewChild.required<ElementRef<HTMLElement>>('window');
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly controls = viewChild.required<ElementRef<HTMLElement>>('controls');
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
   private readonly overlay = viewChild.required<ElementRef<HTMLElement>>('overlay');
   /** In the order of `anchors`. */
@@ -242,6 +261,7 @@ export class UmgebungMapComponent {
   private readonly map = signal<MapLibreMap | null>(null);
   /** The style is there: images and places can be added to it. */
   private readonly drawable = signal(false);
+  private readonly destroying = inject(DestroyRef);
   private destroyed = false;
   private shown: Shown | null = null;
   /** The first view, a chosen place, or where the guest went. */
@@ -264,6 +284,13 @@ export class UmgebungMapComponent {
     { zoom: ALONE_ZOOM, centre: null, crowd: [], round: 0 },
     SAME,
   );
+  /** The place the map has, and what is drawn of it: more while it shrinks, both in pixels. */
+  private size: Size = { width: 0, height: 0 };
+  private staged: Size = this.size;
+  /** The left edge on its way. */
+  private growth: Animation | null = null;
+  /** Where the map is on its way to. */
+  private aim: Camera | null = null;
   /** `follow` is at work: where the map is in between does not count. */
   private steering = false;
   /** Something was chosen: once the map rests, its pin may have to turn. */
@@ -396,9 +423,14 @@ export class UmgebungMapComponent {
     };
   }
 
+  private sizeNow(): Size {
+    const { width, height } = this.host.getBoundingClientRect();
+    return { width, height };
+  }
+
   /** The map, in rem. */
   private room(): { width: number; height: number } {
-    const { width, height } = this.host.getBoundingClientRect();
+    const { width, height } = this.sizeNow();
     return { width: width / this.rem(), height: height / this.rem() };
   }
 
@@ -524,7 +556,7 @@ export class UmgebungMapComponent {
   }, SAME);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    this.destroying.onDestroy(() => {
       this.destroyed = true;
       this.map()?.remove();
     });
@@ -604,11 +636,11 @@ export class UmgebungMapComponent {
     if (map && way) {
       // whatever led there, the way of a line starts with all of it
       this.view = 'route';
-      this.toRoute(map, way, true, true);
+      this.go(map, this.toRoute(way, true), MOVE_MS);
     } else if (map) {
       this.view = 'start';
       this.leftStart = this.start();
-      this.toStart(map, true);
+      this.go(map, this.toStart(map), MOVE_MS);
     }
   }
 
@@ -648,8 +680,9 @@ export class UmgebungMapComponent {
       return;
     }
     const rem = this.rem();
-    const { width, height } = this.host.getBoundingClientRect();
-    const { x, y } = this.map()!.project([stop.at.lon, stop.at.lat]);
+    const { width, height } = this.size;
+    const at = this.map()!.project([stop.at.lon, stop.at.lat]);
+    const [x, y] = [at.x - this.aside(), at.y];
     const half = (Math.min(18, stop.name.length * 0.56 + 1.1) / 2 + 0.75) * rem;
     const within = Math.min(Math.max(x, half), width - half);
     this.pointed.set({
@@ -704,6 +737,8 @@ export class UmgebungMapComponent {
       }
       const { lat, lon } = this.home();
       this.asked = this.tiles();
+      this.size = this.sizeNow();
+      this.staged = this.size;
       const map = new Map({
         container: this.canvas().nativeElement,
         style: mapStyle(this.colors(), this.asked, this.rem()),
@@ -712,6 +747,7 @@ export class UmgebungMapComponent {
         minZoom: WIDEST_ZOOM,
         maxZoom: CLOSEST,
         attributionControl: false,
+        trackResize: false,
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -736,8 +772,11 @@ export class UmgebungMapComponent {
       });
       map.on('zoomstart', () => this.fan.set(null));
       map.on('moveend', () => {
+        this.aim = null;
         this.place(map);
         this.settle(map);
+        // the map may be drawing just now, and cannot do so twice at once
+        queueMicrotask(() => this.fit(map));
       });
       map.on('sourcedata', ({ sourceId }) => {
         if (sourceId === PLACES) {
@@ -755,6 +794,9 @@ export class UmgebungMapComponent {
           this.missing.push(tile.tileID.canonical);
         }
       });
+      const observer = new ResizeObserver(() => this.adapt(map));
+      observer.observe(this.host);
+      this.destroying.onDestroy(() => observer.disconnect());
       this.map.set(map);
     } catch {
       if (!this.destroyed) {
@@ -765,7 +807,8 @@ export class UmgebungMapComponent {
 
   /** Once the map rests and has clustered the places for its zoom: both at once, or pins would turn twice. */
   private settle(map: MapLibreMap): void {
-    if (this.steering || map.isMoving() || !map.isSourceLoaded(PLACES)) {
+    const steady = !this.steering && !this.growth && this.aside() === 0 && !map.isMoving();
+    if (!steady || !map.isSourceLoaded(PLACES)) {
       return;
     }
     const { lat, lng } = map.getCenter();
@@ -894,7 +937,7 @@ export class UmgebungMapComponent {
       const zoom = await source.getClusterExpansionZoom(cluster);
       if (zoom <= this.closest({ lat, lon })) {
         this.view = 'free';
-        map.easeTo({ center: [lon, lat], zoom, duration: MOVE_MS });
+        this.go(map, { lat, lon, zoom }, MOVE_MS);
         return;
       }
       const leaves = await source.getClusterLeaves(cluster, Infinity, 0);
@@ -919,9 +962,9 @@ export class UmgebungMapComponent {
     this.tapped = null;
     this.awaited ||= rechosen || rerouted || resized;
     this.steering = true;
-    if (resized) {
-      map.resize();
-    }
+    // of what it showed it keeps the middle, unless there is somewhere to go
+    let camera = resized ? this.camera(map) : null;
+    const growing = resized && was ? this.grow(map) : null;
     if (restarted && !now.chosen) {
       this.view = 'start';
     } else if (rerouted) {
@@ -934,20 +977,130 @@ export class UmgebungMapComponent {
       }
     }
     if (this.view === 'route' && now.route && (resized || now.route !== was?.route)) {
-      this.toRoute(map, now.route, !resized);
+      camera = this.toRoute(now.route);
     } else if (
       this.view === 'start' &&
       (restarted || resized || rechosen || now.places !== was?.places)
     ) {
-      this.toStart(map, !resized);
+      camera = this.toStart(map);
     } else if (this.view === 'place' && now.chosen && (resized || rechosen || rerouted)) {
-      this.toPlace(map, now.chosen, !resized);
+      camera = this.toPlace(map, now.chosen);
     }
     if (now.chosen && !now.route && (resized || byTap)) {
-      this.reveal(map, now.chosen);
+      const from = camera ?? this.camera(map);
+      const seen = this.revealing(from, now.chosen);
+      camera = seen === from ? camera : seen;
+    }
+    if (camera) {
+      this.go(map, camera, resized ? (growing?.duration ?? null) : MOVE_MS);
+    }
+    if (resized && !growing) {
+      map.redraw(); // a new size has wiped it
     }
     this.steering = false;
     this.settle(map);
+  }
+
+  /**
+   * Moves the left edge to where the place of the map now begins. Drawn is at once all
+   * that is seen on the way, so that the canvas gets another size only once.
+   *
+   * @returns how long it takes; `null`: it is there
+   */
+  private grow(map: MapLibreMap): { duration: number } | null {
+    const frame = this.window().nativeElement;
+    const seen = this.size.width - (parseFloat(getComputedStyle(frame).marginLeft) || 0);
+    this.growth?.cancel();
+    this.growth = null;
+    this.size = this.sizeNow();
+    const { width } = this.size;
+    const timing = seen === width || !frame.animate ? null : easeMove(frame);
+    this.draw(map, timing ? Math.max(width, this.staged.width) : width);
+    if (!timing) {
+      this.widen(null, null);
+    } else {
+      map.redraw();
+      const edge = [{ marginLeft: `${width - seen}px` }, { marginLeft: '0px' }];
+      this.growth = frame.animate(edge, timing);
+      this.growth.onfinish = () => {
+        this.growth = null;
+        this.fit(map);
+      };
+    }
+    return timing;
+  }
+
+  /** What is drawn beyond the left edge of the map's place, in pixels. */
+  private aside(): number {
+    return this.staged.width - this.size.width;
+  }
+
+  /** So wide from the right edge, where what is seen stays. */
+  private draw(map: MapLibreMap, width: number): void {
+    const { width: before, height } = this.staged;
+    const centre = map.unproject([before - width / 2, height / 2]);
+    this.staged = { width, height: this.size.height };
+    this.widen(width, this.size.width);
+    if (width !== before || height !== this.size.height) {
+      map.resize();
+      map.jumpTo({ center: centre });
+    }
+  }
+
+  /** Draws no more than the map's place, once nothing moves any more. */
+  private fit(map: MapLibreMap): void {
+    if (this.destroyed || this.steering || this.growth || map.isMoving()) {
+      return;
+    }
+    if (this.aside() !== 0 || this.staged.height !== this.size.height) {
+      this.steering = true;
+      this.draw(map, this.size.width);
+      map.redraw();
+      this.steering = false;
+    }
+    this.widen(null, null);
+    this.settle(map);
+  }
+
+  /** In pixels; `null`: as wide as what is seen. */
+  private widen(stage: number | null, controls: number | null): void {
+    const css = (width: number | null) => (width === null ? '' : `${width}px`);
+    this.stage().nativeElement.style.width = css(stage);
+    this.controls().nativeElement.style.width = css(controls);
+  }
+
+  /** The place of the map has another size, not by the guest. */
+  private adapt(map: MapLibreMap): void {
+    const { width, height } = this.sizeNow();
+    if (width === this.size.width && height === this.size.height) {
+      return;
+    }
+    const still = !this.growth && this.aside() === 0;
+    this.size = { width, height };
+    if (still) {
+      this.staged = this.size;
+      map.resize();
+      map.redraw();
+    }
+  }
+
+  /** Where the map is going, or is. */
+  private camera(map: MapLibreMap): Camera {
+    if (this.aim) {
+      return this.aim;
+    }
+    const { lat, lng } = map.getCenter();
+    return this.shifted({ lat, lon: lng, zoom: map.getZoom() }, this.aside() / 2, 0);
+  }
+
+  /** To the right and down, in pixels. */
+  private shifted(camera: Camera, right: number, down: number): Camera {
+    if (right === 0 && down === 0) {
+      return camera;
+    }
+    const { zoom } = camera;
+    const { x, y } = onMap(camera, zoom, 1);
+    return { ...fromMap({ x: x + right, y: y + down }, zoom, 1), zoom };
   }
 
   private padding(): { top: number; right: number; bottom: number; left: number } {
@@ -956,35 +1109,36 @@ export class UmgebungMapComponent {
     return { top: top * rem, right: right * rem, bottom: bottom * rem, left: left * rem };
   }
 
-  private around(map: MapLibreMap, places: readonly Position[], maxZoom: number) {
+  private around(map: MapLibreMap, places: readonly Position[], maxZoom: number): Camera | null {
+    const padding = this.padding();
+    padding.left += this.aside();
     const lats = places.map(({ lat }) => lat);
     const lons = places.map(({ lon }) => lon);
-    return map.cameraForBounds(
+    const camera = map.cameraForBounds(
       [
         [Math.min(...lons), Math.min(...lats)],
         [Math.max(...lons), Math.max(...lats)],
       ],
-      { padding: this.padding(), maxZoom },
+      { padding, maxZoom },
     );
+    if (!camera?.center || camera.zoom === undefined) {
+      return null;
+    }
+    const { lat, lng } = camera.center as { lat: number; lng: number };
+    return this.shifted({ lat, lon: lng, zoom: camera.zoom }, this.aside() / 2, 0);
   }
 
   /** The property and the places nearest to it, or those it was opened for. */
-  private toStart(map: MapLibreMap, animated: boolean): void {
+  private toStart(map: MapLibreMap): Camera | null {
     const home = this.home();
     const start = this.start();
     const wanted = this.places().filter(({ id }) => start.stops.includes(id));
     const places = wanted.length && start !== this.leftStart ? wanted : nearest(this.places());
-    const camera = this.around(map, [home, ...places], places.length ? FIRST_ZOOM : ALONE_ZOOM);
-    this.go(map, camera, animated);
+    return this.around(map, [home, ...places], places.length ? FIRST_ZOOM : ALONE_ZOOM);
   }
 
   /** All of it, with room for the pins and their names. */
-  private toRoute(
-    map: MapLibreMap,
-    route: Route,
-    animated: boolean,
-    withHome = comesNear(route, this.home()),
-  ): void {
+  private toRoute(route: Route, withHome = comesNear(route, this.home())): Camera {
     const chosen = this.chosen()!;
     const rem = this.rem();
     const { width, height } = this.room();
@@ -1005,45 +1159,48 @@ export class UmgebungMapComponent {
     const { lat, lon } = fromMap(middle, zoom, rem);
     // no cluster is in its way: the pins can stand from the start as they will there
     this.rest.update(({ round }) => ({ zoom, centre: { lat, lon }, crowd: [], round: round + 1 }));
-    this.go(map, { center: { lat, lng: lon }, zoom }, animated);
+    return { lat, lon, zoom };
   }
 
   /** The place, with the property as long as that tells something. */
-  private toPlace(map: MapLibreMap, place: GuestPlace, animated: boolean): void {
+  private toPlace(map: MapLibreMap, place: GuestPlace): Camera {
     const km = kilometres(this.home(), place);
     const both = this.around(map, [this.home(), place], PLACE_ZOOM);
     const far = km > OVERVIEW_KM;
-    if (both?.zoom !== undefined && both.zoom > (far ? WIDEST_ZOOM : ALONE_ZOOM)) {
-      this.go(map, both, animated);
-    } else {
-      const zoom = far ? WIDEST_ZOOM + 2 : Math.min(ALONE_ZOOM + 1, closestZoom(km) - 1);
-      this.go(map, { center: { lat: place.lat, lng: place.lon }, zoom }, animated);
+    if (both && both.zoom > (far ? WIDEST_ZOOM : ALONE_ZOOM)) {
+      return both;
     }
+    const zoom = far ? WIDEST_ZOOM + 2 : Math.min(ALONE_ZOOM + 1, closestZoom(km) - 1);
+    return { lat: place.lat, lon: place.lon, zoom };
   }
 
-  private go(
-    map: MapLibreMap,
-    camera: ReturnType<MapLibreMap['cameraForBounds']>,
-    animated: boolean,
-  ): void {
-    if (!camera?.center) {
+  /** @param duration `null`: at once */
+  private go(map: MapLibreMap, camera: Camera | null, duration: number | null): void {
+    if (!camera) {
       return;
     }
-    const { width, height } = this.host.getBoundingClientRect();
-    const { x, y } = map.project(camera.center);
+    const { lat, lon, zoom } = this.shifted(camera, -this.aside() / 2, 0);
+    const center = { lat, lng: lon };
+    const { width, height } = this.staged;
+    const { x, y } = map.project(center);
     // from far away the map on the way there would only cost time
-    if (animated && Math.hypot(x - width / 2, y - height / 2) < 2 * (width + height)) {
-      map.easeTo({ ...camera, duration: MOVE_MS });
+    if (duration !== null && Math.hypot(x - width / 2, y - height / 2) < 2 * (width + height)) {
+      map.easeTo({ center, zoom, duration });
+      this.aim = map.isMoving() ? camera : null;
     } else {
-      map.jumpTo(camera);
+      map.jumpTo({ center, zoom });
     }
   }
 
   /** Moves the map no more than it takes to see the pin, or its info card. */
-  private reveal(map: MapLibreMap, place: Position): void {
+  private revealing(camera: Camera, place: Position): Camera {
     const rem = this.rem();
-    const { width, height } = this.host.getBoundingClientRect();
-    const { x, y } = map.project([place.lon, place.lat]);
+    const { width, height } = this.size;
+    const [middle, at] = [camera, place].map((one) => onMap(one, camera.zoom, 1)) as [
+      Offset,
+      Offset,
+    ];
+    const [x, y] = [at.x - middle.x + width / 2, at.y - middle.y + height / 2];
     // of what has to be seen, from the tip of the pin
     const box = { left: -2, right: 2, top: -5, bottom: 1 };
     if (this.enlarged()) {
@@ -1073,9 +1230,7 @@ export class UmgebungMapComponent {
       by(x + box.left * rem, right, FREE_TAPPED.left * rem, width - FREE_TAPPED.right * rem),
       by(y + box.top * rem, y + box.bottom * rem, FREE_TAPPED.top * rem, height - bottom * rem),
     ];
-    if (move[0] !== 0 || move[1] !== 0) {
-      map.panBy(move, { duration: MOVE_MS });
-    }
+    return this.shifted(camera, ...move);
   }
 }
 
