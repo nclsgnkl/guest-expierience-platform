@@ -24,7 +24,7 @@ export const ROWS = 50;
 /** Near is this many heights of the list before it. */
 const AHEAD = 3;
 
-/** The places of one filter; a new one starts at the top with a list of its own. */
+/** The places of the chosen filters; every choice starts at the top with a list of its own. */
 @Component({
   selector: 'app-umgebung-list',
   imports: [LoadingSpinnerComponent, ModuleImageDirective, NgIcon, UmgebungBadgeComponent],

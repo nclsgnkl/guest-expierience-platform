@@ -215,6 +215,73 @@ describe('UmgebungModuleComponent', () => {
     expect(view.head()).toBe('1 Ort · nächste zuerst');
   });
 
+  it('adds and removes categories, and shows what belongs to any of them', () => {
+    const view = render();
+
+    view.choose('Einkaufen');
+    expect(view.chosen()).toEqual(['Einkaufen']);
+    view.choose('Restaurants');
+    expect(view.chosen()).toEqual(['Restaurants', 'Einkaufen']);
+    expect(view.names()).toEqual(['Ort inn', 'Ort market', 'Ort pizza']);
+    expect(view.root.querySelectorAll('.umgebung__tick')).toHaveLength(2);
+
+    view.choose('Restaurants');
+    expect(view.chosen()).toEqual(['Einkaufen']);
+    expect(view.names()).toEqual(['Ort market']);
+  });
+
+  it.each([
+    ['the recommendations', EXTRAS, 'Empfehlungen'],
+    ['everything', {}, 'Alle'],
+  ])('starts again with %s when the last category is removed', (_, extras, start) => {
+    const view = render(live(), content(extras));
+    view.choose('Restaurants');
+
+    view.choose('Restaurants');
+    expect(view.chosen()).toEqual([start]);
+  });
+
+  it('never combines everything or the recommendations with a category', () => {
+    const view = render();
+    for (const alone of ['Alle', 'Empfehlungen']) {
+      view.choose('Restaurants');
+      view.choose('Einkaufen');
+      expect(view.chosen()).toEqual(['Restaurants', 'Einkaufen']);
+
+      view.choose(alone);
+      expect(view.chosen()).toEqual([alone]);
+    }
+  });
+
+  it('keeps the other category when one of two loses its places, and does not choose it again', () => {
+    const view = render();
+    view.choose('Restaurants');
+    view.choose('Einkaufen');
+
+    view.setLive(live(PLACES.filter(({ category }) => category !== 'restaurants')));
+    expect(view.chosen()).toEqual(['Einkaufen']);
+
+    view.setLive(live());
+    expect(view.chosen()).toEqual(['Einkaufen']);
+
+    view.setLive(live(PLACES.filter(({ category }) => category !== 'shopping')));
+    expect(view.chosen()).toEqual(['Empfehlungen']);
+  });
+
+  it('keeps several categories, list and place with new answers', () => {
+    const view = render();
+    view.choose('Restaurants');
+    view.choose('Einkaufen');
+    view.open('Ort market');
+    const scroller = view.scroller();
+
+    view.setLive(live([...PLACES, place('bakery', 'cafes', 100), place('kiosk', 'shopping', 50)]));
+    expect(view.chosen()).toEqual(['Restaurants', 'Einkaufen']);
+    expect(view.names()).toEqual(['Ort inn', 'Ort kiosk', 'Ort market', 'Ort pizza']);
+    expect(view.place()).toContain('Ort market');
+    expect(view.scroller()).toBe(scroller);
+  });
+
   it('opens a place over the list with everything that is known', () => {
     const view = render();
     view.open('Ort inn');
@@ -374,11 +441,11 @@ describe('UmgebungModuleComponent', () => {
     expect(view.scroller().scrollTop).toBe(0);
 
     view.open('Ort market');
-    view.choose('Einkaufen');
+    view.choose('Restaurants');
     expect(view.place()).toBeNull();
   });
 
-  it('goes back to the list, and to everything, when what was chosen is gone', () => {
+  it('goes back to the list, and to everything, when the last recommendation is gone', () => {
     const view = render();
     view.choose('Empfehlungen');
     view.open('Ort inn');

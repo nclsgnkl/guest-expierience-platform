@@ -49,9 +49,11 @@ import {
   phosphorWifiSlash,
   phosphorX,
 } from '@ng-icons/phosphor-icons/regular';
-// Two glyphs are rendered in the `fill` weight, every other one is `regular`: the
-// heading sparkle, which the reference render shows solid and gradient-filled
-// (docs/design/screens/home.md -> Heading block), and the heart of a recommendation.
+// Bold is the tick of a chosen tile, which is small. Two glyphs are rendered in the
+// `fill` weight, every other one is `regular`: the heading sparkle, which the
+// reference render shows solid and gradient-filled (docs/design/screens/home.md ->
+// Heading block), and the heart of a recommendation.
+import { phosphorCheckBold } from '@ng-icons/phosphor-icons/bold';
 import { phosphorHeartFill, phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
 
 /**
@@ -120,6 +122,7 @@ export const REGISTERED_ICONS = {
   phosphorCaretRight,
   phosphorCastleTurret,
   phosphorCheck,
+  phosphorCheckBold,
   phosphorCheckSquare,
   phosphorCircle,
   phosphorCircleDashed,

@@ -12,6 +12,14 @@
             >
               <ng-icon [name]="filter.icon" size="var(--size-icon-md)" aria-hidden="true" />
               {{ filter.label }}
+              @if (filter.chosen) {
+                <ng-icon
+                  class="umgebung__tick"
+                  name="phosphorCheckBold"
+                  size="1rem"
+                  aria-hidden="true"
+                />
+              }
             </button>
           }
         </div>

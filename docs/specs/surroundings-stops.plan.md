@@ -15,7 +15,6 @@ Keine neue Abhängigkeit, keine Infrastruktur, keine Migration. Block 1 ist unab
 
 ## Spec-Sätze
 **`surroundings.md`**
-- Block 1, den Punkt „Es gilt immer ein Filter …“ bis „dann gilt „Alle““ ersetzen: „Es gelten „Empfehlungen“, „Alle“ oder eine oder mehrere Kategorien; ein Filter ohne Orte fehlt. Mehrere Kategorien zeigen alles, was zu einer von ihnen gehört. „Empfehlungen“ und „Alle“ gelten allein: Sie heben die Kategorien auf und umgekehrt. Der Bereich öffnet mit „Empfehlungen“, ohne solche mit „Alle“; das gilt auch wieder, wenn der Gast die letzte Kategorie abwählt oder es keine Orte mehr dazu gibt. Sonst wechselt nur der Gast den Filter. Gewählte tragen einen Haken.“
 - Block 3: „Gibt es nur Haltestellen, öffnet der Bereich mit „Bus & Bahn“. Passen die Filter nicht nebeneinander, lassen sie sich seitlich wischen: Ein weicher Rand zeigt, wo weitere folgen, der gewählte rückt ganz ins Bild.“
 - Blöcke 3 und 4, neuer Abschnitt **Haltestellen** nach „Orte des Betreibers“:
   - „„Bus & Bahn“ zeigt die in „Abfahrten“ gespeicherten Haltestellen, egal wie weit entfernt, solange dieser Bereich im Zimmer aktiv ist. Der Filter steht nach den Kategorien, verhält sich wie eine und zählt nicht zu den 6. Unter „Alle“ stehen Haltestellen nicht.“
@@ -42,9 +41,9 @@ Keine neue Abhängigkeit, keine Infrastruktur, keine Migration. Block 1 ist unab
 - Neu unter „Sprünge und Rückkehr“: „Ein Modul kann Orte und Wege anbieten, die ein anderes auf seiner Karte zeigt, solange beide im Zimmer aktiv sind.“
 
 ## Schritte
-**Block 1: Mehrere Filter (Kiosk; Vorschlag, vom Nutzer noch zu bestätigen)**
-- [ ] Auswahl als Menge; Haken in der Kachel ohne Größenänderung, `aria-pressed` je Kachel. Jeder Wechsel: Liste von oben, offener Ort zu, erste Kartenansicht mit den nächsten Orten aller gewählten
-- [ ] Tests: hinzunehmen, abwählen, letzte abwählen, „Alle“ und „Empfehlungen“ allein, eine von zwei Kategorien verliert ihre Orte, neue Antwort ändert nichts
+**Block 1: Mehrere Filter (Kiosk)**
+- [x] Auswahl als Menge; Haken in der Kachel ohne Größenänderung, `aria-pressed` je Kachel. Jeder Wechsel: Liste von oben, offener Ort zu, erste Kartenansicht mit den nächsten Orten aller gewählten
+- [x] Tests: hinzunehmen, abwählen, letzte abwählen, „Alle“ und „Empfehlungen“ allein, eine von zwei Kategorien verliert ihre Orte, neue Antwort ändert nichts
 
 **Block 2: Box**
 - [ ] SPI und Host, `transit` bietet Haltestellen und Wege an, `umgebung` liefert `stops` und `route`; Vertrag, API-Client; eine Zeile zu `PlacesModule` in `backend/CLAUDE.md` (vom Nutzer erlaubt)

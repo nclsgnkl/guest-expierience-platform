@@ -135,7 +135,7 @@ export class UmgebungMapComponent {
   /** Of the map on the box; another one replaces the tiles and nothing else. */
   readonly version = input.required<string>();
   readonly home = input.required<Position>();
-  /** Those of the filter. */
+  /** Those of the chosen filters. */
   readonly places = input.required<readonly GuestPlace[]>();
   readonly chosen = input.required<GuestPlace | undefined>();
   readonly enlarged = input.required<boolean>();

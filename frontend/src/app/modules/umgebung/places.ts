@@ -104,6 +104,24 @@ export function filtersOf(
   ];
 }
 
+/** Where the section opens. */
+export function startOf(available: readonly Filter[]): Filter {
+  return available.includes('recommendations') ? 'recommendations' : 'all';
+}
+
+/** What applies after a tap: categories go together, the two others stand alone. Empty is the start. */
+export function choose(chosen: readonly Filter[], tapped: Filter): Filter[] {
+  if (alone(tapped)) {
+    return [tapped];
+  }
+  const others = chosen.filter((filter) => !alone(filter) && filter !== tapped);
+  return chosen.includes(tapped) ? others : [...others, tapped];
+}
+
+function alone(filter: Filter): boolean {
+  return filter === 'all' || filter === 'recommendations';
+}
+
 export function matches(place: GuestPlace, filter: Filter): boolean {
   return (
     filter === 'all' ||

@@ -7,17 +7,20 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
 - Menüeintrag „Umgebung“. Bis der Betreiber die Lage der Unterkunft festlegt, steht der Platzhalter da.
 - Oben stehen Filter, darunter links die Liste und rechts, kleiner, eine Karte zum Verschieben und Zoomen.
   Fehlt sie noch oder kann der Bildschirm sie nicht zeichnen (nötig ist WebGL2), füllt die Liste den Platz.
-- Es gilt immer ein Filter: „Empfehlungen“, „Alle“ oder eine Kategorie; einer ohne Orte fehlt. Der Bereich öffnet mit
-  „Empfehlungen“, ohne solche mit „Alle“. Danach wechselt nur der Gast den Filter, außer es gibt keine Orte mehr dazu:
-  dann gilt „Alle“. Der Betreiber wählt bis zu 6 Kategorien samt Reihenfolge und sieht, wie viele Orte jede hat. Ab
-  Werk: Restaurants, Cafés, Sehenswürdigkeiten, Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur,
-  Baden, Wintersport und Gesundheit.
-- Die Liste nennt die Anzahl und zeigt alle Orte des Filters ohne Seiten oder Warten, egal was die Karte zeigt:
+- Es gelten „Empfehlungen“, „Alle“ oder eine oder mehrere Kategorien; ein Filter ohne Orte fehlt. Mehrere Kategorien
+  zeigen alles, was zu einer von ihnen gehört. „Empfehlungen“ und „Alle“ gelten allein: Sie heben die Kategorien auf
+  und umgekehrt. Der Bereich öffnet mit „Empfehlungen“, ohne solche mit „Alle“; das gilt auch wieder, wenn der Gast die
+  letzte Kategorie abwählt oder es keine Orte mehr dazu gibt. Sonst wechselt nur der Gast den Filter. Gewählte tragen
+  einen Haken.
+- Der Betreiber wählt bis zu 6 Kategorien samt Reihenfolge und sieht, wie viele Orte jede hat. Ab Werk: Restaurants,
+  Cafés, Sehenswürdigkeiten, Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur, Baden, Wintersport
+  und Gesundheit.
+- Die Liste nennt die Anzahl und zeigt alle Orte der gewählten Filter ohne Seiten oder Warten, egal was die Karte zeigt:
   erst die empfohlenen, dann die übrigen, jeweils nach Luftlinie.
 - Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten (nach Mitternacht mit dem Rest des
   Vorabends), Bild, Notiz, Empfehlung und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
 - Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die höchstens 20
-  nächsten Orte des Filters bis 1 km. Liegt keiner so nah, zeigt sie den nächsten und alle bis zur doppelten Entfernung,
+  nächsten Orte der gewählten Filter bis 1 km. Liegt keiner so nah, zeigt sie den nächsten und alle bis zur doppelten Entfernung,
   höchstens 25 km. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene und den gewählten nie.
 - Antippen in Liste oder Karte öffnet den Ort an Stelle der Liste; die Karte hebt ihn hervor und rückt ihn
   ins Bild. „Zur Liste“ führt an dieselbe Stelle zurück, ein Filterwechsel an den Anfang der neuen Liste.

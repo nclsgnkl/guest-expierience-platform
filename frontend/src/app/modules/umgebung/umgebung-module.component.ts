@@ -16,7 +16,15 @@ import { NgIcon } from '@ng-icons/core';
 import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import { LIVE_WAITING, type LiveNarrow, type LiveState } from '../../core/modules/module-api';
 import { momentIn } from './opening-hours';
-import { CATEGORIES, filtersOf, guestPlaces, matches, type Filter } from './places';
+import {
+  CATEGORIES,
+  choose,
+  filtersOf,
+  guestPlaces,
+  matches,
+  startOf,
+  type Filter,
+} from './places';
 import type { Surroundings, UmgebungScreen } from './umgebung.definition';
 import { UmgebungListComponent } from './umgebung-list.component';
 import { UmgebungPlaceComponent } from './umgebung-place.component';
@@ -86,45 +94,48 @@ export class UmgebungModuleComponent {
   });
 
   /**
-   * `null`: the guest has not chosen yet. An object, so that every choice, also of the
-   * same filter, starts a list of its own.
+   * Empty: the start applies. An object, so that every choice, also of the same
+   * filter, starts a list of its own.
    */
-  protected readonly chosen = signal<{ readonly filter: Filter | null }>({ filter: null });
+  protected readonly chosen = signal<{ readonly filters: readonly Filter[] }>({ filters: [] });
   private readonly available = computed(
     () => filtersOf(this.places(), this.content().categories),
     SAME_CONTENT,
   );
   /**
-   * Starts with the recommendations and never changes under the guest's hands: only to
-   * everything once it has no places any more. `null` before the first places.
+   * Those that apply. They never change under the guest's hands: one only goes once it
+   * has no places any more, and with the last of them the start applies again. Empty
+   * before the first places.
    */
-  private readonly filter = linkedSignal<
-    { chosen: { filter: Filter | null }; available: readonly Filter[] | null },
-    Filter | null
+  private readonly inUse = linkedSignal<
+    { chosen: { filters: readonly Filter[] }; available: readonly Filter[] | null },
+    readonly Filter[]
   >({
     source: () => ({
       chosen: this.chosen(),
       available: this.places().length > 0 ? this.available() : null,
     }),
     computation: ({ chosen, available }, previous) => {
-      const filter = previous?.source.chosen === chosen ? previous.value : chosen.filter;
-      if (available === null || (filter !== null && available.includes(filter))) {
-        return filter;
+      const filters = previous?.source.chosen === chosen ? previous.value : chosen.filters;
+      if (available === null) {
+        return filters;
       }
-      return filter === null && available.includes('recommendations') ? 'recommendations' : 'all';
+      const left = filters.filter((filter) => available.includes(filter));
+      return left.length > 0 ? left : [startOf(available)];
     },
+    ...SAME_CONTENT,
   });
   protected readonly filters = computed(() =>
     this.available().map((key) => ({
       key,
       label: this.texts()[key],
       icon: key === 'all' || key === 'recommendations' ? FILTER_ICONS[key] : CATEGORIES[key].icon,
-      chosen: key === this.filter(),
+      chosen: this.inUse().includes(key),
     })),
   );
   protected readonly shown = computed(() => {
-    const filter = this.filter();
-    return this.places().filter((place) => filter !== null && matches(place, filter));
+    const filters = this.inUse();
+    return this.places().filter((place) => filters.some((filter) => matches(place, filter)));
   });
 
   private readonly openId = signal<string | null>(null);
@@ -183,7 +194,7 @@ export class UmgebungModuleComponent {
   }
 
   protected choose(filter: Filter): void {
-    this.chosen.set({ filter });
+    this.chosen.set({ filters: choose(this.inUse(), filter) });
     this.close();
   }
 
