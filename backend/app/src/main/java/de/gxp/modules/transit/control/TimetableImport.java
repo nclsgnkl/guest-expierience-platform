@@ -32,8 +32,10 @@ final class TimetableImport {
      * it gives every train the same type.
      */
     private static final Pattern LONG_DISTANCE_LINE = Pattern.compile(
-            "(ICE|IC|ECE|EC|EN|NJ|RJX|RJ|ES|TGV|TGD|THA|UEX|BTE|WS|LEO)( .*)?|FLX.*|8[234]|90");
+            "(ICE|IC|ECE|EC|EN|NJ|RJX|RJ|ES|TGV|TGD|THA|UEX|BTE|WS|LEO)( .*)?|FLX.*");
     private static final String LONG_DISTANCE_AGENCY = "DB Fernverkehr AG";
+    /** The agency and the line of those that have a mere number: other agencies use the same ones. */
+    private static final Pattern LONG_DISTANCE_NUMBER = Pattern.compile("SNCF 8[234]|ÖBB 90");
 
     private record TripRow(String routeId, String serviceId) {
     }
@@ -292,7 +294,8 @@ final class TimetableImport {
     private static boolean longDistance(int type, String agency, String line) {
         return switch (type) {
             case 101, 102, 105 -> true;
-            case 2, 100 -> agency.equals(LONG_DISTANCE_AGENCY) || LONG_DISTANCE_LINE.matcher(line).matches();
+            case 2, 100 -> agency.equals(LONG_DISTANCE_AGENCY) || LONG_DISTANCE_LINE.matcher(line).matches()
+                    || LONG_DISTANCE_NUMBER.matcher(agency + " " + line).matches();
             default -> false;
         };
     }

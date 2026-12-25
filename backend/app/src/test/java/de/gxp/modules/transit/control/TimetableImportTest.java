@@ -177,11 +177,13 @@ class TimetableImportTest {
     void keepsTheRegionalTrainsAndLeavesOutTheLongDistanceOnes() throws IOException {
         StopTimetable timetable = lines(agencies(),
                 "r1,at,RE50,,2", "r2,at,S1,,2", "r3,shared,IC56,,2", "r4,at,1,,2", "r5,at,,Weißeritztalbahn,2",
+                // a number alone says nothing: these are long-distance trains of another agency
+                "r6,at,83,,2", "r7,fr,90,,2",
                 "f1,far,ICE 24,,2", "f2,fr,ICE,,100", "f3,at,FLX10,,2", "f4,fr,83,,2", "f5,far,Sylt,,2",
-                "f6,at,,NJ 40,2", "f7,at,X,,102");
+                "f6,at,,NJ 40,2", "f7,at,X,,102", "f8,at,90,,2");
 
-        assertEquals(List.of("RE50", "S1", "IC56", "1", "Weißeritztalbahn"), names(timetable));
-        assertEquals(List.of("REGIONAL_RAIL", "SUBURBAN", "RAIL", "RAIL", "RAIL"),
+        assertEquals(List.of("RE50", "S1", "IC56", "1", "Weißeritztalbahn", "83", "90"), names(timetable));
+        assertEquals(List.of("REGIONAL_RAIL", "SUBURBAN", "RAIL", "RAIL", "RAIL", "RAIL", "RAIL"),
                 timetable.trips().stream().map(StopTimetable.Trip::mode).toList());
     }
 
