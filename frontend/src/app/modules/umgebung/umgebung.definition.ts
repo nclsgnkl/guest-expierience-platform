@@ -24,8 +24,6 @@ import { UMGEBUNG_TEXTS, type UmgebungTexts } from './umgebung.texts';
 /** The guest view: what the manager wrote. Its `version` is left out: new map data alone change nothing here. */
 interface UmgebungContent<TText = Localized<string>> {
   readonly position: Position;
-  /** The filters, in order. */
-  readonly categories: readonly Category[];
   /** Below the notes; `null` without one. */
   readonly signature: TText | null;
   /** Names the map on the box (`ModuleFiles`); `null` without one. */
@@ -110,14 +108,12 @@ function extras(value: unknown, defaultLanguage: string): Extras<Localized<strin
 function parse(view: unknown, defaultLanguage: string): UmgebungContent | null {
   const entry = fields(view);
   const where = position(entry?.['position']);
-  const categories = entry?.['categories'];
   const said = fields(entry?.['extras']);
-  if (where === null || !Array.isArray(categories) || said === null) {
+  if (where === null || said === null) {
     return null;
   }
   return {
     position: where,
-    categories: categories.filter(category),
     mapVersion: text(entry?.['mapVersion']),
     signature: localizedOrNull(entry?.['signature'], defaultLanguage),
     extras: Object.fromEntries(
@@ -238,9 +234,8 @@ export const UMGEBUNG_LIVE: LiveSource<Surroundings> = {
 export const UMGEBUNG_MODULE: ModuleDefinition<UmgebungContent, UmgebungScreen> = {
   key: 'umgebung',
   parse,
-  resolve: ({ position, categories, mapVersion, signature, extras }, text) => ({
+  resolve: ({ position, mapVersion, signature, extras }, text) => ({
     position,
-    categories,
     mapVersion,
     signature: signature && text(signature),
     extras: Object.fromEntries(

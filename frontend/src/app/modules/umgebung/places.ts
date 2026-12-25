@@ -1,7 +1,7 @@
 import type { Week } from './opening-hours';
 import { fill, type UmgebungTexts } from './umgebung.texts';
 
-/** Every category the box knows, with its glyph and what one place of it is called. */
+/** Every category in the order of the filters, with its glyph and what one place of it is called. */
 export const CATEGORIES = {
   restaurants: { icon: 'phosphorForkKnife', one: 'oneRestaurant' },
   cafes: { icon: 'phosphorCoffee', one: 'oneCafe' },
@@ -161,15 +161,12 @@ export function isFilter(value: unknown): value is Filter {
  * In their order; the section opens with the first one. A filter without a place is left
  * out: it would lead nowhere.
  */
-export function filtersOf(
-  places: readonly GuestPlace[],
-  categories: readonly Category[],
-): Filter[] {
+export function filtersOf(places: readonly GuestPlace[]): Filter[] {
   const present = new Set(places.map(({ category }) => category));
   return [
     ...(places.some(({ recommended }) => recommended) ? (['recommendations'] as const) : []),
     ...(places.some((place) => matches(place, 'all')) ? (['all'] as const) : []),
-    ...categories.filter((category) => present.has(category)),
+    ...(Object.keys(CATEGORIES) as Category[]).filter((category) => present.has(category)),
     ...(present.has('stops') ? (['stops'] as const) : []),
   ];
 }

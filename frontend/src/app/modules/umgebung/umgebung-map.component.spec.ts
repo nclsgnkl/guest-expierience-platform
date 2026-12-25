@@ -267,7 +267,6 @@ describe('UmgebungMapComponent, in its module', () => {
       UMGEBUNG_MODULE.parse(
         {
           position: { lat: HOME[1], lon: HOME[0] },
-          categories: ['restaurants', 'shopping', 'sights'],
           mapVersion,
           signature: {},
           extras: EXTRAS,

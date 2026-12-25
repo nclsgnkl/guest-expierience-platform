@@ -99,7 +99,6 @@ describe('UmgebungModuleComponent', () => {
   const content = (extras = EXTRAS, language = 'de', rest: object = {}) => {
     const view = {
       position: { lat: 49, lon: 12 },
-      categories: ['restaurants', 'cafes', 'shopping'],
       signature: { de: 'Familie Lindner', en: 'The Lindner family' },
       extras,
       ...rest,
@@ -168,7 +167,13 @@ describe('UmgebungModuleComponent', () => {
   it('starts with the recommendations', () => {
     const view = render();
 
-    expect(view.filters()).toEqual(['Empfehlungen', 'Alle', 'Restaurants', 'Einkaufen']);
+    expect(view.filters()).toEqual([
+      'Empfehlungen',
+      'Alle',
+      'Restaurants',
+      'Einkaufen',
+      'Gesundheit',
+    ]);
     expect(view.chosen()).toEqual(['Empfehlungen']);
     expect(view.head()).toBe('1 Ort · nächste zuerst');
     expect(view.names()).toEqual(['Ort inn']);
@@ -176,7 +181,7 @@ describe('UmgebungModuleComponent', () => {
 
   it('starts with everything without a recommendation, and stays there when one comes', () => {
     const view = render(live(), content({}));
-    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen']);
+    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen', 'Gesundheit']);
     expect(view.chosen()).toEqual(['Alle']);
 
     view.setContent(content());
@@ -309,6 +314,7 @@ describe('UmgebungModuleComponent', () => {
         'Alle',
         'Restaurants',
         'Einkaufen',
+        'Gesundheit',
         'Bus & Bahn',
       ]);
 
@@ -558,7 +564,7 @@ describe('UmgebungModuleComponent', () => {
 
     expect(view.place()).toBeNull();
     expect(view.chosen()).toEqual(['Alle']);
-    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen']);
+    expect(view.filters()).toEqual(['Alle', 'Restaurants', 'Einkaufen', 'Gesundheit']);
 
     view.setLive(live());
     expect(view.filters()[0]).toBe('Empfehlungen');
@@ -590,7 +596,7 @@ describe('UmgebungModuleComponent', () => {
     const view = render(live(own, { loadedAt: null }), content({}));
 
     expect(view.names()).toEqual(['Ort own/1']);
-    expect(view.filters()).toEqual([]);
+    expect(view.filters()).toEqual(['Alle', 'Natur & Aussicht']);
     expect(view.text()).not.toMatch(/OpenStreetMap|geladen/);
   });
 
@@ -815,7 +821,7 @@ describe('UmgebungModuleComponent', () => {
 
     view.setContent(content(EXTRAS, 'en'));
 
-    expect(view.filters()).toEqual(['Our tips', 'All', 'Restaurants', 'Shopping']);
+    expect(view.filters()).toEqual(['Our tips', 'All', 'Restaurants', 'Shopping', 'Health']);
     expect(view.place()).toContain('“Ask for the fireplace.”');
     expect(view.place()).toContain('As of 20 December 2026');
   });

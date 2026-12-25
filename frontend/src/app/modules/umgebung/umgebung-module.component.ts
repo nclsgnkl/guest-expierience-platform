@@ -172,10 +172,7 @@ export class UmgebungModuleComponent {
 
   /** Each starts a list of its own. */
   protected readonly chosen = linkedSignal<Choice>(() => this.opening() ?? AS_USUAL);
-  private readonly available = computed(
-    () => filtersOf(this.places(), this.content().categories),
-    SAME_CONTENT,
-  );
+  private readonly available = computed(() => filtersOf(this.places()), SAME_CONTENT);
   /**
    * Those that apply. They never change under the guest's hands: one only goes once it
    * has no places any more, and with the last of them the start applies again. Empty

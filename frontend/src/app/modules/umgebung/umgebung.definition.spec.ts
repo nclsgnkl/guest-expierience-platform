@@ -6,7 +6,6 @@ const VIEW = {
   version: '7',
   mapVersion: null,
   position: { lat: 49, lon: 12 },
-  categories: ['cafes', 'sights'],
   signature: { de: 'Familie Lindner', en: 'The Lindner family' },
   extras: {
     'node/1': {
@@ -48,7 +47,6 @@ describe('UMGEBUNG_MODULE', () => {
   it('resolves what the manager wrote, each text in the language it has', () => {
     const screen = parsed(VIEW)!;
 
-    expect(screen.categories).toEqual(['cafes', 'sights']);
     expect(screen.signature).toBe('The Lindner family');
     expect(screen.texts.all).toBe('All');
     expect(screen.extras['node/1']).toEqual({
@@ -61,13 +59,12 @@ describe('UMGEBUNG_MODULE', () => {
     });
   });
 
-  it('has no content without a position, filters or extras', () => {
+  it('has no content without a position or extras', () => {
     for (const broken of [
       null,
       'Talbrunn',
       { ...VIEW, position: null },
       { ...VIEW, position: { lat: '49', lon: 12 } },
-      { ...VIEW, categories: 'cafes' },
       { ...VIEW, extras: null },
     ]) {
       expect(UMGEBUNG_MODULE.parse(broken, 'de')).toBeNull();
@@ -77,7 +74,6 @@ describe('UMGEBUNG_MODULE', () => {
   it('leaves out only what it cannot read', () => {
     const screen = parsed({
       ...VIEW,
-      categories: ['cafes', 'space travel', 'constructor'],
       signature: {},
       extras: {
         'node/1': {
@@ -92,7 +88,6 @@ describe('UMGEBUNG_MODULE', () => {
     })!;
     const nothing = { note: null, images: [], partner: false, link: null, benefit: null };
 
-    expect(screen.categories).toEqual(['cafes']);
     expect(screen.signature).toBeNull();
     expect(screen.extras).toEqual({
       'node/1': { ...nothing, recommended: true },
