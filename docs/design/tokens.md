@@ -799,8 +799,7 @@ applyBranding(brand: PropertyBranding) {
   > - **Three states stay *authorable*, and `system` is one of them.** A
   >   property may configure a `system` option, and only then is
   >   `prefers-color-scheme` consulted — as an input to the resolution, not as
-  >   the default. The example property does not configure it, so `system` is
-  >   not in the shipped option list.
+  >   the default.
   >
   > Full model: `docs/features/appearance-and-language/02-design.md` §6
   > (defaults ⊕ the guest's choice ⊕ persistence).

@@ -17,9 +17,27 @@
         [label]="t('settings.appearance.title')"
         [hint]="t('settings.appearance.hint')"
         [options]="appearanceOptions()"
-        [selectedValue]="appearance()"
+        [selectedValue]="theme()"
+        [disabled]="followsSystem()"
         (optionSelected)="chooseAppearance($event)"
-      />
+      >
+        @if (offersSystem()) {
+          <button
+            type="button"
+            class="settings__system"
+            role="checkbox"
+            [attr.aria-checked]="followsSystem()"
+            (click)="toggleSystem()"
+          >
+            <ng-icon
+              [name]="followsSystem() ? 'phosphorCheckSquare' : 'phosphorSquare'"
+              size="var(--size-icon-sm)"
+              aria-hidden="true"
+            />
+            {{ t('appearance.system') }}
+          </button>
+        }
+      </app-setting-choice>
     </div>
   </div>
 </div>

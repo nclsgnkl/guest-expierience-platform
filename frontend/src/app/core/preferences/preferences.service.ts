@@ -86,9 +86,7 @@ export class PreferencesService {
 
   /**
    * `prefers-color-scheme`, followed live. Read **only** when the effective
-   * appearance is `system`, which the shipped configuration never offers
-   * (decision #4, 2026-08-18): startup is the property/backend default, not
-   * the operating system's preference.
+   * appearance is `system`.
    */
   private readonly systemPrefersDark = signal(false);
 

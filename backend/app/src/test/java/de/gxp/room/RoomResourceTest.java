@@ -17,6 +17,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.PropertyFixtures;
 
 /**
  * Rooms CRUD (REQ-305, REQ-320, REQ-334): seed room, roundtrip, duplicate
@@ -118,14 +119,13 @@ class RoomResourceTest {
     @Test
     void appearanceOverrideOutsideTheOfferedSetIs400() {
         String token = token();
-        // 'system' is a valid contract value but the seeded property offers
-        // only light+dark — the semantic check must reject it
-        given().header("Authorization", "Bearer " + token)
+        // 'system' is a valid contract value: the semantic check must reject it
+        PropertyFixtures.withoutSystemAppearance(token, () -> given().header("Authorization", "Bearer " + token)
                 .contentType("application/json")
                 .body(Map.of("code", "T18-sys", "displayName", "Systemzimmer", "defaultAppearance", "system"))
                 .when().post("/api/manager/rooms")
                 .then().statusCode(400)
-                .body("code", equalTo("appearance-not-offered"));
+                .body("code", equalTo("appearance-not-offered")));
     }
 
     @Test

@@ -107,6 +107,16 @@ class GuestPreferenceTest {
     }
 
     @Test
+    void theSystemDefaultIsStoredLikeAnyOtherChoice() {
+        createActiveStay();
+        org.junit.jupiter.api.Assertions.assertEquals(204, putPreferences(Map.of("appearance", "system")).statusCode());
+        given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/content")
+                .then().statusCode(200)
+                .body("preference.appearance", equalTo("system"));
+    }
+
+    @Test
     void aValueOutsideTheOfferedSetIsTheNamed400() {
         createActiveStay();
         var response = putPreferences(Map.of("language", "fr"));

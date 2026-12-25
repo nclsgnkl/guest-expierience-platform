@@ -17,9 +17,8 @@ import { FALLBACK_DEFAULTS, PreferencesService } from './preferences.service';
  * not a subject.
  *
  * The config is a test double, never the shipped `example-property.data.ts`
- * (`frontend/CLAUDE.md` -> Tests): it carries a third appearance option
- * (`system`) that the real property does not offer, which is exactly what
- * makes `resolvedTheme()`'s `matchMedia` branch reachable at all.
+ * (`frontend/CLAUDE.md` -> Tests): its third appearance option (`system`) makes
+ * `resolvedTheme()`'s `matchMedia` branch reachable.
  */
 const SILENT_GATEWAY: PreferenceGateway = {
   load: () => Promise.resolve<StoredPreferences | null>(null),
@@ -41,7 +40,7 @@ const TEST_CONFIG: PropertySettingsConfig = {
   defaultAppearance: 'light',
 };
 
-/** The property as actually shipped: no `system` option (decision #4). */
+/** A property that does not offer `system`. */
 const NO_SYSTEM_CONFIG: PropertySettingsConfig = {
   ...TEST_CONFIG,
   appearances: [
@@ -225,7 +224,7 @@ describe('PreferencesService (state layer)', () => {
     expect(service.resolvedTheme()).toBe('dark');
   });
 
-  it('never consults matchMedia when the property offers no system option (decision #4)', () => {
+  it('never consults matchMedia when the property offers no system option', () => {
     const emit = installMatchMedia(true);
     const service = setup(NO_SYSTEM_CONFIG);
 
