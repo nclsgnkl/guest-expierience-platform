@@ -42,6 +42,8 @@ export const TRANSIT_TEXTS = {
   allStops: { de: 'Alle Haltestellen', en: 'All stops' },
   /** In place of the lines of a stop the timetable does not know. */
   noData: { de: 'Keine Daten', en: 'No data' },
+  /** Leads to the chosen stops on the map of the surroundings. */
+  onMap: { de: 'In der Umgebung zeigen', en: 'Show in the area' },
   keepOne: {
     de: 'Mindestens eine Haltestelle bleibt gewählt.',
     en: 'At least one stop stays selected.',

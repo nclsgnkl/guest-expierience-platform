@@ -12,6 +12,7 @@ import {
 
 import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
 import type { JumpParams } from '../../core/modules/jump';
+import { ModuleLinkComponent } from '../../core/modules/module-link.component';
 import {
   LIVE_WAITING,
   locked,
@@ -97,6 +98,7 @@ function gets(line: string | null, { lines }: Target): boolean | null {
   selector: 'app-transit-module',
   imports: [
     LoadingSpinnerComponent,
+    ModuleLinkComponent,
     TransitFilterComponent,
     TransitRouteComponent,
     TransitStopsComponent,
@@ -108,7 +110,7 @@ export class TransitModuleComponent {
   readonly content = input.required<TransitScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
   readonly narrow = input<LiveNarrow>(() => undefined);
-  /** The stop to begin with, when a jump named one. */
+  /** The stops to begin with, when a jump named some. */
   readonly params = input<JumpParams['transit'] | null>(null);
 
   private readonly tick = signal(0);
@@ -135,13 +137,18 @@ export class TransitModuleComponent {
     source: () => this.content().stops,
     computation: (stops, previous) => {
       const params = untracked(this.params);
-      return choiceOf(stops, previous ? previous.value : params && [params.stop]);
+      return choiceOf(stops, previous ? previous.value : (params?.stops ?? null));
     },
   });
 
   protected readonly selectedStops = computed(
     () => this.choice() ?? [this.content().stops[0]!.key],
   );
+
+  /** For the way to them on the map, and back here. */
+  protected readonly jump = computed<JumpParams['transit']>(() => ({
+    stops: this.selectedStops(),
+  }));
 
   /** The lines of the stops, kept while an answer knows none. */
   protected readonly lines = linkedSignal<readonly StopLines[], readonly StopLines[]>({

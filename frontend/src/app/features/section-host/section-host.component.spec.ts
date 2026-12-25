@@ -186,7 +186,7 @@ function renderAtUrl(path: string, held: LiveState = LIVE_WAITING, params?: unkn
 
   if (params !== undefined) {
     vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
-      extras: jumpWith({ params, back: false, epoch: 0 }),
+      extras: jumpWith({ params, from: null, epoch: 0 }),
     } as Navigation);
   }
   (TestBed.inject(GuestLiveService) as unknown as MockLiveService).held = held;

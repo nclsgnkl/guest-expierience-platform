@@ -16,7 +16,10 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   schließt, das Häkchen nimmt sie dazu oder weg. Mindestens eine bleibt gewählt, Änderungen
   wirken sofort, „Fertig“ schließt nur. Sind alle gewählt, führt „Alle“ zur ersten zurück.
   Ohne Daten steht statt der Liniennummern „Keine Daten“, solange die Box nicht lädt.
-  Beim Verlassen gilt wieder die erste.
+  Beim Verlassen gilt wieder die erste, außer nach „Zurück“.
+- Daneben zeigt „In der Umgebung zeigen“ die gewählten Haltestellen im Bereich „Umgebung“; ist er im
+  Zimmer nicht aktiv oder nicht eingerichtet, fehlt der Knopf. „Zurück“ bringt die Auswahl der
+  Haltestellen wieder; Linie, Richtung und Startzeit beginnen neu.
 - Mehrere gewählte ergeben eine Liste nach Zeit, eine Fahrt an zwei davon steht zweimal darin.
   Jede Zeile nennt dann statt des Verkehrsmittels „ab <Haltestelle>“.
 - Antippen einer Fahrt zeigt Linie, Ziel, Verkehrsmittel, den weiteren Weg und immer, auch bei
@@ -69,14 +72,14 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   nie „keine Abfahrten“.
 - Ist die Box nicht erreichbar, sind Haltestellen, „Linie“, „Richtung“ und „Ab jetzt“ gesperrt. Entfernen
   lässt sich ein Filter nur, wenn das zur Grundansicht führt;
-  auch der Sprung aus dem Widget öffnet dann die Grundansicht.
+  auch jeder Sprung hierher und „Zurück“ öffnen dann die Grundansicht.
 - Quelle: offene Daten von gtfs.de (Fahrplan aus DELFI, CC BY 4.0; Echtzeit CC BY-SA 4.0),
   Adressen änderbar, auf dem Bildschirm genannt. Nur die Box lädt, erst nach Suche oder
   Speichern, und überträgt nichts über Gäste, Unterkunft oder Haltestellen.
 
 ## Nicht enthalten
 Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, im Bereich
-gemerkte oder zimmerabhängige Auswahl, Fernverkehr, Karte, Störungsmeldungen, Fußweg,
+gemerkte oder zimmerabhängige Auswahl, Fernverkehr, eigene Karte, Störungsmeldungen, Fußweg,
 Zugangsdaten für Datenquellen, Manager-Oberfläche.
 
 ## Entscheidungen

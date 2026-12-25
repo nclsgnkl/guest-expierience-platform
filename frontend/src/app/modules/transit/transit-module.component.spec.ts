@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PropertyContentService } from '../../core/content/property-content.service';
 import { LIVE_WAITING, type LiveQuery, type LiveState } from '../../core/modules/module-api';
 import { TransitModuleComponent } from './transit-module.component';
 import { TRANSIT_LIVE, TRANSIT_MODULE } from './transit.definition';
@@ -96,7 +97,12 @@ describe('TransitModuleComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   function render(state: LiveState, stored = STOPS.slice(0, 1)) {
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: PropertyContentService, useValue: { property: () => ({ menuItems: [] }) } },
+      ],
+    });
     const fixture = TestBed.createComponent(TransitModuleComponent);
     const content = (stops: typeof STOPS) =>
       TRANSIT_MODULE.resolve({ stops }, (value) => value['de']!);

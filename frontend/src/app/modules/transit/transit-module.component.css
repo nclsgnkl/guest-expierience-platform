@@ -39,6 +39,21 @@
   backdrop-filter: var(--blur-glass);
 }
 
+.transit__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+/* Reaches into the free space above and below: the row stays as high as the name. */
+.transit__on-map {
+  flex: none;
+  display: flex;
+  margin: -1rem 0;
+  /* The name stands a little above the middle of its touch target. */
+  translate: 0 -0.2rem;
+}
+
 .transit__filter-space {
   height: var(--size-touch-board);
 }

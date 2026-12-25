@@ -15,7 +15,8 @@ rest of the content area, blocks `--space-4` apart:
 1. **Head:** stop name (`--text-board`). With two or more stored stops the name is a button
    (`--size-touch-board`, reaching into the space around it) with a round `phosphorCaretDown`,
    turned while open: the chosen names as „A, B, C“ or „Alle Haltestellen“, on one line, cut with
-   „…“. It stays in every state.
+   „…“. It stays in every state. Beside the name "In der Umgebung zeigen" (the pill of
+   `module-link.component.ts`); names give way to it.
    - **Stop choice** (`30rem`, as the filters' popovers): „Alle Haltestellen“ with a box (dash when
      several but not all), then per stop in stored order a box (`--size-touch-board` wide) and a
      button with the name over its line numbers as small badges, or „Keine Daten“ (`--text-body`,

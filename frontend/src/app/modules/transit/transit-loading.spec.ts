@@ -129,7 +129,7 @@ describe('the departures section while data is missing', () => {
     vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
       extras: jumpWith({
         params: jump,
-        back: false,
+        from: null,
         epoch: TestBed.inject(ModuleDataStore).epoch(),
       }),
     } as Navigation);
@@ -300,7 +300,7 @@ describe('the departures section while data is missing', () => {
       first.leave();
 
       // those of the first stop are kept, and asked for again
-      const screen = await fromWidget({ stop: 'b' });
+      const screen = await fromWidget({ stops: ['b'] });
       expect(screen.lines()).toEqual([]);
       for (const request of http.match(URL)) {
         request.flush(both('a'));
@@ -315,8 +315,8 @@ describe('the departures section while data is missing', () => {
     });
 
     it.each([
-      ['a stop that is gone', { stop: 'old' }],
-      ['the first stop', { stop: 'a' }],
+      ['a stop that is gone', { stops: ['old'] }],
+      ['the first stop', { stops: ['a'] }],
       ['nothing it can use', { stop: 7 }],
     ])('begins with the first after %s', async (_, jump) => {
       const screen = await fromWidget(jump);
@@ -330,12 +330,12 @@ describe('the departures section while data is missing', () => {
       first.leave();
       connection.set('STALE');
 
-      const screen = await fromWidget({ stop: 'b' });
+      const screen = await fromWidget({ stops: ['b'] });
       expect(screen.lines()).toEqual(['a0', 'a1']);
     });
 
     it('begins with the first when it is opened again by itself', async () => {
-      const screen = await fromWidget({ stop: 'b' });
+      const screen = await fromWidget({ stops: ['b'] });
       screen.leave();
       http.match(() => true);
       const again = await open();

@@ -221,7 +221,7 @@ export class WidgetFrameComponent {
     const params = data === null ? null : attempt(() => this.jumpParams(data), null);
     void this.router.navigateByUrl(
       route === '' ? '/' : route,
-      jumpWith({ params, back: false, epoch: this.liveService.epoch() }),
+      jumpWith({ params, from: null, epoch: this.liveService.epoch() }),
     );
   }
 

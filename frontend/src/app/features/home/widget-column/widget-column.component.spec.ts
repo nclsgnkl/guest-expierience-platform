@@ -261,7 +261,7 @@ describe('WidgetColumnComponent', () => {
   });
 
   const jumpOf = (params: object | null) =>
-    jumpWith({ params, back: false, epoch: TestBed.inject(ModuleDataStore).epoch() });
+    jumpWith({ params, from: null, epoch: TestBed.inject(ModuleDataStore).epoch() });
 
   it('opens the section with the arrow only, never with a tap on the content', async () => {
     const column = await open('list');

@@ -31,7 +31,8 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 - Oben rechts haben Widgets Symbole für die Einstellungen (falls vorhanden) und den Sprung in den
   Bereich. Ein Tipp auf den Inhalt tut beides nie.
 - Karten, Widgets und Sprünge erscheinen nur, wenn der Bereich im Zimmer aktiv ist. Hat er keinen
-  Inhalt, führen Karten und Sprünge auf seinen Platzhalter; das Widget zeigt seinen Rahmen ohne
+  Inhalt, führen Karten und Sprünge auf seinen Platzhalter; ein Sprung, der etwas Bestimmtes zeigen
+  soll, fehlt dann. Das Widget zeigt seinen Rahmen ohne
   Einstellungen und einheitlich, dass noch nichts eingerichtet ist, statt Laden oder „gerade
   nicht verfügbar“. Freie Plätze bleiben leer. Ein fehlerhafter Eintrag fehlt allein.
 
@@ -62,7 +63,11 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 
 ### Sprünge und Rückkehr
 - Ein Modul kann in ein bestimmtes anderes führen und dort etwas auswählen, z. B. einen Ort.
-  „Zurück“ führt ins Ausgangsmodul.
+  „Zurück“ führt ins Ausgangsmodul und öffnet dort wieder, was offen war, soweit das Modul es angibt.
+  Führt ein Sprung dorthin, woher der Gast gerade kam, zeigt das Ziel die neue Auswahl ohne
+  „Zurück“: So entsteht keine Kette.
+- Ein Modul kann Orte und Wege anbieten, die ein anderes auf seiner Karte zeigt, solange beide im
+  Zimmer aktiv sind.
 - Ebenso kann ein Widget seinem Bereich mitgeben, was es gerade zeigt. „Zurück“ gibt es nach
   Karten und Widgets nicht, die Startseite ist über die Seitenleiste immer erreichbar.
 - Fehlt eine Auswahl oder kann das Ziel mit ihr nichts anfangen, öffnet es normal.

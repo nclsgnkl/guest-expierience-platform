@@ -195,15 +195,17 @@ export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {
   component: TransitModuleComponent,
   live: TRANSIT_LIVE,
   parseParams(params): JumpParams['transit'] | null {
-    const stop = fields(params)?.['stop'];
-    return typeof stop === 'string' ? { stop } : null;
+    const stops = fields(params)?.['stops'];
+    return Array.isArray(stops) && stops.every((stop) => typeof stop === 'string')
+      ? { stops }
+      : null;
   },
   widgets: {
     departures: {
       component: TransitWidgetComponent,
       height: 21.75,
       live: TRANSIT_WIDGET_LIVE,
-      jumpParams: (data): JumpParams['transit'] => ({ stop: (data as WidgetBoard).stopKey }),
+      jumpParams: (data): JumpParams['transit'] => ({ stops: [(data as WidgetBoard).stopKey] }),
     },
   },
 };
