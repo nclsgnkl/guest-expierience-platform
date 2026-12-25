@@ -11,7 +11,7 @@
 
 export interface UmgebungPartDto { 
     /**
-     * Of the last load; what was loaded before stays whatever it is. `source-not-configured`: the box has no address to load it from and does not try.
+     * Of the last load; what was loaded before stays whatever it is. `source-not-configured`: the box has no address to load it from and does not try. `never-loaded` also when the data are gone after a restore.
      */
     state: UmgebungPartDto.StateEnum;
     /**

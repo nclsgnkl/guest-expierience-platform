@@ -90,8 +90,17 @@ class AreaRepository {
 
     /** Those of the ids that are stored. */
     List<KnownPlace> places(Collection<String> ids) {
+        return known("id = any(cast(:values as text[]))", ids);
+    }
+
+    /** Those with one of the names, as the search compares them, each once; also what the loaded data lack. */
+    List<KnownPlace> placesCalled(Collection<String> names) {
+        return known("same_as is null and search = any(cast(:values as text[]))", names);
+    }
+
+    private List<KnownPlace> known(String condition, Collection<String> values) {
         return rows("select id, name, category, lat, lon, address, phone, cast(hours as text), gone, same_as"
-                + " from umgebung_place where id = any(cast(:ids as text[]))", "ids", ids)
+                + " from umgebung_place where " + condition, values)
                 .map(row -> new KnownPlace(new Place((String) row[0], (String) row[1],
                         PlaceCategory.ofKey((String) row[2]), (double) row[3], (double) row[4], (String) row[5],
                         (String) row[6], row[7] == null ? null : OpeningHours.ofJson((String) row[7])),
@@ -111,14 +120,14 @@ class AreaRepository {
 
     private List<Spot> spots(String condition, Collection<String> values) {
         return rows("select id, category, lat, lon from umgebung_place where not gone and same_as is null and "
-                + condition, "values", values)
+                + condition, values)
                 .map(row -> new Spot((String) row[0], (String) row[1], (double) row[2], (double) row[3]))
                 .toList();
     }
 
-    private Stream<Object[]> rows(String query, String parameter, Collection<String> values) {
+    private Stream<Object[]> rows(String query, Collection<String> values) {
         return entityManager.createNativeQuery(query, Object[].class)
-                .setParameter(parameter, values.toArray(String[]::new)).getResultList().stream()
+                .setParameter("values", values.toArray(String[]::new)).getResultList().stream()
                 .map(Object[].class::cast);
     }
 

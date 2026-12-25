@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.gxp.api.model.UmgebungOwnPlaceDto;
+
 /**
  * A stored place. OpenStreetMap sometimes has one twice, as a point and as a
  * building: both stay known by their ids, one of them is shown for both.
@@ -18,6 +20,9 @@ record KnownPlace(Place place, boolean gone, String sameAs) {
 
     /** From the door of a large shop to the middle of its building; the next branch is farther. */
     private static final double SAME_WITHIN_KM = 0.05;
+
+    /** Farther, because managers type the coordinates, often rounded or those of the street. */
+    private static final double SAME_AS_OWN_WITHIN_KM = 0.15;
 
     /** Points first, they tend to be at the door; then the older. */
     private static final Comparator<Place> ORDER = Comparator
@@ -38,6 +43,14 @@ record KnownPlace(Place place, boolean gone, String sameAs) {
 
     String shownAs() {
         return sameAs == null ? place.id() : sameAs;
+    }
+
+    /** Whether the manager's own place is this one again. */
+    boolean isOwn(UmgebungOwnPlaceDto own) {
+        String name = Place.searchable(own.getName());
+        return !name.isEmpty() && name.equals(Place.searchable(place.name()))
+                && place.category().key.equals(own.getCategory().value())
+                && MapArea.km(place.lat(), place.lon(), own.getLat(), own.getLon()) <= SAME_AS_OWN_WITHIN_KM;
     }
 
     /**

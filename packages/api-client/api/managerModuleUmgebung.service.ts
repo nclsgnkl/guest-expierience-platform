@@ -45,7 +45,7 @@ export class ManagerModuleUmgebungService extends BaseService {
 
     /**
      * How many places each category has
-     * Every category, chosen or not, with its places of the map data within 25 km of the stored position that are not hidden. Guests get the nearest 150 of each chosen one.
+     * Every category, chosen or not, with its places of the map data within 25 km of the stored position that are neither hidden nor replaced by an own place. Guests get the nearest 150 of each chosen one.
      * @endpoint get /api/manager/modules/umgebung/categories
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -212,8 +212,8 @@ export class ManagerModuleUmgebungService extends BaseService {
     }
 
     /**
-     * The added places the current map data lacks
-     * Guests still see them as last known. One without a name was never in the loaded data and is not shown. Empty while no places are loaded.
+     * The additions guests do not see as they were made
+     * Either the current map data lack the place: guests still see it as last known, and one without a name was never in the loaded data and is not shown. Or &#x60;shownInstead&#x60; names the entry guests see for the same place; what the addition says is then not shown. Empty while no places are loaded.
      * @endpoint get /api/manager/modules/umgebung/vanished
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -397,7 +397,7 @@ export class ManagerModuleUmgebungService extends BaseService {
 
     /**
      * Replace the settings of the surroundings
-     * Without a position the guest screen shows the placeholder. With &#x60;automaticUpdates&#x60; a position whose surroundings the box does not have yet starts loading them; the sources learn it only rounded to 0.1 degrees. Additions and own places are at most 100 together, each place is added once. An addition refuses every other property, such as a name, an address or hours: those always come from the map data. A place both added and hidden is hidden.
+     * Without a position the guest screen shows the placeholder. With &#x60;automaticUpdates&#x60; a position whose surroundings the box does not have yet starts loading them; the sources learn it only rounded to 0.1 degrees. Additions and own places are at most 100 together, each place is added once. An addition refuses every other property, such as a name, an address or hours: those always come from the map data. A place both added and hidden is hidden. An own place replaces those of the map data with the same category and name within 150 m. Saving refuses a new addition to a place that another addition or an own place stands for already; what became one place with new map data stays, see getVanishedUmgebungPlaces.
      * @endpoint put /api/manager/modules/umgebung
      * @param umgebungModuleContentDto 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

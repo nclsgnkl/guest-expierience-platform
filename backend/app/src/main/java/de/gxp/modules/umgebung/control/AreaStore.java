@@ -181,6 +181,12 @@ class AreaStore {
                 .stream().collect(Collectors.toMap(known -> known.place().id(), Function.identity()));
     }
 
+    /** Those that are shown or kept for the manager, by names as the search compares them. */
+    List<KnownPlace> placesCalled(Collection<String> names) {
+        return names.isEmpty() ? List.of()
+                : QuarkusTransaction.joiningExisting().call(() -> repository.placesCalled(names));
+    }
+
     List<Spot> spots(Collection<String> categories) {
         return QuarkusTransaction.joiningExisting().call(() -> repository.spots(categories));
     }

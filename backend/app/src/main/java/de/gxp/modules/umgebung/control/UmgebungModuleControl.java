@@ -40,6 +40,7 @@ import de.gxp.modulespi.PropertyTimeZone;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.ws.rs.WebApplicationException;
 
 /**
  * Control: the {@code umgebung} module, the places around the property, from map
@@ -204,10 +205,19 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
         return contents.read(this).orElseGet(() -> ContentRules.complete(new UmgebungModuleContentDto()));
     }
 
+    /** {@code null} as well when it cannot be read: replacing it is then the only way out. */
+    private UmgebungModuleContentDto stored() {
+        try {
+            return contents.read(this).orElse(null);
+        } catch (WebApplicationException e) {
+            return null;
+        }
+    }
+
     public UmgebungModuleContentDto replace(UmgebungModuleContentDto content) {
         ContentRules.complete(content);
         ContentRules.validate(content, texts);
-        surroundings.requireEachPlaceOnce(content.getAdditions());
+        surroundings.requireEachPlaceOnce(content, stored());
         contents.write(this, content);
         updates.check(this::wish);
         return content;

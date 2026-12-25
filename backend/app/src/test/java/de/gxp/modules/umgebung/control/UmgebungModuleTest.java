@@ -360,8 +360,118 @@ class UmgebungModuleTest {
         put(content("hiddenPlaces", List.of(chosen), "additions", List.of(addition("node/1")))).statusCode(200);
         live().body("places", hasSize(0));
 
+        put(content()).statusCode(200);
         put(content("additions", List.of(addition("node/1"), addition("way/2")))).statusCode(400)
                 .body("message", containsString("additions[0]"));
+        put(content("additions", List.of(addition("node/1")))).statusCode(200);
+        put(content("additions", List.of(addition("node/1"), addition("way/2")))).statusCode(400)
+                .body("message", containsString("additions[1]"));
+    }
+
+    @Test
+    void whatNewDataMakeOnePlaceCanStillBeSavedAndTheManagerSeesIt() {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1), place("way/2", "Alte Krone", PlaceCategory.CAFES, 1.03),
+                place("node/3", "Linde", PlaceCategory.CAFES, 2), place("way/4", "Linde", PlaceCategory.CAFES, 2.03));
+        Map<String, Object> first = addition("way/2", "note", Map.of("de", "Erste"));
+        Map<String, Object> second = addition("node/1", "note", Map.of("de", "Zweite"));
+        put(content("additions", List.of(first, second))).statusCode(200);
+        get("/vanished").body("$", hasSize(0));
+
+        loaded(Set.of("node/1", "way/2"), place("node/1", "Krone", PlaceCategory.CAFES, 1),
+                place("way/2", "Krone", PlaceCategory.CAFES, 1.03), place("node/3", "Linde", PlaceCategory.CAFES, 2),
+                place("way/4", "Linde", PlaceCategory.CAFES, 2.03));
+        put(content("additions", List.of(first, second), "signature", Map.of("de", "Familie Huber"))).statusCode(200)
+                .body("additions", hasSize(2));
+        live().body("places.id", contains("way/2", "node/3"));
+        get("/vanished").body("place", contains("node/1")).body("shownInstead", contains("way/2"))
+                .body("name", contains("Krone"));
+
+        put(content("additions", List.of(second, first))).statusCode(200);
+        put(content("additions", List.of(first, second, addition("node/3"), addition("way/4")))).statusCode(400)
+                .body("message", containsString("additions[2]"));
+        put(content("additions", List.of(first))).statusCode(200);
+        put(content("additions", List.of(first, second))).statusCode(400);
+    }
+
+    @Test
+    void contentThatCannotBeReadCanBeReplaced() {
+        put(content()).statusCode(200);
+        sql("update module_content set schema_version = 99");
+        get("").statusCode(409);
+
+        put(content("additions", List.of(addition("node/1")))).statusCode(200);
+    }
+
+    private static Map<String, Object> ownCafe(String name, double kmNorth, Object... more) {
+        Map<String, Object> own = own(name, more);
+        own.put("category", "cafes");
+        own.put("lat", LAT + kmNorth / 111.195);
+        own.put("lon", LON);
+        return own;
+    }
+
+    @ParameterizedTest(name = "{0}, {1} km")
+    @CsvSource({ "Café Krone,1.14,true", "CAFE  KRONE!,0.86,true", "Café Krone,1.16,false", "Krone,1,false" })
+    void anOwnPlaceStandsForTheSameOneOfTheMapData(String name, double km, boolean same) {
+        loaded(place("node/1", "Café Krone", PlaceCategory.CAFES, 1), place("node/2", "Linde", PlaceCategory.CAFES, 9),
+                place("node/3", "Café Krone", PlaceCategory.BARS, 1));
+        put(content("categories", List.of("cafes", "bars"), "ownPlaces", List.of(ownCafe(name, km, "id",
+                "own/00000000-0000-4000-8000-000000000001")))).statusCode(200);
+
+        List<String> ids = live().extract().path("places.id");
+        assertEquals(same ? 3 : 4, ids.size());
+        assertEquals(!same, ids.contains("node/1"));
+        assertTrue(ids.contains("node/3"), "another category is another place");
+        get("/categories").body("find { it.category == 'cafes' }.count", equalTo(same ? 1 : 2));
+    }
+
+    @Test
+    void aReplacedPlaceLeavesRoomForTheNextOfThe150() {
+        loaded(IntStream.rangeClosed(1, 151).mapToObj(i -> place("node/" + i, "Café " + i, PlaceCategory.CAFES,
+                i / 10.0)).toArray(Place[]::new));
+        put(content()).statusCode(200);
+        live().body("places", hasSize(150)).body("places.id", not(hasItem("node/151")));
+
+        put(content("ownPlaces", List.of(ownCafe("Café 1", 0.1)))).statusCode(200);
+        live().body("places", hasSize(151)).body("places.id", hasItem("node/151")).body("places.id",
+                not(hasItem("node/1")));
+        get("/categories").body("find { it.category == 'cafes' }.count", equalTo(150));
+    }
+
+    @Test
+    void anAdditionToAReplacedPlaceIsRefusedOrReportedButNeverLost() {
+        String own = "own/00000000-0000-4000-8000-000000000001";
+        Map<String, Object> krone = ownCafe("Krone", 1.1, "id", own, "extras", map("recommended", true));
+        Map<String, Object> added = addition("node/1", "note", Map.of("de", "Alt"));
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
+        put(content("additions", List.of(added))).statusCode(200);
+
+        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(400)
+                .body("message", containsString("additions[0]")).body("message", containsString("ownPlaces"));
+        put(content("ownPlaces", List.of(krone))).statusCode(200);
+        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(400);
+
+        // the name in the map data changes only later
+        loaded(place("node/1", "Zur Krone", PlaceCategory.CAFES, 1));
+        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(200);
+        live().body("places", hasSize(2));
+        loaded(Set.of("node/1"), place("node/1", "Krone", PlaceCategory.CAFES, 1));
+
+        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(200)
+                .body("additions[0].extras.note.de", equalTo("Alt"));
+        live().body("places.id", contains(own)).body("loading", equalTo(false));
+        view().body(GUEST + ".extras.size()", equalTo(1)).body(GUEST + ".extras['" + own + "'].recommended",
+                equalTo(true)).body(not(containsString("Alt")));
+        get("/vanished").body("place", contains("node/1")).body("shownInstead", contains(own));
+
+        // also when the map data lack it
+        loaded(Set.of("node/1"), place("node/2", "Linde", PlaceCategory.CAFES, 3));
+        live().body("places.id", contains(own, "node/2"));
+        get("/vanished").body("shownInstead", contains(own));
+
+        put(content("additions", List.of(added))).statusCode(200);
+        live().body("places.id", contains("node/1", "node/2"));
+        get("/vanished").body("place", contains("node/1")).body("shownInstead", contains(nullValue()));
     }
 
     @Test

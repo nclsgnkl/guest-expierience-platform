@@ -33,7 +33,10 @@ endpoint:
       Additions and own places are at most 100 together, each place is added
       once. An addition refuses every other property, such as a name, an address
       or hours: those always come from the map data. A place both added and
-      hidden is hidden.
+      hidden is hidden. An own place replaces those of the map data with the same
+      category and name within 150 m. Saving refuses a new addition to a place that
+      another addition or an own place stands for already; what became one place
+      with new map data stays, see getVanishedUmgebungPlaces.
     security:
       - bearerAuth: []
     requestBody:
@@ -105,8 +108,8 @@ categoriesEndpoint:
     summary: How many places each category has
     description: >-
       Every category, chosen or not, with its places of the map data within 25 km
-      of the stored position that are not hidden. Guests get the nearest 150 of
-      each chosen one.
+      of the stored position that are neither hidden nor replaced by an own place.
+      Guests get the nearest 150 of each chosen one.
     security:
       - bearerAuth: []
     responses:
@@ -129,10 +132,12 @@ vanishedEndpoint:
   get:
     tags: [manager-module-umgebung]
     operationId: getVanishedUmgebungPlaces
-    summary: The added places the current map data lacks
+    summary: The additions guests do not see as they were made
     description: >-
-      Guests still see them as last known. One without a name was never in the
-      loaded data and is not shown. Empty while no places are loaded.
+      Either the current map data lack the place: guests still see it as last
+      known, and one without a name was never in the loaded data and is not
+      shown. Or `shownInstead` names the entry guests see for the same place;
+      what the addition says is then not shown. Empty while no places are loaded.
     security:
       - bearerAuth: []
     responses:
@@ -446,6 +451,11 @@ components:
           type: [string, "null"]
         address:
           type: [string, "null"]
+        shownInstead:
+          type: [string, "null"]
+          description: >-
+            The `id` of the own place or the `place` of the other addition that
+            stands for the same place; null when the map data lack it.
     UmgebungStateDto:
       title: UmgebungStateDto
       type: object
@@ -468,7 +478,7 @@ components:
           description: >-
             Of the last load; what was loaded before stays whatever it is.
             `source-not-configured`: the box has no address to load it from and
-            does not try.
+            does not try. `never-loaded` also when the data are gone after a restore.
           enum: [source-not-configured, never-loaded, loading, finished, failed]
         loadedAt:
           type: [string, "null"]

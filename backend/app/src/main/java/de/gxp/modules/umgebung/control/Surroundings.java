@@ -71,15 +71,15 @@ class Surroundings {
 
     private Listing list(UmgebungModuleContentDto content, String version) {
         Map<String, KnownPlace> named = named(content);
-        Set<String> hidden = hidden(content, named);
-        Map<String, List<Near>> nearest = near(content, hidden, content.getCategories().stream()
+        Set<String> left = leftOut(content, hidden(content, named));
+        Map<String, List<Near>> nearest = near(content, left, content.getCategories().stream()
                 .map(UmgebungModuleContentDto.CategoriesEnum::value).toList());
 
-        // the place that is shown, to the addition; the first counts should new data make one of two
+        // the place that is shown, to the addition; the first counts when new data made one of two
         Map<String, UmgebungAdditionDto> additions = new LinkedHashMap<>();
         for (UmgebungAdditionDto addition : content.getAdditions()) {
             KnownPlace known = named.get(addition.getPlace());
-            if (known != null && !hidden.contains(known.shownAs())) {
+            if (known != null && !left.contains(known.shownAs())) {
                 additions.putIfAbsent(known.shownAs(), addition);
             }
         }
@@ -131,11 +131,33 @@ class Surroundings {
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * The own places that stand for places of the map data, by the ids of these. A
+     * hidden one is not among them: it would not be shown anyway.
+     */
+    private Map<String, String> replaced(UmgebungModuleContentDto content, Set<String> hidden) {
+        List<KnownPlace> namesakes = store.placesCalled(content.getOwnPlaces().stream()
+                .map(own -> Place.searchable(own.getName())).filter(name -> !name.isEmpty()).toList());
+        Map<String, String> replaced = new HashMap<>();
+        for (UmgebungOwnPlaceDto own : content.getOwnPlaces()) {
+            namesakes.stream().filter(known -> known.isOwn(own) && !hidden.contains(known.place().id()))
+                    .forEach(known -> replaced.putIfAbsent(known.place().id(), own.getId()));
+        }
+        return replaced;
+    }
+
+    /** What guests do not get of the map data: the hidden places and those the manager has as own ones. */
+    private Set<String> leftOut(UmgebungModuleContentDto content, Set<String> hidden) {
+        Set<String> left = new HashSet<>(hidden);
+        left.addAll(replaced(content, hidden).keySet());
+        return left;
+    }
+
     /** Within reach of guests, by category and the nearest first; no entry for a category without any. */
-    private Map<String, List<Near>> near(UmgebungModuleContentDto content, Set<String> hidden,
+    private Map<String, List<Near>> near(UmgebungModuleContentDto content, Set<String> left,
             Collection<String> categories) {
         return store.spots(categories).stream()
-                .filter(spot -> !hidden.contains(spot.id()))
+                .filter(spot -> !left.contains(spot.id()))
                 .map(spot -> new Near(spot, km(content.getPosition(), spot.lat(), spot.lon())))
                 .filter(near -> near.km() <= MAX_KM)
                 .sorted(Comparator.comparingDouble(Near::km).thenComparing(near -> near.spot().id()))
@@ -144,7 +166,7 @@ class Surroundings {
 
     /** By category, without an entry for one that has none. */
     Map<String, Integer> counts(UmgebungModuleContentDto content, Collection<String> categories) {
-        return near(content, hidden(content, named(content)), categories).entrySet().stream()
+        return near(content, leftOut(content, hidden(content, named(content))), categories).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, category -> category.getValue().size()));
     }
 
@@ -169,16 +191,19 @@ class Surroundings {
                 .toList();
     }
 
-    /** The added places that nothing in the loaded data stands for. */
+    /** The additions that do not show what they were made for: another entry does, or the loaded data lack it. */
     List<UmgebungVanishedPlaceDto> vanished(UmgebungModuleContentDto content) {
         Map<String, KnownPlace> named = named(content);
         Map<String, KnownPlace> shown = store.places(named.values().stream().map(KnownPlace::shownAs).toList());
+        // the entry that guests see, by the id of the place
+        Map<String, String> entries = replaced(content, hidden(content, named));
         List<UmgebungVanishedPlaceDto> vanished = new ArrayList<>();
         for (UmgebungAdditionDto addition : content.getAdditions()) {
             KnownPlace known = named.get(addition.getPlace());
             KnownPlace current = known == null ? null : shown.getOrDefault(known.shownAs(), known);
-            if (current == null || current.gone()) {
-                vanished.add(new UmgebungVanishedPlaceDto().place(addition.getPlace())
+            String instead = known == null ? null : entries.putIfAbsent(known.shownAs(), addition.getPlace());
+            if (current == null || current.gone() || instead != null) {
+                vanished.add(new UmgebungVanishedPlaceDto().place(addition.getPlace()).shownInstead(instead)
                         .name(current == null ? null : current.place().name())
                         .address(current == null ? null : current.place().address()));
             }
@@ -186,15 +211,35 @@ class Surroundings {
         return vanished;
     }
 
-    /** Answers {@code 400} when two additions belong to one place that the map data hold twice. */
-    void requireEachPlaceOnce(List<UmgebungAdditionDto> additions) {
-        Map<String, KnownPlace> named = store.places(additions.stream().map(UmgebungAdditionDto::getPlace).toList());
-        Map<String, Long> times = named.values().stream()
+    /**
+     * Answers {@code 400} when an addition is for a place that another addition or an
+     * own place stands for already. Not when that was so before: then new map data
+     * made one of two, and {@link #vanished} says so.
+     *
+     * @param stored what the content is to replace; {@code null} without any
+     */
+    void requireEachPlaceOnce(UmgebungModuleContentDto content, UmgebungModuleContentDto stored) {
+        Map<String, KnownPlace> named = named(content);
+        Set<String> replaced = replaced(content, hidden(content, named)).keySet();
+        Map<String, Long> times = content.getAdditions().stream().map(addition -> named.get(addition.getPlace()))
+                .filter(known -> known != null)
                 .collect(Collectors.groupingBy(KnownPlace::shownAs, Collectors.counting()));
-        for (int i = 0; i < additions.size(); i++) {
-            KnownPlace known = named.get(additions.get(i).getPlace());
-            if (known != null && times.get(known.shownAs()) > 1) {
+        Set<String> before = stored == null ? Set.of()
+                : stored.getAdditions().stream().map(UmgebungAdditionDto::getPlace).collect(Collectors.toSet());
+        Set<String> replacedBefore = stored == null ? Set.of()
+                : replaced(stored, hidden(stored, named(stored))).keySet();
+        for (int i = 0; i < content.getAdditions().size(); i++) {
+            String place = content.getAdditions().get(i).getPlace();
+            if (!named.containsKey(place)) {
+                continue;
+            }
+            String shown = named.get(place).shownAs();
+            boolean added = !before.contains(place);
+            if (added && times.get(shown) > 1) {
                 throw ContentRules.invalid("additions[" + i + "].place is the same place as another one");
+            }
+            if (replaced.contains(shown) && (added || !replacedBefore.contains(shown))) {
+                throw ContentRules.invalid("additions[" + i + "].place is the same place as one of ownPlaces");
             }
         }
     }

@@ -13,5 +13,9 @@ export interface UmgebungVanishedPlaceDto {
     place: string;
     name?: string | null;
     address?: string | null;
+    /**
+     * The `id` of the own place or the `place` of the other addition that stands for the same place; null when the map data lack it.
+     */
+    shownInstead?: string | null;
 }
 
