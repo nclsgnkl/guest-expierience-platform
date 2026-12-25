@@ -7,6 +7,7 @@ import { App } from './app.component';
 import { PropertyContentService } from './core/content/property-content.service';
 import type { PropertyBranding } from './core/content/property.model';
 import { GuestStateRoutingService } from './core/guest/guest-state-routing.service';
+import { ModuleTheme } from './core/modules/module-theme';
 import type { LanguageCode } from './core/i18n/translation.model';
 import { PreferencesService } from './core/preferences/preferences.service';
 
@@ -137,6 +138,67 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(root.dataset['theme']).toBe('light');
+  });
+
+  describe('with a browser that can crossfade', () => {
+    /** The browser takes its picture first and calls these afterwards, in order. */
+    let updates: (() => void)[];
+
+    function install(reducedMotion: boolean): void {
+      updates = [];
+      Object.assign(document, {
+        startViewTransition: (update: () => void) => {
+          updates.push(update);
+          return { ready: Promise.reject(new DOMException('skipped', 'AbortError')) };
+        },
+      });
+      Object.assign(globalThis, { matchMedia: () => ({ matches: reducedMotion }) });
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'startViewTransition');
+      Reflect.deleteProperty(globalThis, 'matchMedia');
+    });
+
+    it('crossfades a change but not the first theme, and tells the modules with it', async () => {
+      install(false);
+      const { fixture, resolvedTheme } = await setup('light');
+      expect(root.dataset['theme']).toBe('light');
+      expect(updates.length).toBe(0);
+
+      resolvedTheme.set('dark');
+      await fixture.whenStable();
+      expect(updates.length).toBe(1);
+      expect(TestBed.inject(ModuleTheme).current()).toBe('light');
+
+      updates[0]();
+      expect(root.dataset['theme']).toBe('dark');
+      expect(TestBed.inject(ModuleTheme).current()).toBe('dark');
+    });
+
+    it('ends on the last theme when changes overtake each other', async () => {
+      install(false);
+      const { fixture, resolvedTheme } = await setup('light');
+
+      for (const theme of ['dark', 'light', 'dark', 'light'] as const) {
+        resolvedTheme.set(theme);
+        await fixture.whenStable();
+      }
+      updates.forEach((update) => update());
+
+      expect(root.dataset['theme']).toBe('light');
+    });
+
+    it('switches at once with reduced motion', async () => {
+      install(true);
+      const { fixture, resolvedTheme } = await setup('light');
+
+      resolvedTheme.set('dark');
+      await fixture.whenStable();
+
+      expect(updates.length).toBe(0);
+      expect(root.dataset['theme']).toBe('dark');
+    });
   });
 
   it('updates <html lang> when the language changes', async () => {

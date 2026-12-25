@@ -4,6 +4,7 @@ import { RouterOutlet } from '@angular/router';
 import { PropertyContentService } from './core/content/property-content.service';
 import type { PropertyBranding } from './core/content/property.model';
 import { GuestStateRoutingService } from './core/guest/guest-state-routing.service';
+import { ModuleTheme } from './core/modules/module-theme';
 import { PreferencesService } from './core/preferences/preferences.service';
 
 /**
@@ -44,6 +45,7 @@ function clearBranding(): void {
 export class App {
   private readonly content = inject(PropertyContentService);
   private readonly preferences = inject(PreferencesService);
+  private readonly moduleTheme = inject(ModuleTheme);
   /* Instantiates the state→route effect for the app's lifetime (REQ-517/520):
      injecting it here is what turns the providedIn-root class on. */
   private readonly stateRouting = inject(GuestStateRoutingService);
@@ -70,11 +72,32 @@ export class App {
       }
     });
     effect(() => {
-      // Always a resolved value, never `system` and never absent (REQ-105).
-      document.documentElement.dataset['theme'] = this.preferences.resolvedTheme();
+      const theme = this.preferences.resolvedTheme();
+      const shown = document.documentElement.dataset['theme'];
+      if (
+        shown === undefined ||
+        shown === theme ||
+        !document.startViewTransition ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        this.writeTheme();
+      } else {
+        // `ready` rejects when the next change or a hidden page skips the crossfade.
+        document.startViewTransition(() => this.writeTheme()).ready.catch(() => undefined);
+      }
     });
     effect(() => {
       document.documentElement.lang = this.preferences.language();
     });
+  }
+
+  /**
+   * Always a resolved value, never `system` and never absent. Reads it when it is
+   * called: the browser calls this later, also for a crossfade already overtaken.
+   */
+  private writeTheme(): void {
+    const theme = this.preferences.resolvedTheme();
+    document.documentElement.dataset['theme'] = theme;
+    this.moduleTheme.current.set(theme);
   }
 }

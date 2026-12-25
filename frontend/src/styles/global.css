@@ -103,6 +103,14 @@ body {
   fill: url('#icon-gradient-active') currentColor;
 }
 
+/* The crossfade between the themes (`app.component.ts`). While it runs, the browser
+   gives touches to no control of the page. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-duration-long);
+}
+
 /* Locked controls: what needs the box while it cannot be reached, the same in
    every section and widget (docs/design/screens-inhouse/module-system.md ->
    Without the box). The control is `disabled` (a group of several, such as a
