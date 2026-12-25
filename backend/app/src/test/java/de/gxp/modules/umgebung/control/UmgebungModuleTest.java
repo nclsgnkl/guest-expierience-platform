@@ -441,6 +441,92 @@ class UmgebungModuleTest {
         get("/places?query=krone").body("place", contains("way/2")).body("adopted", contains(true));
     }
 
+    private static Place krone(String id, String name, double metres, String phone, String hours) {
+        return new Place(id, name, PlaceCategory.CAFES, LAT + (1 + metres / 1000) / 111.195, LON, null, phone,
+                hours == null ? null : OpeningHours.parse(hours));
+    }
+
+    private static final Place POINT = krone("node/1", "Krone", 0, "030 11111", "08:00-18:00");
+    private static final Place BUILDING = krone("way/2", "Krone", 30, "030 22222", "10:00-16:00");
+    private static final Place OTHER = place("node/9", "Linde", PlaceCategory.BARS, 3);
+
+    /** One load after the other, each keeping what is adopted. */
+    private void loadedInTurn(List<List<Place>> loads) {
+        Set<String> adopted = Set.copyOf(get("").extract().<List<String>>path("adoptedPlaces.place"));
+        loads.forEach(places -> loaded(adopted, places.toArray(Place[]::new)));
+    }
+
+    static Stream<Arguments> successors() {
+        Place renamed = krone("way/2", "Krone am Markt", 30, "030 33333", "11:00-15:00");
+        Place moved = krone("way/2", "Krone", 80, "030 33333", null);
+        Place relation = krone("relation/3", "Krone", 60, "030 44444", "12:00-14:00");
+        Place renamedRelation = krone("relation/3", "Krone 3", 60, "030 55555", null);
+        List<Place> point = List.of(POINT);
+        List<Place> building = List.of(BUILDING);
+        List<Place> nothing = List.of(OTHER);
+        return Stream.of(
+                Arguments.of("gone: as last shown", List.of(point, building, nothing), "Krone", "030 22222",
+                        "10:00-16:00", 1030, true),
+                Arguments.of("still gone", List.of(point, building, nothing, nothing), "Krone", "030 22222",
+                        "10:00-16:00", 1030, true),
+                Arguments.of("renamed", List.of(point, building, List.of(renamed)), "Krone am Markt", "030 33333",
+                        "11:00-15:00", 1030, false),
+                Arguments.of("renamed, then gone", List.of(point, building, List.of(renamed), nothing),
+                        "Krone am Markt", "030 33333", "11:00-15:00", 1030, true),
+                Arguments.of("moved, without hours", List.of(point, building, List.of(moved)), "Krone", "030 33333",
+                        null, 1080, false),
+                Arguments.of("moved, without hours, then gone", List.of(point, building, List.of(moved), nothing),
+                        "Krone", "030 33333", null, 1080, true),
+                Arguments.of("gone and back under another name", List.of(point, building, nothing, List.of(renamed)),
+                        "Krone am Markt", "030 33333", "11:00-15:00", 1030, false),
+                // from the point farther than one place can reach
+                Arguments.of("a chain", List.of(point, building, List.of(relation)), "Krone", "030 44444",
+                        "12:00-14:00", 1060, false),
+                Arguments.of("a chain, renamed", List.of(point, building, List.of(relation), List.of(renamedRelation)),
+                        "Krone 3", "030 55555", null, 1060, false),
+                Arguments.of("a chain with a gap", List.of(point, building, nothing, List.of(relation), nothing),
+                        "Krone", "030 44444", "12:00-14:00", 1060, true),
+                Arguments.of("the chosen one comes back", List.of(point, building, List.of(POINT, renamed)), "Krone",
+                        "030 11111", "08:00-18:00", 1000, false),
+                Arguments.of("comes back and goes", List.of(point, building, nothing, point, nothing), "Krone",
+                        "030 11111", "08:00-18:00", 1000, true));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("successors")
+    void anAdoptedPlaceIsAsItsSuccessorIsOrLastWas(String name, List<List<Place>> loads, String shown, String phone,
+            String hours, int distance, boolean gone) {
+        put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
+
+        loadedInTurn(loads);
+
+        live().body("places.id", contains("node/1")).body("places[0].name", equalTo(shown))
+                .body("places[0].phone", equalTo(phone)).body("places[0].distance", equalTo(distance))
+                .body("places[0].hours", hours == null ? nullValue() : hasSize(7));
+        if (hours != null) {
+            live().body("places[0].hours[0]", contains(hours));
+        }
+        get("/places/adopted").body("name", contains(shown)).body("phone", contains(phone))
+                .body("gone", contains(gone));
+    }
+
+    @Test
+    void twoAdoptedPlacesCanHaveOneSuccessor() {
+        put(content("adoptedPlaces", List.of(adopted("node/1"), adopted("node/5")))).statusCode(200);
+        Place second = krone("node/5", "Krone", 70, "030 55555", null);
+        Place renamed = krone("way/2", "Krone am Markt", 30, "030 33333", null);
+
+        loadedInTurn(List.of(List.of(POINT, second), List.of(BUILDING), List.of(renamed)));
+        live().body("places.id", contains("node/1", "node/5")).body("places.phone", contains("030 33333", "030 33333"));
+
+        loadedInTurn(List.of(List.of(OTHER)));
+        live().body("places.name", contains("Krone am Markt", "Krone am Markt"));
+        // each has its own last state: the manager may give up one of them
+        put(content("adoptedPlaces", List.of(adopted("node/5")))).statusCode(200);
+        loadedInTurn(List.of(List.of(OTHER), List.of(OTHER)));
+        live().body("places.name", contains("Krone am Markt")).body("places.phone", contains("030 33333"));
+    }
+
     @Test
     void anAdoptedPlaceTheBoxDoesNotKnowIsOnlyInTheOverview() {
         put(content("adoptedPlaces", List.of(adopted("node/9"), adopted("node/1")))).statusCode(200);

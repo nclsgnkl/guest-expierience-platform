@@ -37,6 +37,11 @@ record Place(String id, String name, PlaceCategory category, double lat, double 
         return new Place(id, name, category, newLat, newLon, address, phone, hours);
     }
 
+    /** The same under another id. */
+    Place as(String otherId) {
+        return new Place(otherId, name, category, lat, lon, address, phone, hours);
+    }
+
     /** With what the other one, the same place, knows and this one does not. */
     Place filledFrom(Place other) {
         return new Place(id, name, category, lat, lon, address == null ? other.address : address,

@@ -19,8 +19,12 @@ class KnownPlaceTest {
     }
 
     private static String shown(List<Place> places, List<Place> gone) {
-        return KnownPlace.each(places, gone).stream().sorted((a, b) -> a.place().id().compareTo(b.place().id()))
+        return KnownPlace.each(places, last(gone)).stream().sorted((a, b) -> a.place().id().compareTo(b.place().id()))
                 .map(known -> known.place().id() + ">" + known.shownAs()).collect(Collectors.joining(" "));
+    }
+
+    private static List<KnownPlace> last(List<Place> gone) {
+        return gone.stream().map(place -> new KnownPlace(place, false, null).last(place)).toList();
     }
 
     @ParameterizedTest
@@ -59,7 +63,7 @@ class KnownPlaceTest {
         Place building = place("way/2", "Krone", PlaceCategory.CAFES, 20, "030 12345");
 
         assertEquals("030 12345", phone(KnownPlace.each(List.of(building, point), List.of()), "node/1"));
-        assertEquals(null, phone(KnownPlace.each(List.of(point), List.of(building)), "node/1"));
+        assertEquals(null, phone(KnownPlace.each(List.of(point), last(List.of(building))), "node/1"));
         assertEquals("node/1>way/2 way/2>way/2", shown(List.of(building), List.of(point)));
     }
 

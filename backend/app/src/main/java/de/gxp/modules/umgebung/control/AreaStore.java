@@ -146,7 +146,7 @@ class AreaStore {
     /**
      * Readers see the old places or the new.
      *
-     * @param kept ids that stay known as they were when the new places lack them
+     * @param kept ids that stay known, as they were last shown, when the new places lack them
      */
     void replacePlaces(MapArea area, String source, Collection<Place> places, Supplier<Set<String>> kept) {
         QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
@@ -165,14 +165,14 @@ class AreaStore {
         });
     }
 
-    /** What is stored of the ids and not among the places. */
-    private List<Place> lacking(Collection<Place> places, Set<String> ids) {
+    /** What is stored of the ids and not among the places, each as it was last shown. */
+    private List<KnownPlace> lacking(Collection<Place> places, Set<String> ids) {
         Set<String> lacking = new HashSet<>(ids);
         places.forEach(place -> lacking.remove(place.id()));
         Map<String, KnownPlace> stored = places(lacking);
         Map<String, KnownPlace> shown = places(stored.values().stream().map(KnownPlace::shownAs).toList());
-        return stored.values().stream().map(known -> known.place().filledFrom(shown.containsKey(known.shownAs())
-                ? shown.get(known.shownAs()).place() : known.place())).toList();
+        return stored.values().stream()
+                .map(known -> known.last(shown.getOrDefault(known.shownAs(), known).place())).toList();
     }
 
     /** Those of the ids that are stored, by id. */
