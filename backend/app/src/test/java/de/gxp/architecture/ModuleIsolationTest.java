@@ -76,9 +76,6 @@ class ModuleIsolationTest {
     /** The generated types of one module's contract fragment. */
     private static List<String> contractNames(String module) throws IOException {
         Path fragment = FeaturePackages.moduleRoot().resolve("../../api/modules/" + module + ".yaml");
-        if (module.equals("umgebung") && Files.notExists(fragment)) {
-            return List.of(); // its contract is still to come
-        }
         List<String> names = new ArrayList<>();
         new ObjectMapper(new YAMLFactory()).readTree(Files.readString(fragment))
                 .path("components").path("schemas").fieldNames()

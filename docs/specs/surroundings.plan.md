@@ -11,8 +11,9 @@ tests of the places write their own small PBF files.
   seldom over 700, Austria is one file of 820. Plain Java, `protobuf-java` is there through `gtfs-realtime-bindings`.
   Prototype on a Pi 5: 513 MB in 33 s, heap under 120 MB. Both sources change daily: skipping mostly spares repeats.
 - Tiles and places go into tables. Manager entries live in the module content; an addition only points at `node|way|relation/id`.
-- The kiosk gets every place in one answer (at most 900 + 100, about 150 characters each plus notes; the kiosk stores 500,000),
-  filters by itself, and asks for tiles one by one with the device token. The core asks again every 30 s: same answer, no redraw.
+- The kiosk gets every place in one live answer (at most 900 + 100, up to 400 characters each; the kiosk stores 500,000) and what
+  the manager wrote in the guest view, by the place's id: only there can texts be resolved. It filters by itself and asks for
+  tiles one by one with the device token. The core asks again every 30 s: same answer, no redraw.
 ## Block 0: spike, throw away
 - [x] MapLibre 6 in a current Chromium: panning with 1,000 markers, enlarging. The kiosk device, chosen later, must have WebGL2:
       MapLibre has no other renderer
@@ -28,19 +29,20 @@ tests of the places write their own small PBF files.
       extracts once. `opening_hours`: parse the common weekday form (83 % in a sample), drop the rest
 - Tests: category table, place as node, way and relation, border with two extracts, broken file, one part fails and the other is renewed
 ## Block 3: content, search, updates (backend)
-- [ ] Before anything starts the loader (owner): Geofabrik's `robots.txt` allows `*.osm.pbf` only to `pyosmium`. Ask them for leave or
-      choose another source (`GXP_UMGEBUNG_EXTRACTS_URL`, same list format). Then one real run: size, time, heap, places per category
-- [ ] `api/modules/umgebung.yaml`: GET/PUT content (position, categories, signature, additions, own places, hidden places, automatic
+- [x] No default source of the places: `GXP_UMGEBUNG_EXTRACTS_URL` unset means they are not loaded, no error, no retry (block 7)
+- [x] `api/modules/umgebung.yaml`: GET/PUT content (position, categories, signature, additions, own places, hidden places, automatic
       updates on/off), place search, category counts, vanished places, GET state, POST update: 202; running → 409, within the hour → 429
-- [ ] When to load: a saved position gives a new rounded area; nightly hook after a week or without tiles, delayed by a random
+- [x] When to load: a saved position gives a new rounded area; nightly hook after a week or without tiles, delayed by a random
       10 to 120 min. After an error 1 h, then twice as long each time up to a day: Geofabrik asks not to repeat blindly
-- [ ] An addition with a name, category, position, address, phone or hours, or a second one for the place → 400.
-      Hidden wins over added. New data carries over an added place it lacks
-- [ ] Live data: nearest 150 per category within 25 km plus all entries, each once; `guestView` changes with content and data
+- [x] An addition with a name, category, position, address, phone or hours, or a second one for the place → 400.
+      Hidden wins over added. New data carries over an added or hidden place it lacks.
+      Same category and name within 50 m is one place, whichever of its ids the manager uses
+- [x] Live data: nearest 150 per category within 25 km plus all entries, each once; `guestView` changes with content and data
 - Tests: an addition leaves imported data unchanged, no duplicate, additions survive an update and show its new data, hidden, vanished
   and returning place, limits, last day in the property's time zone, automatic off, parallel and repeated POST, error intervals
 ## Block 4: what the core must offer modules (backend and kiosk)
-- [ ] SPI: a module names the images it uses, so that guests may fetch them and they cannot be deleted; asset kind `PLACE`, at most 1600 px
+- [ ] SPI: a module names the images it uses, so that guests may fetch them and they cannot be deleted; asset kind `PLACE`, at most 1600 px.
+      Until then `images` takes any id: check on saving that the asset exists and has that kind
 - [ ] SPI and guest endpoint for files of a module (tiles): device role, version in the path, long private cache. `core/modules/`:
       image by id, address plus header for module files; the token itself stays in the core
 - [ ] A missing tile answers 404: with 204 its area stays blank. Tiles are stored gzip-compressed: send `Content-Encoding: gzip` or unpack
@@ -67,6 +69,9 @@ tests of the places write their own small PBF files.
   normal view after leaving enlarged (menu, 3-minute return), no WebGL2
 - [ ] Browser check at 1024 × 768 and 1280 × 832: normal, place, enlarged, no map; light/dark, de/en, box switched off
 ## Block 7: finish
+- [ ] Source of the places (owner): Geofabrik's `robots.txt` allows `*.osm.pbf` only to `pyosmium`. Ask them for leave or choose
+      another source with a list in the same format. Then set `GXP_UMGEBUNG_EXTRACTS_URL`, as a default or in `compose.yaml`, which
+      hands on no `GXP_UMGEBUNG_*` yet, and do one real run: size, time, heap, places per category
 - [ ] Open item before rollout, once the device is chosen: repeat block 0 (1,000 markers, enlarging, memory after an hour)
       and the browser check on that real tablet, memory over days
 - [ ] `module-system.md`: drop "Karten- und POI-Modul" from *Nicht enthalten*; `module-content.md`: add `umgebung`, images;

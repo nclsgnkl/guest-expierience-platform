@@ -104,6 +104,10 @@ tags:
       The transit module's stops, stop search and departure preview (admin only).
   - name: manager-module-weather
     description: The weather module's station, station search and forecast state (admin only).
+  - name: manager-module-umgebung
+    description: >-
+      The umgebung module's position and places, place search and the loading of
+      its map data (admin only).
 paths:
   /api/system/health:
     get:
@@ -1783,6 +1787,18 @@ paths:
     $ref: "./modules/weather.yaml#/stationsEndpoint"
   /api/manager/modules/weather/forecast:
     $ref: "./modules/weather.yaml#/forecastEndpoint"
+  /api/manager/modules/umgebung:
+    $ref: "./modules/umgebung.yaml#/endpoint"
+  /api/manager/modules/umgebung/places:
+    $ref: "./modules/umgebung.yaml#/placesEndpoint"
+  /api/manager/modules/umgebung/categories:
+    $ref: "./modules/umgebung.yaml#/categoriesEndpoint"
+  /api/manager/modules/umgebung/vanished:
+    $ref: "./modules/umgebung.yaml#/vanishedEndpoint"
+  /api/manager/modules/umgebung/state:
+    $ref: "./modules/umgebung.yaml#/stateEndpoint"
+  /api/manager/modules/umgebung/update:
+    $ref: "./modules/umgebung.yaml#/updateEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -3060,6 +3076,11 @@ components:
     # the same for getGuestModuleData and getGuestWidgetData
     WeatherLiveDto:
       $ref: "./modules/weather.yaml#/components/schemas/WeatherLiveDto"
+    # the guest view of the module, and its answer to getGuestModuleData
+    UmgebungViewDto:
+      $ref: "./modules/umgebung.yaml#/components/schemas/UmgebungViewDto"
+    UmgebungLiveDto:
+      $ref: "./modules/umgebung.yaml#/components/schemas/UmgebungLiveDto"
     GuestHome:
       type: object
       required: [headline, subtitle, paragraph, actionCards]

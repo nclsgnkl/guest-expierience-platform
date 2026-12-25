@@ -1,6 +1,5 @@
 package de.gxp.architecture;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Modifier;
@@ -71,9 +70,6 @@ import org.junit.jupiter.api.Test;
  * later is covered from the day its directory exists.
  */
 class ControlPackageVisibilityTest {
-
-    /** Nothing outside uses it before its API exists; that nothing else in it is public is checked all the same. */
-    private static final String WITHOUT_CONTROL_YET = "de.gxp.modules.umgebung.control";
 
     @Test
     void onlyAFeatureControlIsPublicInsideAControlPackage() throws Exception {
@@ -163,12 +159,8 @@ class ControlPackageVisibilityTest {
             assertTrue(packagesSeen.contains(guarded),
                     guarded + " holds no shipped class — either the feature is not migrated after all,"
                             + " or the package was renamed and this guard now scans for nothing");
-            boolean seen = allowedSeen.stream().anyMatch(name -> ShippedClasses.packageOf(name).equals(guarded));
-            if (guarded.equals(WITHOUT_CONTROL_YET)) {
-                assertFalse(seen, guarded + " has its *Control now: delete the exemption");
-                continue;
-            }
-            assertTrue(seen,
+            assertTrue(allowedSeen.stream()
+                            .anyMatch(name -> ShippedClasses.packageOf(name).equals(guarded)),
                     guarded + " holds no public " + allowedDescription + " — so either it was moved out"
                             + " or this guard is passing vacuously");
         }

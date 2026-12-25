@@ -27,8 +27,9 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
 
 ### Orte des Betreibers
 - Über die Manager-API ergänzt er Orte der Kartendaten, die er nach Namen sucht, oder legt eigene mit Name, Kategorie,
-  Koordinaten und wahlweise Adresse und Telefon an, zusammen höchstens 100. Ein ergänzter Ort steht nur einmal da; Name,
-  Kategorie, Lage, Adresse, Telefon und Zeiten kommen bei ihm immer aus den Kartendaten.
+  Koordinaten und wahlweise Adresse und Telefon an, zusammen höchstens 100. Jeder Ort steht nur einmal da, auch
+  ein ergänzter und einer, den die Kartendaten als Punkt und als Gebäude führen; Name, Kategorie, Lage, Adresse, Telefon
+  und Zeiten kommen bei ergänzten immer aus den Kartendaten.
 - Möglich sind je Ort eine Notiz (500 Zeichen), bis zu 5 Bilder, „Empfehlung“, „Partner der Unterkunft“, ein eigener
   Link und ein Vorteil aus Angebot („10 % Rabatt“), Einlösung („Zimmerkarte zeigen“) und optionalem letzten Tag, nach dem
   er verschwindet; einmal für alle Notizen eine Unterschrift. Texte in Deutsch und Englisch wie in `module-content.md`.
