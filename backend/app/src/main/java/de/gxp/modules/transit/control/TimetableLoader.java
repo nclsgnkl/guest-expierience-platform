@@ -59,9 +59,14 @@ class TimetableLoader {
         this.store = store;
         this.url = url.map(String::strip).orElse(DEFAULT_URL);
         this.download = new FeedDownload("gxp-backend/" + version, FeedDownload.Limits.DEFAULT);
+        this.executor = worker("transit-timetable");
+    }
+
+    /** A thread of the module's own. */
+    static ExecutorService worker(String name) {
         ClassLoader loader = TimetableLoader.class.getClassLoader();
-        this.executor = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, "transit-timetable");
+        return Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, name);
             thread.setDaemon(true);
             thread.setContextClassLoader(loader);
             return thread;

@@ -24,7 +24,11 @@ import de.gxp.api.model.UmgebungOwnPlaceDto;
 import de.gxp.api.model.UmgebungPartDto;
 import de.gxp.api.model.UmgebungPlaceHitDto;
 import de.gxp.api.model.UmgebungPositionDto;
+import de.gxp.api.model.UmgebungRouteDto;
+import de.gxp.api.model.UmgebungRouteLegDto;
+import de.gxp.api.model.UmgebungRoutePointDto;
 import de.gxp.api.model.UmgebungStateDto;
+import de.gxp.api.model.UmgebungStopDto;
 import de.gxp.api.model.UmgebungVanishedPlaceDto;
 import de.gxp.api.model.UmgebungViewDto;
 import de.gxp.infrastructure.http.ApiErrors;
@@ -36,7 +40,10 @@ import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.ModuleFile;
 import de.gxp.modulespi.ModuleTexts;
 import de.gxp.modulespi.NightlyModule;
+import de.gxp.modulespi.OfferedPlace;
+import de.gxp.modulespi.OfferedRoute;
 import de.gxp.modulespi.PropertyTimeZone;
+import de.gxp.modulespi.RoomPlaces;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -51,6 +58,7 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
         ImageModule<UmgebungModuleContentDto>, FileModule<UmgebungModuleContentDto>, NightlyModule {
 
     private static final int MIN_QUERY_LENGTH = 2;
+    private static final Set<String> ROUTE_FILTER = Set.of("stop", "line");
     private static final String TILE_TYPE = "application/vnd.mapbox-vector-tile";
 
     private final ModuleContentStore contents;
@@ -161,9 +169,9 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
     }
 
     @Override
-    public Object liveData(UmgebungModuleContentDto content, Map<String, String> filter) {
-        if (!filter.isEmpty()) {
-            throw ApiErrors.badRequest("validation-failed", "the surroundings have no filter");
+    public Object liveData(UmgebungModuleContentDto content, Map<String, String> filter, RoomPlaces places) {
+        if (!filter.isEmpty() && !filter.keySet().equals(ROUTE_FILTER)) {
+            throw ApiErrors.badRequest("validation-failed", "filter knows stop and line, only together");
         }
         if (content.getPosition() == null) {
             return null;
@@ -175,7 +183,25 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
                 .loading(loading && !listing.imported())
                 .loadedAt(utc(store.state(AreaPart.PLACES).loadedAt()))
                 .timeZone(property.timeZone().getId())
-                .places(listing.places());
+                .places(listing.places())
+                .stops(places.places().stream().map(stop -> stop(stop, content.getPosition())).toList())
+                .route(filter.isEmpty() ? null : route(places.route(filter.get("stop"), filter.get("line"))));
+    }
+
+    private static UmgebungStopDto stop(OfferedPlace stop, UmgebungPositionDto position) {
+        return new UmgebungStopDto().id(stop.id()).kind(stop.kind()).name(stop.name()).lat(stop.lat()).lon(stop.lon())
+                .distance(Surroundings.metres(position, stop.lat(), stop.lon())).lines(stop.routes());
+    }
+
+    private static UmgebungRouteDto route(OfferedRoute route) {
+        return route == null ? null : new UmgebungRouteDto()
+                .points(route.points().stream().map(point -> new UmgebungRoutePointDto()
+                        .name(point.name()).lat(point.lat()).lon(point.lon()).only(point.only())).toList())
+                .here(route.here())
+                .legs(route.legs().stream()
+                        .map(leg -> new UmgebungRouteLegDto().from(leg.from()).to(leg.to())).toList())
+                .ends(route.ends())
+                .varies(route.varies());
     }
 
     @Override

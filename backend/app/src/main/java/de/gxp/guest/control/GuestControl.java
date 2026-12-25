@@ -332,9 +332,7 @@ public class GuestControl {
      * come from the guest and only select.
      */
     public Map<String, Object> moduleData(String key, List<String> filter) {
-        boolean offered = menuControl.guestResolvedMenu(roomId(), List.of()).stream()
-                .anyMatch(item -> item.getKey().equals(key));
-        return (offered ? moduleHostControl.liveData(key, filter) : Optional.<Map<String, Object>>empty())
+        return moduleHostControl.liveData(key, filter, menuControl.guestActiveKeys(roomId()))
                 .orElseThrow(() -> ApiErrors.notFound("module-data-not-found", "No such data"));
     }
 

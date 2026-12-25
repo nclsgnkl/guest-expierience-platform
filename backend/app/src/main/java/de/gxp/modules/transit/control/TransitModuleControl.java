@@ -22,6 +22,10 @@ import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.NightlyModule;
+import de.gxp.modulespi.OfferedPlace;
+import de.gxp.modulespi.OfferedRoute;
+import de.gxp.modulespi.PlacesModule;
+import de.gxp.modulespi.RoomPlaces;
 import de.gxp.modulespi.WidgetField;
 import de.gxp.modulespi.WidgetModule;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -33,7 +37,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  */
 @ApplicationScoped
 public class TransitModuleControl implements LiveDataModule<TransitModuleContentDto>,
-        WidgetModule<TransitModuleContentDto>, NightlyModule {
+        WidgetModule<TransitModuleContentDto>, PlacesModule<TransitModuleContentDto>, NightlyModule {
 
     private static final String STOP_FIELD = "stop";
     private static final String LINES_FIELD = "lines";
@@ -45,16 +49,18 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     private final TimetableStore timetables;
     private final TimetableLoader loader;
     private final RealtimeLoader realtime;
+    private final OfferedStops offered;
     private final AnswerCache<Departures.Board> answers = new AnswerCache<>();
     /** Without realtime, for the widget. */
     private final AnswerCache<Departures.Board> planned = new AnswerCache<>();
 
     TransitModuleControl(ModuleContentStore contents, TimetableStore timetables, TimetableLoader loader,
-            RealtimeLoader realtime) {
+            RealtimeLoader realtime, OfferedStops offered) {
         this.contents = contents;
         this.timetables = timetables;
         this.loader = loader;
         this.realtime = realtime;
+        this.offered = offered;
     }
 
     @Override
@@ -81,7 +87,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
     }
 
     @Override
-    public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
+    public Object liveData(TransitModuleContentDto content, Map<String, String> filter, RoomPlaces places) {
         List<TransitStopDto> stops = stops(content);
         return stops.isEmpty() ? null : departures(stops, DepartureFilter.of(filter, keys(stops)));
     }
@@ -130,6 +136,16 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         TransitWidgetDto answer = Departures.widget(planned(loaded.timetable()), stop,
                 Set.copyOf(values.getOrDefault(LINES_FIELD, List.of())), Instant.now());
         return answer.loading(loaded.loading() && answer.getDepartures() == null);
+    }
+
+    @Override
+    public List<OfferedPlace> places(TransitModuleContentDto content) {
+        return offered.places(stops(content));
+    }
+
+    @Override
+    public OfferedRoute route(TransitModuleContentDto content, String placeId, String name) {
+        return offered.route(stops(content), placeId, name);
     }
 
     @Override

@@ -8,10 +8,12 @@
  * Do not edit the class manually.
  */
 import { UmgebungPlaceDto } from './umgebungPlaceDto';
+import { UmgebungStopDto } from './umgebungStopDto';
+import { UmgebungRouteDto } from './umgebungRouteDto';
 
 
 /**
- * The section\'s live data, which takes no filter.
+ * The section\'s live data. Its filter only adds `route`: `stop`, the `id` of a stop, and `line`, one of its lines; both or none. The route is null for a stop or line that is unknown and while the box has no timetable at hand.
  */
 export interface UmgebungLiveDto { 
     /**
@@ -30,5 +32,10 @@ export interface UmgebungLiveDto {
      * Per chosen category the nearest 150 within 25 km, and every place of the manager whatever its category and distance; recommended ones first, each group by distance.
      */
     places: Array<UmgebungPlaceDto>;
+    /**
+     * The stops of the departures section in their order, however far; empty when that is not active in the room or not configured.
+     */
+    stops: Array<UmgebungStopDto>;
+    route?: UmgebungRouteDto;
 }
 

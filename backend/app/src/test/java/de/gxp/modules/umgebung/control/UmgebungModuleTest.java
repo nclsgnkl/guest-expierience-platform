@@ -481,7 +481,7 @@ class UmgebungModuleTest {
                 "hiddenPlaces", List.of("node/1", "node/1"))).statusCode(200).body("hiddenPlaces", hasSize(1));
 
         live().body("places.id", contains("node/2")).body(not(containsString("node/1")))
-                .body("keySet()", equalTo(Set.of("loading", "loadedAt", "timeZone", "places")));
+                .body("keySet()", equalTo(Set.of("loading", "loadedAt", "timeZone", "places", "stops", "route")));
         view().body(GUEST + ".extras.size()", equalTo(0)).body(not(containsString("Geheim")))
                 .body(not(containsString("node/1")))
                 .body(GUEST + ".keySet()", equalTo(Set.of("version", "mapVersion", "position", "categories",
@@ -686,7 +686,7 @@ class UmgebungModuleTest {
     }
 
     @Test
-    void theLiveDataTakeNoFilter() {
+    void theLiveDataTakeNoFilterButThatOfARoute() {
         put(content()).statusCode(200);
         given().header("Authorization", "Bearer " + deviceToken).queryParam("filter", "category:bars")
                 .when().get("/api/guest/modules/umgebung/data").then().statusCode(400);

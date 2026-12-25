@@ -30,6 +30,10 @@ import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.ModuleFile;
 import de.gxp.modulespi.NightlyModule;
+import de.gxp.modulespi.OfferedPlace;
+import de.gxp.modulespi.OfferedRoute;
+import de.gxp.modulespi.PlacesModule;
+import de.gxp.modulespi.RoomPlaces;
 import de.gxp.modulespi.SectionModule;
 import de.gxp.modulespi.WidgetField;
 import de.gxp.modulespi.WidgetModule;
@@ -159,11 +163,50 @@ public class ModuleHostControl {
      * some and is configured. Not transactional, the module may call out: only
      * reading the content is. A failing module answers {@code 503}, a filter it
      * refuses {@code 400}.
+     *
+     * @param active the keys of the sections in the room's menu
      */
-    public Optional<Map<String, Object>> liveData(String key, List<String> filter) {
-        return modules.get(key) instanceof LiveDataModule<?> module
-                ? live(module, byName(filter))
+    public Optional<Map<String, Object>> liveData(String key, List<String> filter, Set<String> active) {
+        return modules.get(key) instanceof LiveDataModule<?> module && active.contains(key)
+                ? live(module, byName(filter), offeredBy(active))
                 : Optional.empty();
+    }
+
+    private RoomPlaces offeredBy(Set<String> active) {
+        List<PlacesModule<?>> providers = new ArrayList<>();
+        modules.forEach((key, module) -> {
+            if (active.contains(key) && module instanceof PlacesModule<?> provider) {
+                providers.add(provider);
+            }
+        });
+        return new RoomPlaces() {
+            @Override
+            public List<OfferedPlace> places() {
+                return providers.stream().flatMap(provider -> offered(provider).stream()).toList();
+            }
+
+            @Override
+            public OfferedRoute route(String placeId, String name) {
+                return providers.stream().map(provider -> offered(provider, placeId, name))
+                        .flatMap(Optional::stream).findFirst().orElse(null);
+            }
+        };
+    }
+
+    private <C> List<OfferedPlace> offered(PlacesModule<C> provider) {
+        try {
+            return current(provider, provider::places).orElse(List.of());
+        } catch (WebApplicationException failed) {
+            return List.of(); // logged where it happened
+        }
+    }
+
+    private <C> Optional<OfferedRoute> offered(PlacesModule<C> provider, String placeId, String name) {
+        try {
+            return current(provider, content -> provider.route(content, placeId, name));
+        } catch (WebApplicationException failed) {
+            return Optional.empty();
+        }
     }
 
     /**
@@ -256,8 +299,9 @@ public class ModuleHostControl {
         return named;
     }
 
-    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter) {
-        return current(module, content -> wire(module.liveData(content, filter)));
+    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter,
+            RoomPlaces places) {
+        return current(module, content -> wire(module.liveData(content, filter, places)));
     }
 
     private <C> Optional<ModuleFile> file(FileModule<C> module, String version, String name) {

@@ -195,6 +195,13 @@ final class GtfsStops {
                 && metres(stop.getLat(), stop.getLon(), other.getLat(), other.getLon()) <= SAME_STOP_METRES;
     }
 
+    /** The same for two stops of a timetable; without a position of either, the name decides. */
+    static boolean same(StopTimetable.Stop stop, StopTimetable.Stop other) {
+        return normalise(stop.name()).equals(normalise(other.name()))
+                && (Double.isNaN(stop.lat()) && Double.isNaN(other.lat())
+                        || metres(stop.lat(), stop.lon(), other.lat(), other.lon()) <= SAME_STOP_METRES);
+    }
+
     /** The given stops. */
     static Map<String, StopTimetable.Stop> describe(GtfsZip zip, Set<String> ids) throws IOException {
         Map<String, StopTimetable.Stop> stops = new HashMap<>();

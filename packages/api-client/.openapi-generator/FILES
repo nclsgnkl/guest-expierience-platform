@@ -103,7 +103,11 @@ model/umgebungPartDto.ts
 model/umgebungPlaceDto.ts
 model/umgebungPlaceHitDto.ts
 model/umgebungPositionDto.ts
+model/umgebungRouteDto.ts
+model/umgebungRouteLegDto.ts
+model/umgebungRoutePointDto.ts
 model/umgebungStateDto.ts
+model/umgebungStopDto.ts
 model/umgebungVanishedPlaceDto.ts
 model/umgebungViewDto.ts
 model/userCreateRequest.ts

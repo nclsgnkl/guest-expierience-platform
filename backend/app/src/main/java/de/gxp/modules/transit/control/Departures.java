@@ -78,9 +78,9 @@ final class Departures {
     static final Duration MAX_FEED_AGE = Duration.ofDays(30);
     private static final Duration PAST_TOLERANCE = Duration.ofSeconds(30);
     /** A trip that started the day before yesterday can still call after midnight twice over. */
-    private static final int DAYS_BACK = 2;
+    static final int DAYS_BACK = 2;
     /** The last day a guest can start from, and the night after it. */
-    private static final int DAYS_AHEAD = DepartureFilter.DAYS_AHEAD + 1;
+    static final int DAYS_AHEAD = DepartureFilter.DAYS_AHEAD + 1;
     /** Of those still to come; the ones that left early are listed on top. */
     private static final int MAX_DEPARTURES = 30;
     private static final int WIDGET_DEPARTURES = 3;
@@ -209,8 +209,13 @@ final class Departures {
                         .anyMatch(boarding -> !boarding.scheduled().isAfter(to));
     }
 
-    private static boolean holds(StopTimetable timetable, Instant now) {
-        return timetable != null && now.isBefore(Instant.ofEpochSecond(timetable.builtAt()).plus(MAX_FEED_AGE));
+    static boolean holds(StopTimetable timetable, Instant now) {
+        return timetable != null && holds(Instant.ofEpochSecond(timetable.builtAt()), now);
+    }
+
+    /** @param builtAt {@code null} without a timetable */
+    static boolean holds(Instant builtAt, Instant now) {
+        return builtAt != null && now.isBefore(builtAt.plus(MAX_FEED_AGE));
     }
 
     /** Those whose planned or expected time, whichever is later, is not before {@code earliest}. */
@@ -221,12 +226,8 @@ final class Departures {
         List<Boarding> boardings = new ArrayList<>();
         for (int offset = -DAYS_BACK; offset <= DAYS_AHEAD; offset++) {
             LocalDate day = today.plusDays(offset);
-            // GTFS counts from noon minus 12 hours, which is not midnight when the clocks change
-            Instant dayStart = day.atTime(LocalTime.NOON).atZone(zone).toInstant().minus(Duration.ofHours(12));
-            boolean[] running = new boolean[timetable.services().size()];
-            for (int i = 0; i < running.length; i++) {
-                running[i] = timetable.services().get(i).runsOn(day);
-            }
+            Instant dayStart = dayStart(day, zone);
+            boolean[] running = running(timetable, day);
             for (StopTimetable.Trip trip : timetable.trips()) {
                 if (!running[trip.service()]) {
                     continue;
@@ -255,6 +256,20 @@ final class Departures {
         return boardings;
     }
 
+    /** GTFS counts from noon minus 12 hours, which is not midnight when the clocks change. */
+    static Instant dayStart(LocalDate day, ZoneId zone) {
+        return day.atTime(LocalTime.NOON).atZone(zone).toInstant().minus(Duration.ofHours(12));
+    }
+
+    /** Which of the services run on the day, by index. */
+    static boolean[] running(StopTimetable timetable, LocalDate day) {
+        boolean[] running = new boolean[timetable.services().size()];
+        for (int i = 0; i < running.length; i++) {
+            running[i] = timetable.services().get(i).runsOn(day);
+        }
+        return running;
+    }
+
     /** An early one stays until the time it was planned for. */
     private static boolean notBefore(Instant scheduled, Instant expected, Instant earliest) {
         return !expected.isBefore(earliest) || !scheduled.isBefore(earliest);
@@ -278,7 +293,7 @@ final class Departures {
         return calls.subList(boarding.index() + 1, calls.size()).stream().filter(call -> arrival(call) >= 0);
     }
 
-    private static int arrival(StopTimetable.Call call) {
+    static int arrival(StopTimetable.Call call) {
         return call.arrival() >= 0 ? call.arrival() : call.departure();
     }
 

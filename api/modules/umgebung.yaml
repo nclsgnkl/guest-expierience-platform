@@ -542,8 +542,11 @@ components:
     UmgebungLiveDto:
       title: UmgebungLiveDto
       type: object
-      description: The section's live data, which takes no filter.
-      required: [loading, timeZone, places]
+      description: >-
+        The section's live data. Its filter only adds `route`: `stop`, the `id` of a
+        stop, and `line`, one of its lines; both or none. The route is null for a stop
+        or line that is unknown and while the box has no timetable at hand.
+      required: [loading, timeZone, places, stops]
       properties:
         loading:
           type: boolean
@@ -565,6 +568,111 @@ components:
             each group by distance.
           items:
             $ref: "#/components/schemas/UmgebungPlaceDto"
+        stops:
+          type: array
+          description: >-
+            The stops of the departures section in their order, however far; empty
+            when that is not active in the room or not configured.
+          items:
+            $ref: "#/components/schemas/UmgebungStopDto"
+        route:
+          $ref: "#/components/schemas/UmgebungRouteDto"
+    UmgebungStopDto:
+      title: UmgebungStopDto
+      type: object
+      required: [id, name, lat, lon, distance]
+      properties:
+        id:
+          type: string
+          description: The `key` of the stop in the departures section.
+        kind:
+          type: [string, "null"]
+          description: >-
+            Its mode of transport, of several the train's: train, subway, tram, boat,
+            cable-car or bus. Null when it is not known or another one.
+        name:
+          type: string
+        lat:
+          type: number
+          format: double
+        lon:
+          type: number
+          format: double
+        distance:
+          type: integer
+          description: Metres from the property as the crow flies.
+        lines:
+          type: [array, "null"]
+          description: >-
+            The lines leaving there in the coming days, in natural order; empty when
+            nothing leaves, null while that is not known.
+          items:
+            type: string
+    UmgebungRouteDto:
+      title: UmgebungRouteDto
+      type: object
+      description: >-
+        The way of a line in both directions as one picture. By the timetable: per
+        direction the most frequent way of the coming days.
+      required: [points, here, legs, ends, varies]
+      properties:
+        points:
+          type: array
+          description: >-
+            The stops in the order of the list, from end to end. One that a direction
+            serves twice is in it twice, as is the first of a ring line at its end;
+            `here`, `legs` and `ends` then mean its first entry.
+          items:
+            $ref: "#/components/schemas/UmgebungRoutePointDto"
+        here:
+          type: integer
+          description: The stop of the filter, as an index into `points`.
+        legs:
+          type: array
+          description: The connections of both directions, each once.
+          items:
+            $ref: "#/components/schemas/UmgebungRouteLegDto"
+        ends:
+          type: array
+          description: >-
+            Where the directions begin and end, each once, as indexes into `points`:
+            mostly two, one for a ring line.
+          items:
+            type: integer
+        varies:
+          type: boolean
+          description: Some trips go another way.
+    UmgebungRoutePointDto:
+      title: UmgebungRoutePointDto
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        lat:
+          type: [number, "null"]
+          format: double
+          description: Null, like `lon`, when the timetable has no position; `legs` leave it out.
+        lon:
+          type: [number, "null"]
+          format: double
+        only:
+          type: [string, "null"]
+          description: >-
+            The end the only direction that stops here goes to; null when both do and
+            at that end itself, except for a ring line. At `here` it says that the
+            line is shown in this direction only, and of the other points nothing is
+            known then.
+    UmgebungRouteLegDto:
+      title: UmgebungRouteLegDto
+      type: object
+      description: Indexes into `points`.
+      required: [from, to]
+      properties:
+        from:
+          type: integer
+        to:
+          type: integer
     UmgebungPlaceDto:
       title: UmgebungPlaceDto
       type: object

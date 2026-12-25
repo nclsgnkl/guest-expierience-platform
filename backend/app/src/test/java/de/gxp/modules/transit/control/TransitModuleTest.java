@@ -921,9 +921,9 @@ class TransitModuleTest {
         loaded();
         TransitModuleContentDto content = control.get();
 
-        TransitLiveDto first = (TransitLiveDto) control.liveData(content, Map.of());
+        TransitLiveDto first = (TransitLiveDto) control.liveData(content, Map.of(), null);
         TransitLiveDto second = (TransitLiveDto) control.liveData(content,
-                Map.of("to", "nowhere", "line", "9"));
+                Map.of("to", "nowhere", "line", "9"), null);
 
         // computed once, whatever each viewer filters by
         assertSame(first.getStops().getFirst().getLines(), second.getStops().getFirst().getLines());

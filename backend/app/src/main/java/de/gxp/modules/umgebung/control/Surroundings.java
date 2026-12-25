@@ -248,7 +248,7 @@ class Surroundings {
         return MapArea.km(position.getLat(), position.getLon(), lat, lon);
     }
 
-    private static int metres(UmgebungPositionDto position, double lat, double lon) {
+    static int metres(UmgebungPositionDto position, double lat, double lon) {
         return (int) Math.round(km(position, lat, lon) * 1000);
     }
 

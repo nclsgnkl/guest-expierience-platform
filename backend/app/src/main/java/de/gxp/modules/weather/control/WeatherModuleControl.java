@@ -15,6 +15,7 @@ import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.ModuleContext;
 import de.gxp.modulespi.PropertyTimeZone;
+import de.gxp.modulespi.RoomPlaces;
 import de.gxp.modulespi.WidgetModule;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -65,7 +66,7 @@ public class WeatherModuleControl implements LiveDataModule<WeatherModuleContent
     }
 
     @Override
-    public Object liveData(WeatherModuleContentDto content, Map<String, String> filter) {
+    public Object liveData(WeatherModuleContentDto content, Map<String, String> filter, RoomPlaces places) {
         if (!filter.isEmpty()) {
             throw ApiErrors.badRequest("validation-failed", "the weather has no filter");
         }

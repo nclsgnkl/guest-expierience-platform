@@ -25,6 +25,7 @@ The Javadoc in `de.gxp.modulespi` is the contract; the kiosk's half is in
 `ImageModule` (uploaded images), `FileModule` (files such as map tiles).
 - What a room is offered and can set comes only from here; the kiosk just shows
   it. A new card or widget is only offered: a manager has to choose it.
+- `PlacesModule`: places and routes for another module's map, which gets them in `liveData` as `RoomPlaces`.
 - Keys of cards, widgets and fields and the values of choices are stored: renaming
   one loses what was chosen. Values name things by themselves, not by an id that
   changes with the next import.
