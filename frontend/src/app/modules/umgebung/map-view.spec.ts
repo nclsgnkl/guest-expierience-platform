@@ -69,6 +69,37 @@ describe('arrange', () => {
     }
   });
 
+  it('finds room for eight recommendations next to the property', () => {
+    const all = heads(Array.from({ length: 8 }, (_, i) => spot(i / 10, i / 20)));
+    for (const [i, [x, y]] of all.entries()) {
+      for (const [otherX, otherY] of all.slice(i + 1)) {
+        expect(Math.hypot(x - otherX, y - otherY)).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it('turns away from what the map draws, and leaves out a name over it', () => {
+    const cluster = (x: number, y: number) => ({ x, y, cluster: true });
+    const named = { name: 'Dom' };
+
+    // above the first spot, below the second one
+    const stands = arrange([spot(20, 0, named), spot(40, 0, named)], home, [
+      cluster(20, -2.5),
+      cluster(40, 2),
+    ]);
+    expect(stands[0]!.turn).not.toBe(0);
+    expect(stands[1]).toMatchObject({ turn: 0, name: null });
+
+    // nor does an arm run through a number: the one straight up would
+    expect(arrange([spot(20, 0)], home, [cluster(20, -1.5)])[0]!.turn).not.toBe(0);
+
+    // on all sides: then as without it
+    const around = [-6, -3, 0, 3, 6].flatMap((x) =>
+      [-6, -3, 0, 3, 6].map((y) => cluster(20 + x, y)),
+    );
+    expect(arrange([spot(20, 0)], home, around)[0]!.turn).toBe(0);
+  });
+
   it('shows a name only where it covers nothing', () => {
     const named = { name: 'Wirtshaus Fuchsgrund' };
     const stands = arrange([spot(20, 0, named), spot(24, 0.5, named), spot(40, 0, named)], home);

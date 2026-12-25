@@ -131,6 +131,7 @@ class FakeMap {
   updateImage = () => undefined;
   setPaintProperty = () => undefined;
   queryRenderedFeatures = () => this.found;
+  querySourceFeatures = () => this.found;
   getSource = () => ({
     setData: ({ features }: { features: Feature[] }) => (this.features = features),
     setTiles: (tiles: string[]) => (this.tiles = tiles),
@@ -265,6 +266,7 @@ describe('UmgebungMapComponent, in its module', () => {
       fixture,
       root,
       said,
+      settle,
       press,
       map: () => FakeMap.all.at(-1)!,
       set: async (name: string, value: unknown) => {
@@ -457,6 +459,20 @@ describe('UmgebungMapComponent, in its module', () => {
 
     await view.tapPin('Ort inn');
     expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+  });
+
+  it('moves a pin away from a cluster it would hide', async () => {
+    const view = await render();
+    const inn = view.root.querySelector<HTMLElement>('[aria-label="Ort inn"]')!;
+    const stand = () => ['--turn', '--arm'].map((name) => inn.style.getPropertyValue(name));
+    const upright = stand();
+
+    // where the head of the pin is, 2.5 rem above its tip; for jsdom a rem is a pixel
+    const up = (2.5 * 360 * Math.cos((49 * Math.PI) / 180)) / (512 * 2 ** view.map().zoom);
+    view.map().found = [{ ...cluster, geometry: { coordinates: [12.01, 49 + up] } }];
+    view.map().fire('idle');
+    await view.settle();
+    expect(stand()).not.toEqual(upright);
   });
 
   it('zooms into a cluster', async () => {

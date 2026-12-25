@@ -65,16 +65,25 @@ export function atHome(place: Position, home: Position): boolean {
 
 /** All in rem; the stylesheet draws them like this. */
 const HEAD = 1.7;
-/** From the tip to the middle of the head; the longer one goes around the property. */
-const ARMS = [2.45, 4.9];
 const NAME = { from: 0.5, height: 1.6, letter: 0.56, padding: 1.1, longest: 18 };
 /** The symbol of the property and its name. */
 const HOME = [
   { left: -2, right: 2, top: -2, bottom: 2 },
   { left: -4.2, right: 4.2, top: 2.2, bottom: 4 },
 ];
-/** Tried one after the other: upright as long as there is room. */
+interface Way {
+  /** Degrees. */
+  readonly turn: number;
+  /** From the tip to the middle of the head, in rem. */
+  readonly arm: number;
+}
 const TURNS = [0, 45, -45, 90, -90, 135, -135, 180];
+/** Tried one after the other: upright as long as there is room. The longer arms go around the property, in two rings. */
+const NEAR: readonly Way[] = [2.45, 4.9].flatMap((arm) => TURNS.map((turn) => ({ turn, arm })));
+const WAYS: readonly Way[] = [
+  ...NEAR,
+  ...[0, 30, -30, 60, -60, 90, -90].map((turn) => ({ turn, arm: 9 })),
+];
 
 interface Box {
   readonly left: number;
@@ -90,6 +99,13 @@ export interface Spot {
   readonly name: string | null;
   /** The name before anything else. */
   readonly first?: boolean;
+}
+
+/** What the map itself draws there: a cluster, or a single place. */
+export interface Drawn {
+  readonly x: number;
+  readonly y: number;
+  readonly cluster: boolean;
 }
 
 /** How a pin stands on its spot, and whether its name has room below or above that. */
@@ -110,11 +126,21 @@ function overlap(one: Box, other: Box): boolean {
   );
 }
 
+/** Half the size of a cluster's number, in rem. */
+const NUMBER = 0.8;
+/** Half the size of its disc, in rem. */
+const drawnSize = ({ cluster }: Drawn) => (cluster ? 2.1 : 1.375);
+
 /**
  * Turns pins around their tips so that they hide neither the property nor each other,
- * also at one spot, and leaves out names without room. Earlier ones come first.
+ * also at one spot, nor, if there is a way close by, what the map draws, and leaves out
+ * names without room. Earlier ones come first.
  */
-export function arrange(spots: readonly Spot[], home: { x: number; y: number }): Stand[] {
+export function arrange(
+  spots: readonly Spot[],
+  home: { x: number; y: number },
+  drawn: readonly Drawn[] = [],
+): Stand[] {
   const move = ({ left, right, top, bottom }: Box, x: number, y: number): Box => ({
     left: left + x,
     right: right + x,
@@ -122,9 +148,13 @@ export function arrange(spots: readonly Spot[], home: { x: number; y: number }):
     bottom: bottom + y,
   });
   const taken = HOME.map((box) => move(box, home.x, home.y));
+  const crowd = drawn.map((one) => {
+    const half = drawnSize(one);
+    return move({ left: -half, right: half, top: -half, bottom: half }, one.x, one.y);
+  });
   const free = (box: Box) => !taken.some((other) => overlap(box, other));
+  const clear = (box: Box) => free(box) && !crowd.some((other) => overlap(box, other));
   const head = { left: -HEAD, right: HEAD, top: -HEAD, bottom: HEAD };
-  const ways = ARMS.flatMap((arm) => TURNS.map((turn) => ({ turn, arm })));
 
   const naming = ({ x, y, name, first }: Spot, turn: number): Stand['name'] => {
     if (name === null) {
@@ -134,7 +164,7 @@ export function arrange(spots: readonly Spot[], home: { x: number; y: number }):
     const above = Math.abs(turn) > 90;
     const top = above ? -NAME.from - NAME.height : NAME.from;
     const box = move({ left: -half, right: half, top, bottom: top + NAME.height }, x, y);
-    if (!first && !free(box)) {
+    if (!first && !clear(box)) {
       return null;
     }
     taken.push(box);
@@ -142,9 +172,23 @@ export function arrange(spots: readonly Spot[], home: { x: number; y: number }):
   };
 
   const stands = spots.map((spot): Stand => {
-    const at = ({ turn, arm }: { turn: number; arm: number }) =>
-      move(head, spot.x + arm * Math.sin(radians(turn)), spot.y - arm * Math.cos(radians(turn)));
-    const way = ways.find((way) => free(at(way))) ?? ways[0]!;
+    const along = (turn: number, far: number) =>
+      [spot.x + far * Math.sin(radians(turn)), spot.y - far * Math.cos(radians(turn))] as const;
+    const at = ({ turn, arm }: Way) => move(head, ...along(turn, arm));
+    const strikesNumber = ({ turn, arm }: Way) =>
+      drawn.some(({ x, y, cluster }) => {
+        for (let far = 0; cluster && far < arm; far += NUMBER / 2) {
+          const [lineX, lineY] = along(turn, far);
+          if (Math.hypot(lineX - x, lineY - y) < NUMBER) {
+            return true;
+          }
+        }
+        return false;
+      });
+    const way =
+      NEAR.find((way) => clear(at(way)) && !strikesNumber(way)) ??
+      WAYS.find((way) => free(at(way))) ??
+      WAYS[0]!;
     taken.push(at(way));
     return { ...way, name: spot.first ? naming(spot, way.turn) : null };
   });

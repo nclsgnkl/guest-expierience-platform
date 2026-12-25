@@ -14,6 +14,7 @@
       [class.pin--fan]="pin.x || pin.y"
       [style.--turn.deg]="pin.stand.turn"
       [style.--arm.rem]="pin.stand.arm"
+      [style.--level]="level(pin)"
       [style.--x.rem]="pin.x"
       [style.--y.rem]="pin.y"
       [attr.aria-label]="pin.name"

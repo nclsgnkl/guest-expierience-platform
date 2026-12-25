@@ -16,7 +16,7 @@ Frame, title, "loading" and "not available" are the core's ([module-system.md](m
 | "Wandern" | "Natur & Aussicht", with the same glyph |
 | contour lines on the map | none: the map data have no heights |
 | "© OpenStreetMap-Mitwirkende" on the map only | there too, and below the board licence, address and date |
-| pins always upright | turned around their tip where they would hide the property or each other |
+| pins always upright | turned around their tip, or on a longer line, where they would hide the property, each other or the number of a cluster |
 | today's hours, "Montag Ruhetag" | today's in the list; in the place also the whole week, date and holiday note |
 | no partner | badge "Partner der Unterkunft", only in the place |
 | a chosen row in the list | none: a tap opens the place instead of the list |

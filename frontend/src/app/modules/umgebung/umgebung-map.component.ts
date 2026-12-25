@@ -178,6 +178,11 @@ export class UmgebungMapComponent {
   /** Of the last movement: how the pins stand depends on it. */
   private readonly zoomed = signal(ALONE_ZOOM);
 
+  /** The clusters and single places the map has drawn. */
+  private readonly crowd = signal<readonly (Position & { readonly cluster: boolean })[]>([], {
+    equal: (one, other) => JSON.stringify(one) === JSON.stringify(other),
+  });
+
   protected readonly pins = computed<Pin[]>(() => {
     const home = this.home();
     const chosen = this.chosen();
@@ -198,6 +203,7 @@ export class UmgebungMapComponent {
           : null,
       })),
       at(home),
+      this.crowd().map((one) => ({ ...at(one), cluster: one.cluster })),
     );
     const pin = (place: GuestPlace, rest: Partial<Pin>): Pin => ({
       place: place.id,
@@ -336,6 +342,11 @@ export class UmgebungMapComponent {
     this.enlarge.emit(false);
   }
 
+  /** A long arm runs below the pins it passes. */
+  protected level({ stand }: Pin): number {
+    return -Math.round(stand.arm);
+  }
+
   protected tap(event: Event, pin: Pin): void {
     event.stopPropagation(); // the map would look for a place below
     if (!this.dragged) {
@@ -392,6 +403,7 @@ export class UmgebungMapComponent {
       });
       map.on('zoomstart', () => this.fan.set(null));
       map.on('moveend', () => this.zoomed.set(map.getZoom()));
+      map.on('idle', () => this.crowd.set(crowdOf(map)));
       map.on('mousedown', () => (this.dragged = false));
       map.on('dragstart', () => (this.dragged = true));
       map.on('click', (event) => void this.find(map, event));
@@ -647,6 +659,13 @@ export class UmgebungMapComponent {
 
 function imageName(category: string, benefit: boolean): string {
   return benefit ? `${category} benefit` : category;
+}
+
+function crowdOf(map: MapLibreMap): (Position & { cluster: boolean })[] {
+  return map.querySourceFeatures(PLACES).map(({ geometry, properties }) => {
+    const [lon, lat] = coordinates(geometry);
+    return { lat, lon, cluster: 'cluster_id' in properties };
+  });
 }
 
 /** Of a point. */

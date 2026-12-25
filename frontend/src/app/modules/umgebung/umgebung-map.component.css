@@ -32,6 +32,7 @@ p {
 
 /* Only what lies in it can be tapped, the rest is the map's. */
 .map__overlay {
+  isolation: isolate;
   pointer-events: none;
 }
 
@@ -88,6 +89,7 @@ p {
 /* `--turn` and `--arm`: how the pin stands on its spot, `arrange` in `map-view.ts`. */
 /* A point; everything hangs on the tip of the pin. */
 .pin {
+  z-index: var(--level);
   padding: 0;
   border: 0;
   background: none;
