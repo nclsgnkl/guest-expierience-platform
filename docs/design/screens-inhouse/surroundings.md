@@ -11,7 +11,6 @@ Frame, title, "loading" and "not available" are the core's ([module-system.md](m
 
 | Mock-up | Built |
 |---|---|
-| opens with "Alle" | opens with "Empfehlungen", which stands before "Alle"; without any, with "Alle" |
 | "nächste zuerst" | recommended first; the line above the list says "Empfehlungen zuerst, dann nächste" where it holds both |
 | "Wandern" | "Natur & Aussicht", with the same glyph |
 | contour lines on the map | none: the map data have no heights |
@@ -36,7 +35,7 @@ Phosphor, regular, as in the mock-ups; those marked * had none there and come fr
 | Einkaufen | `Basket` | Wintersport * | `PersonSimpleSki` |
 | | | Gesundheit * | `FirstAid` |
 
-Filters "Empfehlungen" `Heart`, "Alle" `SquaresFour`, in this order before the categories; "Bus & Bahn" `Bus` after them.
+Filters "Alle" `SquaresFour`, "Empfehlungen" `Heart`, in this order before the categories; "Bus & Bahn" `Bus` after them.
 
 A stop has the glyph of what serves it: `Bus`, `Tram`, `Subway`, `Train`, `Boat`, `CableCar`, or `MapPin` while that is not
 known.
@@ -125,13 +124,12 @@ their own. Only the quotation marks, a glyph on glass, are lighter (`--color-rec
 
 | State | Screen |
 |---|---|
-| own places there, those of the map data loading | below the last row a small spinner, "Weitere Orte werden geladen …" |
 | no map, or none can be drawn | list or place over the full width, nothing to enlarge |
 | parts of the map not there | coarser or the ground's colour, until the box answers again |
 | a picture not there | list: the glyph's tile; place: the glyph, faint, in the picture's place |
 | the lines of a stop not known yet, or none | neither lines nor their heading |
 | opened for a stop the stored data do not have | "Wird geladen …" until the box answers |
-| all places gone while open | one panel, "Wird geladen …" or "Umgebung gerade nicht verfügbar" |
+| neither places nor stops | one panel, "Hier sind noch keine Orte eingetragen" |
 | the way of a line loading, or not there | the panel of the way with its line, "Linienweg wird geladen …" or "Linienweg gerade nicht verfügbar"; the map stays with the stop |
 | the box cannot be reached | unchanged; the lines of a stop are locked, the way that is open stays |
 

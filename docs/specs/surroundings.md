@@ -8,11 +8,12 @@ Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
 - Menüeintrag „Umgebung“. Bis der Betreiber die Lage der Unterkunft festlegt, steht der Platzhalter da.
 - Oben stehen Filter, darunter links die Liste und rechts, kleiner, eine Karte zum Verschieben und Zoomen.
   Fehlt sie noch oder kann der Bildschirm sie nicht zeichnen (nötig ist WebGL2), füllt die Liste den Platz.
-- Es gelten „Empfehlungen“, „Alle“ oder eine oder mehrere Kategorien; ein Filter ohne Orte fehlt. Mehrere Kategorien
-  zeigen alles, was zu einer von ihnen gehört. „Empfehlungen“ und „Alle“ gelten allein: Sie heben die Kategorien auf
-  und umgekehrt. Der Bereich öffnet mit „Empfehlungen“, ohne solche mit „Alle“; das gilt auch wieder, wenn der Gast die
-  letzte Kategorie abwählt oder es keine Orte mehr dazu gibt. Sonst wechselt nur der Gast den Filter. Gewählte tragen
-  einen Haken. Gibt es nur Haltestellen, öffnet der Bereich mit „Bus & Bahn“.
+- Es gelten „Alle“, „Empfehlungen“ oder eine oder mehrere Kategorien, in dieser Reihenfolge. Ein Filter fehlt, wenn er
+  keinen Ort oder dieselben wie „Alle“ zeigt. Mehrere Kategorien zeigen alles, was zu einer von ihnen gehört. „Alle“ und
+  „Empfehlungen“ gelten allein: Sie heben die Kategorien auf und umgekehrt. Der Bereich öffnet mit „Alle“; das gilt auch
+  wieder, wenn der Gast die letzte Kategorie abwählt oder es keine Orte mehr dazu gibt. Sonst wechselt nur der Gast den
+  Filter. Gewählte tragen einen Haken. Gibt es nur Haltestellen, öffnet der Bereich damit, ohne beides steht dort „Hier
+  sind noch keine Orte eingetragen“.
 - Passen die Filter nicht nebeneinander, lassen sie sich seitlich wischen: Ein weicher Rand zeigt, wo weitere folgen,
   der gewählte rückt ganz ins Bild.
 - Kategorien in fester Reihenfolge: Restaurants, Cafés, Bars, Sehenswürdigkeiten, Kultur, Natur & Aussicht, Baden,
