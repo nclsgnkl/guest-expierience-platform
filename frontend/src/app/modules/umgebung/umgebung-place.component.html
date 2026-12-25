@@ -1,0 +1,149 @@
+<div class="place" [class.place--photos]="photos().length > 0">
+  <div class="place__text">
+    @if (photos().length > 0) {
+      <div class="place__gallery">
+        <!-- Behind the pictures, until they are there. -->
+        <ng-icon class="place__symbol" [name]="place().icon" size="5rem" aria-hidden="true" />
+        <div class="place__photos" (scroll)="swiped($event)">
+          @for (photo of photos(); track photo.id) {
+            <img [appModuleImage]="photo.id" [alt]="photo.name" />
+          }
+        </div>
+        @if (photos().length > 1) {
+          <div class="place__dots" aria-hidden="true">
+            @for (dot of photos(); track dot.id) {
+              <i [class.place__dot--shown]="$index === photo()"></i>
+            }
+          </div>
+        }
+      </div>
+    }
+    <div class="place__main">
+      <div class="place__title">
+        <h2>{{ place().name }}</h2>
+        @if (place().recommended) {
+          <app-umgebung-badge kind="recommendation">{{
+            texts().recommendation
+          }}</app-umgebung-badge>
+        }
+        @if (place().partner) {
+          <app-umgebung-badge kind="partner">{{ texts().partner }}</app-umgebung-badge>
+        }
+      </div>
+      <ul class="place__facts">
+        <li>
+          <ng-icon [name]="place().icon" size="1.5rem" aria-hidden="true" />
+          <p>
+            {{ category() }} · <b>{{ distance() }}</b> {{ texts().crowFlies }}
+            @if (hours(); as hours) {
+              · <b>{{ hours.today }}</b>
+            }
+          </p>
+        </li>
+      </ul>
+      @if (place().category === 'stops') {
+        <div class="place__departures">
+          <app-module-link
+            to="transit"
+            [params]="{ stops: [place().id] }"
+            [here]="{ stops: [place().id], filters: filters() }"
+            [label]="texts().departures"
+          />
+        </div>
+        @if (place().lines?.length) {
+          <div class="place__lines">
+            <h3>
+              {{ place().lines!.length === 1 ? texts().oneLine : texts().lines }} ·
+              {{ texts().linesHint }}
+            </h3>
+            <ul>
+              @for (line of place().lines; track line) {
+                <li>
+                  <button
+                    type="button"
+                    class="place__line lock-surface"
+                    [disabled]="locksLines()"
+                    (click)="lineOpened.emit(line)"
+                  >
+                    <span>{{ line }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+      @if (place().benefit; as benefit) {
+        <div class="place__benefit">
+          <span class="place__benefit-symbol">
+            <ng-icon name="phosphorPercent" size="1.75rem" aria-hidden="true" />
+          </span>
+          <p>
+            <span>{{ texts().benefitTitle }}</span>
+            <b>{{ benefit.offer }}</b>
+          </p>
+          <p class="place__redemption">{{ benefit.redemption }}</p>
+        </div>
+      }
+      @if (quote(); as quote) {
+        <figure class="place__quote">
+          <ng-icon name="phosphorQuotes" size="1.5rem" aria-hidden="true" />
+          <div>
+            <blockquote>{{ quote }}</blockquote>
+            @if (signature()) {
+              <figcaption class="place__small">{{ signature() }}</figcaption>
+            }
+          </div>
+        </figure>
+      }
+      @if (place().address || place().phone || hours()) {
+        <ul class="place__facts">
+          @if (place().address; as address) {
+            <li>
+              <ng-icon name="phosphorMapPin" size="1.5rem" [attr.aria-label]="texts().address" />
+              <p>{{ address }}</p>
+            </li>
+          }
+          @if (place().phone; as phone) {
+            <li>
+              <ng-icon name="phosphorPhone" size="1.5rem" [attr.aria-label]="texts().phone" />
+              <p>{{ phone }}</p>
+            </li>
+          }
+          @if (hours(); as hours) {
+            <li>
+              <ng-icon name="phosphorClock" size="1.5rem" aria-hidden="true" />
+              <div class="place__hours">
+                <dl>
+                  @for (group of hours.week; track group.days) {
+                    <dt>{{ group.days }}</dt>
+                    <dd>{{ group.times }}</dd>
+                  }
+                </dl>
+                <p class="place__small">{{ hoursNote() }}</p>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+  <div class="place__phone" [style.--dots]="target().code.size">
+    <svg
+      class="place__code"
+      role="img"
+      shape-rendering="crispEdges"
+      [attr.aria-label]="target().label"
+      [attr.viewBox]="'0 0 ' + target().code.size + ' ' + target().code.size"
+    >
+      <svg:path [attr.d]="target().code.path" />
+    </svg>
+    <p>
+      <b>{{ texts().onPhone }}</b>
+      <span>{{ target().caption }}</span>
+    </p>
+  </div>
+</div>
+<button type="button" class="place__back" (click)="closed.emit()">
+  <ng-icon name="phosphorArrowLeft" size="1.5rem" aria-hidden="true" />{{ texts().back }}
+</button>

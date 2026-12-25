@@ -66,7 +66,7 @@ tags:
   - name: manager-assets
     description: >-
       Binary assets (PNG/JPEG only, content-verified, 10 MiB cap, server-side
-      downscaled to 2560 px longest edge), stored in PostgreSQL.
+      downscaled to 2560 px longest edge, PLACE to 1600 px, turned upright, without metadata), stored in PostgreSQL.
   - name: pairing
     description: >-
       Kiosk-facing pairing surface — unauthenticated by design. A kiosk
@@ -104,6 +104,10 @@ tags:
       The transit module's stops, stop search and departure preview (admin only).
   - name: manager-module-weather
     description: The weather module's station, station search and forecast state (admin only).
+  - name: manager-module-umgebung
+    description: >-
+      The umgebung module's position and places, place search and the loading of
+      its map data (admin only).
 paths:
   /api/system/health:
     get:
@@ -1439,7 +1443,9 @@ paths:
       summary: Upload an image as a raw binary body (no multipart)
       description: >-
         PNG or JPEG only; the declared content type must match the decoded
-        format. Images over 2560 px longest edge are downscaled server-side;
+        format. Images over 2560 px longest edge, for PLACE 1600 px, are
+        downscaled server-side, photos turned upright by their EXIF
+        orientation, and all metadata removed;
         sha256/size/dimensions describe the STORED bytes.
       security:
         - bearerAuth: []
@@ -1462,7 +1468,7 @@ paths:
               format: binary
       responses:
         "201":
-          description: Stored; metadata reflects the stored (possibly downscaled) bytes.
+          description: Stored; metadata reflects the stored (possibly changed) bytes.
           content:
             application/json:
               schema:
@@ -1546,7 +1552,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Referenced by the property or a room — the referrer is named.
+          description: Referenced by the property, a room or the content of a module — the referrer is named.
           content:
             application/json:
               schema:
@@ -1783,6 +1789,16 @@ paths:
     $ref: "./modules/weather.yaml#/stationsEndpoint"
   /api/manager/modules/weather/forecast:
     $ref: "./modules/weather.yaml#/forecastEndpoint"
+  /api/manager/modules/umgebung:
+    $ref: "./modules/umgebung.yaml#/endpoint"
+  /api/manager/modules/umgebung/places:
+    $ref: "./modules/umgebung.yaml#/placesEndpoint"
+  /api/manager/modules/umgebung/places/adopted:
+    $ref: "./modules/umgebung.yaml#/adoptedEndpoint"
+  /api/manager/modules/umgebung/state:
+    $ref: "./modules/umgebung.yaml#/stateEndpoint"
+  /api/manager/modules/umgebung/update:
+    $ref: "./modules/umgebung.yaml#/updateEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -1831,8 +1847,9 @@ paths:
       operationId: getGuestAsset
       summary: Read an asset reachable from the device's own resolved view
       description: >-
-        Serves ONLY the property logo, the property default artwork and the
-        own room's artwork; any other id — existing or not — is the same
+        Serves ONLY the property logo, the property default artwork, the
+        own room's artwork and the images in the content (`module`) of the
+        room's menu entries; any other id — existing or not — is the same
         404 (no enumeration of stored assets from a guest device). Asset
         content per id is immutable, so clients may cache long.
       security:
@@ -1926,6 +1943,58 @@ paths:
           description: Missing, unknown or revoked device token.
         "404":
           description: Nothing to show for this key (module-data-not-found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: The module failed (module-data-unavailable); ask again later.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/guest/modules/{key}/files/{version}/{name}:
+    get:
+      tags: [guest]
+      operationId: getGuestModuleFile
+      summary: One file of a section in the device's room, such as a map tile
+      description: >-
+        The key is the menu entry's, the version comes from its content; what the
+        files are named and hold is the module's own (the schemas in
+        api/modules/). A file never changes under its version, so clients may
+        cache long. The same 404 for a key that is unknown, has no files, is not
+        in the room's menu or is not configured, for another version than the
+        current one and for a file there is not.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The file, in the module's media type and compressed when Content-Encoding says so.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, unknown or revoked device token.
+        "404":
+          description: No such file (module-file-not-found).
           content:
             application/json:
               schema:
@@ -2451,7 +2520,8 @@ components:
           $ref: "#/components/schemas/StayStatus"
     AssetKind:
       type: string
-      enum: [LOGO, ARTWORK]
+      description: PLACE is for the images in the content of modules.
+      enum: [LOGO, ARTWORK, PLACE]
     AssetMetadataDto:
       type: object
       required: [id, mimeType, byteSize, width, height, sha256, kind]
@@ -3060,6 +3130,11 @@ components:
     # the same for getGuestModuleData and getGuestWidgetData
     WeatherLiveDto:
       $ref: "./modules/weather.yaml#/components/schemas/WeatherLiveDto"
+    # the guest view of the module, and its answer to getGuestModuleData
+    UmgebungViewDto:
+      $ref: "./modules/umgebung.yaml#/components/schemas/UmgebungViewDto"
+    UmgebungLiveDto:
+      $ref: "./modules/umgebung.yaml#/components/schemas/UmgebungLiveDto"
     GuestHome:
       type: object
       required: [headline, subtitle, paragraph, actionCards]

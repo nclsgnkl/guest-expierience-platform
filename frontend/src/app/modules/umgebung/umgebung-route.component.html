@@ -1,0 +1,55 @@
+<div class="route__bar">
+  <button type="button" class="route__back" (click)="closed.emit()">
+    <ng-icon name="phosphorArrowLeft" size="1.5rem" aria-hidden="true" />{{ texts().toStop }}
+  </button>
+  <app-module-link
+    to="transit"
+    [params]="{ stops: [place().id], line: open().line }"
+    [here]="{ stops: [place().id], filters: filters(), line: open().line }"
+    [label]="texts().departures"
+  />
+</div>
+<div class="route__head">
+  <span class="route__line" aria-hidden="true">{{ open().line }}</span>
+  <h2 [attr.aria-label]="open().route && name() + ': ' + title()">{{ title() }}</h2>
+</div>
+@switch (open().state) {
+  @case ('ready') {
+    @for (note of notes(); track note) {
+      <p class="route__note">
+        <ng-icon name="phosphorInfo" size="1.375rem" aria-hidden="true" />{{ note }}
+      </p>
+    }
+    <ol class="route__stops" #scroller>
+      @for (stop of stops(); track $index) {
+        <li
+          class="route__stop"
+          [class.route__stop--here]="stop.here"
+          [class.route__stop--end]="stop.end"
+          [attr.aria-current]="stop.here ? 'location' : null"
+        >
+          <span class="route__mark" aria-hidden="true">
+            @if (stop.end) {
+              <ng-icon name="phosphorFlagFill" size="1em" />
+            }
+          </span>
+          <span class="route__name">{{ stop.name }}</span>
+          @if (stop.only) {
+            &ngsp;<span class="route__only">{{ stop.only }}</span>
+          }
+        </li>
+      }
+    </ol>
+    @if (drawn()) {
+      <p class="route__schematic">{{ texts().schematic }}</p>
+    }
+  }
+  @case ('loading') {
+    <app-loading-spinner class="route__message" role="status">
+      {{ texts().routeLoading }}
+    </app-loading-spinner>
+  }
+  @default {
+    <p class="route__message" role="status">{{ texts().routeUnavailable }}</p>
+  }
+}

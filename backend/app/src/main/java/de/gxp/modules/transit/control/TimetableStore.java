@@ -3,7 +3,6 @@ package de.gxp.modules.transit.control;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -70,11 +69,15 @@ class TimetableStore implements GtfsStops.StopIndex {
     }
 
     private record Held(String revision, List<String> stopKeys, StopTimetable timetable) {
+
+        boolean isOf(State state, List<String> keys) {
+            return Objects.equals(revision, state.revision()) && stopKeys.equals(keys);
+        }
     }
 
     private final TransitRepository repository;
     private final ObjectMapper mapper;
-    private Held held;
+    private volatile Held held;
 
     TimetableStore(TransitRepository repository, ObjectMapper mapper) {
         this.repository = repository;
@@ -119,11 +122,17 @@ class TimetableStore implements GtfsStops.StopIndex {
         if (withData.isEmpty()) {
             return null;
         }
-        List<String> stopKeys = withData.stream().map(TimetableStore::key).toList();
-        if (held == null || !Objects.equals(held.revision(), state.revision()) || !held.stopKeys().equals(stopKeys)) {
+        if (held == null || !held.isOf(state, withData.stream().map(TimetableStore::key).toList())) {
             held = QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).call(() -> load(withData));
         }
         return held.timetable();
+    }
+
+    /** {@link #timetable} without reading it and without waiting for whoever reads it: {@code null} until then. */
+    StopTimetable inMemory(State state, List<TransitStopDto> stops) {
+        Held last = held;
+        List<String> stopKeys = stops.stream().filter(state::hasDataFor).map(TimetableStore::key).toList();
+        return last != null && last.isOf(state, stopKeys) ? last.timetable() : null;
     }
 
     @Override
@@ -145,11 +154,11 @@ class TimetableStore implements GtfsStops.StopIndex {
      * @param stops     the configured ones, empty without any
      * @param timetable empty without stops or when the build knows none of them
      */
-    void switchOver(Path archive, GtfsZip.Limits limits, Instant builtAt, String etag, String lastModified,
-            List<TransitStopDto> stops, Optional<StopTimetable> timetable) throws IOException {
+    void switchOver(GtfsZip zip, Instant builtAt, String etag, String lastModified, List<TransitStopDto> stops,
+            Optional<StopTimetable> timetable) throws IOException {
         try {
             QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
-                indexStops(archive, limits);
+                indexStops(zip);
                 TransitFeed feed = repository.theFeed();
                 timetable.ifPresent(loaded -> {
                     replaceTrips(loaded);
@@ -288,10 +297,10 @@ class TimetableStore implements GtfsStops.StopIndex {
                         trips));
     }
 
-    private void indexStops(Path archive, GtfsZip.Limits limits) {
+    private void indexStops(GtfsZip zip) {
         repository.clear(Table.STOP_INDEX);
         Batch batch = new Batch(Table.STOP_INDEX);
-        try (GtfsZip zip = new GtfsZip(archive, limits)) {
+        try {
             GtfsStops.scan(zip, row -> {
                 // PostgreSQL cannot hold U+0000
                 if ((row.id() + row.name() + row.parent()).indexOf('\0') >= 0) {

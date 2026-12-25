@@ -347,6 +347,20 @@ describe('GuestDataService', () => {
     expect(service.staleSince()).toBeNull();
   });
 
+  it('refresh: an answer brings the images the box could not send before', async () => {
+    await bootOccupied();
+    const logo = TestBed.inject(GuestAssetService).url(7);
+    http.expectOne('/api/guest/assets/7').error(new ProgressEvent('error'));
+
+    const pending = service.refresh();
+    await tick();
+    http.expectOne('/api/guest/content').flush(null, { status: 304, statusText: 'Not Modified' });
+    await pending;
+    http.expectOne('/api/guest/assets/7').flush(new Blob(['x']));
+
+    expect(logo()).toMatch(/^blob:/);
+  });
+
   it('refresh: 401 wipes token, cache and signals (revocation)', async () => {
     await bootOccupied();
 

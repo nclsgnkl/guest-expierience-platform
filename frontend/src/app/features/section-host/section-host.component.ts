@@ -101,7 +101,7 @@ export class SectionHostComponent {
   });
 
   /** After a jump from another section, not from a widget. */
-  protected readonly canGoBack = computed(() => this.jump()?.back === true);
+  protected readonly canGoBack = computed(() => (this.jump()?.from ?? null) !== null);
   private leaving: object | null = null;
 
   private readonly params = computed(() => {

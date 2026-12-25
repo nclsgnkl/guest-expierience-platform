@@ -19,6 +19,11 @@ export function easeOut(element: Element): { duration: number; easing: string } 
   return timing(element, '--motion-duration-medium', '--motion-ease-out');
 }
 
+/** Of something large that grows or moves along. */
+export function easeMove(element: Element): { duration: number; easing: string } | null {
+  return timing(element, '--motion-duration-medium', '--motion-ease-move');
+}
+
 /** Of a widget turning to its settings and back. */
 export function flip(element: Element): { duration: number; easing: string } | null {
   return timing(element, '--motion-flip', '--ease-flip');

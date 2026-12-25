@@ -3,6 +3,7 @@ package de.gxp.asset.control;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -25,7 +26,7 @@ import jakarta.ws.rs.core.Response;
  * Control — binary assets (REQ-310, REQ-316, REQ-324). Upload pipeline:
  * app-level 10 MiB cap (413 — the HTTP layer's limit is set higher so THIS
  * error answers), content-vs-declared verification by decoding (400),
- * downscale beyond 2560 px, sha/dimensions/size computed over the STORED
+ * downscale beyond the kind's longest edge, sha/dimensions/size computed over the STORED
  * bytes. Delivery: strong SHA-256 ETag, 304 on If-None-Match.
  *
  * <p>Note on {@link #binary}: the generated interface returns {@code File}
@@ -39,6 +40,9 @@ import jakarta.ws.rs.core.Response;
 public class AssetControl {
 
     static final int MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MiB, pinned
+
+    /** How long a kiosk may keep what never changes under its address. */
+    public static final int GUEST_MAX_AGE_SECONDS = 2592000;
 
     private static final Map<String, String> FORMAT_BY_MIME = Map.of(
             "image/png", "png",
@@ -77,7 +81,7 @@ public class AssetControl {
         }
         ImageProcessor.ProcessedImage stored;
         try {
-            stored = ImageProcessor.process(uploaded, expectedFormat);
+            stored = ImageProcessor.process(uploaded, expectedFormat, maxEdgeOf(kind));
         } catch (IOException e) {
             stored = null;
         }
@@ -127,7 +131,7 @@ public class AssetControl {
         if (asset == null) {
             throw ApiErrors.notFound("asset-not-found", "No such asset");
         }
-        throw deliver(asset, ifNoneMatch, 2592000);
+        throw deliver(asset, ifNoneMatch, GUEST_MAX_AGE_SECONDS);
     }
 
     private static WebApplicationException deliver(Asset asset, String ifNoneMatch, int maxAgeSeconds) {
@@ -179,6 +183,31 @@ public class AssetControl {
             throw ApiErrors.badRequest("asset-kind-mismatch",
                     fieldName + " must reference an asset of kind " + expectedKind.name());
         }
+    }
+
+    /** The same for the images of a module's content; answers {@code 400} naming those that are unusable. */
+    @Transactional
+    public void requireKind(Collection<Long> assetIds, AssetKind expectedKind) {
+        if (assetIds.isEmpty()) {
+            return;
+        }
+        Map<Long, String> kinds = repository.kindsOf(assetIds);
+        requireNone(assetIds.stream().filter(id -> !kinds.containsKey(id)).toList(), "unknown-asset",
+                "An image does not exist");
+        requireNone(assetIds.stream().filter(id -> !expectedKind.name().equals(kinds.get(id))).toList(),
+                "asset-kind-mismatch", "An image is not of the kind " + expectedKind.name());
+    }
+
+    private static void requireNone(List<Long> unusable, String code, String message) {
+        if (!unusable.isEmpty()) {
+            throw ApiErrors.badRequest(code, message, unusable.stream().sorted()
+                    .map(id -> new ApiErrorDetail("Asset " + id).reference(String.valueOf(id))).toList());
+        }
+    }
+
+    /** Images of places come in large numbers and are never shown on the whole screen. */
+    private static int maxEdgeOf(AssetKind kind) {
+        return kind == AssetKind.PLACE ? 1600 : 2560;
     }
 
     private static byte[] readAll(File body) {

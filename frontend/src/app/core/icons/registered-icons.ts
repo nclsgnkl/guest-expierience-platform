@@ -1,9 +1,15 @@
 import {
   phosphorArrowLeft,
   phosphorArrowRight,
+  phosphorBalloon,
+  phosphorBasket,
+  phosphorBoat,
   phosphorBus,
+  phosphorCableCar,
   phosphorCar,
   phosphorCaretDown,
+  phosphorCaretRight,
+  phosphorCastleTurret,
   phosphorCheck,
   phosphorCheckSquare,
   phosphorCircle,
@@ -11,33 +17,49 @@ import {
   phosphorClock,
   phosphorCloudSlash,
   phosphorCloudSun,
+  phosphorCoffee,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,
   phosphorForkKnife,
   phosphorGearSix,
   phosphorGlobe,
+  phosphorHandshake,
+  phosphorHeart,
   phosphorHouse,
   phosphorInfo,
   phosphorKey,
   phosphorLightbulbFilament,
   phosphorMapPin,
+  phosphorMartini,
+  phosphorMaskHappy,
   phosphorMoon,
+  phosphorPercent,
   phosphorPersonSimpleHike,
+  phosphorPersonSimpleSki,
+  phosphorPersonSimpleSwim,
+  phosphorPhone,
+  phosphorQuotes,
   phosphorRadioButton,
   phosphorRecycle,
   phosphorShoppingBag,
   phosphorSquare,
+  phosphorSquaresFour,
+  phosphorSubway,
   phosphorSun,
+  phosphorTrain,
+  phosphorTram,
   phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,
   phosphorX,
 } from '@ng-icons/phosphor-icons/regular';
-// The heading sparkle is the one glyph rendered in the `fill` weight: the
-// reference render shows it solid and gradient-filled, where every other glyph
-// is `regular` (docs/design/screens/home.md -> Heading block).
-import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
+// Bold is the tick of a chosen tile, which is small. Two glyphs are rendered in the
+// `fill` weight, every other one is `regular`: the heading sparkle, which the
+// reference render shows solid and gradient-filled (docs/design/screens/home.md ->
+// Heading block), and the heart of a recommendation.
+import { phosphorCheckBold } from '@ng-icons/phosphor-icons/bold';
+import { phosphorHeartFill, phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
 
 /**
  * Every Phosphor glyph the bundle ships (offline principle: nothing is ever
@@ -87,6 +109,9 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
  * widget's section has nothing set up yet. The radio, square and warning glyphs
  * belong to a widget's settings.
  *
+ * Which glyph stands for which category, stop and badge of the surroundings is in
+ * docs/design/screens-inhouse/surroundings.md.
+ *
  * `phosphorWifiSlash` is deliberately NOT reused for the WLAN fixture: it is
  * the connection screen's offline glyph, and a Wi-Fi page marked with a
  * struck-out Wi-Fi symbol reads as "no connection".
@@ -94,35 +119,57 @@ import { phosphorSparkleFill } from '@ng-icons/phosphor-icons/fill';
 export const REGISTERED_ICONS = {
   phosphorArrowLeft,
   phosphorArrowRight,
+  phosphorBalloon,
+  phosphorBasket,
+  phosphorBoat,
   phosphorBus,
+  phosphorCableCar,
   phosphorCar,
   phosphorCaretDown,
+  phosphorCaretRight,
+  phosphorCastleTurret,
   phosphorCheck,
+  phosphorCheckBold,
   phosphorCheckSquare,
   phosphorCircle,
   phosphorCircleDashed,
   phosphorClock,
   phosphorCloudSlash,
   phosphorCloudSun,
+  phosphorCoffee,
   phosphorDotsThree,
   phosphorFileText,
   phosphorFirstAid,
   phosphorForkKnife,
   phosphorGearSix,
   phosphorGlobe,
+  phosphorHandshake,
+  phosphorHeart,
+  phosphorHeartFill,
   phosphorHouse,
   phosphorInfo,
   phosphorKey,
   phosphorLightbulbFilament,
   phosphorMapPin,
+  phosphorMartini,
+  phosphorMaskHappy,
   phosphorMoon,
+  phosphorPercent,
   phosphorPersonSimpleHike,
+  phosphorPersonSimpleSki,
+  phosphorPersonSimpleSwim,
+  phosphorPhone,
+  phosphorQuotes,
   phosphorRadioButton,
   phosphorRecycle,
   phosphorShoppingBag,
   phosphorSparkleFill,
   phosphorSquare,
+  phosphorSquaresFour,
+  phosphorSubway,
   phosphorSun,
+  phosphorTrain,
+  phosphorTram,
   phosphorWarning,
   phosphorWifiHigh,
   phosphorWifiSlash,

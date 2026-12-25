@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,6 +53,8 @@ class DevDataSeederTest {
             overrides.put("gxp.transit.realtime-url", "http://127.0.0.1:1/realtime.pb");
             overrides.put("gxp.weather.stations-url", "http://127.0.0.1:1/stations.cfg");
             overrides.put("gxp.weather.forecast-url", "http://127.0.0.1:1/{station}.kmz");
+            overrides.put("gxp.umgebung.builds-url", "http://127.0.0.1:1/builds.json");
+            overrides.put("gxp.umgebung.map-url", "http://127.0.0.1:1/");
             String mainUrl = System.getProperty("quarkus.datasource.jdbc.url");
             if (mainUrl == null) {
                 // Dev Services box: own database name keeps the %test DB seedless.
@@ -200,6 +203,30 @@ class DevDataSeederTest {
                 .when().get("/api/guest/widgets/weather/forecast/data")
                 .then().statusCode(200)
                 .body("timeZone", equalTo("Europe/Berlin"));
+    }
+
+    @Test
+    void storesPlacesTheManagerApiAcceptsAndLoadsNoMapByItself() {
+        String token = ManagerFixtures.login(ManagerFixtures.USERNAME, "dev-seed-test-password-1");
+        Map<String, Object> content = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/modules/umgebung")
+                .then().statusCode(200)
+                .extract().path("$");
+        given().header("Authorization", "Bearer " + token).contentType("application/json").body(content)
+                .when().put("/api/manager/modules/umgebung")
+                .then().statusCode(200)
+                .body("$", equalTo(content));
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/modules/umgebung/state")
+                .then().statusCode(200)
+                .body("map.state", equalTo("never-loaded"));
+
+        given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
+                .when().get("/api/guest/modules/umgebung/data")
+                .then().statusCode(200)
+                .body("places", hasSize(12))
+                .body("loadedAt", nullValue())
+                .body("places.findAll { it.distance > 100000 }.name", contains("Berghütte Murmelruh"));
     }
 
     @Test

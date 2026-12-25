@@ -221,6 +221,7 @@ button:disabled {
 
 .stops__line {
   min-width: 2rem;
+  max-width: 6rem;
   padding: 0 var(--space-2);
   border-radius: 0.5rem;
   background: var(--color-badge-background);
@@ -229,7 +230,9 @@ button:disabled {
   font-weight: var(--text-title-weight);
   line-height: var(--text-body-lg-line-height);
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stops__no-data {

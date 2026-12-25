@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import org.jboss.logging.Logger;
 
@@ -20,12 +21,19 @@ import de.gxp.api.model.GuestWidgetSettings;
 import de.gxp.api.model.WidgetFieldDto;
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulehost.entity.ModuleContent;
+import de.gxp.modulespi.FileModule;
 import de.gxp.modulespi.HomeCard;
 import de.gxp.modulespi.HomeModule;
 import de.gxp.modulespi.HomeWidget;
+import de.gxp.modulespi.ImageModule;
 import de.gxp.modulespi.LiveDataModule;
 import de.gxp.modulespi.ModuleContext;
+import de.gxp.modulespi.ModuleFile;
 import de.gxp.modulespi.NightlyModule;
+import de.gxp.modulespi.OfferedPlace;
+import de.gxp.modulespi.OfferedRoute;
+import de.gxp.modulespi.PlacesModule;
+import de.gxp.modulespi.RoomPlaces;
 import de.gxp.modulespi.SectionModule;
 import de.gxp.modulespi.WidgetField;
 import de.gxp.modulespi.WidgetModule;
@@ -45,6 +53,8 @@ import jakarta.ws.rs.WebApplicationException;
 public class ModuleHostControl {
 
     private static final Logger LOG = Logger.getLogger(ModuleHostControl.class);
+    /** Of a file and of its version: nothing a path could be built from. */
+    private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
 
     private final Map<String, SectionModule<?>> modules = new LinkedHashMap<>();
     private final ModuleContentRepository repository;
@@ -153,11 +163,70 @@ public class ModuleHostControl {
      * some and is configured. Not transactional, the module may call out: only
      * reading the content is. A failing module answers {@code 503}, a filter it
      * refuses {@code 400}.
+     *
+     * @param active the keys of the sections in the room's menu
      */
-    public Optional<Map<String, Object>> liveData(String key, List<String> filter) {
-        return modules.get(key) instanceof LiveDataModule<?> module
-                ? live(module, byName(filter))
+    public Optional<Map<String, Object>> liveData(String key, List<String> filter, Set<String> active) {
+        return modules.get(key) instanceof LiveDataModule<?> module && active.contains(key)
+                ? live(module, byName(filter), offeredBy(active))
                 : Optional.empty();
+    }
+
+    private RoomPlaces offeredBy(Set<String> active) {
+        List<PlacesModule<?>> providers = new ArrayList<>();
+        modules.forEach((key, module) -> {
+            if (active.contains(key) && module instanceof PlacesModule<?> provider) {
+                providers.add(provider);
+            }
+        });
+        return new RoomPlaces() {
+            @Override
+            public List<OfferedPlace> places() {
+                return providers.stream().flatMap(provider -> offered(provider).stream()).toList();
+            }
+
+            @Override
+            public OfferedRoute route(String placeId, String name) {
+                return providers.stream().map(provider -> offered(provider, placeId, name))
+                        .flatMap(Optional::stream).findFirst().orElse(null);
+            }
+        };
+    }
+
+    private <C> List<OfferedPlace> offered(PlacesModule<C> provider) {
+        try {
+            return current(provider, provider::places).orElse(List.of());
+        } catch (WebApplicationException failed) {
+            return List.of(); // logged where it happened
+        }
+    }
+
+    private <C> Optional<OfferedRoute> offered(PlacesModule<C> provider, String placeId, String name) {
+        try {
+            return current(provider, content -> provider.route(content, placeId, name));
+        } catch (WebApplicationException failed) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * One file of the module behind the key; empty unless that module has files, is
+     * configured and knows this one. A failing module answers {@code 503}.
+     */
+    public Optional<ModuleFile> file(String key, String version, String name) {
+        return modules.get(key) instanceof FileModule<?> module && FILE_NAME.matcher(version).matches()
+                && FILE_NAME.matcher(name).matches() ? file(module, version, name) : Optional.empty();
+    }
+
+    /** Whether one of the modules behind the keys shows guests the image. One that fails shows none. */
+    public boolean showsImage(Set<String> keys, long assetId) {
+        return keys.stream().anyMatch(key -> {
+            try {
+                return modules.get(key) instanceof ImageModule<?> module && showsImage(module, assetId);
+            } catch (WebApplicationException failed) {
+                return false; // logged where it happened
+            }
+        });
     }
 
     /**
@@ -230,8 +299,17 @@ public class ModuleHostControl {
         return named;
     }
 
-    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter) {
-        return current(module, content -> wire(module.liveData(content, filter)));
+    private <C> Optional<Map<String, Object>> live(LiveDataModule<C> module, Map<String, String> filter,
+            RoomPlaces places) {
+        return current(module, content -> wire(module.liveData(content, filter, places)));
+    }
+
+    private <C> Optional<ModuleFile> file(FileModule<C> module, String version, String name) {
+        return current(module, content -> module.file(content, version, name));
+    }
+
+    private <C> boolean showsImage(ImageModule<C> module, long assetId) {
+        return current(module, content -> module.guestImages(content).contains(assetId)).orElse(false);
     }
 
     private <C> Optional<Map<String, Object>> widget(WidgetModule<C> module, String widget,
@@ -251,7 +329,7 @@ public class ModuleHostControl {
                 content = contents.read(module);
             } catch (WebApplicationException unreadable) {
                 // for a guest the same as not configured, like in the guest content
-                LOG.warnf("Module '%s' has no live data: its content cannot be read", module.key());
+                LOG.warnf("Module '%s' has nothing for guests: its content cannot be read", module.key());
                 return Optional.empty();
             }
             return content.map(data);
@@ -261,7 +339,7 @@ public class ModuleHostControl {
                 throw refused;
             }
             // caught here, or the server would log a message that may quote the content
-            LOG.warnf("Module '%s' gave no live data: %s", module.key(), e.getClass().getName());
+            LOG.warnf("Module '%s' gave no data: %s", module.key(), e.getClass().getName());
             throw ApiErrors.serviceUnavailable("module-data-unavailable", "The data is not available right now");
         }
     }

@@ -133,6 +133,9 @@ data and add no notice of their own. What needs the box is locked, everywhere in
 **Back** (`section-back`): a glass pill with `phosphorArrowLeft` and "Zurück" at the left edge of the
 content, level with the status bar. It lies in the free band above the title, so nothing moves.
 
+**Jump to another section** (`module-link.component.ts`): a glass pill, `--size-touch-min` high, with the label and
+`phosphorArrowRight`.
+
 ## Touch targets
 
 At least 44 × 44 px in both sizes, also where the glyph is small: `max(--size-touch-min, 44px)` for

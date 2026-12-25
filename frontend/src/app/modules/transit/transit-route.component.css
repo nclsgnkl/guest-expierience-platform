@@ -22,20 +22,23 @@ ol {
   color: var(--color-text-secondary);
 }
 
+/* Beside a line's long name there is no room for the destination: it goes below. */
 .route__trip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
 }
 
 .route__line {
   flex: none;
-  width: 5.5rem;
+  min-width: 5.5rem;
+  max-width: 100%;
   min-height: 2.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-badge-background);
   color: var(--color-badge-text);
@@ -47,6 +50,7 @@ ol {
 }
 
 .route__to {
+  flex: 1 1 9rem;
   min-width: 0;
   display: flex;
   flex-direction: column;

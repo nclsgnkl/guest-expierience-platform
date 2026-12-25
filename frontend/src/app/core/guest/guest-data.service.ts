@@ -254,6 +254,7 @@ export class GuestDataService {
     this.retryStep = 0;
     this._connection.set('ONLINE');
     this._staleSince.set(null);
+    this.assets.retryFailed();
   }
 
   /** Puts mapped content on screen; first goes the module data it does not vouch for. */

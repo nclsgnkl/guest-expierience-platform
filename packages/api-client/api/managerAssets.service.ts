@@ -209,7 +209,7 @@ export class ManagerAssetsService extends BaseService {
 
     /**
      * Upload an image as a raw binary body (no multipart)
-     * PNG or JPEG only; the declared content type must match the decoded format. Images over 2560 px longest edge are downscaled server-side; sha256/size/dimensions describe the STORED bytes.
+     * PNG or JPEG only; the declared content type must match the decoded format. Images over 2560 px longest edge, for PLACE 1600 px, are downscaled server-side, photos turned upright by their EXIF orientation, and all metadata removed; sha256/size/dimensions describe the STORED bytes.
      * @endpoint post /api/manager/assets
      * @param kind 
      * @param body 

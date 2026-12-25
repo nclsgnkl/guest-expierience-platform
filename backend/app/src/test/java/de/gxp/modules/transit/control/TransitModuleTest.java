@@ -289,10 +289,6 @@ class TransitModuleTest {
                 .body(GUEST + ".stops.name", equalTo(List.of(STOP)));
         assertEquals(1, count("transit_trip"), "only the trips of the stop");
         assertEquals(3, count("transit_stop_time"));
-        // the archive is not kept
-        try (var files = Files.newDirectoryStream(Path.of(System.getProperty("java.io.tmpdir")), "gxp-gtfs-*")) {
-            assertFalse(files.iterator().hasNext());
-        }
     }
 
     @Test
@@ -312,9 +308,11 @@ class TransitModuleTest {
         Instant built = Instant.parse("2026-12-22T00:00:00Z");
         List<TransitStopDto> stops = List.of(GtfsFixture.stop(STOP, LAT, LON),
                 GtfsFixture.stop("Müllerstraße", 49.01, LON));
-        StopTimetable read = TimetableImport.read(zip, stops, built, GtfsZip.Limits.DEFAULT).orElseThrow();
+        StopTimetable read = GtfsFixture.read(zip, stops, built, GtfsZip.Limits.DEFAULT).orElseThrow();
 
-        store.switchOver(zip, GtfsZip.Limits.DEFAULT, built, null, null, stops, java.util.Optional.of(read));
+        try (GtfsZip archive = new GtfsZip(zip, GtfsZip.Limits.DEFAULT)) {
+            store.switchOver(archive, built, null, null, stops, java.util.Optional.of(read));
+        }
         StopTimetable stored = store.timetable(store.state(), stops);
 
         assertEquals(read.platforms(), stored.platforms());
@@ -921,9 +919,9 @@ class TransitModuleTest {
         loaded();
         TransitModuleContentDto content = control.get();
 
-        TransitLiveDto first = (TransitLiveDto) control.liveData(content, Map.of());
+        TransitLiveDto first = (TransitLiveDto) control.liveData(content, Map.of(), null);
         TransitLiveDto second = (TransitLiveDto) control.liveData(content,
-                Map.of("to", "nowhere", "line", "9"));
+                Map.of("to", "nowhere", "line", "9"), null);
 
         // computed once, whatever each viewer filters by
         assertSame(first.getStops().getFirst().getLines(), second.getStops().getFirst().getLines());

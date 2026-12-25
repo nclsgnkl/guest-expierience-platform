@@ -13,6 +13,7 @@ public interface LiveDataModule<C> extends SectionModule<C> {
      * @param filter what the guest narrows the data to, by name; empty for all
      *               of it. Untrusted: a name or value the module does not accept
      *               is an {@code ApiErrors.badRequest} that does not quote it.
+     * @param places what other modules offer in this room; asked only when used
      */
-    Object liveData(C content, Map<String, String> filter);
+    Object liveData(C content, Map<String, String> filter, RoomPlaces places);
 }

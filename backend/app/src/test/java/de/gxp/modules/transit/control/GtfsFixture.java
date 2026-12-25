@@ -5,9 +5,11 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -33,6 +35,13 @@ final class GtfsFixture {
     /** Only {@link #STOP}. */
     static List<TransitStopDto> stops() {
         return List.of(stop(STOP, LAT, LON));
+    }
+
+    static Optional<StopTimetable> read(Path zip, List<TransitStopDto> wanted, Instant builtAt,
+            GtfsZip.Limits limits) throws IOException {
+        try (GtfsZip archive = new GtfsZip(zip, limits)) {
+            return TimetableImport.read(archive, wanted, builtAt);
+        }
     }
 
     static GtfsFixture feed() {

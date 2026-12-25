@@ -75,9 +75,9 @@ class AuditCoverageTest {
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
             "list", "get", "getConfig", "getCards", "getWidgets", "getCatalogue", "guestView", "guestResolvedMenu",
-            "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
+            "guestActiveKeys", "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
-            "asset", "ready", "info", "listDevices", "verifyToken",
+            "asset", "moduleFile", "ready", "info", "listDevices", "verifyToken",
             // kiosk / guest side writes (not manager mutations)
             "writePreference", "writePreferences", "writeWidgetSettings", "createPairingRequest", "poll", "sweepExpiredPairingRequests",
             // the login verification — its outcome is audited by AuthControl#login

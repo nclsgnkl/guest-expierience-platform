@@ -25,6 +25,7 @@ import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
 import de.gxp.modulespi.HomeWidget;
+import de.gxp.modulespi.RoomPlaces;
 import de.gxp.modulespi.WidgetField;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusMock;
@@ -88,9 +89,10 @@ class TransitLiveHostingTest {
 
     @Test
     void theModuleIsAskedOutsideATransaction() {
-        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
+        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null, null) {
             @Override
-            public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
+            public Object liveData(TransitModuleContentDto content, Map<String, String> filter,
+                    RoomPlaces places) {
                 return Map.of("inTransaction", QuarkusTransaction.isActive());
             }
         }, TransitModuleControl.class);
@@ -111,7 +113,7 @@ class TransitLiveHostingTest {
     /** The module with these widgets and this data for them. */
     private static void replaceWidget(Supplier<List<HomeWidget>> widgets,
             Function<TransitModuleContentDto, Object> data) {
-        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
+        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null, null) {
             @Override
             public List<HomeWidget> widgets() {
                 return widgets.get();
@@ -172,9 +174,10 @@ class TransitLiveHostingTest {
 
     @Test
     void aFailingModuleIsA503AndItsMessageReachesNeitherKioskNorLog() {
-        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null) {
+        QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null, null) {
             @Override
-            public Object liveData(TransitModuleContentDto content, Map<String, String> filter) {
+            public Object liveData(TransitModuleContentDto content, Map<String, String> filter,
+                    RoomPlaces places) {
                 throw new IllegalStateException("cannot show " + content.getStops().getFirst().getName());
             }
         }, TransitModuleControl.class);

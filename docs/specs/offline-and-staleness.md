@@ -17,6 +17,8 @@ Der Gast sieht seine Infos auch, wenn das Backend nicht erreichbar ist.
   etwa weil der Bereich in diesem Aufenthalt noch nie offen war.
 - Gespeichert wird je Bereich die Antwort auf die Grundansicht, je Widget die zu seinen geltenden
   Einstellungen. Eine offene Auswahl bleibt stehen, bis der Gast den Bereich verlässt.
+- Bilder und Kartenteile zeigt der Kiosk ohne Box nur, soweit er sie schon geladen hat; was fehlt,
+  hält den Rest des Bereichs nicht auf.
 - Was davon noch stimmt, beurteilt das Modul; Überholtes zeigt es nicht als aktuell.
 - Bedienelemente, die die Box brauchen, sind solange einheitlich sichtbar gesperrt: das Symbol für
   Widget-Einstellungen und jede Auswahl, deren Ergebnis nicht auf dem Kiosk liegt. Navigieren,

@@ -15,10 +15,11 @@ rest of the content area, blocks `--space-4` apart:
 1. **Head:** stop name (`--text-board`). With two or more stored stops the name is a button
    (`--size-touch-board`, reaching into the space around it) with a round `phosphorCaretDown`,
    turned while open: the chosen names as „A, B, C“ or „Alle Haltestellen“, on one line, cut with
-   „…“. It stays in every state.
+   „…“. It stays in every state. Beside the name "In der Umgebung zeigen" (the pill of
+   `module-link.component.ts`); names give way to it.
    - **Stop choice** (`30rem`, as the filters' popovers): „Alle Haltestellen“ with a box (dash when
      several but not all), then per stop in stored order a box (`--size-touch-board` wide) and a
-     button with the name over its line numbers as small badges, or „Keine Daten“ (`--text-body`,
+     button with the name over its line numbers as small badges (cut at `6rem`), or „Keine Daten“ (`--text-body`,
      `--color-text-secondary`) without data; chosen rows on `--fill-row-selected`. The list scrolls in itself. Below it „Mindestens eine Haltestelle bleibt
      gewählt.“, which turns `--color-status-warning` and shakes when the last box is tapped, and
      „Fertig“. The name shows only that stop and closes; boxes and „Alle“ leave it open.
@@ -27,7 +28,7 @@ rest of the content area, blocks `--space-4` apart:
    counted before the other narrows them) and "Ab jetzt" (`phosphorClock`), each with a caret. A set
    one is solid (`--color-badge-*`), says its choice ("Linie" or "Richtung" small above the name; "Ab heute, 14:30", "Ab Fr., 25.12., 08:00")
    and has a `phosphorX` behind a hairline that removes it. They always stay in one row: a line's
-   name is cut with "…" at `12rem`, the station's at `22rem` or earlier when the row is full; the
+   name is cut with "…" at `14rem`, the station's at `22rem` or earlier when the row is full; the
    start time never is.
    Their popovers open below, on `--color-surface-popover`; a tap outside or Escape closes.
    - **Linked:** with a line set, "Richtung" lists only its directions, and the other way round. A
@@ -45,11 +46,11 @@ rest of the content area, blocks `--space-4` apart:
 3. **Board:** two glass panels side by side, `--space-4` apart, filling the height; each scrolls in
    itself.
    - **List** (`flex: 1`): one button per departure, at least `5.25rem` high, `--color-divider`
-     between them. Line badge (`5.5rem`, solid) · destination (`--text-board`, two lines) over mode
+     between them. Line badge (`7rem`, solid; a long name is cut with "…") · destination (`--text-board`, two lines) over mode
      (with several stops chosen „ab <Haltestelle>“ instead), platform, „endet früher“ and, under a direction, arrival at the destination (`--text-body-lg`, secondary) · time,
      right-aligned (`--text-h1`) over day, „früher“, struck-through timetable time and departure time. The
      chosen row has a 2px `--color-text-primary` border on `--fill-row-selected`.
-   - **Route** (`21rem`): "Weiterer Weg", line badge beside destination over mode; „ab
+   - **Route** (`21rem`): "Weiterer Weg", line badge with the whole name beside, or if that is long above, destination over mode; „ab
      <Haltestelle> · Steig n, 14:02“ (`--text-body`, stop and time bold; the time coloured, struck
      and „früher“ as in the list, or „fällt aus“), also with one stored stop; a divider; then time
      and stop name per call; a changed time has the struck timetable time below it, an early one „früher“ below the name.

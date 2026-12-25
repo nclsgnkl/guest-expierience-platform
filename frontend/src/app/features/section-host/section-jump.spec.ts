@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, input, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -46,7 +47,8 @@ class TourComponent {
 @Component({
   imports: [ModuleLinkComponent],
   template: `<p>map of {{ params()?.place ?? 'everything' }}</p>
-    <app-module-link to="food" label="To the food" />`,
+    <app-module-link to="food" label="To the food" />
+    <app-module-link to="food" [here]="{ place: 'Bach' }" label="To the food at the Bach" />`,
 })
 class MapComponent {
   readonly content = input.required<object>();
@@ -55,7 +57,11 @@ class MapComponent {
   readonly params = input<{ place: string } | null>(null);
 }
 
-@Component({ template: '<p>food</p>' })
+@Component({
+  imports: [ModuleLinkComponent],
+  template: `<p>food</p>
+    <app-module-link to="map" [params]="{ place: 'Tal' }" label="Show on the map" />`,
+})
 class FoodComponent {
   readonly content = input.required<object>();
 }
@@ -143,7 +149,7 @@ describe('jumps between modules', () => {
 
   /** As a widget does. */
   async function jumpFromWidget(url: string, params: object) {
-    await router.navigateByUrl(url, jumpWith({ params, back: false, epoch: epoch() }));
+    await router.navigateByUrl(url, jumpWith({ params, from: null, epoch: epoch() }));
     await settle();
   }
 
@@ -210,11 +216,47 @@ describe('jumps between modules', () => {
   });
 
   it('leads to the placeholder of a target without content, and back', async () => {
+    menuItems.set([item('map'), item('food', null)]);
+    await harness.navigateByUrl('/map');
+    await follow('To the food', '/food');
+    expect(text()).toContain('Bald verfügbar.');
+    await follow('Zurück', '/map');
+  });
+
+  it('shows no link to something particular in a target without content', async () => {
     menuItems.set([item('tour'), item('map', null)]);
     await harness.navigateByUrl('/tour');
+    expect(text()).toContain('tour');
+    expect(button('To the map')).toBeUndefined();
+  });
+
+  it('leads back to what a section said it was showing, with its own way back', async () => {
+    await harness.navigateByUrl('/tour');
     await follow('To the map', '/map');
-    expect(text()).toContain('Bald verfügbar.');
+    await follow('To the food at the Bach', '/food');
+
+    await follow('Zurück', '/map');
+    expect(text()).toContain('map of Bach');
     await follow('Zurück', '/tour');
+
+    await harness.navigateByUrl('/map');
+    expect(text()).toContain('map of everything');
+  });
+
+  it('makes no chain of jumps to and fro', async () => {
+    await harness.navigateByUrl('/map');
+    for (let i = 0; i < 3; i++) {
+      await follow('To the food at the Bach', '/food');
+      expect(button('Zurück')).toBeDefined();
+      await follow('Show on the map', '/map');
+      expect(text()).toContain('map of Tal');
+      expect(button('Zurück')).toBeUndefined();
+    }
+
+    await follow('To the food at the Bach', '/food');
+    await follow('Zurück', '/map');
+    expect(text()).toContain('map of Bach');
+    expect(button('Zurück')).toBeUndefined();
   });
 
   it('opens the target as usual when it cannot use the choice', async () => {
@@ -233,6 +275,19 @@ describe('jumps between modules', () => {
 
     live.set({ data: 'places', receivedAt: 1, failed: false });
     await vi.waitFor(() => expect(text()).toContain('map of See'), { timeout: 2_000 });
+  });
+
+  it('does not show the next guest what the one before was looking at', async () => {
+    await harness.navigateByUrl('/map');
+    await follow('To the food at the Bach', '/food');
+    epoch.set(2);
+    await settle();
+    expect(button('Zurück')).toBeUndefined();
+
+    // the history itself outlives the guest
+    TestBed.inject(Location).back();
+    await arrive('/map');
+    expect(text()).toContain('map of everything');
   });
 
   it('leaves nothing of it to the next guest', async () => {

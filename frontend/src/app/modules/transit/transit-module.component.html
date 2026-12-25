@@ -1,14 +1,24 @@
 <div class="transit">
-  <app-transit-stops
-    [texts]="content().texts"
-    [stops]="content().stops"
-    [lines]="lines()"
-    [withoutData]="withoutData()"
-    [selected]="selectedStops()"
-    [locked]="offline()"
-    [firstLocked]="locks().firstStop"
-    (selectedChange)="chooseStops($event)"
-  />
+  <div class="transit__head">
+    <app-transit-stops
+      [texts]="content().texts"
+      [stops]="content().stops"
+      [lines]="lines()"
+      [withoutData]="withoutData()"
+      [selected]="selectedStops()"
+      [locked]="offline()"
+      [firstLocked]="locks().firstStop"
+      (selectedChange)="chooseStops($event)"
+    />
+    <div class="transit__on-map">
+      <app-module-link
+        to="umgebung"
+        [params]="jump()"
+        [here]="jump()"
+        [label]="content().texts.onMap"
+      />
+    </div>
+  </div>
 
   @if (timeZone(); as zone) {
     <!-- while loading it stays put; unavailable, a set filter has to be removable -->

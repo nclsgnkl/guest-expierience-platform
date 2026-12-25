@@ -33,6 +33,18 @@ const ANSWER = {
 };
 
 describe('TRANSIT_MODULE', () => {
+  it('takes stops and a line from a jump, as the widget and the surroundings make it, and nothing else', () => {
+    const { parseParams, widgets } = TRANSIT_MODULE;
+    const [widget] = Object.values(widgets!);
+    expect(parseParams!(widget!.jumpParams!({ stopKey: 'a' }))).toEqual({ stops: ['a'] });
+    expect(parseParams!({ stops: ['a', 'b'] })).toEqual({ stops: ['a', 'b'] });
+    expect(parseParams!({ stops: ['a'], line: 'RB 64' })).toEqual({ stops: ['a'], line: 'RB 64' });
+    expect(parseParams!({ stops: ['a'], line: 7 })).toEqual({ stops: ['a'] });
+    for (const broken of [null, 'a', {}, { stop: 'a' }, { stops: 'a' }, { stops: [7] }]) {
+      expect(parseParams!(broken)).toBeNull();
+    }
+  });
+
   it('takes the stops in their order and nothing without one', () => {
     const stops = [
       { key: 'b', name: 'Ortsmitte' },

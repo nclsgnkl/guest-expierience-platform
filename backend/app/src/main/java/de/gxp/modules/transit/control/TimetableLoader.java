@@ -1,8 +1,6 @@
 package de.gxp.modules.transit.control;
 
 import java.io.IOException;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,8 +18,11 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import de.gxp.api.model.TransitStopDto;
+import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 
 /**
  * Loads the feed in the background, one run at a time: download to a temporary
@@ -33,16 +34,14 @@ class TimetableLoader {
 
     private static final Logger LOG = Logger.getLogger(TimetableLoader.class);
 
-    private static final String DEFAULT_URL = "https://download.gtfs.de/germany/nv_free/latest.zip";
+    private static final String DEFAULT_URL = "https://download.gtfs.de/germany/free/latest.zip";
     private static final Duration RETRY_AFTER = Duration.ofHours(1);
     private static final Duration MAX_RETRY_AFTER = Duration.ofDays(1);
-    private static final String TEMP_PREFIX = "gxp-gtfs-";
-    /** Older than any download may take: left behind by a run that was killed. */
-    private static final Duration ORPHANED_AFTER = Duration.ofHours(2);
     private static final String[] NEEDED = { "agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt" };
 
     private final TimetableStore store;
     private final String url;
+    private final Path directory;
     private final FeedDownload download;
     private final ExecutorService executor;
     private boolean running;
@@ -53,19 +52,35 @@ class TimetableLoader {
     private record Failure(Instant at, Duration retryAfter) {
     }
 
+    @Inject
     TimetableLoader(TimetableStore store,
             @ConfigProperty(name = "gxp.transit.static-url") Optional<String> url,
             @ConfigProperty(name = "quarkus.application.version") String version) {
+        this(store, url, version, Path.of(System.getProperty("java.io.tmpdir")));
+    }
+
+    /** @param directory where a download lies while it is read */
+    TimetableLoader(TimetableStore store, Optional<String> url, String version, Path directory) {
         this.store = store;
+        this.directory = directory;
         this.url = url.map(String::strip).orElse(DEFAULT_URL);
         this.download = new FeedDownload("gxp-backend/" + version, FeedDownload.Limits.DEFAULT);
+        this.executor = worker("transit-timetable");
+    }
+
+    /** A thread of the module's own. */
+    static ExecutorService worker(String name) {
         ClassLoader loader = TimetableLoader.class.getClassLoader();
-        this.executor = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, "transit-timetable");
+        return Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, name);
             thread.setDaemon(true);
             thread.setContextClassLoader(loader);
             return thread;
         });
+    }
+
+    void onStart(@Observes StartupEvent event) {
+        ArchiveFile.removeLeftBehind(directory);
     }
 
     @PreDestroy
@@ -162,21 +177,22 @@ class TimetableLoader {
         TimetableStore.State state = store.state();
         // ask for a newer build only when the loaded one has already served these stops
         boolean conditional = state.indexBuiltAt() != null && (stops.isEmpty() || state.filteredFor(stops));
-        removeOrphans();
-        Path archive = Files.createTempFile(TEMP_PREFIX, ".zip");
-        try {
+        try (ArchiveFile archive = ArchiveFile.create(directory)) {
             FeedDownload.Answer answer = download.fetch(url, archive,
                     conditional ? state.etag() : null, conditional ? state.lastModified() : null);
             if (answer.unchanged()) {
                 store.checked();
                 return;
             }
-            GtfsZip.Limits limits = GtfsZip.Limits.DEFAULT;
-            requireTables(archive, limits);
             Instant builtAt = builtAt(answer.lastModified());
-            Optional<StopTimetable> timetable = stops.isEmpty() ? Optional.empty()
-                    : TimetableImport.read(archive, stops, builtAt, limits);
-            store.switchOver(archive, limits, builtAt, answer.etag(), answer.lastModified(), stops, timetable);
+            Optional<StopTimetable> timetable = Optional.empty();
+            try (GtfsZip zip = archive.open(GtfsZip.Limits.DEFAULT)) {
+                requireTables(zip);
+                if (!stops.isEmpty()) {
+                    timetable = TimetableImport.read(zip, stops, builtAt);
+                }
+                store.switchOver(zip, builtAt, answer.etag(), answer.lastModified(), stops, timetable);
+            }
             int known = timetable.map(loaded -> loaded.platforms().size()).orElse(0);
             if (known < stops.size()) {
                 LOG.warnf("Timetable loaded, but it does not know %d of the %d configured stops",
@@ -184,8 +200,6 @@ class TimetableLoader {
             } else {
                 LOG.info("Timetable loaded");
             }
-        } finally {
-            Files.deleteIfExists(archive);
         }
     }
 
@@ -207,16 +221,14 @@ class TimetableLoader {
     }
 
     /** A build that lacks a table must not replace anything. */
-    private static void requireTables(Path archive, GtfsZip.Limits limits) throws IOException {
-        try (GtfsZip zip = new GtfsZip(archive, limits)) {
-            for (String table : NEEDED) {
-                if (!zip.has(table)) {
-                    throw new GtfsException("missing table " + table);
-                }
+    private static void requireTables(GtfsZip zip) throws GtfsException {
+        for (String table : NEEDED) {
+            if (!zip.has(table)) {
+                throw new GtfsException("missing table " + table);
             }
-            if (!zip.has("calendar.txt") && !zip.has("calendar_dates.txt")) {
-                throw new GtfsException("no calendar");
-            }
+        }
+        if (!zip.has("calendar.txt") && !zip.has("calendar_dates.txt")) {
+            throw new GtfsException("no calendar");
         }
     }
 
@@ -231,20 +243,6 @@ class TimetableLoader {
             return built.isBefore(now) ? built : now;
         } catch (DateTimeParseException e) {
             return now;
-        }
-    }
-
-    private static void removeOrphans() {
-        Path directory = Path.of(System.getProperty("java.io.tmpdir"));
-        Instant limit = Instant.now().minus(ORPHANED_AFTER);
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, TEMP_PREFIX + "*.zip")) {
-            for (Path file : files) {
-                if (Files.getLastModifiedTime(file).toInstant().isBefore(limit)) {
-                    Files.deleteIfExists(file);
-                }
-            }
-        } catch (IOException e) {
-            LOG.warnf("Old downloads not removed: %s", e.getClass().getSimpleName());
         }
     }
 }

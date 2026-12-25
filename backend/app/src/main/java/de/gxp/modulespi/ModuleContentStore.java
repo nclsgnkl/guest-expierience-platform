@@ -11,6 +11,9 @@ public interface ModuleContentStore {
      */
     <C> Optional<C> read(SectionModule<C> module);
 
-    /** Replaces the content and records the change. Validate before calling. */
+    /**
+     * Replaces the content and records the change. Validate before calling; only what
+     * an {@link ImageModule} names is checked here and answers {@code 400}.
+     */
     <C> void write(SectionModule<C> module, C content);
 }

@@ -149,6 +149,49 @@
   --weather-drop-1-dark-raw: #cfe0ff;
   --weather-drop-2-dark-raw: #93b6ff;
   --weather-ice-dark-raw: #a9ccff;
+
+  /* Surroundings (docs/design/screens-inhouse/surroundings.md). Not brand
+     colours: they mean the same at every property. */
+  --recommendation-raw: #b03798;
+  --recommendation-dark-raw: #f3a6e2;
+  --benefit-raw: #ffd166;
+
+  /* The map of the surroundings, daylight and night. */
+  --map-ground-raw: #f4efe4;
+  --map-wood-raw: #cfe2bd;
+  --map-green-raw: #e8edcd;
+  --map-water-raw: #a8cfe4;
+  --map-built-raw: #ece4dd;
+  --map-building-raw: #d8cbc4;
+  --map-road-raw: #ffffff;
+  --map-road-edge-raw: #d3c6bf;
+  --map-highway-raw: #fbd79b;
+  --map-highway-edge-raw: #cf9f63;
+  --map-path-raw: #a5805f;
+  --map-text-raw: #3c342e;
+  --map-text-wood-raw: #41592c;
+  --map-text-water-raw: #27597a;
+  --map-pin-raw: #ffffff;
+  --map-route-raw: #6a35d9;
+  --map-shadow-raw: rgb(44 31 74 / 0.3);
+  --map-ground-dark-raw: #2a2137;
+  --map-wood-dark-raw: #2b4038;
+  --map-green-dark-raw: #333a36;
+  --map-water-dark-raw: #24476a;
+  --map-built-dark-raw: #33283f;
+  --map-building-dark-raw: #463a54;
+  --map-road-dark-raw: #5d5072;
+  --map-road-edge-dark-raw: #3d3150;
+  --map-highway-dark-raw: #7f6134;
+  --map-highway-edge-dark-raw: #4d3a35;
+  --map-path-dark-raw: #a08a72;
+  --map-text-dark-raw: #f1eaf6;
+  --map-text-wood-dark-raw: #bcdaa4;
+  --map-text-water-dark-raw: #a6d3f2;
+  --map-pin-dark-raw: #402a4a;
+  --map-route-dark-raw: #c3a6ff;
+  --map-route-edge-dark-raw: #1b1326;
+  --map-shadow-dark-raw: rgb(6 3 14 / 0.6);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -229,6 +272,37 @@
   --color-weather-drop-2: var(--weather-drop-2-raw);
   --color-weather-ice: var(--weather-ice-raw);
   --color-weather-fog: var(--weather-edge-raw);
+
+  /* A place the host recommends: a solid fill with its text, the same in both
+     themes, and a glyph without a fill. */
+  --color-recommendation-background: var(--recommendation-raw);
+  --color-recommendation-text: var(--ink-on-dark);
+  --color-recommendation-glyph: var(--recommendation-raw);
+  /* A benefit for guests, a voucher: dark on yellow in both themes. */
+  --color-benefit-background: var(--benefit-raw);
+  --color-benefit-text: var(--ink-900);
+
+  /* The map of the surroundings. MapLibre reads the first sixteen (`map-style.ts`):
+     a plain colour each. Pins, names and the info card lie on `pin`. */
+  --color-map-ground: var(--map-ground-raw);
+  --color-map-wood: var(--map-wood-raw);
+  --color-map-green: var(--map-green-raw);
+  --color-map-water: var(--map-water-raw);
+  --color-map-built: var(--map-built-raw);
+  --color-map-building: var(--map-building-raw);
+  --color-map-road: var(--map-road-raw);
+  --color-map-road-edge: var(--map-road-edge-raw);
+  --color-map-highway: var(--map-highway-raw);
+  --color-map-highway-edge: var(--map-highway-edge-raw);
+  --color-map-path: var(--map-path-raw);
+  --color-map-text: var(--map-text-raw);
+  --color-map-text-wood: var(--map-text-wood-raw);
+  --color-map-text-water: var(--map-text-water-raw);
+  --color-map-route: var(--map-route-raw);
+  --color-map-route-edge: var(--map-pin-raw);
+  --color-map-pin: var(--map-pin-raw);
+  --color-map-shadow: var(--map-shadow-raw);
+  --shadow-map: 0 2px 8px 0 var(--color-map-shadow);
 
   /* QR code: dark on light in BOTH themes — scanners expect it, so
      [data-theme='dark'] deliberately leaves these alone. */
@@ -546,6 +620,27 @@
   --color-weather-drop-2: var(--weather-drop-2-dark-raw);
   --color-weather-ice: var(--weather-ice-dark-raw);
   --color-weather-fog: var(--weather-cloud-2-dark-raw);
+
+  --color-recommendation-glyph: var(--recommendation-dark-raw);
+
+  --color-map-ground: var(--map-ground-dark-raw);
+  --color-map-wood: var(--map-wood-dark-raw);
+  --color-map-green: var(--map-green-dark-raw);
+  --color-map-water: var(--map-water-dark-raw);
+  --color-map-built: var(--map-built-dark-raw);
+  --color-map-building: var(--map-building-dark-raw);
+  --color-map-road: var(--map-road-dark-raw);
+  --color-map-road-edge: var(--map-road-edge-dark-raw);
+  --color-map-highway: var(--map-highway-dark-raw);
+  --color-map-highway-edge: var(--map-highway-edge-dark-raw);
+  --color-map-path: var(--map-path-dark-raw);
+  --color-map-text: var(--map-text-dark-raw);
+  --color-map-text-wood: var(--map-text-wood-dark-raw);
+  --color-map-text-water: var(--map-text-water-dark-raw);
+  --color-map-route: var(--map-route-dark-raw);
+  --color-map-route-edge: var(--map-route-edge-dark-raw);
+  --color-map-pin: var(--map-pin-dark-raw);
+  --color-map-shadow: var(--map-shadow-dark-raw);
 
   /* Same colour, same -74.707deg axis, same 9:5 stop ratio as light, scaled
      to 20% alpha. */

@@ -77,9 +77,19 @@ function install(name: 'localStorage' | 'sessionStorage'): void {
 install('localStorage');
 install('sessionStorage');
 
-/** jsdom has no layout and so no `ResizeObserver`; this one never reports. */
+/** jsdom has no layout and so none of these: `ResizeObserver` never reports, to `IntersectionObserver` all is in view. */
+Element.prototype.scrollIntoView ??= () => undefined;
+
 globalThis.ResizeObserver ??= class implements ResizeObserver {
   observe(): void {}
   unobserve(): void {}
   disconnect(): void {}
 };
+
+globalThis.IntersectionObserver ??= class {
+  constructor(private readonly report: (changes: { isIntersecting: boolean }[]) => void) {}
+  observe(): void {
+    this.report([{ isIntersecting: true }]);
+  }
+  disconnect(): void {}
+} as unknown as typeof IntersectionObserver;

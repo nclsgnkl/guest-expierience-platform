@@ -1,0 +1,495 @@
+:host {
+  --back: 3.5rem;
+  /* What the way back takes of the top. */
+  --covered: calc(var(--back) + 2 * var(--space-4));
+  /* As low as the picture gets when there is much to say. */
+  --picture: 7rem;
+  /* Whole pixels for each dot of the code, or phones have trouble reading it. */
+  --dot-full: round(up, 0.17rem, 1px);
+  --dot-small: max(2px, round(0.17rem, 1px));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+p,
+ul,
+dl,
+dd,
+h2,
+figure,
+blockquote {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+ng-icon {
+  flex: none;
+}
+
+.place__back {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  height: var(--back);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-popover);
+  box-shadow: var(--shadow-widget);
+  color: inherit;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.place__back:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+/*
+ * Beside the map: pictures and text scroll together, the code stands still below them.
+ * When there is much to say the picture gets lower first, then the code smaller, and
+ * only then something scrolls.
+ */
+.place {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.place__text {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* The way back lies over the picture; without one the text starts and ends below it. */
+.place:not(.place--photos) .place__text {
+  margin-top: calc(var(--back) + var(--space-4));
+}
+
+/* Only one of them scrolls, see below. */
+.place__text,
+.place__main {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-secondary) transparent;
+  /* Fades out towards what of it is out of view; not at all where nothing scrolls. */
+  mask-image:
+    linear-gradient(to top, transparent, black var(--place-fade)),
+    linear-gradient(to bottom, transparent, black var(--place-fade-top));
+  mask-composite: intersect;
+  animation:
+    place-end linear both,
+    place-start linear both;
+  animation-timeline: scroll(self);
+  animation-range:
+    calc(100% - 3rem) 100%,
+    0 3rem;
+}
+
+/* Here the text ends at the picture. */
+.place--photos .place__text {
+  animation-name: place-end;
+}
+
+@property --place-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --place-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes place-start {
+  from {
+    --place-fade-top: 0rem;
+  }
+
+  to {
+    --place-fade-top: 3rem;
+  }
+}
+
+@keyframes place-end {
+  from {
+    --place-fade: 3rem;
+  }
+
+  to {
+    --place-fade: 0rem;
+  }
+}
+
+/* Its end stays behind the way back, and the text scrolls away beneath it. */
+.place__gallery {
+  position: sticky;
+  top: calc(var(--covered) - var(--picture));
+  z-index: 1;
+  flex: 1 0 var(--picture);
+  min-height: 0;
+  max-height: 15rem;
+  display: grid;
+  background: linear-gradient(var(--color-surface-glass) 0 0) var(--color-surface-popover);
+}
+
+.place__symbol {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0.4;
+}
+
+.place__photos {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.place__photos img {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.place__dots {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface-popover);
+  transform: translateX(-50%);
+}
+
+.place__dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 0.09375rem solid currentColor;
+  border-radius: 50%;
+}
+
+.place__dots .place__dot--shown {
+  background: currentColor;
+}
+
+.place__main {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+}
+
+.place__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Close to what it leads on from. */
+.place__departures {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.place__lines h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.place__lines ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.place__line {
+  position: relative;
+  min-width: 3.25rem;
+  min-height: 3rem;
+  padding: 0.3rem var(--space-3);
+  border: 0;
+  border-radius: 0.75rem;
+  font: inherit;
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* A name in words; in full it stands above the way. */
+.place__line span {
+  display: block;
+  max-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The touch target takes the gaps as well: a main station has some 70 lines. */
+.place__line::after {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+}
+
+.place__line:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.place__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: calc(-1 * var(--space-3));
+  font-size: var(--text-body-lg);
+  line-height: 1.35;
+}
+
+/* One list with the first, unless benefit or note stand between them. */
+.place__facts + .place__facts {
+  margin-top: calc(var(--space-2) - var(--space-5));
+}
+
+.place__quote + .place__facts,
+.place__benefit + .place__facts {
+  margin-top: 0;
+}
+
+.place__facts li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.place__facts li > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.place__hours dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-5);
+  font-size: 1rem;
+}
+
+.place__small {
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+}
+
+.place__benefit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0.6rem var(--space-5);
+  border: 2px dashed var(--color-benefit-text);
+  border-radius: var(--radius-md);
+  background: var(--color-benefit-background);
+  color: var(--color-benefit-text);
+}
+
+.place__benefit-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.7rem;
+  background: var(--color-benefit-text);
+  color: var(--color-benefit-background);
+}
+
+.place__benefit p {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.place__benefit b {
+  font-size: var(--text-board);
+  font-weight: var(--text-board-weight);
+}
+
+.place__benefit .place__redemption {
+  max-width: 50%;
+  margin-left: auto;
+  font-size: 1rem;
+}
+
+.place__quote {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-body-lg);
+  line-height: 1.4;
+}
+
+.place__quote ng-icon {
+  color: var(--color-recommendation-glyph);
+}
+
+.place__quote div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+blockquote {
+  white-space: pre-line;
+}
+
+figcaption {
+  margin-top: var(--space-1);
+}
+
+.place__phone {
+  --edges: calc(2 * var(--space-3) + 1px);
+  /* shrinks before the text does */
+  flex: 0 100000 calc(var(--dots) * var(--dot-full) + var(--edges));
+  min-height: calc(var(--dots) * var(--dot-small) + var(--edges));
+  container-type: size;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin: 0 var(--space-6);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.place__code {
+  /* as large as the height allows; the pixel makes up for fractions */
+  --dot: clamp(var(--dot-small), round(down, (100cqh + 1px) / var(--dots), 1px), var(--dot-full));
+  flex: none;
+  width: calc(var(--dots) * var(--dot));
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  background: var(--color-qr-background);
+  fill: var(--color-qr-foreground);
+}
+
+.place__phone p {
+  flex: 1 1 9rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.place__phone b {
+  font-size: var(--text-title);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line-height);
+}
+
+.place__phone span {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+/* Without a map: the text scrolls beside pictures and code, which stand still. */
+@container (min-width: 55rem) {
+  .place {
+    display: grid;
+    grid-template: 'main phone' minmax(0, 1fr) / minmax(0, 1fr) 27rem;
+  }
+
+  .place__text {
+    display: contents;
+  }
+
+  .place--photos {
+    grid-template: 'main gallery' minmax(0, 1fr) 'main phone' auto / minmax(0, 1fr) 27rem;
+  }
+
+  .place__main {
+    grid-area: main;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: calc(var(--back) + var(--space-4));
+  }
+
+  .place__gallery {
+    position: relative;
+    top: 0;
+    grid-area: gallery;
+    max-height: none;
+  }
+
+  .place__phone {
+    container-type: normal;
+    flex-wrap: wrap;
+    grid-area: phone;
+    margin: 0;
+    padding: var(--space-5);
+    border-top: 0;
+    border-left: 1px solid var(--color-divider);
+  }
+
+  /* No higher than what there is to say, like a short list. */
+  :host:has(> .place:not(.place--photos)) {
+    align-self: start;
+    max-height: 100%;
+  }
+
+  .place__code {
+    --dot: var(--dot-full);
+  }
+
+  .place:not(.place--photos) .place__code {
+    --dot: round(up, 0.22rem, 1px);
+  }
+
+  .place:not(.place--photos) .place__phone {
+    flex-flow: column;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .place:not(.place--photos) .place__phone p {
+    flex: none;
+  }
+}

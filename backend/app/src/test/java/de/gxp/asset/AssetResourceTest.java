@@ -162,6 +162,18 @@ class AssetResourceTest {
     }
 
     @Test
+    void anImageOfAPlaceIsStoredSmaller() {
+        String token = token();
+        int id = given().header("Authorization", "Bearer " + token)
+                .contentType("image/jpeg").body(encode(gradient(1000, 2000), "jpg"))
+                .when().post("/api/manager/assets?kind=PLACE")
+                .then().statusCode(201)
+                .body("kind", equalTo("PLACE")).body("width", equalTo(800)).body("height", equalTo(1600))
+                .extract().path("id");
+        delete(token, id);
+    }
+
+    @Test
     void etagRoundtripWith304() {
         String token = token();
         byte[] png = encode(gradient(20, 20), "png");

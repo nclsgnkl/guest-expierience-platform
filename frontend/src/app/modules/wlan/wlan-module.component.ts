@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
-import { qrSymbol, wifiPayload } from './wifi-qr';
+import { qrSymbol } from '../../core/modules/qr-symbol';
+import { wifiPayload } from './wifi-qr';
 import type { WlanScreen } from './wlan.definition';
 
 /**

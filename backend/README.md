@@ -96,6 +96,8 @@ names the variable and the ≥ 8 rule.
   "Departures".
 - `GXP_WEATHER_STATIONS_URL`, `GXP_WEATHER_FORECAST_URL` — optional; see
   "Weather".
+- `GXP_UMGEBUNG_BUILDS_URL`, `GXP_UMGEBUNG_MAP_URL`, `GXP_UMGEBUNG_EXTRACTS_URL` —
+  optional; see "Surroundings".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -182,7 +184,9 @@ names sources and licences and says that the data is filtered. Change that line
 with the source.
 
 - `GXP_TRANSIT_STATIC_URL` — the whole address of the GTFS archive; default the
-  gtfs.de local transport feed of Germany.
+  gtfs.de feed of all Germany. Long-distance trains are left out; what counts as
+  one is in `TimetableImport`. An address set here stays in use: with the one of
+  the local transport feed (`nv_free`), the default before, there are no trains.
 - `GXP_TRANSIT_REALTIME_URL` — the whole address of the GTFS-realtime feed that
   belongs to that archive (same ids); default gtfs.de. Its trip updates must
   name `trip_id` and `start_date`.
@@ -190,14 +194,16 @@ with the source.
   minutes: about 7 MB each time, so up to some 200 MB per hour of viewing.
   Without it the screen shows the timetable.
 - The box loads nothing until a stop is searched or stored. A load is about
-  300 MB of download, needs 1 GB of free disk space for it (the file is deleted
-  afterwards), takes about two minutes on a Raspberry Pi 5 with a fast line and
-  keeps about 100 MB in the database, up to about 300 MB with 8 busy stops
-  (the backend then uses up to about 1 GB of memory). It happens after the first
+  300 MB of download, needs 1 GB of free disk space for it (nothing of the file
+  stays), takes up to two minutes on a Raspberry Pi 5 with a fast line and
+  keeps about 130 MB in the database, up to about 400 MB with 8 busy stops
+  (for which a Java heap of 1 GB is enough; without a limit the backend may take
+  2 GB while loading). It happens after the first
   search, after every change of which stops are stored (not of their order), and
   at night when the source has something newer.
-- A load takes at most 40,000 trips and a million stop times for all stops
-  together. Eight stops in a city centre come to about two thirds of that.
+- A load takes at most 48,000 trips and 1.2 million stop times for all stops
+  together. Eight stops in a big city's centre come to half of that, in Berlin to
+  four fifths; eight of the busiest all over Berlin are too many.
 
 To set it up, as a manager:
 
@@ -207,7 +213,9 @@ To set it up, as a manager:
    `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
    load has ended, or why it failed. Send up to 8 chosen hits back unchanged,
    the default stop first: `PUT` with `{"region":"…","stops":[{…},{…}]}`. That
-   loads the timetable once more.
+   loads the timetable once more. About half of the railway stations are a stop of
+   their own, apart from the bus stop in front of them (`Regensburg-Prüfening` and
+   `Prüfening, Bahnhof`): store both.
 3. When `GET …/transit/timetable` shows `builtAt`, check
    `GET /api/manager/modules/transit/preview`. `stopsWithoutData` names the
    stops the timetable has nothing for.
@@ -244,6 +252,42 @@ To set it up, as a manager:
    `{"station":{…},"place":"…"}`: the `station` of a hit unchanged, and the name
    guests read. `GET …/weather/forecast` shows whether the forecast is there.
 3. Enable the screen as in "Departures", on the `weather` entry.
+
+## Surroundings (`umgebung`)
+
+Map and places come from [OpenStreetMap](https://www.openstreetmap.org/copyright)
+([ODbL](https://opendatacommons.org/licenses/odbl/)) and lie on the box; kiosks
+never ask the sources, which learn the position only rounded to 0.1 degrees. The
+screen names the source: change that line with the source.
+
+- `GXP_UMGEBUNG_BUILDS_URL`, `GXP_UMGEBUNG_MAP_URL` — the list of worldwide map
+  builds and what comes before a build's name; default
+  [Protomaps](https://maps.protomaps.com/builds/). Only the ranges around the
+  property are read, in about 160 requests: about 130 MB, half a minute on a fast
+  line, and as much in the database.
+- `GXP_UMGEBUNG_EXTRACTS_URL` — the list of OpenStreetMap extracts, in the format of
+  its default, [Geofabrik's](https://download.geofabrik.de/) `index-v1.json`; the
+  extracts must lie on the same server. Set but empty, the box loads no places and
+  guests see only the manager's own. A load reads one to five files one after the other,
+  in Germany about 400 MB together, Austria is one of 820 MB; each is deleted after
+  reading. Geofabrik's `robots.txt` leaves the extracts to one other program; the owner
+  decided to load them all the same, as rarely as described below and under the box's own
+  name.
+- `compose.yaml` does not hand these three to the container yet: to set one, add it to
+  the `environment` of `app`.
+- The box loads when a position is stored, when asked to, and after a week at
+  night. What has not changed at the source is not loaded again.
+
+To set it up, as a manager:
+
+1. `PUT /api/manager/modules/umgebung` with `{"position":{"lat":…,"lon":…}}`. The
+   menu entry is enabled already. `GET …/umgebung/state` shows how the loading stands.
+2. Guests see only the places chosen here. Search the map data with
+   `GET …/umgebung/places?query=…&category=…` (one of the two is enough) and adopt a
+   result with `{"place":"node/…"}` in `adoptedPlaces`, or add places of your own to
+   `ownPlaces`; then `PUT` the whole content back (it replaces everything). Images are
+   uploaded first, as assets of the kind `PLACE`. `GET …/umgebung/places/adopted` shows
+   what the map data say now.
 
 ## API documentation
 
@@ -428,7 +472,7 @@ the throttled path stays free of database work.
 
 ## Assets
 
-Uploads are raw binary bodies (`POST /api/manager/assets?kind=LOGO|ARTWORK`,
+Uploads are raw binary bodies (`POST /api/manager/assets?kind=LOGO|ARTWORK|PLACE`,
 no multipart) and are strictly checked server-side:
 
 - **Allow-list `image/png` + `image/jpeg` only**, verified by decoding the
@@ -437,12 +481,15 @@ no multipart) and are strictly checked server-side:
   JDK decoder and cannot be content-verified.
 - **10 MiB cap** (app-enforced → `413`; the HTTP layer's limit is set to
   12M so the app's error answers, not the transport's).
-- Anything over **2560 px** longest edge is downscaled server-side and
+- Anything over **2560 px** longest edge (`PLACE`: 1600 px) is downscaled server-side and
   re-encoded; the stored sha-256/size/dimensions describe the stored bytes.
+- A photo is turned upright by its EXIF orientation, and all metadata is removed (EXIF
+  with GPS, XMP, comments, whatever follows the image); the colour profile stays. Only
+  what must be turned or downscaled, or cannot be taken apart, is compressed anew.
 - Delivery uses the sha-256 as a **strong `ETag`** (`304` on
   `If-None-Match`); metadata lists never read the payload column.
-- Deleting an asset still referenced by the property or a room is a `409`
-  naming the referrer.
+- Deleting an asset still referenced by the property, a room or a module's content is a
+  `409` naming the referrer.
 
 No manual database setup, ever: Flyway migrations under
 `app/src/main/resources/db/migration/` run at startup.
@@ -494,8 +541,8 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), the departure screen for three stops in Pentling, the weather there, an
-active stay on room `1` and one paired device whose bearer token is the
+overflows), the departure screen for three stops in Pentling, the weather there, twelve
+invented places in Regensburg for the surroundings, an active stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
 ```
@@ -539,6 +586,18 @@ Then open `http://localhost:4200/transit`.
 The weather is seeded likewise: the station Regensburg, and its real forecast at
 the first view.
 
+### Surroundings in development
+
+`http://localhost:4200/umgebung` shows the seeded places without a map. The box loads
+nothing by itself in dev, because every new dev database would fetch it again. To load map
+and places, which the search needs (some 500 MB, once an hour at most):
+
+```bash
+TOKEN=$(curl -s localhost:8080/api/manager/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"test-admin-password-1"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+curl -X POST -H "Authorization: Bearer $TOKEN" localhost:8080/api/manager/modules/umgebung/update
+```
+
 ## Changing the API contract
 
 `api/openapi.yaml` is the source of truth. The workflow (REQ-209):
@@ -570,16 +629,21 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup (the timetable is left out: the box loads it again)
-docker compose exec db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' > gxp-backup.dump
+# Backup (without the timetable and the map's tiles, which the box loads again. The other
+# umgebung_* tables stay: they hold places the manager adopted and the source no longer has.)
+docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=umgebung_tile > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 
-# Restore (into a fresh, running db service)
+# Restore (the app must be down: when it starts it sees that the map is missing and loads
+# it, unless automatic updates are off; until then guests see the places without a map)
+docker compose stop app
+docker compose up -d --wait db
 docker compose exec -T db pg_restore -U gxp -d gxp --clean --if-exists < gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar xzf /backup/gxp-tls.tgz -C /tls
+docker compose up -d
 ```
 
-Binary assets (logo, artwork) live in the database as `BYTEA` precisely so
+Binary assets (logo, artwork, images of places) live in the database as `BYTEA` precisely so
 the dump stays the data backup. Losing the TLS volume is survivable but
 expensive, stated honestly: the next start generates a **new CA** and a
 person must **re-install it in every kiosk's trust store** (device tokens

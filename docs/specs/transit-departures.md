@@ -8,15 +8,25 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   Haltestellen nach Namen (optional eine Gegend bevorzugt) und speichert bis zu 8 in fester
   Reihenfolge; die erste ist der Standard. Er sieht eine Vorschau über alle, den Stand des
   Fahrplans, Fehler und Haltestellen ohne Daten. Ohne Haltestelle steht der Platzhalter da.
-- Je Abfahrt: Linie, Ziel (letzter Halt), Verkehrsmittel, Steig oder Gleis und Zeit in Ortszeit
-  („jetzt“, „in X min“, ab 60 Minuten die Uhrzeit, ggf. „morgen“ oder Wochentag).
+- Enthalten sind Bus, Tram, U-Bahn, Fähre und die Züge des Regionalverkehrs samt S-Bahn. Führt der
+  Fahrplan Bahnhof und Bushaltestelle als eine Station oder heißen sie gleich und liegen höchstens
+  500 m auseinander, sind sie eine Haltestelle; sonst speichert der Betreiber den Bahnhof eigens.
+- Je Abfahrt: Linie, Ziel (letzter Halt), Verkehrsmittel, Steig oder Gleis, soweit der Fahrplan sie
+  nennt, und Zeit in Ortszeit („jetzt“, „in X min“, ab 60 Minuten die Uhrzeit, ggf. „morgen“ oder
+  Wochentag). Lange Liniennamen sind mit „…“ gekürzt; ganz stehen sie bei der gewählten Fahrt, im
+  Filter „Linie“ und in der „Umgebung“ am Weg der Linie.
 - Die Überschrift nennt die gewählte Haltestelle, mehrere als Liste („A, B, C“, zu lang mit „…“
   abgeschnitten), sind alle gewählt „Alle Haltestellen“. Bei mehreren Haltestellen öffnet sie eine
   Auswahl mit Häkchen, Liniennummern und „Alle Haltestellen“: Der Name zeigt nur diese und
   schließt, das Häkchen nimmt sie dazu oder weg. Mindestens eine bleibt gewählt, Änderungen
   wirken sofort, „Fertig“ schließt nur. Sind alle gewählt, führt „Alle“ zur ersten zurück.
   Ohne Daten steht statt der Liniennummern „Keine Daten“, solange die Box nicht lädt.
-  Beim Verlassen gilt wieder die erste.
+  Beim Verlassen gilt wieder die erste, außer nach „Zurück“.
+- Daneben zeigt „In der Umgebung zeigen“ die gewählten Haltestellen im Bereich „Umgebung“; ist er im
+  Zimmer nicht aktiv oder nicht eingerichtet, fehlt der Knopf. „Zurück“ bringt die Auswahl der
+  Haltestellen wieder; Linie, Richtung und Startzeit beginnen neu.
+- Aus der „Umgebung“ öffnet der Bereich mit der Haltestelle, vom Weg einer Linie aus auch mit dem Filter
+  „Linie“ auf dieser. Gibt es sie hier nicht, gilt nur die Haltestelle.
 - Mehrere gewählte ergeben eine Liste nach Zeit, eine Fahrt an zwei davon steht zweimal darin.
   Jede Zeile nennt dann statt des Verkehrsmittels „ab <Haltestelle>“.
 - Antippen einer Fahrt zeigt Linie, Ziel, Verkehrsmittel, den weiteren Weg und immer, auch bei
@@ -69,15 +79,15 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
   nie „keine Abfahrten“.
 - Ist die Box nicht erreichbar, sind Haltestellen, „Linie“, „Richtung“ und „Ab jetzt“ gesperrt. Entfernen
   lässt sich ein Filter nur, wenn das zur Grundansicht führt;
-  auch der Sprung aus dem Widget öffnet dann die Grundansicht.
+  auch jeder Sprung hierher und „Zurück“ öffnen dann die Grundansicht.
 - Quelle: offene Daten von gtfs.de (Fahrplan aus DELFI, CC BY 4.0; Echtzeit CC BY-SA 4.0),
   Adressen änderbar, auf dem Bildschirm genannt. Nur die Box lädt, erst nach Suche oder
   Speichern, und überträgt nichts über Gäste, Unterkunft oder Haltestellen.
 
 ## Nicht enthalten
 Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, im Bereich
-gemerkte oder zimmerabhängige Auswahl, Fernverkehr, Karte, Störungsmeldungen, Fußweg,
-Zugangsdaten für Datenquellen, Manager-Oberfläche.
+gemerkte oder zimmerabhängige Auswahl, Fernzüge (ICE, IC, EC, Nachtzüge, Flixtrain und ähnliche),
+eigene Karte, Störungsmeldungen, Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
 
 ## Entscheidungen
 - Offene Daten selbst auswerten: Die Bedingungen der Auskunftsdienste passen nicht zu einem
@@ -85,5 +95,7 @@ Zugangsdaten für Datenquellen, Manager-Oberfläche.
 - Der Bereich filtert nach Linie, Ziel und Zeit: Gäste fragen „wohin“ und „wann“ oder kennen
   ihre Linie. Mehrere Linien zugleich gibt es nur im Widget, um die gewohnten im Blick zu behalten.
 - Gleiche Fahrten werden nicht zusammengefasst: Der Gast wählt, wo er einsteigt.
+- Was Fernverkehr ist, entscheidet die Box nach Betreiber und Linienname, weil der Fahrplan es nicht
+  kennzeichnet. Im Zweifel zeigt sie den Zug, damit kein Regionalzug fehlt.
 - „Pünktlich“ nur mit Echtzeit. Verfrühungen gelten wie gemeldet; nur Verspätungen über
   12 Stunden werden verworfen.
