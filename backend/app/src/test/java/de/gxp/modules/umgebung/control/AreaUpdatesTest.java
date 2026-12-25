@@ -364,7 +364,6 @@ class AreaUpdatesTest {
         assertEquals(List.of("map"), night());
         assertEquals(List.of("map"), loadedBy(() -> updates.ask(() -> wish)));
         assertNull(loader.state(AreaPart.PLACES).status());
-        assertFalse(loader.loading(AreaPart.PLACES));
 
         UmgebungModuleControl unconfigured = new UmgebungModuleControl(new ContentOf(new UmgebungModuleContentDto()
                 .position(new UmgebungPositionDto().lat(50.0).lon(10.0))), null, null, store, loader, updates, null);

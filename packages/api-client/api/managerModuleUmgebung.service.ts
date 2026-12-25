@@ -17,15 +17,11 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
-import { UmgebungCategoryCountDto } from '../model/umgebungCategoryCountDto';
+import { UmgebungMapPlaceDto } from '../model/umgebungMapPlaceDto';
 // @ts-ignore
 import { UmgebungModuleContentDto } from '../model/umgebungModuleContentDto';
 // @ts-ignore
-import { UmgebungPlaceHitDto } from '../model/umgebungPlaceHitDto';
-// @ts-ignore
 import { UmgebungStateDto } from '../model/umgebungStateDto';
-// @ts-ignore
-import { UmgebungVanishedPlaceDto } from '../model/umgebungVanishedPlaceDto';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -44,17 +40,17 @@ export class ManagerModuleUmgebungService extends BaseService {
     }
 
     /**
-     * How many places each category has
-     * Every category, chosen or not, with its places of the map data within 25 km of the stored position that are neither hidden nor replaced by an own place. Guests get the nearest 150 of each chosen one.
-     * @endpoint get /api/manager/modules/umgebung/categories
+     * The adopted places as the map data have them now
+     * The settings know only their ids. Also answers while no places are loaded.
+     * @endpoint get /api/manager/modules/umgebung/places/adopted
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getUmgebungCategoryCounts(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UmgebungCategoryCountDto>>;
-    public getUmgebungCategoryCounts(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UmgebungCategoryCountDto>>>;
-    public getUmgebungCategoryCounts(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UmgebungCategoryCountDto>>>;
-    public getUmgebungCategoryCounts(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getAdoptedUmgebungPlaces(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UmgebungMapPlaceDto>>;
+    public getAdoptedUmgebungPlaces(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UmgebungMapPlaceDto>>>;
+    public getAdoptedUmgebungPlaces(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UmgebungMapPlaceDto>>>;
+    public getAdoptedUmgebungPlaces(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -84,9 +80,9 @@ export class ManagerModuleUmgebungService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/manager/modules/umgebung/categories`;
+        let localVarPath = `/api/manager/modules/umgebung/places/adopted`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<UmgebungCategoryCountDto>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Array<UmgebungMapPlaceDto>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
@@ -212,77 +208,19 @@ export class ManagerModuleUmgebungService extends BaseService {
     }
 
     /**
-     * The additions guests do not see as they were made
-     * Either the current map data lack the place: guests still see it as last known, and one without a name was never in the loaded data and is not shown. Or &#x60;shownInstead&#x60; names the entry guests see for the same place; what the addition says is then not shown. Empty while no places are loaded.
-     * @endpoint get /api/manager/modules/umgebung/vanished
-     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
-     * @param reportProgress flag to report request and response progress.
-     * @param options additional options
-     */
-    public getVanishedUmgebungPlaces(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UmgebungVanishedPlaceDto>>;
-    public getVanishedUmgebungPlaces(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UmgebungVanishedPlaceDto>>>;
-    public getVanishedUmgebungPlaces(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UmgebungVanishedPlaceDto>>>;
-    public getVanishedUmgebungPlaces(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
-
-        let localVarHeaders = this.defaultHeaders;
-
-        // authentication (bearerAuth) required
-        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
-
-        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
-        ]);
-        if (localVarHttpHeaderAcceptSelected !== undefined) {
-            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
-        }
-
-        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
-
-        const localVarTransferCache: boolean = options?.transferCache ?? true;
-
-
-        let responseType_: 'text' | 'json' | 'blob' = 'json';
-        if (localVarHttpHeaderAcceptSelected) {
-            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
-                responseType_ = 'text';
-            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
-                responseType_ = 'json';
-            } else {
-                responseType_ = 'blob';
-            }
-        }
-
-        let localVarPath = `/api/manager/modules/umgebung/vanished`;
-        const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<UmgebungVanishedPlaceDto>>('get', `${basePath}${localVarPath}`,
-            {
-                context: localVarHttpContext,
-                responseType: <any>responseType_,
-                ...(withCredentials ? { withCredentials } : {}),
-                headers: localVarHeaders,
-                observe: observe,
-                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
-                reportProgress: reportProgress
-            }
-        );
-    }
-
-    /**
-     * Search the places of the map data by name
-     * Every word of the query must be in the name; case, accents and signs do not count. The nearest to the stored position first, at most 20 results. A place the map data holds twice, as a point and as a building, is one result.
+     * Search the map data for places to adopt
+     * By name, by category or by both; at least one is needed. Every word of the query must be in the name; case, accents and signs do not count. The nearest to the stored position first, at most 20 results. A place the map data hold twice, as a point and as a building, is one result.
      * @endpoint get /api/manager/modules/umgebung/places
      * @param query 
+     * @param category 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public searchUmgebungPlaces(query: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UmgebungPlaceHitDto>>;
-    public searchUmgebungPlaces(query: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UmgebungPlaceHitDto>>>;
-    public searchUmgebungPlaces(query: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UmgebungPlaceHitDto>>>;
-    public searchUmgebungPlaces(query: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
-        if (query === null || query === undefined) {
-            throw new Error('Required parameter query was null or undefined when calling searchUmgebungPlaces.');
-        }
+    public searchUmgebungPlaces(query?: string, category?: 'restaurants' | 'cafes' | 'bars' | 'sights' | 'culture' | 'nature' | 'swimming' | 'winter' | 'family' | 'shopping' | 'health', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UmgebungMapPlaceDto>>;
+    public searchUmgebungPlaces(query?: string, category?: 'restaurants' | 'cafes' | 'bars' | 'sights' | 'culture' | 'nature' | 'swimming' | 'winter' | 'family' | 'shopping' | 'health', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UmgebungMapPlaceDto>>>;
+    public searchUmgebungPlaces(query?: string, category?: 'restaurants' | 'cafes' | 'bars' | 'sights' | 'culture' | 'nature' | 'swimming' | 'winter' | 'family' | 'shopping' | 'health', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UmgebungMapPlaceDto>>>;
+    public searchUmgebungPlaces(query?: string, category?: 'restaurants' | 'cafes' | 'bars' | 'sights' | 'culture' | 'nature' | 'swimming' | 'winter' | 'family' | 'shopping' | 'health', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -290,6 +228,15 @@ export class ManagerModuleUmgebungService extends BaseService {
             localVarQueryParameters,
             'query',
             <any>query,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'category',
+            <any>category,
             QueryParamStyle.Form,
             true,
         );
@@ -325,7 +272,7 @@ export class ManagerModuleUmgebungService extends BaseService {
 
         let localVarPath = `/api/manager/modules/umgebung/places`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<UmgebungPlaceHitDto>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Array<UmgebungMapPlaceDto>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
@@ -397,7 +344,7 @@ export class ManagerModuleUmgebungService extends BaseService {
 
     /**
      * Replace the settings of the surroundings
-     * Without a position the guest screen shows the placeholder. With &#x60;automaticUpdates&#x60; a position whose surroundings the box does not have yet starts loading them; the sources learn it only rounded to 0.1 degrees. Additions and own places are at most 100 together, each place is added once. An addition refuses every other property, such as a name, an address or hours: those always come from the map data. A place both added and hidden is hidden. An own place replaces those of the map data with the same category and name within 150 m. Saving refuses a new addition to a place that another addition or an own place stands for already; what became one place with new map data stays, see getVanishedUmgebungPlaces.
+     * Without a position the guest screen shows the placeholder. With &#x60;automaticUpdates&#x60; a position whose surroundings the box does not have yet starts loading them; the sources learn it only rounded to 0.1 degrees. Guests see the adopted and the own places and no other, at most 100 together. An adopted place refuses every other property, such as a name, an address or hours: those always come from the map data.
      * @endpoint put /api/manager/modules/umgebung
      * @param umgebungModuleContentDto 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

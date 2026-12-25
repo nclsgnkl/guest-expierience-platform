@@ -7,7 +7,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasEntry;
-import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -16,7 +15,6 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,7 +23,6 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -171,7 +168,7 @@ class UmgebungModuleTest {
         return map;
     }
 
-    private static Map<String, Object> addition(String place, Object... extras) {
+    private static Map<String, Object> adopted(String place, Object... extras) {
         return map("place", place, "extras", map(extras));
     }
 
@@ -202,18 +199,17 @@ class UmgebungModuleTest {
     void theDefaultsStandUntilSomethingIsStoredAndAPositionBringsTheSection() {
         get("").statusCode(200)
                 .body("position", nullValue())
-                .body("categories", contains("restaurants", "cafes", "sights", "nature", "shopping", "family"))
-                .body("additions", hasSize(0)).body("automaticUpdates", equalTo(true));
+                .body("adoptedPlaces", hasSize(0)).body("ownPlaces", hasSize(0))
+                .body("automaticUpdates", equalTo(true));
         view().body(GUEST, nullValue());
         live().statusCode(404);
 
-        put(Map.of("categories", List.of("bars"))).statusCode(200);
+        put(Map.of("ownPlaces", List.of(own("Museum")))).statusCode(200);
         view().body(GUEST, nullValue());
 
-        put(content("categories", null)).statusCode(200).body("categories", hasSize(6));
-        view().body(GUEST + ".position.lat", equalTo((float) LAT)).body(GUEST + ".categories", hasSize(6))
-                .body(GUEST + ".mapVersion", nullValue());
-        put(content("categories", List.of())).statusCode(200).body("categories", hasSize(0));
+        put(content()).statusCode(200);
+        view().body(GUEST + ".position.lat", equalTo((float) LAT)).body(GUEST + ".mapVersion", nullValue());
+        live().statusCode(200).body("places", hasSize(0));
     }
 
     @Test
@@ -236,31 +232,28 @@ class UmgebungModuleTest {
 
     @ParameterizedTest
     @MethodSource("foreignProperties")
-    void anAdditionCannotSayWhatTheMapDataSay(String property, Object value) {
-        Map<String, Object> outside = addition("node/1");
+    void anAdoptedPlaceCannotSayWhatTheMapDataSay(String property, Object value) {
+        Map<String, Object> outside = adopted("node/1");
         outside.put(property, value);
-        put(content("additions", List.of(outside))).statusCode(400).body("code", equalTo("validation-failed"))
+        put(content("adoptedPlaces", List.of(outside))).statusCode(400).body("code", equalTo("validation-failed"))
                 .body(containsString(property));
-        put(content("additions", List.of(addition("node/1", property, value)))).statusCode(400);
+        put(content("adoptedPlaces", List.of(adopted("node/1", property, value)))).statusCode(400);
 
-        get("").body("additions", hasSize(0));
+        get("").body("adoptedPlaces", hasSize(0));
     }
 
     static Stream<Arguments> unusableContents() {
         Map<String, String> german = Map.of("de", "Text");
         return Stream.of(
-                Arguments.of("a second addition", content("additions", List.of(addition("node/1"), addition("node/1")))),
-                Arguments.of("no place", content("additions", List.of(map("extras", map())))),
-                Arguments.of("no id", content("additions", List.of(addition("node/1 or 1=1")))),
-                Arguments.of("an empty addition", content("additions", Arrays.asList((Object) null))),
+                Arguments.of("a place twice", content("adoptedPlaces", List.of(adopted("node/1"), adopted("node/1")))),
+                Arguments.of("no place", content("adoptedPlaces", List.of(map("extras", map())))),
+                Arguments.of("no id", content("adoptedPlaces", List.of(adopted("node/1 or 1=1")))),
+                Arguments.of("an empty adopted place", content("adoptedPlaces", Arrays.asList((Object) null))),
                 Arguments.of("an empty own place", content("ownPlaces", Arrays.asList((Object) null))),
-                Arguments.of("too many places", content("additions", IntStream.rangeClosed(1, 60)
-                        .mapToObj(i -> addition("node/" + i)).toList(), "ownPlaces", IntStream.rangeClosed(1, 41)
+                Arguments.of("too many places", content("adoptedPlaces", IntStream.rangeClosed(1, 60)
+                        .mapToObj(i -> adopted("node/" + i)).toList(), "ownPlaces", IntStream.rangeClosed(1, 41)
                                 .mapToObj(i -> own("O" + i)).toList())),
-                Arguments.of("seven categories", content("categories", List.of("restaurants", "cafes", "bars", "sights",
-                        "culture", "nature", "swimming"))),
-                Arguments.of("a category twice", content("categories", List.of("bars", "bars"))),
-                Arguments.of("an unknown category", content("categories", List.of("casinos"))),
+                Arguments.of("an unknown category", content("ownPlaces", List.of(own("A", "category", "casinos")))),
                 Arguments.of("off the map", map("position", Map.of("lat", 91, "lon", 0))),
                 Arguments.of("no number", map("position", Map.of("lat", "NaN", "lon", 0))),
                 Arguments.of("half a position", map("position", Map.of("lat", 50))),
@@ -271,22 +264,22 @@ class UmgebungModuleTest {
                 Arguments.of("own place without coordinates", content("ownPlaces", List.of(map("name", "A",
                         "category", "bars")))),
                 Arguments.of("an invented id", content("ownPlaces", List.of(own("A", "id", "node/1")))),
-                Arguments.of("a long note", content("additions", List.of(addition("node/1", "note",
+                Arguments.of("a long note", content("adoptedPlaces", List.of(adopted("node/1", "note",
                         Map.of("de", "x".repeat(501)))))),
-                Arguments.of("a note without the main language", content("additions", List.of(addition("node/1", "note",
+                Arguments.of("a note without the main language", content("adoptedPlaces", List.of(adopted("node/1", "note",
                         Map.of("en", "Text"))))),
-                Arguments.of("an unknown placeholder", content("additions", List.of(addition("node/1", "note",
+                Arguments.of("an unknown placeholder", content("adoptedPlaces", List.of(adopted("node/1", "note",
                         Map.of("de", "Hallo {guest}"))))),
                 Arguments.of("a signature in two lines", content("signature", Map.of("de", "A\nB"))),
-                Arguments.of("six images", content("additions", List.of(addition("node/1", "images",
+                Arguments.of("six images", content("adoptedPlaces", List.of(adopted("node/1", "images",
                         List.of(1, 2, 3, 4, 5, 6))))),
-                Arguments.of("an image twice", content("additions", List.of(addition("node/1", "images",
+                Arguments.of("an image twice", content("adoptedPlaces", List.of(adopted("node/1", "images",
                         List.of(1, 1))))),
-                Arguments.of("a benefit without its redemption", content("additions", List.of(addition("node/1",
+                Arguments.of("a benefit without its redemption", content("adoptedPlaces", List.of(adopted("node/1",
                         "benefit", map("offer", german))))),
-                Arguments.of("a benefit in empty words", content("additions", List.of(addition("node/1",
+                Arguments.of("a benefit in empty words", content("adoptedPlaces", List.of(adopted("node/1",
                         "benefit", map("offer", german, "redemption", Map.of()))))),
-                Arguments.of("a last day that is none", content("additions", List.of(addition("node/1",
+                Arguments.of("a last day that is none", content("adoptedPlaces", List.of(adopted("node/1",
                         "benefit", map("offer", german, "redemption", german, "lastDay", "2027-02-30"))))));
     }
 
@@ -304,35 +297,46 @@ class UmgebungModuleTest {
     @ValueSource(strings = { "http://example.org", "javascript:alert(1)", "https:", "https:///path", "example.org",
             "https://user@example.org", "https://example.org/a b", "https://example.org\n", "", "data:text/html,x" })
     void aLinkNeedsHttps(String link) {
-        put(content("additions", List.of(addition("node/1", "link", link)))).statusCode(400);
+        put(content("adoptedPlaces", List.of(adopted("node/1", "link", link)))).statusCode(400);
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "https://example.org", "https://www.gasthaus-müller.de/öffnung?a=1#b" })
     void anHttpsLinkIsStored(String link) {
-        put(content("additions", List.of(addition("node/1", "link", link)))).statusCode(200)
-                .body("additions[0].extras.link", equalTo(link));
+        put(content("adoptedPlaces", List.of(adopted("node/1", "link", link)))).statusCode(200)
+                .body("adoptedPlaces[0].extras.link", equalTo(link));
     }
 
     @Test
-    void anAdditionLeavesTheMapDataAsTheyAreAndShowsThePlaceOnce() {
+    void guestsSeeNothingOfTheMapDataButWhatTheManagerAdopted() {
         loaded(place("node/1", "Krone", PlaceCategory.CAFES, 2), place("node/2", "Linde", PlaceCategory.CAFES, 1));
         put(content()).statusCode(200);
-        Map<String, Object> before = live().statusCode(200).extract().path("places.find { it.id == 'node/1' }");
-        assertEquals("Krone", before.get("name"));
-        assertEquals("Markt 1", before.get("address"));
-        assertEquals(2000, before.get("distance"));
-        assertEquals(List.of(), ((List<?>) before.get("hours")).get(6));
+        live().statusCode(200).body("places", hasSize(0)).body("loadedAt", nullValue());
+
+        put(content("adoptedPlaces", List.of(map("place", "node/1")))).statusCode(200)
+                .body("adoptedPlaces[0].extras.recommended", equalTo(false));
+        live().body("places.id", contains("node/1")).body("places[0].name", equalTo("Krone"))
+                .body("places[0].category", equalTo("cafes")).body("places[0].address", equalTo("Markt 1"))
+                .body("places[0].phone", equalTo("030 12345")).body("places[0].distance", equalTo(2000))
+                .body("places[0].hours[0]", contains("09:00-18:00")).body("places[0].hours[6]", hasSize(0))
+                .body("loadedAt", notNullValue()).body("timeZone", equalTo("Europe/Berlin"));
+        view().body(GUEST + ".extras['node/1'].recommended", equalTo(false))
+                .body(GUEST + ".extras['node/1'].images", hasSize(0));
+    }
+
+    @Test
+    void whatTheManagerAddsLeavesTheMapDataAsTheyAre() {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 2));
+        put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
+        Map<String, Object> before = live().extract().path("places[0]");
 
         int first = PlaceImages.upload(token);
         int second = PlaceImages.upload(token);
-        put(content("additions", List.of(addition("node/1", "recommended", true, "partner", true, "images",
+        put(content("adoptedPlaces", List.of(adopted("node/1", "recommended", true, "partner", true, "images",
                 List.of(second, first), "link", "https://example.org", "note", Map.of("de", "Gut", "en", "Good")))))
                 .statusCode(200);
 
-        live().body("places.id", contains("node/1", "node/2"))
-                .body("places[0]", equalTo(before)).body("loading", equalTo(false))
-                .body("loadedAt", notNullValue()).body("timeZone", equalTo("Europe/Berlin"));
+        live().body("places", contains(before));
         view().body(GUEST + ".extras.size()", equalTo(1))
                 .body(GUEST + ".extras['node/1'].recommended", equalTo(true))
                 .body(GUEST + ".extras['node/1'].partner", equalTo(true))
@@ -343,54 +347,42 @@ class UmgebungModuleTest {
 
     @ParameterizedTest
     @CsvSource({ "node/1", "way/2" })
-    void aPlaceTheMapDataHoldTwiceIsOneWhicheverIsAddedOrHidden(String chosen) {
-        Place[] twice = { place("node/1", "Krone", PlaceCategory.CAFES, 1),
-                place("way/2", "Krone", PlaceCategory.CAFES, 1.03) };
-        loaded(twice);
+    void aPlaceTheMapDataHoldTwiceIsOneWhicheverIsAdopted(String chosen) {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1), place("way/2", "Krone", PlaceCategory.CAFES, 1.03));
         put(content()).statusCode(200);
-        live().body("places.id", contains("node/1"));
-        get("/categories").body("find { it.category == 'cafes' }.count", equalTo(1));
+        get("/places?query=krone").body("place", contains("node/1")).body("adopted", contains(false));
 
-        put(content("additions", List.of(addition(chosen, "recommended", true)))).statusCode(200);
+        put(content("adoptedPlaces", List.of(adopted(chosen)))).statusCode(200);
         live().body("places.id", contains(chosen)).body("places[0].distance", equalTo(1000));
-        view().body(GUEST + ".extras['" + chosen + "'].recommended", equalTo(true));
-        get("/places?query=krone").body("place", contains("node/1")).body("added", contains(true));
-        get("/vanished").body("$", hasSize(0));
+        get("/places?query=krone").body("place", contains("node/1")).body("adopted", contains(true));
+        get("/places/adopted").body("place", contains(chosen)).body("gone", contains(false));
+    }
 
-        put(content("hiddenPlaces", List.of(chosen), "additions", List.of(addition("node/1")))).statusCode(200);
-        live().body("places", hasSize(0));
+    /** What the manager chose twice is there twice; nothing is refused or hidden. */
+    @Test
+    void anOwnPlaceStandsBesideTheAdoptedOneOfTheSameName() {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
+        String own = "own/00000000-0000-4000-8000-000000000001";
+        put(content("adoptedPlaces", List.of(adopted("node/1", "note", Map.of("de", "Erste"))), "ownPlaces",
+                List.of(own("Krone", "id", own, "category", "cafes", "lat", LAT + 1 / 111.195, "lon", LON, "extras",
+                        map("note", Map.of("de", "Zweite")))))).statusCode(200);
 
-        put(content()).statusCode(200);
-        put(content("additions", List.of(addition("node/1"), addition("way/2")))).statusCode(400)
-                .body("message", containsString("additions[0]"));
-        put(content("additions", List.of(addition("node/1")))).statusCode(200);
-        put(content("additions", List.of(addition("node/1"), addition("way/2")))).statusCode(400)
-                .body("message", containsString("additions[1]"));
+        live().body("places.id", contains("node/1", own)).body("places.name", contains("Krone", "Krone"))
+                .body("places[1].hours", nullValue());
+        view().body(GUEST + ".extras['node/1'].note.de", equalTo("Erste"))
+                .body(GUEST + ".extras['" + own + "'].note.de", equalTo("Zweite"));
     }
 
     @Test
-    void whatNewDataMakeOnePlaceCanStillBeSavedAndTheManagerSeesIt() {
-        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1), place("way/2", "Alte Krone", PlaceCategory.CAFES, 1.03),
-                place("node/3", "Linde", PlaceCategory.CAFES, 2), place("way/4", "Linde", PlaceCategory.CAFES, 2.03));
-        Map<String, Object> first = addition("way/2", "note", Map.of("de", "Erste"));
-        Map<String, Object> second = addition("node/1", "note", Map.of("de", "Zweite"));
-        put(content("additions", List.of(first, second))).statusCode(200);
-        get("/vanished").body("$", hasSize(0));
+    void guestsGetTheirPlacesWithoutAnythingForTheManager() {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
+        put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
 
-        loaded(Set.of("node/1", "way/2"), place("node/1", "Krone", PlaceCategory.CAFES, 1),
-                place("way/2", "Krone", PlaceCategory.CAFES, 1.03), place("node/3", "Linde", PlaceCategory.CAFES, 2),
-                place("way/4", "Linde", PlaceCategory.CAFES, 2.03));
-        put(content("additions", List.of(first, second), "signature", Map.of("de", "Familie Huber"))).statusCode(200)
-                .body("additions", hasSize(2));
-        live().body("places.id", contains("way/2", "node/3"));
-        get("/vanished").body("place", contains("node/1")).body("shownInstead", contains("way/2"))
-                .body("name", contains("Krone"));
-
-        put(content("additions", List.of(second, first))).statusCode(200);
-        put(content("additions", List.of(first, second, addition("node/3"), addition("way/4")))).statusCode(400)
-                .body("message", containsString("additions[2]"));
-        put(content("additions", List.of(first))).statusCode(200);
-        put(content("additions", List.of(first, second))).statusCode(400);
+        live().body("keySet()", equalTo(Set.of("loadedAt", "timeZone", "places", "stops", "route")))
+                .body("places[0].keySet()", equalTo(Set.of("id", "name", "category", "lat", "lon", "distance",
+                        "address", "phone", "hours")));
+        view().body(GUEST + ".keySet()", equalTo(Set.of("version", "mapVersion", "position", "signature",
+                "extras")));
     }
 
     @Test
@@ -399,154 +391,67 @@ class UmgebungModuleTest {
         sql("update module_content set schema_version = 99");
         get("").statusCode(409);
 
-        put(content("additions", List.of(addition("node/1")))).statusCode(200);
-    }
-
-    private static Map<String, Object> ownCafe(String name, double kmNorth, Object... more) {
-        Map<String, Object> own = own(name, more);
-        own.put("category", "cafes");
-        own.put("lat", LAT + kmNorth / 111.195);
-        own.put("lon", LON);
-        return own;
-    }
-
-    @ParameterizedTest(name = "{0}, {1} km")
-    @CsvSource({ "Café Krone,1.14,true", "CAFE  KRONE!,0.86,true", "Café Krone,1.16,false", "Krone,1,false" })
-    void anOwnPlaceStandsForTheSameOneOfTheMapData(String name, double km, boolean same) {
-        loaded(place("node/1", "Café Krone", PlaceCategory.CAFES, 1), place("node/2", "Linde", PlaceCategory.CAFES, 9),
-                place("node/3", "Café Krone", PlaceCategory.BARS, 1));
-        put(content("categories", List.of("cafes", "bars"), "ownPlaces", List.of(ownCafe(name, km, "id",
-                "own/00000000-0000-4000-8000-000000000001")))).statusCode(200);
-
-        List<String> ids = live().extract().path("places.id");
-        assertEquals(same ? 3 : 4, ids.size());
-        assertEquals(!same, ids.contains("node/1"));
-        assertTrue(ids.contains("node/3"), "another category is another place");
-        get("/categories").body("find { it.category == 'cafes' }.count", equalTo(same ? 1 : 2));
+        put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
     }
 
     @Test
-    void aReplacedPlaceLeavesRoomForTheNextOfThe150() {
-        loaded(IntStream.rangeClosed(1, 151).mapToObj(i -> place("node/" + i, "Café " + i, PlaceCategory.CAFES,
-                i / 10.0)).toArray(Place[]::new));
-        put(content()).statusCode(200);
-        live().body("places", hasSize(150)).body("places.id", not(hasItem("node/151")));
-
-        put(content("ownPlaces", List.of(ownCafe("Café 1", 0.1)))).statusCode(200);
-        live().body("places", hasSize(151)).body("places.id", hasItem("node/151")).body("places.id",
-                not(hasItem("node/1")));
-        get("/categories").body("find { it.category == 'cafes' }.count", equalTo(150));
-    }
-
-    @Test
-    void anAdditionToAReplacedPlaceIsRefusedOrReportedButNeverLost() {
-        String own = "own/00000000-0000-4000-8000-000000000001";
-        Map<String, Object> krone = ownCafe("Krone", 1.1, "id", own, "extras", map("recommended", true));
-        Map<String, Object> added = addition("node/1", "note", Map.of("de", "Alt"));
-        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
-        put(content("additions", List.of(added))).statusCode(200);
-
-        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(400)
-                .body("message", containsString("additions[0]")).body("message", containsString("ownPlaces"));
-        put(content("ownPlaces", List.of(krone))).statusCode(200);
-        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(400);
-
-        // the name in the map data changes only later
-        loaded(place("node/1", "Zur Krone", PlaceCategory.CAFES, 1));
-        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(200);
-        live().body("places", hasSize(2));
-        loaded(Set.of("node/1"), place("node/1", "Krone", PlaceCategory.CAFES, 1));
-
-        put(content("additions", List.of(added), "ownPlaces", List.of(krone))).statusCode(200)
-                .body("additions[0].extras.note.de", equalTo("Alt"));
-        live().body("places.id", contains(own)).body("loading", equalTo(false));
-        view().body(GUEST + ".extras.size()", equalTo(1)).body(GUEST + ".extras['" + own + "'].recommended",
-                equalTo(true)).body(not(containsString("Alt")));
-        get("/vanished").body("place", contains("node/1")).body("shownInstead", contains(own));
-
-        // also when the map data lack it
-        loaded(Set.of("node/1"), place("node/2", "Linde", PlaceCategory.CAFES, 3));
-        live().body("places.id", contains(own, "node/2"));
-        get("/vanished").body("shownInstead", contains(own));
-
-        put(content("additions", List.of(added))).statusCode(200);
-        live().body("places.id", contains("node/1", "node/2"));
-        get("/vanished").body("place", contains("node/1")).body("shownInstead", contains(nullValue()));
-    }
-
-    @Test
-    void hiddenWinsOverAddedAndGuestsLearnNothingOfIt() {
+    void anAdoptedPlaceFollowsNewDataVanishesAndComesBack() {
         loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1), place("node/2", "Linde", PlaceCategory.CAFES, 2));
-        put(content("additions", List.of(addition("node/1", "note", Map.of("de", "Geheim"))),
-                "hiddenPlaces", List.of("node/1", "node/1"))).statusCode(200).body("hiddenPlaces", hasSize(1));
+        put(content("adoptedPlaces", List.of(adopted("node/1", "note", Map.of("de", "Gut"))))).statusCode(200);
+        String before = version();
 
-        live().body("places.id", contains("node/2")).body(not(containsString("node/1")))
-                .body("keySet()", equalTo(Set.of("loading", "loadedAt", "timeZone", "places", "stops", "route")));
-        view().body(GUEST + ".extras.size()", equalTo(0)).body(not(containsString("Geheim")))
-                .body(not(containsString("node/1")))
-                .body(GUEST + ".keySet()", equalTo(Set.of("version", "mapVersion", "position", "categories",
-                        "signature", "extras")));
-        get("/places?query=krone").body("hidden", contains(true)).body("added", contains(true));
-        get("/categories").body("find { it.category == 'cafes' }.count", equalTo(1));
-    }
+        loaded(Set.of("node/1"), place("node/1", "Krone neu", PlaceCategory.BARS, 1));
+        live().body("places.name", contains("Krone neu")).body("places.category", contains("bars"));
+        get("/places/adopted").body("name", contains("Krone neu")).body("category", contains("bars"))
+                .body("gone", contains(false)).body("adopted", contains(true));
+        assertNotEquals(before, version());
 
-    @Test
-    void theNearest150OfEachChosenCategoryWithin25KilometresAndEveryPlaceOfTheManager() {
-        List<Place> places = new ArrayList<>();
-        for (int i = 1; i <= 160; i++) {
-            places.add(place("node/" + i, "Café " + i, PlaceCategory.CAFES, i / 10.0));
-        }
-        places.add(place("node/201", "Nah", PlaceCategory.RESTAURANTS, 24.9));
-        places.add(place("node/202", "Fern", PlaceCategory.RESTAURANTS, 25.1));
-        places.add(place("node/203", "Bar", PlaceCategory.BARS, 1));
-        places.add(place("node/204", "Bar 2", PlaceCategory.BARS, 1));
-        loaded(places.toArray(Place[]::new));
-
-        put(content("categories", List.of("cafes", "restaurants"),
-                "additions", List.of(addition("node/202"), addition("node/160"), addition("node/204")),
-                "ownPlaces", List.of(own("Museum", "extras", map("recommended", true)), own("Turm", "lat", LAT, "lon",
-                        LON)), "hiddenPlaces", List.of("node/1"))).statusCode(200);
-
-        List<String> ids = live().body("places[0].name", equalTo("Museum")).body("places[0].category",
-                equalTo("culture")).body("places[1].name", equalTo("Turm")).body("places[1].distance", equalTo(0))
-                .extract().path("places.id");
-        assertEquals(150 + 1 + 3 + 2, ids.size());
-        assertEquals(ids.size(), Set.copyOf(ids).size());
-        assertTrue(ids.containsAll(List.of("node/151", "node/160", "node/201", "node/202", "node/204")));
-        assertFalse(ids.contains("node/152") || ids.contains("node/203") || ids.contains("node/1"));
-        get("/categories").body("$", hasSize(11))
-                .body("find { it.category == 'cafes' }.count", equalTo(159))
-                .body("find { it.category == 'restaurants' }.count", equalTo(1))
-                .body("find { it.category == 'health' }.count", equalTo(0));
-    }
-
-    @Test
-    void anAddedPlaceSurvivesNewDataVanishesAndComesBack() {
-        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1), place("node/2", "Linde", PlaceCategory.CAFES, 2));
-        put(content("additions", List.of(addition("node/1", "note", Map.of("de", "Gut")), addition("node/9"))))
-                .statusCode(200);
-        String before = view().extract().path(GUEST + ".version");
-
-        loaded(Set.of("node/1", "node/9"), place("node/1", "Krone neu", PlaceCategory.BARS, 1));
-        live().body("places.id", contains("node/1")).body("places.name", contains("Krone neu"))
-                .body("places.category", contains("bars"));
-        get("/vanished").body("place", contains("node/9")).body("[0].name", nullValue());
-
-        loaded(Set.of("node/1", "node/9"), place("node/3", "Neu", PlaceCategory.CAFES, 3));
-        live().body("places.id", contains("node/1", "node/3")).body("places[0].name", equalTo("Krone neu"))
-                .body("places[0].hours", hasSize(7));
-        get("/vanished").body("place", contains("node/1", "node/9")).body("[0].name", equalTo("Krone neu"))
-                .body("[0].address", equalTo("Markt 1"));
+        loaded(Set.of("node/1"), place("node/3", "Neu", PlaceCategory.CAFES, 3));
+        live().body("places.id", contains("node/1")).body("places[0].name", equalTo("Krone neu"))
+                .body("places[0].hours", hasSize(7)).body("loadedAt", notNullValue());
+        view().body(GUEST + ".extras['node/1'].note.de", equalTo("Gut"));
+        get("/places/adopted").body("name", contains("Krone neu")).body("address", contains("Markt 1"))
+                .body("distance", contains(1000)).body("hours[0]", hasSize(7)).body("gone", contains(true));
         get("/places?query=krone").body("$", hasSize(0));
 
-        put(content()).statusCode(200);
-        live().body("places.id", contains("node/3"));
-        put(content("additions", List.of(addition("node/1")))).statusCode(200);
+        // a failed update changes nothing of it
+        store.started(AreaPart.PLACES, AREA, false);
+        store.failed(AreaPart.PLACES, LoadException.DOWNLOAD_FAILED);
+        live().body("places.name", contains("Krone neu"));
 
         loaded(Set.of("node/1"), place("node/1", "Krone wieder", PlaceCategory.CAFES, 1));
         live().body("places.name", contains("Krone wieder"));
-        get("/vanished").body("$", hasSize(0));
-        assertNotEquals(before, view().extract().path(GUEST + ".version"));
+        get("/places/adopted").body("gone", contains(false));
+    }
+
+    /** What often happens to a place in OpenStreetMap. */
+    @Test
+    void anAdoptedPointThatBecameABuildingStaysCurrent() {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
+        put(content("adoptedPlaces", List.of(adopted("node/1", "recommended", true)))).statusCode(200);
+
+        loaded(Set.of("node/1"), new Place("way/2", "Krone", PlaceCategory.CAFES, LAT + 1.03 / 111.195, LON,
+                "Markt 2", "030 99999", null));
+
+        live().body("places.id", contains("node/1")).body("places[0].address", equalTo("Markt 2"))
+                .body("places[0].phone", equalTo("030 99999"));
+        view().body(GUEST + ".extras['node/1'].recommended", equalTo(true));
+        get("/places/adopted").body("place", contains("node/1")).body("address", contains("Markt 2"))
+                .body("gone", contains(false));
+        get("/places?query=krone").body("place", contains("way/2")).body("adopted", contains(true));
+    }
+
+    @Test
+    void anAdoptedPlaceTheBoxDoesNotKnowIsOnlyInTheOverview() {
+        put(content("adoptedPlaces", List.of(adopted("node/9"), adopted("node/1")))).statusCode(200);
+        get("/places/adopted").statusCode(200).body("place", contains("node/9", "node/1"))
+                .body("gone", contains(true, true));
+
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
+        live().body("places.id", contains("node/1"));
+        get("/places/adopted").body("place", contains("node/9", "node/1")).body("gone", contains(true, false))
+                .body("adopted", contains(true, true)).body("name", contains(null, "Krone"))
+                .body("[0].category", nullValue()).body("[0].lat", nullValue()).body("[0].hours", nullValue());
     }
 
     @Test
@@ -598,23 +503,45 @@ class UmgebungModuleTest {
     }
 
     @Test
-    void theSearchFindsEveryWordInTheNameTheNearestFirst() {
+    void theSearchFindsByNameByCategoryOrByBothTheNearestFirst() {
         get("/places?query=krone").statusCode(503).body("code", equalTo("umgebung-places-missing"));
-        get("/categories").statusCode(200).body("count", everyItem(nullValue()));
 
         loaded(Stream.concat(Stream.of(place("node/1", "Café Zur Mühle", PlaceCategory.CAFES, 9),
-                place("node/2", "Mühlencafé", PlaceCategory.CAFES, 3)),
+                place("node/2", "Mühlencafé", PlaceCategory.CAFES, 3),
+                place("node/3", "Mühlen-Bar", PlaceCategory.BARS, 1)),
                 IntStream.range(10, 40).mapToObj(i -> place("node/" + i, "Bar " + i, PlaceCategory.BARS, i)))
                 .toArray(Place[]::new));
         get("/places?query=cafe").statusCode(200).body("distance", everyItem(nullValue()));
-        put(content()).statusCode(200);
+        put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
 
-        admin().queryParam("query", "  MÜHLE cafe").when().get(PATH + "/places").then().statusCode(200)
+        found("  MÜHLE cafe", null).statusCode(200)
                 .body("place", contains("node/2", "node/1")).body("distance", contains(3000, 9000))
-                .body("[0].phone", equalTo("030 12345")).body("[0].category", equalTo("cafes"));
-        get("/places?query=bar").body("$", hasSize(20)).body("[0].place", equalTo("node/10"));
-        admin().queryParam("query", "%%").when().get(PATH + "/places").then().statusCode(400).body("code", equalTo("validation-failed"));
-        admin().queryParam("query", " a ").when().get(PATH + "/places").then().statusCode(400);
+                .body("adopted", contains(false, true)).body("gone", contains(false, false))
+                .body("[0].phone", equalTo("030 12345")).body("[0].category", equalTo("cafes"))
+                .body("[0].address", equalTo("Markt 1")).body("[0].hours[0]", contains("09:00-18:00"));
+        found(null, "cafes").body("place", contains("node/2", "node/1"));
+        found("mühle", "bars").body("place", contains("node/3"));
+        found(null, "bars").body("$", hasSize(20)).body("[0].place", equalTo("node/3"))
+                .body("[1].place", equalTo("node/10"));
+        found("mühle", "health").statusCode(200).body("$", hasSize(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ ",", "%%,", "' a ',", "%%,bars", ",casinos", "krone,casinos", ",''" })
+    void aSearchForNothingOrAnUnknownCategoryIsRefused(String query, String category) {
+        loaded(place("node/1", "Krone", PlaceCategory.CAFES, 1));
+        found(query, category).statusCode(400).body("code", equalTo("validation-failed"));
+    }
+
+    private ValidatableResponse found(String query, String category) {
+        RequestSpecification request = admin();
+        if (query != null) {
+            request.queryParam("query", query);
+        }
+        if (category != null) {
+            request.queryParam("category", category);
+        }
+        return request.when().get(PATH + "/places").then();
     }
 
     @Test
@@ -629,16 +556,16 @@ class UmgebungModuleTest {
         try (FakeMapServer server = new FakeMapServer(URI.create(url).getPort())) {
             server.places("261208", new PbfFixture().node(1, 50, 10, "amenity", "cafe", "name", "Krone").file());
             server.hold();
-            put(content("automaticUpdates", true)).statusCode(200);
+            put(content("automaticUpdates", true, "adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
             await(() -> !server.requests.isEmpty());
-            live().body("loading", equalTo(true)).body("places", hasSize(0)).body("loadedAt", nullValue());
+            live().statusCode(200).body("places", hasSize(0)).body("loadedAt", nullValue());
             get("/state").body("loading", equalTo(true)).body("map.state", equalTo("loading"));
             admin().when().post(PATH + "/update").then().statusCode(409)
                     .body("code", equalTo("umgebung-update-running"));
             server.release();
             await(() -> !loader.loading());
 
-            live().body("loading", equalTo(false)).body("places.name", hasItem("Krone"));
+            live().body("places.name", contains("Krone")).body("loadedAt", notNullValue());
             get("/state").body("loading", equalTo(false))
                     .body("places.state", equalTo("finished")).body("places.matchesPosition", equalTo(true))
                     .body("places.loadedAt", notNullValue()).body("places.retryAt", nullValue())
@@ -665,26 +592,6 @@ class UmgebungModuleTest {
         }
     }
 
-    /** The most a kiosk may get; a longer answer it would not keep for when the box is off. */
-    @Test
-    void aThousandPlacesFitWhatAKioskStores() {
-        List<Place> places = new ArrayList<>();
-        PlaceCategory[] categories = { PlaceCategory.CAFES, PlaceCategory.RESTAURANTS, PlaceCategory.SIGHTS,
-                PlaceCategory.NATURE, PlaceCategory.SHOPPING, PlaceCategory.FAMILY };
-        for (int i = 0; i < 900; i++) {
-            places.add(new Place("node/" + (10_000_000_000L + i), "Gasthaus Zum Goldenen Löwen " + i,
-                    categories[i % 6], LAT + i / 10_000.0 + 0.0001234, LON + 0.1001234,
-                    "Bürgermeister-Muster-Straße 123, 12345 Musterstadt", "+49 1234 567890",
-                    OpeningHours.parse("Mo-Su 11:00-14:00,17:00-23:00")));
-        }
-        loaded(places.toArray(Place[]::new));
-        put(content("ownPlaces", IntStream.range(0, 100).mapToObj(i -> own("Mein Lieblingsplatz " + i, "address",
-                "Bürgermeister-Muster-Straße 123, 12345 Musterstadt")).toList())).statusCode(200);
-
-        String answer = live().body("places", hasSize(1000)).extract().asString();
-        assertTrue(answer.length() < 500_000, answer.length() + " characters");
-    }
-
     @Test
     void theLiveDataTakeNoFilterButThatOfARoute() {
         put(content()).statusCode(200);
@@ -694,7 +601,7 @@ class UmgebungModuleTest {
 
     @Test
     void onlyAManagerMayUseTheManagersRequests() {
-        for (String path : List.of("", "/places?query=krone", "/categories", "/vanished", "/state")) {
+        for (String path : List.of("", "/places?query=krone", "/places/adopted", "/state")) {
             given().header("Authorization", "Bearer " + deviceToken).when().get(PATH + path).then().statusCode(403);
             given().when().get(PATH + path).then().statusCode(401);
         }

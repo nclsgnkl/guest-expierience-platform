@@ -5,11 +5,9 @@ import java.util.List;
 import org.jboss.resteasy.reactive.ResponseStatus;
 
 import de.gxp.api.ManagerModuleUmgebungApi;
-import de.gxp.api.model.UmgebungCategoryCountDto;
+import de.gxp.api.model.UmgebungMapPlaceDto;
 import de.gxp.api.model.UmgebungModuleContentDto;
-import de.gxp.api.model.UmgebungPlaceHitDto;
 import de.gxp.api.model.UmgebungStateDto;
-import de.gxp.api.model.UmgebungVanishedPlaceDto;
 import de.gxp.modules.umgebung.control.UmgebungModuleControl;
 import jakarta.annotation.security.RolesAllowed;
 
@@ -34,18 +32,13 @@ public class UmgebungModuleResource implements ManagerModuleUmgebungApi {
     }
 
     @Override
-    public List<UmgebungPlaceHitDto> searchUmgebungPlaces(String query) {
-        return umgebungModuleControl.search(query);
+    public List<UmgebungMapPlaceDto> searchUmgebungPlaces(String query, String category) {
+        return umgebungModuleControl.search(query, category);
     }
 
     @Override
-    public List<UmgebungCategoryCountDto> getUmgebungCategoryCounts() {
-        return umgebungModuleControl.counts();
-    }
-
-    @Override
-    public List<UmgebungVanishedPlaceDto> getVanishedUmgebungPlaces() {
-        return umgebungModuleControl.vanished();
+    public List<UmgebungMapPlaceDto> getAdoptedUmgebungPlaces() {
+        return umgebungModuleControl.adopted();
     }
 
     @Override

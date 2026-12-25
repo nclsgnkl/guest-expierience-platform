@@ -282,9 +282,12 @@ To set it up, as a manager:
 
 1. `PUT /api/manager/modules/umgebung` with `{"position":{"lat":…,"lon":…}}`. The
    menu entry is enabled already. `GET …/umgebung/state` shows how the loading stands.
-2. Add own places, or additions to places found with `GET …/umgebung/places?query=…`,
-   and `PUT` the whole content back (it replaces everything). Images are uploaded first,
-   as assets of the kind `PLACE`.
+2. Guests see only the places chosen here. Search the map data with
+   `GET …/umgebung/places?query=…&category=…` (one of the two is enough) and adopt a
+   result with `{"place":"node/…"}` in `adoptedPlaces`, or add places of your own to
+   `ownPlaces`; then `PUT` the whole content back (it replaces everything). Images are
+   uploaded first, as assets of the kind `PLACE`. `GET …/umgebung/places/adopted` shows
+   what the map data say now.
 
 ## API documentation
 
@@ -538,7 +541,7 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), the departure screen for three stops in Pentling, the weather there, eight
+overflows), the departure screen for three stops in Pentling, the weather there, twelve
 invented places in Regensburg for the surroundings, an active stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
@@ -587,7 +590,7 @@ the first view.
 
 `http://localhost:4200/umgebung` shows the seeded places without a map. The box loads
 nothing by itself in dev, because every new dev database would fetch it again. To load map
-and places (some 500 MB, once an hour at most):
+and places, which the search needs (some 500 MB, once an hour at most):
 
 ```bash
 TOKEN=$(curl -s localhost:8080/api/manager/login -H 'Content-Type: application/json' \
@@ -627,7 +630,7 @@ key material):
 
 ```bash
 # Backup (without the timetable and the map's tiles, which the box loads again. The other
-# umgebung_* tables stay: they hold places the manager added and the source no longer has.)
+# umgebung_* tables stay: they hold places the manager adopted and the source no longer has.)
 docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=umgebung_tile > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 

@@ -24,31 +24,13 @@ export interface UmgebungViewDto {
      */
     mapVersion?: string | null;
     position: UmgebungPositionDto;
-    categories: Array<UmgebungViewDto.CategoriesEnum>;
     /**
      * Resolved per offered language; empty without one.
      */
     signature: { [key: string]: string; };
     /**
-     * By the `id` of a place in the live data. A benefit is missing once its last day is over.
+     * By the `id` of a place in the live data, which lack an adopted place the box does not know. A benefit is missing once its last day is over.
      */
     extras: { [key: string]: UmgebungExtrasDto; };
 }
-export namespace UmgebungViewDto {
-    export const CategoriesEnum = {
-        Restaurants: 'restaurants',
-        Cafes: 'cafes',
-        Bars: 'bars',
-        Sights: 'sights',
-        Culture: 'culture',
-        Nature: 'nature',
-        Swimming: 'swimming',
-        Winter: 'winter',
-        Family: 'family',
-        Shopping: 'shopping',
-        Health: 'health'
-    } as const;
-    export type CategoriesEnum = typeof CategoriesEnum[keyof typeof CategoriesEnum];
-}
-
 

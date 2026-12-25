@@ -17,11 +17,7 @@ import { UmgebungRouteDto } from './umgebungRouteDto';
  */
 export interface UmgebungLiveDto { 
     /**
-     * There are no places of the map data around the property and they are being loaded: they may still come.
-     */
-    loading: boolean;
-    /**
-     * How old the map data are, opening hours included; null without any.
+     * How old the map data are, opening hours included; null when none of the places comes from them.
      */
     loadedAt?: string | null;
     /**
@@ -29,7 +25,7 @@ export interface UmgebungLiveDto {
      */
     timeZone: string;
     /**
-     * Per chosen category the nearest 150 within 25 km, and every place of the manager whatever its category and distance; recommended ones first, each group by distance.
+     * The adopted and the own places, in no particular order.
      */
     places: Array<UmgebungPlaceDto>;
     /**

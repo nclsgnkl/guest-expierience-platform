@@ -1793,10 +1793,8 @@ paths:
     $ref: "./modules/umgebung.yaml#/endpoint"
   /api/manager/modules/umgebung/places:
     $ref: "./modules/umgebung.yaml#/placesEndpoint"
-  /api/manager/modules/umgebung/categories:
-    $ref: "./modules/umgebung.yaml#/categoriesEndpoint"
-  /api/manager/modules/umgebung/vanished:
-    $ref: "./modules/umgebung.yaml#/vanishedEndpoint"
+  /api/manager/modules/umgebung/places/adopted:
+    $ref: "./modules/umgebung.yaml#/adoptedEndpoint"
   /api/manager/modules/umgebung/state:
     $ref: "./modules/umgebung.yaml#/stateEndpoint"
   /api/manager/modules/umgebung/update:

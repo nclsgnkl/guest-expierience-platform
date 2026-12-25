@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import de.gxp.modules.umgebung.entity.UmgebungPart;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 
 /** Data access for the {@code umgebung_*} tables. */
 @ApplicationScoped
@@ -90,17 +91,10 @@ class AreaRepository {
 
     /** Those of the ids that are stored. */
     List<KnownPlace> places(Collection<String> ids) {
-        return known("id = any(cast(:values as text[]))", ids);
-    }
-
-    /** Those with one of the names, as the search compares them, each once; also what the loaded data lack. */
-    List<KnownPlace> placesCalled(Collection<String> names) {
-        return known("same_as is null and search = any(cast(:values as text[]))", names);
-    }
-
-    private List<KnownPlace> known(String condition, Collection<String> values) {
-        return rows("select id, name, category, lat, lon, address, phone, cast(hours as text), gone, same_as"
-                + " from umgebung_place where " + condition, values)
+        return rows(entityManager.createNativeQuery("select id, name, category, lat, lon, address, phone,"
+                + " cast(hours as text), gone, same_as from umgebung_place where id = any(cast(:ids as text[]))",
+                Object[].class)
+                .setParameter("ids", ids.toArray(String[]::new)))
                 .map(row -> new KnownPlace(new Place((String) row[0], (String) row[1],
                         PlaceCategory.ofKey((String) row[2]), (double) row[3], (double) row[4], (String) row[5],
                         (String) row[6], row[7] == null ? null : OpeningHours.ofJson((String) row[7])),
@@ -108,27 +102,24 @@ class AreaRepository {
                 .toList();
     }
 
-    /** Where the places of the categories are, each once. */
-    List<Spot> spots(Collection<String> categories) {
-        return spots("category = any(cast(:values as text[]))", categories);
-    }
-
-    /** Where the places are that hold all the words in their names, each once. */
-    List<Spot> spotsNamed(Collection<String> words) {
-        return spots("search like all(cast(:values as text[]))", words.stream().map(word -> "%" + word + "%").toList());
-    }
-
-    private List<Spot> spots(String condition, Collection<String> values) {
-        return rows("select id, category, lat, lon from umgebung_place where not gone and same_as is null and "
-                + condition, values)
-                .map(row -> new Spot((String) row[0], (String) row[1], (double) row[2], (double) row[3]))
+    /**
+     * Where the places are that the loaded data have, each once.
+     *
+     * @param words    all of them are in the name; none: any name
+     * @param category {@code null} for any
+     */
+    List<Spot> spots(Collection<String> words, String category) {
+        return rows(entityManager.createNativeQuery("select id, lat, lon from umgebung_place"
+                + " where not gone and same_as is null and category = coalesce(cast(:category as text), category)"
+                + " and search like all(cast(:words as text[]))", Object[].class)
+                .setParameter("category", category)
+                .setParameter("words", words.stream().map(word -> "%" + word + "%").toArray(String[]::new)))
+                .map(row -> new Spot((String) row[0], (double) row[1], (double) row[2]))
                 .toList();
     }
 
-    private Stream<Object[]> rows(String query, Collection<String> values) {
-        return entityManager.createNativeQuery(query, Object[].class)
-                .setParameter("values", values.toArray(String[]::new)).getResultList().stream()
-                .map(Object[].class::cast);
+    private static Stream<Object[]> rows(Query query) {
+        return ((List<?>) query.getResultList()).stream().map(Object[].class::cast);
     }
 
     private static String[] texts(List<Place> places, Function<Place, String> value) {

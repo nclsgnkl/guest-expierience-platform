@@ -1,12 +1,16 @@
 package de.gxp.modules.umgebung.control;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,22 +18,21 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import de.gxp.api.model.UmgebungAdditionDto;
+import de.gxp.api.model.UmgebungAdoptedPlaceDto;
 import de.gxp.api.model.UmgebungBenefitDto;
-import de.gxp.api.model.UmgebungCategoryCountDto;
 import de.gxp.api.model.UmgebungExtrasDto;
 import de.gxp.api.model.UmgebungLiveDto;
+import de.gxp.api.model.UmgebungMapPlaceDto;
 import de.gxp.api.model.UmgebungModuleContentDto;
 import de.gxp.api.model.UmgebungOwnPlaceDto;
 import de.gxp.api.model.UmgebungPartDto;
-import de.gxp.api.model.UmgebungPlaceHitDto;
+import de.gxp.api.model.UmgebungPlaceDto;
 import de.gxp.api.model.UmgebungPositionDto;
 import de.gxp.api.model.UmgebungRouteDto;
 import de.gxp.api.model.UmgebungRouteLegDto;
 import de.gxp.api.model.UmgebungRoutePointDto;
 import de.gxp.api.model.UmgebungStateDto;
 import de.gxp.api.model.UmgebungStopDto;
-import de.gxp.api.model.UmgebungVanishedPlaceDto;
 import de.gxp.api.model.UmgebungViewDto;
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.modulespi.FileModule;
@@ -47,7 +50,6 @@ import de.gxp.modulespi.RoomPlaces;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import jakarta.ws.rs.WebApplicationException;
 
 /**
  * Control: the {@code umgebung} module, the places around the property, from map
@@ -101,18 +103,27 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
         if (content.getPosition() == null) {
             return null;
         }
-        Surroundings.Listing listing = surroundings.listing(content);
         LocalDate today = LocalDate.now(property.timeZone());
         Map<String, UmgebungExtrasDto> extras = new LinkedHashMap<>();
-        listing.extras().forEach((id, extra) -> extras.put(id, resolved(extra, context, today)));
+        content.getAdoptedPlaces()
+                .forEach(adopted -> extras.put(adopted.getPlace(), resolved(adopted.getExtras(), context, today)));
+        content.getOwnPlaces().forEach(own -> extras.put(own.getId(), resolved(own.getExtras(), context, today)));
         return new UmgebungViewDto()
-                .version(listing.version())
+                .version(version(content, store.state(AreaPart.PLACES).loadedAt()))
                 .mapVersion(mapVersion(content, store.state(AreaPart.MAP)))
                 .position(content.getPosition())
-                .categories(content.getCategories().stream()
-                        .map(category -> UmgebungViewDto.CategoriesEnum.fromValue(category.value())).toList())
                 .signature(resolved(content.getSignature(), context))
                 .extras(extras);
+    }
+
+    private static String version(UmgebungModuleContentDto content, Instant loadedAt) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest((content + "|" + loadedAt).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** @param content with a position; {@code null} unless the map is that of its surroundings */
@@ -135,18 +146,14 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
 
     @Override
     public Set<Long> images(UmgebungModuleContentDto content) {
-        return images(Stream.concat(content.getAdditions().stream().map(UmgebungAdditionDto::getExtras),
-                content.getOwnPlaces().stream().map(UmgebungOwnPlaceDto::getExtras)));
+        return Stream.concat(content.getAdoptedPlaces().stream().map(UmgebungAdoptedPlaceDto::getExtras),
+                content.getOwnPlaces().stream().map(UmgebungOwnPlaceDto::getExtras))
+                .flatMap(extras -> extras.getImages().stream()).collect(Collectors.toSet());
     }
 
     @Override
     public Set<Long> guestImages(UmgebungModuleContentDto content) {
-        return content.getPosition() == null ? Set.of()
-                : images(surroundings.listing(content).extras().values().stream());
-    }
-
-    private static Set<Long> images(Stream<UmgebungExtrasDto> extras) {
-        return extras.flatMap(extra -> extra.getImages().stream()).collect(Collectors.toSet());
+        return content.getPosition() == null ? Set.of() : images(content);
     }
 
     private static UmgebungExtrasDto resolved(UmgebungExtrasDto extras, ModuleContext context, LocalDate today) {
@@ -176,14 +183,13 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
         if (content.getPosition() == null) {
             return null;
         }
-        // before the places: a run that has ended has stored them
-        boolean loading = loader.loading(AreaPart.PLACES);
-        Surroundings.Listing listing = surroundings.listing(content);
+        List<UmgebungPlaceDto> adopted = surroundings.adopted(content);
+        List<UmgebungPlaceDto> all = new ArrayList<>(adopted);
+        all.addAll(Surroundings.own(content));
         return new UmgebungLiveDto()
-                .loading(loading && !listing.imported())
-                .loadedAt(utc(store.state(AreaPart.PLACES).loadedAt()))
+                .loadedAt(adopted.isEmpty() ? null : utc(store.state(AreaPart.PLACES).loadedAt()))
                 .timeZone(property.timeZone().getId())
-                .places(listing.places())
+                .places(all)
                 .stops(places.places().stream().map(stop -> stop(stop, content.getPosition())).toList())
                 .route(filter.isEmpty() ? null : route(places.route(filter.get("stop"), filter.get("line"))));
     }
@@ -216,9 +222,8 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
 
     private AreaUpdates.Wish wish() {
         UmgebungModuleContentDto content = get();
-        Set<String> kept = new HashSet<>(content.getHiddenPlaces());
-        content.getAdditions().forEach(addition -> kept.add(addition.getPlace()));
-        return new AreaUpdates.Wish(area(content), content.getAutomaticUpdates(), kept);
+        return new AreaUpdates.Wish(area(content), content.getAutomaticUpdates(), content.getAdoptedPlaces().stream()
+                .map(UmgebungAdoptedPlaceDto::getPlace).collect(Collectors.toSet()));
     }
 
     /** {@code null} without a position. */
@@ -231,51 +236,36 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
         return contents.read(this).orElseGet(() -> ContentRules.complete(new UmgebungModuleContentDto()));
     }
 
-    /** {@code null} as well when it cannot be read: replacing it is then the only way out. */
-    private UmgebungModuleContentDto stored() {
-        try {
-            return contents.read(this).orElse(null);
-        } catch (WebApplicationException e) {
-            return null;
-        }
-    }
-
     public UmgebungModuleContentDto replace(UmgebungModuleContentDto content) {
         ContentRules.complete(content);
         ContentRules.validate(content, texts);
-        surroundings.requireEachPlaceOnce(content, stored());
         contents.write(this, content);
         updates.check(this::wish);
         return content;
     }
 
-    public List<UmgebungPlaceHitDto> search(String query) {
-        String text = Place.searchable(query);
-        if (text.length() < MIN_QUERY_LENGTH) {
+    /** Either of them may be {@code null}, not both. */
+    public List<UmgebungMapPlaceDto> search(String query, String category) {
+        if (query == null && category == null) {
+            throw ApiErrors.badRequest("validation-failed", "query or category is needed");
+        }
+        String text = query == null ? "" : Place.searchable(query);
+        if (query != null && text.length() < MIN_QUERY_LENGTH) {
             throw ApiErrors.badRequest("validation-failed",
                     "query needs at least " + MIN_QUERY_LENGTH + " letters or digits");
+        }
+        if (category != null && Arrays.stream(PlaceCategory.values()).noneMatch(known -> known.key.equals(category))) {
+            throw ApiErrors.badRequest("validation-failed", "category is unknown");
         }
         UmgebungModuleContentDto content = get();
         if (store.state(AreaPart.PLACES).loadedAt() == null) {
             throw ApiErrors.serviceUnavailable("umgebung-places-missing", "No places are loaded yet");
         }
-        return surroundings.search(content, List.of(text.split(" ")));
+        return surroundings.search(content, query == null ? List.of() : List.of(text.split(" ")), category);
     }
 
-    public List<UmgebungCategoryCountDto> counts() {
-        UmgebungModuleContentDto content = get();
-        boolean known = content.getPosition() != null && store.state(AreaPart.PLACES).loadedAt() != null;
-        List<String> categories = Arrays.stream(UmgebungCategoryCountDto.CategoryEnum.values())
-                .map(UmgebungCategoryCountDto.CategoryEnum::value).toList();
-        Map<String, Integer> counts = known ? surroundings.counts(content, categories) : Map.of();
-        return categories.stream().map(category -> new UmgebungCategoryCountDto()
-                .category(UmgebungCategoryCountDto.CategoryEnum.fromValue(category))
-                .count(known ? counts.getOrDefault(category, 0) : null)).toList();
-    }
-
-    public List<UmgebungVanishedPlaceDto> vanished() {
-        UmgebungModuleContentDto content = get();
-        return store.state(AreaPart.PLACES).loadedAt() == null ? List.of() : surroundings.vanished(content);
+    public List<UmgebungMapPlaceDto> adopted() {
+        return surroundings.overview(get());
     }
 
     public UmgebungStateDto state() {

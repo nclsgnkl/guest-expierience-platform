@@ -30,13 +30,9 @@ endpoint:
       Without a position the guest screen shows the placeholder. With
       `automaticUpdates` a position whose surroundings the box does not have yet
       starts loading them; the sources learn it only rounded to 0.1 degrees.
-      Additions and own places are at most 100 together, each place is added
-      once. An addition refuses every other property, such as a name, an address
-      or hours: those always come from the map data. A place both added and
-      hidden is hidden. An own place replaces those of the map data with the same
-      category and name within 150 m. Saving refuses a new addition to a place that
-      another addition or an own place stands for already; what became one place
-      with new map data stays, see getVanishedUmgebungPlaces.
+      Guests see the adopted and the own places and no other, at most 100
+      together. An adopted place refuses every other property, such as a name, an
+      address or hours: those always come from the map data.
     security:
       - bearerAuth: []
     requestBody:
@@ -64,21 +60,25 @@ placesEndpoint:
   get:
     tags: [manager-module-umgebung]
     operationId: searchUmgebungPlaces
-    summary: Search the places of the map data by name
+    summary: Search the map data for places to adopt
     description: >-
-      Every word of the query must be in the name; case, accents and signs do not
-      count. The nearest to the stored position first, at most 20 results. A
-      place the map data holds twice, as a point and as a building, is one result.
+      By name, by category or by both; at least one is needed. Every word of the
+      query must be in the name; case, accents and signs do not count. The nearest
+      to the stored position first, at most 20 results. A place the map data hold
+      twice, as a point and as a building, is one result.
     security:
       - bearerAuth: []
     parameters:
       - name: query
         in: query
-        required: true
         schema:
           type: string
           minLength: 2
           maxLength: 100
+      - name: category
+        in: query
+        schema:
+          $ref: "#/components/schemas/UmgebungCategory"
     responses:
       "200":
         description: Matching places, the nearest first.
@@ -87,7 +87,7 @@ placesEndpoint:
             schema:
               type: array
               items:
-                $ref: "#/components/schemas/UmgebungPlaceHitDto"
+                $ref: "#/components/schemas/UmgebungMapPlaceDto"
       "400":
         description: "ApiError: validation-failed."
       "401":
@@ -101,54 +101,24 @@ placesEndpoint:
           ApiError: no places are loaded yet, see the state
           (umgebung-places-missing).
 
-categoriesEndpoint:
+adoptedEndpoint:
   get:
     tags: [manager-module-umgebung]
-    operationId: getUmgebungCategoryCounts
-    summary: How many places each category has
+    operationId: getAdoptedUmgebungPlaces
+    summary: The adopted places as the map data have them now
     description: >-
-      Every category, chosen or not, with its places of the map data within 25 km
-      of the stored position that are neither hidden nor replaced by an own place.
-      Guests get the nearest 150 of each chosen one.
+      The settings know only their ids. Also answers while no places are loaded.
     security:
       - bearerAuth: []
     responses:
       "200":
-        description: All categories.
+        description: Every adopted place, in the order of the settings.
         content:
           application/json:
             schema:
               type: array
               items:
-                $ref: "#/components/schemas/UmgebungCategoryCountDto"
-      "401":
-        description: Missing, unknown or expired token.
-      "409":
-        description: >-
-          ApiError: the stored content cannot be read
-          (module-content-unreadable).
-
-vanishedEndpoint:
-  get:
-    tags: [manager-module-umgebung]
-    operationId: getVanishedUmgebungPlaces
-    summary: The additions guests do not see as they were made
-    description: >-
-      Either the current map data lack the place: guests still see it as last
-      known, and one without a name was never in the loaded data and is not
-      shown. Or `shownInstead` names the entry guests see for the same place;
-      what the addition says is then not shown. Empty while no places are loaded.
-    security:
-      - bearerAuth: []
-    responses:
-      "200":
-        description: In the order of the additions.
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: "#/components/schemas/UmgebungVanishedPlaceDto"
+                $ref: "#/components/schemas/UmgebungMapPlaceDto"
       "401":
         description: Missing, unknown or expired token.
       "409":
@@ -215,15 +185,6 @@ components:
       properties:
         position:
           $ref: "#/components/schemas/UmgebungPositionDto"
-        categories:
-          type: [array, "null"]
-          description: >-
-            The filters guests get, in order, each once. Absent or null: the
-            defaults, which are restaurants, cafes, sights, nature, shopping and
-            family.
-          maxItems: 6
-          items:
-            $ref: "#/components/schemas/UmgebungCategory"
         signature:
           type: object
           description: >-
@@ -233,25 +194,18 @@ components:
           additionalProperties:
             type: string
             maxLength: 60
-        additions:
+        adoptedPlaces:
           type: array
-          description: What the manager adds to places of the map data.
+          description: Places of the map data that guests get, each once.
           maxItems: 100
           items:
-            $ref: "#/components/schemas/UmgebungAdditionDto"
+            $ref: "#/components/schemas/UmgebungAdoptedPlaceDto"
         ownPlaces:
           type: array
           description: Places of the manager, wherever they are.
           maxItems: 100
           items:
             $ref: "#/components/schemas/UmgebungOwnPlaceDto"
-        hiddenPlaces:
-          type: array
-          description: Places of the map data that guests do not get, like `place` of an addition.
-          maxItems: 1000
-          items:
-            type: string
-            pattern: "^(node|way|relation)/[1-9][0-9]{0,17}$"
         automaticUpdates:
           type: boolean
           description: >-
@@ -291,10 +245,10 @@ components:
         - family
         - shopping
         - health
-    UmgebungAdditionDto:
-      title: UmgebungAdditionDto
+    UmgebungAdoptedPlaceDto:
+      title: UmgebungAdoptedPlaceDto
       type: object
-      required: [place, extras]
+      required: [place]
       additionalProperties: false
       properties:
         place:
@@ -400,62 +354,44 @@ components:
           description: >-
             The last day it counts, in the property's time zone; without one it
             does not end.
-    UmgebungPlaceHitDto:
-      title: UmgebungPlaceHitDto
+    UmgebungMapPlaceDto:
+      title: UmgebungMapPlaceDto
       type: object
-      required: [place, name, category, lat, lon, added, hidden]
+      description: >-
+        What the map data say about a place. Of an adopted one the box does not know
+        only `place`, `adopted` and `gone` are set.
+      required: [place, adopted, gone]
       properties:
         place:
           type: string
-          description: Names the place in an addition and in `hiddenPlaces`.
+          description: Names the place in `adoptedPlaces`.
         name:
-          type: string
+          type: [string, "null"]
         category:
           $ref: "#/components/schemas/UmgebungCategory"
         lat:
-          type: number
+          type: [number, "null"]
           format: double
         lon:
-          type: number
+          type: [number, "null"]
           format: double
+        distance:
+          type: [integer, "null"]
+          description: Metres from the stored position as the crow flies; null without one.
         address:
           type: [string, "null"]
         phone:
           type: [string, "null"]
-        distance:
-          type: [integer, "null"]
-          description: Metres from the stored position as the crow flies; null without one.
-        added:
+        hours:
+          $ref: "#/components/schemas/UmgebungHours"
+        adopted:
           type: boolean
-          description: There is an addition to it already.
-        hidden:
+          description: Guests get it already.
+        gone:
           type: boolean
-    UmgebungCategoryCountDto:
-      title: UmgebungCategoryCountDto
-      type: object
-      required: [category]
-      properties:
-        category:
-          $ref: "#/components/schemas/UmgebungCategory"
-        count:
-          type: [integer, "null"]
-          description: Null while no places are loaded or no position is stored.
-    UmgebungVanishedPlaceDto:
-      title: UmgebungVanishedPlaceDto
-      type: object
-      required: [place]
-      properties:
-        place:
-          type: string
-        name:
-          type: [string, "null"]
-        address:
-          type: [string, "null"]
-        shownInstead:
-          type: [string, "null"]
           description: >-
-            The `id` of the own place or the `place` of the other addition that
-            stands for the same place; null when the map data lack it.
+            The loaded map data lack it: guests see it as last known, or not at all
+            when the box does not know it. Never true in a search.
     UmgebungStateDto:
       title: UmgebungStateDto
       type: object
@@ -510,7 +446,7 @@ components:
         The guest view: what the manager wrote. Null without a position. The
         places themselves are the live data. It changes with every change of
         either.
-      required: [version, position, categories, signature, extras]
+      required: [version, position, signature, extras]
       properties:
         version:
           type: string
@@ -523,10 +459,6 @@ components:
             without one of these surroundings.
         position:
           $ref: "#/components/schemas/UmgebungPositionDto"
-        categories:
-          type: array
-          items:
-            $ref: "#/components/schemas/UmgebungCategory"
         signature:
           type: object
           description: Resolved per offered language; empty without one.
@@ -535,8 +467,8 @@ components:
         extras:
           type: object
           description: >-
-            By the `id` of a place in the live data. A benefit is missing once its
-            last day is over.
+            By the `id` of a place in the live data, which lack an adopted place the
+            box does not know. A benefit is missing once its last day is over.
           additionalProperties:
             $ref: "#/components/schemas/UmgebungExtrasDto"
     UmgebungLiveDto:
@@ -546,26 +478,20 @@ components:
         The section's live data. Its filter only adds `route`: `stop`, the `id` of a
         stop, and `line`, one of its lines; both or none. The route is null for a stop
         or line that is unknown and while the box has no timetable at hand.
-      required: [loading, timeZone, places, stops]
+      required: [timeZone, places, stops]
       properties:
-        loading:
-          type: boolean
-          description: >-
-            There are no places of the map data around the property and they are
-            being loaded: they may still come.
         loadedAt:
           type: [string, "null"]
           format: date-time
-          description: How old the map data are, opening hours included; null without any.
+          description: >-
+            How old the map data are, opening hours included; null when none of the
+            places comes from them.
         timeZone:
           type: string
           description: IANA time zone of the property.
         places:
           type: array
-          description: >-
-            Per chosen category the nearest 150 within 25 km, and every place of
-            the manager whatever its category and distance; recommended ones first,
-            each group by distance.
+          description: The adopted and the own places, in no particular order.
           items:
             $ref: "#/components/schemas/UmgebungPlaceDto"
         stops:
@@ -679,7 +605,6 @@ components:
     UmgebungPlaceDto:
       title: UmgebungPlaceDto
       type: object
-      description: What is not known is absent.
       required: [id, name, category, lat, lon, distance]
       properties:
         id:
@@ -699,18 +624,21 @@ components:
           type: integer
           description: Metres from the property as the crow flies.
         address:
-          type: string
+          type: [string, "null"]
         phone:
-          type: string
+          type: [string, "null"]
         hours:
-          type: array
-          description: >-
-            Monday to Sunday, each a list of times like `09:00-18:00` in their
-            order, empty when closed. An end not after its beginning is on the
-            next day; `24:00` occurs.
-          minItems: 7
-          maxItems: 7
-          items:
-            type: array
-            items:
-              type: string
+          $ref: "#/components/schemas/UmgebungHours"
+    UmgebungHours:
+      title: UmgebungHours
+      type: [array, "null"]
+      description: >-
+        Monday to Sunday, each a list of times like `09:00-18:00` in their order,
+        empty when closed; null when they are not known. An end not after its
+        beginning is on the next day; `24:00` occurs.
+      minItems: 7
+      maxItems: 7
+      items:
+        type: array
+        items:
+          type: string

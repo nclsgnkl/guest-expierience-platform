@@ -9,9 +9,6 @@
  */
 
 
-/**
- * What is not known is absent.
- */
 export interface UmgebungPlaceDto { 
     /**
      * Stays the same with new map data.
@@ -25,12 +22,12 @@ export interface UmgebungPlaceDto {
      * Metres from the property as the crow flies.
      */
     distance: number;
-    address?: string;
-    phone?: string;
+    address?: string | null;
+    phone?: string | null;
     /**
-     * Monday to Sunday, each a list of times like `09:00-18:00` in their order, empty when closed. An end not after its beginning is on the next day; `24:00` occurs.
+     * Monday to Sunday, each a list of times like `09:00-18:00` in their order, empty when closed; null when they are not known. An end not after its beginning is on the next day; `24:00` occurs.
      */
-    hours?: Array<Array<string>>;
+    hours?: Array<Array<string>> | null;
 }
 export namespace UmgebungPlaceDto {
     export const CategoryEnum = {

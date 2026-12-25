@@ -6,14 +6,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
-import de.gxp.api.model.UmgebungAdditionDto;
+import de.gxp.api.model.UmgebungAdoptedPlaceDto;
 import de.gxp.api.model.UmgebungBenefitDto;
 import de.gxp.api.model.UmgebungExtrasDto;
 import de.gxp.api.model.UmgebungModuleContentDto;
@@ -27,9 +25,6 @@ import de.gxp.modulespi.ModuleTexts;
  */
 final class ContentRules {
 
-    private static final List<UmgebungModuleContentDto.CategoriesEnum> DEFAULT_CATEGORIES = Stream
-            .of("restaurants", "cafes", "sights", "nature", "shopping", "family")
-            .map(UmgebungModuleContentDto.CategoriesEnum::fromValue).toList();
     private static final int MAX_PLACES = 100;
     private static final int MAX_SIGNATURE = 60;
     private static final int MAX_NOTE = 500;
@@ -45,23 +40,18 @@ final class ContentRules {
 
     /** Fills in what was left out. */
     static UmgebungModuleContentDto complete(UmgebungModuleContentDto content) {
-        if (content.getCategories() == null) {
-            content.setCategories(new ArrayList<>(DEFAULT_CATEGORIES));
-        }
         content.setSignature(orEmpty(content.getSignature()));
-        content.setAdditions(orEmpty(content.getAdditions()));
+        content.setAdoptedPlaces(orEmpty(content.getAdoptedPlaces()));
         content.setOwnPlaces(orEmpty(content.getOwnPlaces()));
-        content.setHiddenPlaces(new ArrayList<>(new LinkedHashSet<>(orEmpty(content.getHiddenPlaces()))));
         content.setAutomaticUpdates(!Boolean.FALSE.equals(content.getAutomaticUpdates()));
-        for (UmgebungAdditionDto addition : content.getAdditions()) {
-            if (addition != null) {
-                complete(addition.getExtras());
+        for (UmgebungAdoptedPlaceDto adopted : content.getAdoptedPlaces()) {
+            if (adopted != null) {
+                adopted.setExtras(complete(adopted.getExtras()));
             }
         }
         for (UmgebungOwnPlaceDto own : content.getOwnPlaces()) {
             if (own != null) {
-                own.setExtras(own.getExtras() == null ? new UmgebungExtrasDto() : own.getExtras());
-                complete(own.getExtras());
+                own.setExtras(complete(own.getExtras()));
                 own.setName(own.getName().strip());
                 if (own.getId() == null) {
                     own.setId("own/" + UUID.randomUUID());
@@ -71,11 +61,13 @@ final class ContentRules {
         return content;
     }
 
-    private static void complete(UmgebungExtrasDto extras) {
+    private static UmgebungExtrasDto complete(UmgebungExtrasDto given) {
+        UmgebungExtrasDto extras = given == null ? new UmgebungExtrasDto() : given;
         extras.setNote(orEmpty(extras.getNote()));
         extras.setImages(orEmpty(extras.getImages()));
         extras.setRecommended(Boolean.TRUE.equals(extras.getRecommended()));
         extras.setPartner(Boolean.TRUE.equals(extras.getPartner()));
+        return extras;
     }
 
     private static <T> List<T> orEmpty(List<T> list) {
@@ -92,20 +84,16 @@ final class ContentRules {
     }
 
     private void check(UmgebungModuleContentDto content, ModuleTexts moduleTexts) {
-        requireEach("categories", content.getCategories());
-        if (content.getHiddenPlaces().contains(null)) {
-            throw invalid("hiddenPlaces must not contain null");
-        }
-        requireEach("additions.place", content.getAdditions().stream()
-                .map(addition -> addition == null ? null : addition.getPlace()).toList());
+        requireEach("adoptedPlaces.place", content.getAdoptedPlaces().stream()
+                .map(adopted -> adopted == null ? null : adopted.getPlace()).toList());
         requireEach("ownPlaces.id", content.getOwnPlaces().stream().map(own -> own == null ? null : own.getId())
                 .toList());
-        if (content.getAdditions().size() + content.getOwnPlaces().size() > MAX_PLACES) {
-            throw invalid("additions and ownPlaces hold at most " + MAX_PLACES + " places together");
+        if (content.getAdoptedPlaces().size() + content.getOwnPlaces().size() > MAX_PLACES) {
+            throw invalid("adoptedPlaces and ownPlaces hold at most " + MAX_PLACES + " places together");
         }
         line("signature", content.getSignature(), MAX_SIGNATURE);
-        for (int i = 0; i < content.getAdditions().size(); i++) {
-            check("additions[" + i + "].extras", content.getAdditions().get(i).getExtras());
+        for (int i = 0; i < content.getAdoptedPlaces().size(); i++) {
+            check("adoptedPlaces[" + i + "].extras", content.getAdoptedPlaces().get(i).getExtras());
         }
         for (int i = 0; i < content.getOwnPlaces().size(); i++) {
             UmgebungOwnPlaceDto own = content.getOwnPlaces().get(i);
@@ -182,7 +170,7 @@ final class ContentRules {
         throw invalid(field + " must be an https address");
     }
 
-    static RuntimeException invalid(String message) {
+    private static RuntimeException invalid(String message) {
         return ApiErrors.badRequest("validation-failed", message);
     }
 }

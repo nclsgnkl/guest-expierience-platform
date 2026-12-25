@@ -9,51 +9,26 @@
  */
 import { UmgebungOwnPlaceDto } from './umgebungOwnPlaceDto';
 import { UmgebungPositionDto } from './umgebungPositionDto';
-import { UmgebungAdditionDto } from './umgebungAdditionDto';
+import { UmgebungAdoptedPlaceDto } from './umgebungAdoptedPlaceDto';
 
 
 export interface UmgebungModuleContentDto { 
     position?: UmgebungPositionDto;
     /**
-     * The filters guests get, in order, each once. Absent or null: the defaults, which are restaurants, cafes, sights, nature, shopping and family.
-     */
-    categories?: Array<UmgebungModuleContentDto.CategoriesEnum> | null;
-    /**
      * Who signs the notes, one line. Language-keyed map (keys are LanguageCode values); maxLength applies to the authored template, not to the resolved guest text.
      */
     signature?: { [key: string]: string; };
     /**
-     * What the manager adds to places of the map data.
+     * Places of the map data that guests get, each once.
      */
-    additions?: Array<UmgebungAdditionDto>;
+    adoptedPlaces?: Array<UmgebungAdoptedPlaceDto>;
     /**
      * Places of the manager, wherever they are.
      */
     ownPlaces?: Array<UmgebungOwnPlaceDto>;
     /**
-     * Places of the map data that guests do not get, like `place` of an addition.
-     */
-    hiddenPlaces?: Array<string>;
-    /**
      * Off: the box loads nothing by itself, neither at first nor after an error, only when asked to.
      */
     automaticUpdates?: boolean;
 }
-export namespace UmgebungModuleContentDto {
-    export const CategoriesEnum = {
-        Restaurants: 'restaurants',
-        Cafes: 'cafes',
-        Bars: 'bars',
-        Sights: 'sights',
-        Culture: 'culture',
-        Nature: 'nature',
-        Swimming: 'swimming',
-        Winter: 'winter',
-        Family: 'family',
-        Shopping: 'shopping',
-        Health: 'health'
-    } as const;
-    export type CategoriesEnum = typeof CategoriesEnum[keyof typeof CategoriesEnum];
-}
-
 

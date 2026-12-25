@@ -90,11 +90,6 @@ class AreaLoader {
         return running != null;
     }
 
-    /** Whether the run going on brings the part, or already did. */
-    synchronized boolean loading(AreaPart part) {
-        return running != null && running.parts().contains(part);
-    }
-
     /**
      * @param ended called when the run is over, however it went, unless the box stops
      * @return {@code false}, and nothing is started, while a run is going on

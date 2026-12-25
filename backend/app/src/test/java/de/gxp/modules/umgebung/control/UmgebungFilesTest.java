@@ -88,11 +88,11 @@ class UmgebungFilesTest {
                 .run(() -> entityManager.createNativeQuery(statement).executeUpdate());
     }
 
-    private static Map<String, Object> content(double lat, List<Integer> added, List<Integer> own) {
+    private static Map<String, Object> content(double lat, List<Integer> adopted, List<Integer> own) {
         Map<String, Object> content = new HashMap<>();
         content.put("position", Map.of("lat", lat, "lon", 10));
         content.put("automaticUpdates", false);
-        content.put("additions", List.of(Map.of("place", "node/1", "extras", Map.of("images", added))));
+        content.put("adoptedPlaces", List.of(Map.of("place", "node/1", "extras", Map.of("images", adopted))));
         content.put("ownPlaces", List.of(Map.of("name", "Museum", "category", "culture", "lat", 48, "lon", 11,
                 "extras", Map.of("images", own))));
         return content;
@@ -158,22 +158,22 @@ class UmgebungFilesTest {
 
     @Test
     void guestsFetchTheImagesTheySeeAndNoOther() {
-        int added = PlaceImages.upload(token);
+        int adopted = PlaceImages.upload(token);
         int own = PlaceImages.upload(token);
         int unused = PlaceImages.upload(token);
         places(Set.of(), "node/1");
-        put(content(50, List.of(added), List.of(own))).statusCode(200);
+        put(content(50, List.of(adopted), List.of(own))).statusCode(200);
 
-        guest("/assets/" + added).statusCode(200).contentType("image/png")
+        guest("/assets/" + adopted).statusCode(200).contentType("image/png")
                 .header("Cache-Control", allOf(containsString("private"), containsString("max-age=2592000")));
         guest("/assets/" + own).statusCode(200);
         String unknown = guest("/assets/999999999").statusCode(404).extract().asString();
         assertEquals(unknown, guest("/assets/" + unused).statusCode(404).extract().asString());
 
-        Map<String, Object> hidden = content(50, List.of(added), List.of(own));
-        hidden.put("hiddenPlaces", List.of("node/1"));
-        put(hidden).statusCode(200);
-        assertEquals(unknown, guest("/assets/" + added).statusCode(404).extract().asString());
+        Map<String, Object> without = content(50, List.of(), List.of(own));
+        without.remove("adoptedPlaces");
+        put(without).statusCode(200);
+        assertEquals(unknown, guest("/assets/" + adopted).statusCode(404).extract().asString());
 
         sql("insert into menu_item_config (menu_item_key, room_id, enabled) values ('umgebung', " + roomId
                 + ", false)");
@@ -211,22 +211,22 @@ class UmgebungFilesTest {
 
     @Test
     void anImageInUseCannotBeDeletedNotEvenThatOfAVanishedPlace() {
-        int added = PlaceImages.upload(token);
+        int adopted = PlaceImages.upload(token);
         int own = PlaceImages.upload(token);
         places(Set.of(), "node/1");
-        put(content(50, List.of(added), List.of(own))).statusCode(200);
+        put(content(50, List.of(adopted), List.of(own))).statusCode(200);
         places(Set.of(), "node/2");
 
-        for (int image : List.of(added, own)) {
+        for (int image : List.of(adopted, own)) {
             delete(image).statusCode(409).body("code", equalTo("asset-in-use"))
                     .body("details.reference", contains("module umgebung"));
         }
         // whatever became of the content: what it names stays
         sql("update module_content set schema_version = 99");
-        delete(added).statusCode(409);
+        delete(adopted).statusCode(409);
 
         put(content(50, List.of(), List.of(own))).statusCode(200);
-        delete(added).statusCode(204);
+        delete(adopted).statusCode(204);
         delete(own).statusCode(409);
     }
 

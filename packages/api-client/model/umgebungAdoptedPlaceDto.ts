@@ -10,11 +10,11 @@
 import { UmgebungExtrasDto } from './umgebungExtrasDto';
 
 
-export interface UmgebungAdditionDto { 
+export interface UmgebungAdoptedPlaceDto { 
     /**
      * The `place` of a search result.
      */
     place: string;
-    extras: UmgebungExtrasDto;
+    extras?: UmgebungExtrasDto;
 }
 

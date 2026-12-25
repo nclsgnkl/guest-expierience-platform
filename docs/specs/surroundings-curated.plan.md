@@ -28,11 +28,11 @@ Unverändert: `module-content.md`, `offline-and-staleness.md`, README; sie sagen
 
 ## Schritte
 **Block 1: Box**
-- [ ] Vertrag, API-Client, `V21`; Endpunkte `/categories` und `/vanished` entfernen, `/places/adopted` und `category` ergänzen; Angaben eines Orts `null` statt weggelassen, damit entfällt der Jackson-Zusatz dafür
-- [ ] `Surroundings` auf Orte, Suche und Übersicht kürzen: ohne Zwischenspeicher, 150, 25 km, Ausblenden, Ersetzen und `requireEachPlaceOnce`. Ebenso weg: `isOwn` und die 150 m, `placesCalled`, die Vorgaben der Kategorien; `spots` und `spotsNamed` werden eine Abfrage
-- [ ] `DevDataSeeder`: rund 12 erfundene eigene Orte in mindestens 7 Kategorien, drei davon eng beieinander, etwa ein Drittel empfohlen, einige ohne jede Ergänzung, die ferne Berghütte bleibt; ohne geladene Daten vollständig
-- [ ] Kiosk nur so weit, dass er läuft: liest die Ansicht ohne `categories`, Filter in der Reihenfolge von `CATEGORIES`
-- [ ] Tests: geladen, aber nicht gewählt → Gast sieht nichts; übernommen ohne Ergänzung; Kategorie wechselt mit neuen Daten; Punkt wird Gebäude; Ort verschwindet und kommt wieder; unbekannte ID; eigener neben übernommenem; Suche nach Name, Kategorie, beidem, keinem; Bild eines übernommenen Orts; Inhalt der alten Form übersteht `V21`
+- [x] Vertrag, API-Client, `V21`; Endpunkte `/categories` und `/vanished` entfernen, `/places/adopted` und `category` ergänzen; Angaben eines Orts `null` statt weggelassen, damit entfällt der Jackson-Zusatz dafür
+- [x] `Surroundings` auf Orte, Suche und Übersicht kürzen: ohne Zwischenspeicher, 150, 25 km, Ausblenden, Ersetzen und `requireEachPlaceOnce`. Ebenso weg: `isOwn` und die 150 m, `placesCalled`, die Vorgaben der Kategorien; `spots` und `spotsNamed` werden eine Abfrage
+- [x] `DevDataSeeder`: rund 12 erfundene eigene Orte in mindestens 7 Kategorien, drei davon eng beieinander, etwa ein Drittel empfohlen, einige ohne jede Ergänzung, die ferne Berghütte bleibt; ohne geladene Daten vollständig
+- [x] Kiosk nur so weit, dass er läuft: liest die Ansicht ohne `categories`, Filter in der Reihenfolge von `CATEGORIES`
+- [x] Tests: geladen, aber nicht gewählt → Gast sieht nichts; übernommen ohne Ergänzung; Kategorie wechselt mit neuen Daten; Punkt wird Gebäude; Ort verschwindet und kommt wieder; unbekannte ID; eigener neben übernommenem; Suche nach Name, Kategorie, beidem, keinem; Bild eines übernommenen Orts; Inhalt der alten Form übersteht `V21`
 
 **Block 2: Kiosk**
 - [ ] Filterregel und Start mit „Alle“; Text für den leeren Bereich (de/en: „No places have been added here yet“) statt „lädt“ und „gerade nicht verfügbar“

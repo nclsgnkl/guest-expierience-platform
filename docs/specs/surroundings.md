@@ -1,7 +1,8 @@
 # Umgebung
 
 ## Ziel
-Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfiehlt und wo sie einen Vorteil haben.
+Gäste finden in Liste und Karte eine kleine Auswahl guter Orte, die der Gastgeber getroffen hat, und sehen, wo sie einen
+Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
 
 ## Verhalten
 - Menüeintrag „Umgebung“. Bis der Betreiber die Lage der Unterkunft festlegt, steht der Platzhalter da.
@@ -14,9 +15,8 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   einen Haken. Gibt es nur Haltestellen, öffnet der Bereich mit „Bus & Bahn“.
 - Passen die Filter nicht nebeneinander, lassen sie sich seitlich wischen: Ein weicher Rand zeigt, wo weitere folgen,
   der gewählte rückt ganz ins Bild.
-- Der Betreiber wählt bis zu 6 Kategorien samt Reihenfolge und sieht, wie viele Orte jede hat. Ab Werk: Restaurants,
-  Cafés, Sehenswürdigkeiten, Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur, Baden, Wintersport
-  und Gesundheit.
+- Kategorien in fester Reihenfolge: Restaurants, Cafés, Bars, Sehenswürdigkeiten, Kultur, Natur & Aussicht, Baden,
+  Wintersport, Familie, Einkaufen, Gesundheit.
 - Die Liste nennt die Anzahl und zeigt alle Orte der gewählten Filter ohne Seiten oder Warten, egal was die Karte zeigt:
   erst die empfohlenen, dann die übrigen, jeweils nach Luftlinie.
 - Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten (nach Mitternacht mit dem Rest des
@@ -37,27 +37,26 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle oder den Linienweg mit den Filtern von vorher.
 
 ### Orte des Betreibers
-- Über die Manager-API ergänzt er Orte der Kartendaten, die er nach Namen sucht, oder legt eigene mit Name, Kategorie,
-  Koordinaten und wahlweise Adresse und Telefon an, zusammen höchstens 100. Name, Kategorie, Lage, Adresse, Telefon
-  und Zeiten kommen bei ergänzten immer aus den Kartendaten.
-- Jeder Ort steht nur einmal da. Als derselbe gilt, was Kategorie und Namen (ohne Groß- und Kleinschreibung, Akzente und
-  Zeichen) teilt und in den Kartendaten höchstens 50 m auseinanderliegt; ein eigener Ort ersetzt so einen bis 150 m
-  entfernt, weil Koordinaten von Hand kommen, und zählt nicht unter den 150 der Kartendaten.
-- Eine neue Ergänzung für einen Ort, den es schon als eigenen oder ergänzten gibt, wird abgelehnt. Werden zwei erst durch
-  neue Kartendaten eins, bleibt alles gespeichert: Es gilt der eigene, sonst die erste Ergänzung, und der Betreiber
-  sieht, welche Ergänzung deshalb nicht erscheint.
-- Möglich sind je Ort eine Notiz (500 Zeichen), bis zu 5 Bilder, „Empfehlung“, „Partner der Unterkunft“, ein eigener
-  Link und ein Vorteil aus Angebot („10 % Rabatt“), Einlösung („Zimmerkarte zeigen“) und optionalem letzten Tag, nach dem
-  er verschwindet; einmal für alle Notizen eine Unterschrift. Texte in Deutsch und Englisch wie in `module-content.md`.
+- Gäste sehen nur Orte, die der Betreiber ausgewählt hat, zusammen höchstens 100: Über die Manager-API übernimmt er Orte
+  aus OpenStreetMap oder legt eigene mit Name, Kategorie, Koordinaten und wahlweise Adresse und Telefon an.
+- Zum Übernehmen sucht er nach Namen, Kategorie oder beidem und erhält die 20 nächsten mit Adresse, Telefon, Zeiten und
+  dem Hinweis, ob er sie schon übernommen hat. Name, Kategorie, Lage, Adresse, Telefon und Zeiten bleiben die aus
+  OpenStreetMap und mit jedem Laden aktuell.
+- Führt OpenStreetMap einen Ort doppelt (gleiche Kategorie, gleicher Name, höchstens 50 m entfernt), erscheint er in der
+  Suche einmal. Was der Betreiber selbst doppelt wählt, steht doppelt da.
+- Je Ort sind möglich, aber nicht nötig: eine Notiz (500 Zeichen), bis zu 5 Bilder, „Empfehlung“, „Partner der
+  Unterkunft“, ein eigener Link und ein Vorteil aus Angebot („10 % Rabatt“), Einlösung („Zimmerkarte zeigen“) und
+  optionalem letzten Tag, nach dem er verschwindet; einmal für alle Notizen eine Unterschrift. Texte in Deutsch und
+  Englisch wie in `module-content.md`.
 - Eigene Orte dürfen beliebig weit weg liegen. Bis 250 km steht der Pin zwischen größeren Orten und Fernstraßen,
   dahinter auf leerem Grund. Entfernung und QR-Code gibt es immer.
-- Seine Orte stehen unter „Alle“, auch wenn ihre Kategorie kein Filter ist. Orte der Kartendaten kann er ausblenden.
-  Fehlt ein ergänzter in neuen, bleibt er mit den letzten Angaben stehen und der Betreiber sieht einen Hinweis.
+- Fehlt ein übernommener Ort in neuen Kartendaten, bleibt er mit den letzten Angaben stehen, und der Betreiber sieht einen
+  Hinweis.
 
 ### Haltestellen
 - „Bus & Bahn“ zeigt die in „Abfahrten“ gespeicherten Haltestellen, egal wie weit entfernt, solange dieser Bereich im
-  Zimmer aktiv ist. Der Filter steht nach den Kategorien, verhält sich wie eine und zählt nicht zu den 6. Unter „Alle“
-  stehen Haltestellen nicht.
+  Zimmer aktiv ist. Der Filter steht nach den Kategorien und verhält sich wie eine. Unter „Alle“ stehen Haltestellen
+  nicht.
 - Eine Haltestelle zeigt Name, Entfernung, den QR-Code ihrer Stelle und „Abfahrten ansehen“, bei gültigem Fahrplan auch
   ihre Linien und das Symbol ihres Verkehrsmittels, bei mehreren das der Bahn. Sind Haltestellen oder ein Linienweg zu
   sehen, ist auch gtfs.de als Quelle genannt.
@@ -81,16 +80,16 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   Ohne Box sind die Linien gesperrt, ein offener Weg bleibt stehen.
 
 ### Kartendaten
-- Karte und Orte liegen auf der Box: bis 25 km in vollem Detail, bis 50 km gröber, bis 250 km als Übersicht. Daraus
-  erscheinen je Kategorie die 150 nächsten Orte mit Namen, höchstens 25 km entfernt.
+- Karte und Orte liegen auf der Box: bis 25 km in vollem Detail, bis 50 km gröber, bis 250 km als Übersicht. Die
+  Suche kennt daraus Orte mit Namen bis mindestens 25 km; weiter entfernte legt der Betreiber selbst an.
 - Die Box lädt sie selbst, sobald die Lage feststeht, und erneuert sie wöchentlich nachts, jede Box zu anderer Zeit und
   nur, wenn es Neues gibt. Der Betreiber kann das abschalten und das Laden selbst starten, höchstens einmal je Stunde.
 - Scheitert es, gelten die bisherigen ohne Ablauf weiter, Karte und Orte unabhängig voneinander, und die Box versucht es
   in wachsenden Abständen erneut. Der Betreiber sieht das Alter beider, ob sie lädt, und den letzten Fehler.
-- Vor dem ersten Laden stehen nur seine Orte und die Haltestellen da; ohne beides lädt der Bereich oder ist „gerade
-  nicht verfügbar“. Danach fehlt ohne Internet nichts, ohne Box nur, was von Karte und Bildern noch nicht zu sehen war;
-  gesperrt sind nur die Linien der Haltestellen.
-- Quelle: OpenStreetMap (ODbL), auch ohne Karte genannt. Die Server erfahren nur einen grob gerundeten Ausschnitt.
+- Vor dem ersten Laden kann er nur eigene Orte anlegen. Danach fehlt ohne Internet nichts, ohne Box nur, was von Karte
+  und Bildern noch nicht zu sehen war; gesperrt sind nur die Linien der Haltestellen.
+- Quelle: OpenStreetMap (ODbL), auch ohne Karte genannt, sobald ein übernommener Ort dabei ist. Die Server erfahren nur
+  einen grob gerundeten Ausschnitt.
 
 ## Nicht enthalten
 Wanderrouten, Wegbeschreibung und Gehzeit, Suche für Gäste, Bewertungen, Fotos fremder Anbieter, Satellitenbild,
@@ -103,5 +102,7 @@ Buchung, Aktionskarte und Widget, Zugriffszahlen, Manager-Oberfläche.
 - Ganze Ausschnitte statt einzelner Abfragen: Die öffentlichen Abfragedienste schließen gewerbliche Apps aus. Die Box
   lädt sie selbst, damit neben den Boxen nichts betrieben werden muss.
 - Haltestellen kommen aus dem Fahrplan, nicht aus OpenStreetMap: So gehört jede sicher zu ihren Abfahrten.
-- Ergänzen statt überschreiben: So bleiben die Angaben eines Orts mit jedem Laden aktuell.
+- Angaben aus OpenStreetMap lassen sich nicht überschreiben: So bleiben sie mit jedem Laden aktuell.
+- Kein Schalter für alle Orte: Die Auswahl ist der Wert, die breite Suche können andere besser.
+- Haltestellen fehlen unter „Alle“: Sie sind kein Tipp und stünden sonst zwischen den ausgewählten Orten.
 - Die Liste folgt dem Kartenausschnitt nicht: Sonst verschwänden Orte beim Verschieben der kleinen Karte.
