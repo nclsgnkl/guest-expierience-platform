@@ -12,8 +12,6 @@ import type { LanguageCode } from './core/i18n/translation.model';
 import { PreferencesService } from './core/preferences/preferences.service';
 
 /**
- * S30 — `App` (REQ-124, REQ-110 → REQ-512).
- *
  * `App` is the only code in `src/` allowed to touch `document.documentElement`
  * (`frontend/CLAUDE.md`), so this spec owns the proof that it does: branding
  * primitives whenever a validated brand is held, `data-theme` and `lang` on
@@ -83,7 +81,7 @@ describe('App', () => {
     expect(root.style.getPropertyValue('--brand-secondary')).toBe('#8a5cf6');
   });
 
-  it('a null brand writes nothing — the token-layer defaults stay (REQ-512)', async () => {
+  it('a null brand writes nothing — the token-layer defaults stay', async () => {
     await setup('light', 'de', null);
     expect(root.style.getPropertyValue('--brand-primary')).toBe('');
     expect(root.style.getPropertyValue('--brand-secondary')).toBe('');
@@ -98,7 +96,7 @@ describe('App', () => {
     expect(root.style.getPropertyValue('--brand-primary')).toBe('#f45aa8');
   });
 
-  it('un-applies the primitives when the brand goes away (401 wipe — REQ-509/512)', async () => {
+  it('un-applies the primitives when the brand goes away (401 wipe)', async () => {
     const { fixture, branding } = await setup();
     expect(root.style.getPropertyValue('--brand-primary')).toBe('#f45aa8');
 
@@ -106,7 +104,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     // The pairing screen is deliberately brandless: nothing of the revoked
-    // property may survive on <html> (review finding 🟡-1).
+    // property may survive on <html>.
     expect(root.style.getPropertyValue('--brand-primary')).toBe('');
     expect(root.style.getPropertyValue('--brand-primary-deep')).toBe('');
     expect(root.style.getPropertyValue('--brand-secondary')).toBe('');

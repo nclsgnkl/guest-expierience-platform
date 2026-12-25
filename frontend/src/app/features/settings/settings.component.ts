@@ -14,12 +14,12 @@ import {
  * The `/einstellungen` screen: both settings, every option visible at once, no
  * dropdown.
  *
- * **No Figma design exists for this screen and none was requested**
- * (02-design.md §9). Every value it uses is composed from existing tokens and
+ * **No Figma design exists for this screen and none was requested.**
+ * Every value it uses is composed from existing tokens and
  * `docs/design/design-sheet.md`'s conventions — nothing here may be cited as
  * an extracted spec. If it is ever drawn, that becomes authoritative.
  *
- * It reads and writes exactly the signals the status bar does, so REQ-117's
+ * It reads and writes exactly the signals the status bar does, so
  * "changing one is reflected in the other" needs no wiring at all: there is
  * only one piece of state.
  */

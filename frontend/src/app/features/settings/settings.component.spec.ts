@@ -41,7 +41,7 @@ import { ShellComponent } from '../../layout/shell/shell.component';
 import { SettingsComponent } from './settings.component';
 
 /**
- * S34 (part 2) — the Settings screen and its route, which is also what validates S19, S20 and S21.
+ * The Settings screen and its route.
  *
  * The **real** `PreferencesService` is used throughout: "changing one control
  * is reflected in the other" is true only because there is a single piece of
@@ -49,7 +49,7 @@ import { SettingsComponent } from './settings.component';
  * is the property config — except in the routing block, which drives the real
  * app routes through the real shell.
  *
- * How a choice is stored is not asserted (that is S39), so the gateway only notes it.
+ * How a choice is stored is not asserted, so the gateway only notes it.
  */
 const SILENT_GATEWAY: PreferenceGateway = {
   load: () => Promise.resolve(null),
@@ -338,7 +338,7 @@ describe('SettingsComponent', () => {
 });
 
 /**
- * The routing half (S21). Real routes, real shell, real content
+ * The routing half. Real routes, real shell, real content
  * service — so this is also where the status bar and the Settings screen are
  * on screen together and "changing one is reflected in the other"
  * is observable rather than argued.

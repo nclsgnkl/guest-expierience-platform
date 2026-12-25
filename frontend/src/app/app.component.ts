@@ -8,7 +8,7 @@ import { ModuleTheme } from './core/modules/module-theme';
 import { PreferencesService } from './core/preferences/preferences.service';
 
 /**
- * Runtime branding hook (REQ-003 → REQ-512): applied whenever a (validated)
+ * Runtime branding hook: applied whenever a (validated)
  * brand is held, overriding only primitives (never semantic roles) — see
  * docs/design/tokens.md -> Implementation.
  */
@@ -20,7 +20,7 @@ function applyBranding(branding: PropertyBranding): void {
 }
 
 /**
- * The un-apply half (REQ-509/512, review finding 🟡-1): a brand that goes
+ * The un-apply half: a brand that goes
  * away must go away on screen too. After a runtime 401 wipe the kiosk shows
  * the deliberately brandless pairing screen — whose status dot resolves
  * through `--color-icon-active-start` → `--brand-primary` — so leaving the
@@ -46,7 +46,7 @@ export class App {
   private readonly content = inject(PropertyContentService);
   private readonly preferences = inject(PreferencesService);
   private readonly moduleTheme = inject(ModuleTheme);
-  /* Instantiates the state→route effect for the app's lifetime (REQ-517/520):
+  /* Instantiates the state→route effect for the app's lifetime:
      injecting it here is what turns the providedIn-root class on. */
   private readonly stateRouting = inject(GuestStateRoutingService);
 
@@ -55,10 +55,10 @@ export class App {
 
   constructor() {
     /* The only code in `src/` that touches document.documentElement
-       (frontend/CLAUDE.md), so all writes live side by side (REQ-110).
+       (frontend/CLAUDE.md), so all writes live side by side.
 
-       Branding became an effect (guest-frontend-integration REQ-512): the
-       brand now ARRIVES with the session — possibly only after a pairing
+       Branding is an effect: the brand
+       ARRIVES with the session — possibly only after a pairing
        claim, possibly re-arriving changed on a poll. The app initializer has
        already settled before this constructor runs, so on a paired kiosk the
        first effect flush (before first paint) applies the final brand — the
