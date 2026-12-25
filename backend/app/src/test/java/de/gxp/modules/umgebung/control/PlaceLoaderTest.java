@@ -132,9 +132,10 @@ class PlaceLoaderTest {
         return loader.state(AreaPart.PLACES);
     }
 
+    /** Of the loaded data. */
     private List<String> stored() {
         return QuarkusTransaction.requiringNew().call(() -> entityManager
-                .createNativeQuery("select name from umgebung_place order by id", String.class).getResultList()
+                .createNativeQuery("select name from umgebung_place where not gone order by id", String.class).getResultList()
                 .stream().map(Object::toString).toList());
     }
 
@@ -371,14 +372,18 @@ class PlaceLoaderTest {
         extract("west", NEW, new PbfFixture().node(3, 50, 9.9, "amenity", "cafe", "name", "Neu").file());
 
         runKeeping("node/1", "node/9");
-        assertEquals("node/1 Krone gone, node/3 Neu", known());
+        assertEquals("node/1 Krone gone, node/2 Bar gone, node/3 Neu", known());
         assertEquals("030 12345", store.places(List.of("node/1")).get("node/1").place().phone());
 
         extract("west", "261215", new PbfFixture().node(1, 50, 9.9, "amenity", "cafe", "name", "Krone 2").file());
         runKeeping("node/1", "node/9");
-        assertEquals("node/1 Krone 2", known());
+        assertEquals("node/1 Krone 2, node/3 Neu gone", known());
 
         extract("west", "261222", new PbfFixture().node(3, 50, 9.9, "amenity", "cafe", "name", "Neu").file());
+        runKeeping();
+        assertEquals("node/1 Krone 2 gone, node/3 Neu", known());
+
+        extract("west", "261229", new PbfFixture().node(3, 50, 9.9, "amenity", "cafe", "name", "Neu").file());
         runKeeping();
         assertEquals("node/3 Neu", known());
     }

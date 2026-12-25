@@ -527,6 +527,25 @@ class UmgebungModuleTest {
         live().body("places.name", contains("Krone am Markt")).body("places.phone", contains("030 33333"));
     }
 
+    /** The manager saves without waiting, and what the search had shown is not lost. */
+    @Test
+    void aPlaceAdoptedWhileALoadIsWrittenStaysKnownThoughTheNewDataLackIt() {
+        loaded(POINT, OTHER);
+        put(content()).statusCode(200);
+
+        store.started(AreaPart.PLACES, AREA, false);
+        store.replacePlaces(AREA, "new", List.of(OTHER), () -> {
+            put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
+            return Set.of();
+        });
+        get("/places/adopted").body("name", contains("Krone")).body("gone", contains(true));
+        live().body("places.name", contains("Krone"));
+        get("/places?query=krone").body("$", hasSize(0));
+
+        loadedInTurn(List.of(List.of(OTHER)));
+        live().body("places.phone", contains("030 11111"));
+    }
+
     @Test
     void anAdoptedPlaceTheBoxDoesNotKnowIsOnlyInTheOverview() {
         put(content("adoptedPlaces", List.of(adopted("node/9"), adopted("node/1")))).statusCode(200);

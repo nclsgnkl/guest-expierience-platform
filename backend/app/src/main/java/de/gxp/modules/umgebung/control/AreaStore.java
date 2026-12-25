@@ -144,14 +144,15 @@ class AreaStore {
     }
 
     /**
-     * Readers see the old places or the new.
+     * Readers see the old places or the new. What the new ones lack stays known for one
+     * more load: a manager may adopt it while this one is written, or right after.
      *
-     * @param kept ids that stay known, as they were last shown, when the new places lack them
+     * @param kept ids that stay known for longer, as they were last shown
      */
     void replacePlaces(MapArea area, String source, Collection<Place> places, Supplier<Set<String>> kept) {
         QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
             List<KnownPlace> all = KnownPlace.each(places, lacking(places, kept.get()));
-            repository.clearPlaces();
+            repository.clearPlaces(all.stream().map(known -> known.place().id()).toList());
             List<KnownPlace> batch = new ArrayList<>();
             for (KnownPlace place : all) {
                 batch.add(place);

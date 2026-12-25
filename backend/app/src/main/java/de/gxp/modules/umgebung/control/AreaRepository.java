@@ -61,8 +61,11 @@ class AreaRepository {
                 .getResultStream().map(byte[].class::cast).findFirst();
     }
 
-    void clearPlaces() {
-        entityManager.createNativeQuery("delete from umgebung_place").executeUpdate();
+    /** Makes room for the ids. Of the others those stay that were not gone before; now they are. */
+    void clearPlaces(Collection<String> ids) {
+        entityManager.createNativeQuery("delete from umgebung_place where gone or id = any(cast(:ids as text[]))")
+                .setParameter("ids", ids.toArray(String[]::new)).executeUpdate();
+        entityManager.createNativeQuery("update umgebung_place set gone = true").executeUpdate();
     }
 
     void insertPlaces(List<KnownPlace> known) {
