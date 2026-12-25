@@ -50,6 +50,23 @@
           }
         </button>
       }
+      @for (group of groups(); track group.key) {
+        <button
+          type="button"
+          #anchored
+          class="pin pin--group"
+          animate.enter="pin--in"
+          [style.--turn.deg]="group.stand.turn"
+          [style.--arm.rem]="group.stand.arm"
+          [style.--level]="level(group)"
+          [attr.aria-label]="named(group)"
+          (click)="tapGroup($event, group)"
+        >
+          <span class="pin__head"
+            ><b class="pin__symbol">{{ group.count }}</b></span
+          >
+        </button>
+      }
       @if (card(); as card) {
         <div
           class="card-anchor"

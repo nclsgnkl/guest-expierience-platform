@@ -36,6 +36,7 @@ import { ModuleTheme } from '../../core/modules/module-theme';
 import { easeMove } from '../../core/modules/motion';
 import { pinPainter, type MapImage } from './map-images';
 import {
+  ASIDE,
   CLUSTER_IMAGE,
   CLUSTERS,
   PLACES,
@@ -50,6 +51,7 @@ import {
 import {
   CLOSEST,
   OVERVIEW_KM,
+  add,
   arrange,
   arrangeRoute,
   atHome,
@@ -57,10 +59,13 @@ import {
   fitting,
   keptAcross,
   fromMap,
+  fanBeside,
   fanOut,
+  hidden,
   kilometres,
   nearest,
   onMap,
+  standTo,
   wrapped,
   type Box,
   type Side,
@@ -126,6 +131,16 @@ interface Pin extends Position {
   readonly y: number;
 }
 
+/** A cluster beside the property, which would hide it. */
+interface Group extends Position {
+  /** Lasts as long as it is made up of the same places. */
+  readonly key: string;
+  /** For the map, which numbers them anew with every change of the places. */
+  readonly id: number;
+  readonly count: number;
+  readonly stand: Stand;
+}
+
 /** What the map shows once it neither moves nor grows: the middle of its place. */
 interface Camera extends Position {
   readonly zoom: number;
@@ -159,11 +174,18 @@ interface Shown {
   readonly start: Start;
 }
 
+interface Cluster {
+  readonly cluster: number;
+  readonly count: number;
+}
+
 interface Rest {
   readonly zoom: number;
   readonly centre: Position | null;
-  /** The clusters (without an id) and single places the map has drawn. */
-  readonly crowd: readonly (Position & { readonly cluster: boolean; readonly id: string | null })[];
+  /** The clusters and single places the map has drawn. */
+  readonly crowd: readonly (Position & (Cluster | { readonly place: string }))[];
+  /** Of which places. */
+  readonly of: string;
   /** Counts the choices it has come to rest after. */
   readonly round: number;
 }
@@ -181,6 +203,7 @@ interface Setting {
 
 interface Scene {
   readonly pins: readonly Pin[];
+  readonly groups: readonly Group[];
   /** Of the route. */
   readonly stops: readonly (Position & {
     readonly point: number;
@@ -273,15 +296,18 @@ export class UmgebungMapComponent {
   /** Tiles that could not be had. */
   private missing: TileId[] = [];
 
-  /** A cluster no zoom breaks up, spread out by a tap. */
-  private readonly fan = linkedSignal<unknown, { at: Position; ids: readonly string[] } | null>({
+  /** A cluster no zoom breaks up, spread out by a tap, with its middle beside its spot if it has to be. */
+  private readonly fan = linkedSignal<
+    unknown,
+    { at: Position; ids: readonly string[]; middle: Offset | null } | null
+  >({
     source: () => [this.places(), this.chosen(), this.enlarged()],
     computation: () => null,
   });
 
   /** The map as it last came to rest: how the pins stand depends on it. */
   private readonly rest = signal<Rest>(
-    { zoom: ALONE_ZOOM, centre: null, crowd: [], round: 0 },
+    { zoom: ALONE_ZOOM, centre: null, crowd: [], of: '', round: 0 },
     SAME,
   );
   /** The place the map has, and what is drawn of it: more while it shrinks, both in pixels. */
@@ -293,6 +319,10 @@ export class UmgebungMapComponent {
   private aim: Camera | null = null;
   /** `follow` is at work: where the map is in between does not count. */
   private steering = false;
+  /** The map has moved or got other places, and not been drawn since. */
+  private outdated = true;
+  /** Drawn, but not yet looked at for the pins. */
+  private unread = false;
   /** Something was chosen: once the map rests, its pin may have to turn. */
   private awaited = false;
 
@@ -340,11 +370,25 @@ export class UmgebungMapComponent {
         }
         return stand && zoomed && !held && waited !== 'choice' ? keptAcross(stand) : stand;
       };
+      const keptGroup = (key: string): Stand | null =>
+        zoomed || places !== was?.places
+          ? null
+          : (before?.groups.find((group) => group.key === key)?.stand ?? null);
       return {
         held,
         ...(way && chosen
-          ? this.arrangeWay(way, chosen, rest.zoom, kept(chosen.id), this.seen(rest), held !== null)
-          : { pins: this.arrangePlaces(now, kept, held !== null), stops: [] }),
+          ? {
+              ...this.arrangeWay(
+                way,
+                chosen,
+                rest.zoom,
+                kept(chosen.id),
+                this.seen(rest),
+                held !== null,
+              ),
+              groups: [],
+            }
+          : { ...this.arrangePlaces(now, kept, keptGroup, held !== null), stops: [] }),
       };
     },
   });
@@ -438,8 +482,9 @@ export class UmgebungMapComponent {
   private arrangePlaces(
     { home, places, chosen, enlarged, rest }: Setting,
     kept: (id: string) => Stand | null,
+    keptGroup: (key: string) => Stand | null,
     held: boolean,
-  ): Pin[] {
+  ): { pins: Pin[]; groups: Group[] } {
     const apart = places.filter(
       (place) =>
         place.id === chosen?.id ||
@@ -454,8 +499,22 @@ export class UmgebungMapComponent {
     // one that has just got its pin may still be among what the map had drawn; on the
     // way to another view that says nothing at all
     const drawn = rest.crowd.filter(
-      ({ id }) => id === null || !standing.some((place) => place.id === id),
+      (one) => 'cluster' in one || !standing.some((place) => place.id === one.place),
     );
+    const property = { ...at(home), name: this.texts().home };
+    // with another filter they are no more
+    const groups = (rest.of === idsOf(places) ? drawn : [])
+      .filter((one) => 'cluster' in one)
+      .filter((one) => hidden(at(one), property))
+      .map(({ lat, lon, cluster, count }) => ({
+        key: `${lat.toFixed(5)} ${lon.toFixed(5)}`,
+        lat,
+        lon,
+        id: cluster,
+        count,
+      }));
+    const ids = groups.map(({ id }) => id);
+    const inMap = drawn.filter((one) => !('cluster' in one && ids.includes(one.cluster)));
     const stands = arrange(
       standing.map((place) => ({
         ...at(place),
@@ -471,25 +530,37 @@ export class UmgebungMapComponent {
         kept: kept(place.id),
         held: held && place === chosen,
       })),
-      { ...at(home), name: this.texts().home },
-      held ? [] : drawn.map((one) => ({ ...at(one), cluster: one.cluster })),
+      property,
+      held ? [] : inMap.map((one) => ({ ...at(one), cluster: 'cluster' in one })),
+      groups.map((group) => ({ ...at(group), kept: keptGroup(group.key), held })),
     );
-    return inOrder.map((place) => ({
-      ...pinOf(place),
-      look: place === chosen ? 'chosen' : place.recommended ? 'recommended' : 'plain',
-      stand: stands[standing.indexOf(place)]!,
-    }));
+    return {
+      pins: inOrder.map((place) => ({
+        ...pinOf(place),
+        look: place === chosen ? 'chosen' : place.recommended ? 'recommended' : 'plain',
+        stand: stands[standing.indexOf(place)]!,
+      })),
+      groups: groups.map((group, i) => ({ ...group, stand: stands[standing.length + i]! })),
+    };
   }
+
+  protected readonly groups = computed(() => this.scene().groups);
+  /** The map must not draw them as well. */
+  private readonly hiddenIds = computed(() => this.scene().groups.map(({ id }) => id), SAME);
 
   protected readonly pins = computed<Pin[]>(() => {
     const { pins } = this.scene();
     const fan = this.way() ? null : this.fan();
-    const spots = fanOut(fan?.ids.length ?? 0);
+    const spots = fanOut(fan?.ids.length ?? 0).map((spot) =>
+      fan?.middle ? add(spot, fan.middle) : spot,
+    );
     return [
       ...pins,
       ...(fan?.ids ?? []).flatMap((id, i) => {
         const place = this.places().find((place) => place.id === id);
-        return place ? [{ ...pinOf(place), ...spots[i], ...fan!.at }] : [];
+        const spot = spots[i]!;
+        const stand = fan!.middle ? standTo(spot) : UPRIGHT;
+        return place ? [{ ...pinOf(place), ...spot, ...fan!.at, stand }] : [];
       }),
     ];
   });
@@ -534,10 +605,10 @@ export class UmgebungMapComponent {
     };
   });
 
-  /** Where the elements over the map belong: the property, the pins, the info card. */
+  /** Where the elements over the map belong: the property, the pins, the groups, the info card. */
   private readonly anchors = computed<Position[]>(() => {
     const last = this.card() ?? this.pointed();
-    return [this.home(), ...this.pins(), ...(last ? [last] : [])];
+    return [this.home(), ...this.pins(), ...this.groups(), ...(last ? [last] : [])];
   });
 
   /** What the map draws itself. */
@@ -575,6 +646,14 @@ export class UmgebungMapComponent {
       if (map && this.drawable()) {
         const source = map.getSource<GeoJSONSource>(PLACES);
         source?.setData({ type: 'FeatureCollection', features });
+      }
+    });
+    afterRenderEffect(() => {
+      const map = this.map();
+      const aside = this.hiddenIds();
+      if (map && this.drawable()) {
+        map.removeFeatureState({ source: PLACES });
+        aside.forEach((id) => map.setFeatureState({ source: PLACES, id }, { [ASIDE]: true }));
       }
     });
     afterRenderEffect(() => {
@@ -655,7 +734,7 @@ export class UmgebungMapComponent {
   }
 
   /** A long arm runs below the pins it passes. */
-  protected level({ stand }: Pin): number {
+  protected level({ stand }: { stand: Stand }): number {
     return -Math.round(stand.arm);
   }
 
@@ -669,6 +748,18 @@ export class UmgebungMapComponent {
     } else {
       const told = pin.stand.name !== null && (pin.look !== 'end' || wrapped(pin.name).whole);
       this.point(told ? null : pin.point);
+    }
+  }
+
+  protected named({ count }: Group): string {
+    return fill(this.texts().places, { n: String(count) });
+  }
+
+  protected tapGroup(event: Event, { id, lat, lon }: Group): void {
+    event.stopPropagation();
+    if (!this.dragged) {
+      this.fan.set(null);
+      void this.open(this.map()!, id, { lat, lon }, true);
     }
   }
 
@@ -764,7 +855,10 @@ export class UmgebungMapComponent {
       // the elements over the map belong into it: a swipe may start on one of them
       map.getCanvasContainer().append(this.overlay().nativeElement);
       map.on('style.load', () => this.drawable.set(true));
-      map.on('move', () => this.place(map));
+      map.on('move', () => {
+        this.outdated = true;
+        this.place(map);
+      });
       map.on('movestart', ({ originalEvent }) => {
         if (originalEvent) {
           this.view = 'free';
@@ -774,12 +868,19 @@ export class UmgebungMapComponent {
       map.on('moveend', () => {
         this.aim = null;
         this.place(map);
-        this.settle(map);
         // the map may be drawing just now, and cannot do so twice at once
         queueMicrotask(() => this.fit(map));
       });
       map.on('sourcedata', ({ sourceId }) => {
-        if (sourceId === PLACES) {
+        this.outdated ||= sourceId === PLACES;
+      });
+      // only then the places of the new zoom are asked for, and those of the old one gone
+      map.on('render', () => {
+        if (this.outdated) {
+          this.outdated = false;
+          this.unread = true;
+        }
+        if (this.unread) {
           this.settle(map);
         }
       });
@@ -808,14 +909,21 @@ export class UmgebungMapComponent {
   /** Once the map rests and has clustered the places for its zoom: both at once, or pins would turn twice. */
   private settle(map: MapLibreMap): void {
     const steady = !this.steering && !this.growth && this.aside() === 0 && !map.isMoving();
-    if (!steady || !map.isSourceLoaded(PLACES)) {
+    if (!steady || this.outdated || !map.isSourceLoaded(PLACES)) {
       return;
     }
+    this.unread = false;
     const { lat, lng } = map.getCenter();
     const round = this.rest().round + Number(this.awaited);
     this.awaited = false;
-    const crowd = crowdOf(map);
-    this.rest.set({ zoom: map.getZoom(), centre: { lat, lon: lng }, crowd, round });
+    const centre = { lat, lon: lng };
+    this.rest.set({
+      zoom: map.getZoom(),
+      centre,
+      crowd: crowdOf(map),
+      of: idsOf(this.places()),
+      round,
+    });
   }
 
   private closest(at: Position): number {
@@ -918,6 +1026,7 @@ export class UmgebungMapComponent {
         ],
         { layers: way ? [ROUTE_STOPS] : [CLUSTERS, PLACES] },
       )
+      .filter(({ properties }) => !this.hiddenIds().includes(properties['cluster_id'] as number))
       .sort((one, other) => away(one) - away(other))[0];
     if (way) {
       this.point(found ? Number(found.properties['point']) : null);
@@ -931,8 +1040,22 @@ export class UmgebungMapComponent {
       this.choose(String(found.properties['id']));
       return;
     }
-    const source = map.getSource<GeoJSONSource>(PLACES)!;
     const [lon, lat] = coordinates(found.geometry);
+    await this.open(map, cluster, { lat, lon }, false);
+  }
+
+  /**
+   * Zooms in until a cluster breaks up, or spreads it out.
+   *
+   * @param aside it stands beside the property, where its places then have to be as well
+   */
+  private async open(
+    map: MapLibreMap,
+    cluster: number,
+    { lat, lon }: Position,
+    aside: boolean,
+  ): Promise<void> {
+    const source = map.getSource<GeoJSONSource>(PLACES)!;
     try {
       const zoom = await source.getClusterExpansionZoom(cluster);
       if (zoom <= this.closest({ lat, lon })) {
@@ -941,9 +1064,12 @@ export class UmgebungMapComponent {
         return;
       }
       const leaves = await source.getClusterLeaves(cluster, Infinity, 0);
+      const at = (position: Position) => onMap(position, map.getZoom(), this.rem());
+      const property = { ...at(this.home()), name: this.texts().home };
       this.fan.set({
         at: { lat, lon },
         ids: leaves.map((leaf) => String(leaf.properties?.['id'])),
+        middle: aside ? fanBeside(at({ lat, lon }), property, leaves.length) : null,
       });
     } catch {
       // the places have changed since the tap
@@ -1158,7 +1284,13 @@ export class UmgebungMapComponent {
     };
     const { lat, lon } = fromMap(middle, zoom, rem);
     // no cluster is in its way: the pins can stand from the start as they will there
-    this.rest.update(({ round }) => ({ zoom, centre: { lat, lon }, crowd: [], round: round + 1 }));
+    this.rest.update(({ round }) => ({
+      zoom,
+      centre: { lat, lon },
+      crowd: [],
+      of: '',
+      round: round + 1,
+    }));
     return { lat, lon, zoom };
   }
 
@@ -1238,13 +1370,25 @@ function imageName(icon: string, benefit: boolean): string {
   return benefit ? `${icon} benefit` : icon;
 }
 
+const idsOf = (places: readonly GuestPlace[]) => places.map(({ id }) => id).join(' ');
+
 function crowdOf(map: MapLibreMap): Rest['crowd'] {
-  return map.querySourceFeatures(PLACES).map(({ geometry, properties }) => {
+  // one at the edge of a tile is in both of them
+  const seen = new Set<unknown>();
+  return map.querySourceFeatures(PLACES).flatMap(({ geometry, properties }): Rest['crowd'] => {
     const [lon, lat] = coordinates(geometry);
-    const cluster = 'cluster_id' in properties;
-    return { lat, lon, cluster, id: cluster ? null : String(properties['id']) };
+    const { cluster_id: cluster, point_count: count, id } = properties;
+    if (seen.has(cluster ?? id)) {
+      return [];
+    }
+    seen.add(cluster ?? id);
+    return cluster === undefined
+      ? [{ lat, lon, place: String(id) }]
+      : [{ lat, lon, cluster: Number(cluster), count: Number(count) }];
   });
 }
+
+const UPRIGHT: Stand = { turn: 0, arm: 0, name: null };
 
 /** Upright on its spot. */
 function pinOf(place: GuestPlace): Pin {
@@ -1259,7 +1403,7 @@ function pinOf(place: GuestPlace): Pin {
     point: null,
     recommended: place.recommended,
     benefit: place.benefit !== null,
-    stand: { turn: 0, arm: 0, name: null },
+    stand: UPRIGHT,
     x: 0,
     y: 0,
   };

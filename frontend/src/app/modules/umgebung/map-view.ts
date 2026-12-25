@@ -134,6 +134,15 @@ export interface Drawn {
   readonly cluster: boolean;
 }
 
+/** A cluster that has to stand beside its spot, as the property would hide it there. */
+export type Group = Pick<Spot, 'x' | 'y' | 'kept' | 'held'>;
+
+interface Home {
+  readonly x: number;
+  readonly y: number;
+  readonly name: string;
+}
+
 /** How a pin stands on its spot, and where its name goes. */
 export interface Stand {
   /** Degrees. */
@@ -155,8 +164,15 @@ function overlap(one: Box, other: Box): boolean {
 
 /** Half the size of a cluster's number, in rem. */
 const NUMBER = 0.8;
-/** Half the size of its disc, in rem. */
-const drawnSize = ({ cluster }: Drawn) => (cluster ? 2.1 : 1.375);
+/** Half the size of its disc, and of the ring in it; the stylesheet draws the groups like this. */
+const DISC = 2.1;
+const RING = 1.65;
+const drawnSize = ({ cluster }: Drawn) => (cluster ? DISC : 1.375);
+/** Tried by their length: a group stands as near to its spot as it can. */
+const GROUP_WAYS: readonly Way[] = Array.from({ length: 24 * 24 }, (_, i) => ({
+  turn: (i % 24) * 15 - (i % 24 > 12 ? 360 : 0),
+  arm: Math.floor(i / 24 + 1) / 2,
+}));
 
 type Name = NonNullable<Spot['name']>;
 const linesOf = (name: Name): readonly string[] => (typeof name === 'string' ? [name] : name);
@@ -216,13 +232,115 @@ export function keptAcross(stand: Stand): Stand | null {
  * come first. A pin that is `first` also turns until there is room for its name, which
  * then hides neither the property nor what came before. The others go without a name
  * where there is no room at their tips. Those with a stand so far keep it if they can.
+ *
+ * @param groups come last and find their place among all the others
+ * @returns the stands of the spots, then those of the groups
  */
 export function arrange(
   spots: readonly Spot[],
-  home: { readonly x: number; readonly y: number; readonly name: string },
+  home: Home,
   drawn: readonly Drawn[] = [],
+  groups: readonly Group[] = [],
 ): Stand[] {
-  return place(spots, home, drawn).stands;
+  const { stands, taken } = place(spots, home, drawn, groups);
+  return [...stands, ...arrangeGroups(groups, home, { spots, stands, taken, drawn })];
+}
+
+/** Whether the property hides that much of a cluster there that its number is in danger. */
+export function hidden({ x, y }: { x: number; y: number }, home: Home): boolean {
+  const ring = move(square(RING), x, y);
+  return ofHome(home).some((box) => overlap(ring, box));
+}
+
+function arrangeGroups(
+  groups: readonly Group[],
+  home: Home,
+  {
+    spots,
+    stands,
+    taken,
+    drawn,
+  }: Pick<ReturnType<typeof place>, 'stands' | 'taken'> & {
+    spots: readonly Spot[];
+    drawn: readonly Drawn[];
+  },
+): Stand[] {
+  const property = ofHome(home);
+  const pins = taken.slice(property.length);
+  const lines = spots.map((spot, i): [Offset, Offset] => [spot, add(spot, headOf(stands[i]!))]);
+  return groups.map((group) => {
+    const cost = (way: Way) => {
+      const head = add(group, headOf(way));
+      const disc = move(square(DISC), head.x, head.y);
+      const over = (boxes: readonly Box[]) => boxes.filter((box) => overlap(disc, box)).length;
+      const numbers = drawn.filter(
+        (one) =>
+          one.cluster &&
+          (overlap(disc, move(square(NUMBER), one.x, one.y)) || toLine(one, group, head) < NUMBER),
+      );
+      const discs = drawn.map((one) => move(square(drawnSize(one)), one.x, one.y));
+      const crossed =
+        lines.filter(([from, to]) => toLine(head, from, to) < DISC).length +
+        lines.filter(([, to]) => toLine(to, group, head) < HEAD).length;
+      return (
+        1000 * over(property) +
+        100 * over(pins) +
+        50 * numbers.length +
+        10 * over(discs) +
+        5 * crossed
+      );
+    };
+    // on the side of the property where it is anyway
+    const outwards = Math.atan2(group.x - home.x, home.y - group.y);
+    const detour = ({ turn, arm }: Way) => arm - Math.cos(radians(turn) - outwards) / 4;
+    const { kept = null } = group;
+    const way =
+      kept && (group.held || cost(kept) === 0)
+        ? kept
+        : GROUP_WAYS.map((way) => ({ way, total: cost(way) + detour(way) })).reduce((best, one) =>
+            one.total < best.total ? one : best,
+          ).way;
+    const head = add(group, headOf(way));
+    pins.push(move(square(DISC), head.x, head.y));
+    lines.push([group, head]);
+    return { turn: shortWay(way.turn, kept), arm: way.arm, name: null };
+  });
+}
+
+/** The middle of a fan that has room beside the property, from the spot of the group. */
+export function fanBeside(group: Offset, home: Home, count: number): Offset {
+  const reach = Math.max(...fanOut(count).map(({ x, y }) => Math.hypot(x, y))) + HEAD;
+  const [stand] = arrange([{ x: group.x, y: group.y, name: null, size: reach / HEAD }], home);
+  return headOf(stand!);
+}
+
+/** Of the head, from the tip. */
+function headOf({ turn, arm }: Way): Offset {
+  return { x: arm * Math.sin(radians(turn)), y: -arm * Math.cos(radians(turn)) };
+}
+
+/** With its head there. */
+export function standTo({ x, y }: Offset): Stand {
+  return { turn: (Math.atan2(x, -y) * 180) / Math.PI, arm: Math.hypot(x, y), name: null };
+}
+
+export const add = (one: Offset, other: Offset): Offset => ({
+  x: one.x + other.x,
+  y: one.y + other.y,
+});
+
+/** From a point to the nearest one of a line. */
+function toLine({ x, y }: Offset, from: Offset, to: Offset): number {
+  const [across, down] = [to.x - from.x, to.y - from.y];
+  const length = across * across + down * down;
+  const along = length === 0 ? 0 : ((x - from.x) * across + (y - from.y) * down) / length;
+  const at = Math.min(1, Math.max(0, along));
+  return Math.hypot(x - from.x - at * across, y - from.y - at * down);
+}
+
+/** The same turn, from how it stood the short way round. */
+function shortWay(turn: number, kept: Stand | null): number {
+  return kept ? turn + 360 * Math.round((kept.turn - turn) / 360) : turn;
 }
 
 const move = ({ left, right, top, bottom }: Box, x: number, y: number): Box => ({
@@ -232,29 +350,33 @@ const move = ({ left, right, top, bottom }: Box, x: number, y: number): Box => (
   bottom: bottom + y,
 });
 const square = (half: number): Box => ({ left: -half, right: half, top: -half, bottom: half });
+const nameBox = (name: Name): Box => {
+  const half = halfWidth(name);
+  return { left: -half, right: half, top: 0, bottom: heightOf(name) };
+};
+/** Its symbol and its name. */
+const ofHome = ({ x, y, name }: Home): Box[] => [
+  move(square(HOME.half), x, y),
+  move({ ...nameBox(name), ...HOME.name }, x, y),
+];
 
 /** With what they take of the map. */
 function place(
   spots: readonly Spot[],
-  home: { readonly x: number; readonly y: number; readonly name: string },
+  home: Home,
   drawn: readonly Drawn[],
+  groups: readonly Group[] = [],
 ): { stands: Stand[]; taken: Box[] } {
-  const nameBox = (name: Name): Box => {
-    const half = halfWidth(name);
-    return { left: -half, right: half, top: 0, bottom: heightOf(name) };
-  };
-  const taken = [
-    move(square(HOME.half), home.x, home.y),
-    move({ ...nameBox(home.name), ...HOME.name }, home.x, home.y),
-  ];
+  const taken = ofHome(home);
+  // whoever has to turn does not take their place; they make way for one that stands
+  const standing = groups.flatMap(({ x, y, kept }) => {
+    const head = kept && headOf(kept);
+    return head ? [move(square(DISC), x + head.x, y + head.y)] : [];
+  });
   const crowd = drawn.map((one) => move(square(drawnSize(one)), one.x, one.y));
   const free = (box: Box) => !taken.some((other) => overlap(box, other));
   const clear = (box: Box) => free(box) && !crowd.some((other) => overlap(box, other));
 
-  const headOf = ({ turn, arm }: Way) => ({
-    x: arm * Math.sin(radians(turn)),
-    y: -arm * Math.cos(radians(turn)),
-  });
   const headBox = ({ x, y, size = 1 }: Spot, way: Way) => {
     const head = headOf(way);
     return move(square(HEAD * size), x + head.x, y + head.y);
@@ -276,16 +398,10 @@ function place(
   const close = (head: Offset, size: Size) => [atTip(head, size), beyond(head, size)];
 
   const stands = spots.map((spot): Stand => {
-    const strikesNumber = ({ turn, arm }: Way) =>
-      drawn.some(({ x, y, cluster }) => {
-        for (let far = 0; cluster && far < arm; far += NUMBER / 2) {
-          const line = headOf({ turn, arm: far });
-          if (Math.hypot(spot.x + line.x - x, spot.y + line.y - y) < NUMBER) {
-            return true;
-          }
-        }
-        return false;
-      });
+    const strikesNumber = (way: Way) =>
+      drawn.some((one) => one.cluster && toLine(one, spot, add(spot, headOf(way))) < NUMBER);
+    const offGroups = (box: Box) => !standing.some((other) => overlap(box, other));
+    const clearOfAll = (box: Box) => clear(box) && offGroups(box);
     const { size = 1, kept = null } = spot;
     const named = (way: Way, offsets: typeof beside = close) =>
       !spot.first ||
@@ -300,7 +416,13 @@ function place(
     ];
     const way =
       (spot.held ? kept : null) ??
-      near.find((way) => clear(headBox(spot, way)) && !strikesNumber(way) && named(way)) ??
+      near.find(
+        (way) =>
+          clear(headBox(spot, way)) &&
+          (way === kept || offGroups(headBox(spot, way))) &&
+          !strikesNumber(way) &&
+          named(way),
+      ) ??
       all.find((way) => free(headBox(spot, way)) && named(way)) ??
       all.find((way) => free(headBox(spot, way)) && named(way, beside)) ??
       all.find((way) => free(headBox(spot, way))) ??
@@ -310,11 +432,12 @@ function place(
       : [];
     const same = names.find(({ at }) => at.x === kept?.name?.x && at.y === kept.name.y);
     const wanted = same ? [same, ...names] : names;
-    const name = wanted.find(({ box }) => clear(box)) ?? wanted[0] ?? null;
+    const name =
+      [clearOfAll, offGroups, () => true]
+        .map((fits) => wanted.find(({ box }) => fits(box)))
+        .find((one) => one) ?? null;
     taken.push(headBox(spot, way), ...(name ? [name.box] : []));
-    // from how it stood the short way round
-    const round = kept ? 360 * Math.round((kept.turn - way.turn) / 360) : 0;
-    return { turn: way.turn + round, arm: way.arm, name: name?.at ?? null };
+    return { turn: shortWay(way.turn, kept), arm: way.arm, name: name?.at ?? null };
   });
   const named = stands.map((stand, i) => {
     const { x, y, name, first } = spots[i]!;
@@ -370,7 +493,7 @@ export interface RouteStands {
  */
 export function arrangeRoute(
   spots: readonly Spot[],
-  home: { readonly x: number; readonly y: number; readonly name: string },
+  home: Home,
   dots: readonly { readonly x: number; readonly y: number; readonly name: string | null }[],
   seen: Box | null = null,
 ): RouteStands {

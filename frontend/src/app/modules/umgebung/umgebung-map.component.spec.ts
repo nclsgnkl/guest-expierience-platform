@@ -63,8 +63,13 @@ class FakeMap {
   on(name: string, listener: (event: object) => void): void {
     this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
   }
+  /** Whatever changes it is drawn at once, unless a test waits for that. */
+  drawing = true;
   fire(name: string, event: object = {}): void {
     this.listeners.get(name)?.forEach((listener) => listener(event));
+    if (this.drawing && ['moveend', 'sourcedata'].includes(name)) {
+      this.fire('render');
+    }
   }
 
   /** Known to it only after `resize`. */
@@ -158,13 +163,20 @@ class FakeMap {
     this.resized++;
     this.size = this.measured();
   };
-  redraw = () => undefined;
+  redraw = () => this.fire('render');
   remove = () => (this.removed = true);
   getCanvas = () => document.createElement('canvas');
   getCanvasContainer = () => this.canvases;
   hasImage = () => true;
   updateImage = () => undefined;
   setPaintProperty = () => undefined;
+  /** The numbers of the clusters it does not draw. */
+  readonly unseen = new Set<number>();
+  removeFeatureState = () => this.unseen.clear();
+  setFeatureState = ({ id }: { id: number }, state: object) => {
+    expect(state).toEqual({ aside: true });
+    this.unseen.add(id);
+  };
   refreshTiles = (_: string, tiles: object[]) => this.refreshed.push(...tiles);
   queryRenderedFeatures = () => this.found;
   querySourceFeatures = () => this.found;
@@ -799,6 +811,119 @@ describe('UmgebungMapComponent, in its module', () => {
       expect(view.chosen()).toBe('Ort coast');
       expect(pins()).toEqual(before);
       expect(moved.mock.calls.filter(([node]) => before.includes(node as Element))).toEqual([]);
+    });
+  });
+
+  describe('has beside the property', () => {
+    const at = (id: number, count: number, [lon, lat]: Point = HOME): Feature => ({
+      properties: { cluster_id: id, point_count: count },
+      geometry: { coordinates: [lon, lat] },
+    });
+    type View = Awaited<ReturnType<typeof render>>;
+    const group = (view: View) => view.root.querySelector<HTMLElement>('.pin--group');
+    const standOf = (element: HTMLElement) =>
+      ['--turn', '--arm'].map((name) => element.style.getPropertyValue(name)).join(' ');
+    const drawn = async (view: View, ...found: Feature[]) => {
+      view.map().found = found;
+      view.map().fire('sourcedata', { sourceId: 'places' });
+      await view.settle();
+    };
+
+    it('the cluster it would hide, which the map no longer draws', async () => {
+      const view = await render();
+      // the same out of two tiles, and one that has its place
+      await drawn(view, at(7, 5), at(7, 5), at(8, 2, [12.02, 49]));
+
+      expect(view.root.querySelectorAll('.pin--group')).toHaveLength(1);
+      expect(group(view)!.textContent.trim()).toBe('5');
+      expect(group(view)!.getAttribute('aria-label')).toBe('5 Orte');
+      expect(parseFloat(group(view)!.style.getPropertyValue('--arm'))).toBeGreaterThan(4);
+      expect([...view.map().unseen]).toEqual([7]);
+
+      await drawn(view, at(8, 2, [12.02, 49]));
+      expect(group(view)).toBeNull();
+      expect([...view.map().unseen]).toEqual([]);
+    });
+
+    it('a way into that cluster, and none where the property is', async () => {
+      const view = await render();
+      await drawn(view, at(7, 5, [12.00001, 49]));
+      const { zoom } = view.map();
+
+      await view.tapMap(at(7, 5, [12.00001, 49]));
+      expect(view.map().zoom).toBe(zoom);
+      group(view)!.click();
+      await view.settle();
+      expect(view.map()).toMatchObject({ zoom: 15, center: [12.00001, 49] });
+      expect(view.chosen()).toBeNull();
+    });
+
+    it('its places around it where no zoom breaks it up', async () => {
+      const view = await render();
+      await drawn(view, at(7, 2));
+      view.map().expansionZoom = 18;
+      view.map().leaves = ['market', 'pizza'].map((id) => ({ ...at(7, 2), properties: { id } }));
+      group(view)!.click();
+      await view.settle();
+
+      // they are no cluster any more
+      await drawn(view);
+      expect(group(view)).toBeNull();
+      const [market, pizza] = ['market', 'pizza'].map((id) => {
+        const { style } = view.root.querySelector<HTMLElement>(`[aria-label="Ort ${id}"]`)!;
+        return ['--x', '--y', '--arm'].map((name) => parseFloat(style.getPropertyValue(name)));
+      });
+      for (const [x, y, arm] of [market!, pizza!]) {
+        expect(Math.max(Math.abs(x!), Math.abs(y!))).toBeGreaterThan(3.3);
+        // its line leads to its head
+        expect(arm).toBeCloseTo(Math.hypot(x!, y!), 5);
+      }
+      await view.tapPin('Ort pizza');
+      expect(view.chosen()).toBe('Ort pizza');
+    });
+
+    it('the same as before after a tap, though the map numbers its clusters anew', async () => {
+      const view = await render();
+      await drawn(view, at(7, 5));
+      const before = group(view)!;
+      const stand = standOf(before);
+
+      await view.tapPin('Ort inn');
+      await drawn(view, at(9, 5));
+      view.map().swipe([12.001, 49]);
+      await view.settle();
+
+      expect(group(view)).toBe(before);
+      expect(standOf(before)).toBe(stand);
+      expect([...view.map().unseen]).toEqual([9]);
+    });
+
+    it('no cluster of the filter before', async () => {
+      const view = await render();
+      await drawn(view, at(7, 5));
+      view.map().clustered = false;
+      await view.choose('Restaurants');
+      expect(group(view)).toBeNull();
+
+      view.map().clustered = true;
+      await drawn(view, at(9, 2));
+      expect(group(view)!.textContent.trim()).toBe('2');
+    });
+
+    it('what the map has drawn for the new zoom, never what is left of the old one', async () => {
+      const view = await render();
+      await drawn(view, at(7, 5));
+      const map = view.map();
+      map.drawing = false;
+      map.found = [at(39, 9)];
+      map.swipe(HOME, 13);
+      await view.settle();
+      expect(group(view)!.textContent.trim()).toBe('5');
+
+      map.found = [at(40, 3)];
+      map.fire('render');
+      await view.settle();
+      expect(group(view)!.textContent.trim()).toBe('3');
     });
   });
 

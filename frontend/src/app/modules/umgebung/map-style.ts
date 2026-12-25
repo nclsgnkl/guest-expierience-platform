@@ -42,6 +42,8 @@ export const ROUTE = 'route';
 export const ROUTE_STOPS = 'route-stops';
 export const TILES = 'map';
 export const CLUSTER_IMAGE = 'cluster';
+/** Said of a cluster that an element over the map stands for. */
+export const ASIDE = 'aside';
 
 /** Drawn from the font the app ships: `Bold` in the first name makes it bold. */
 const BOLD = ['Plus Jakarta Sans Bold', 'Plus Jakarta Sans'];
@@ -72,6 +74,12 @@ export function mapStyle(color: MapColors, tiles: string, rem: number): StyleSpe
     'text-halo-color': color.ground,
     'text-halo-width': width,
   });
+  const unlessAside: ExpressionSpecification = [
+    'case',
+    ['boolean', ['feature-state', ASIDE], false],
+    0,
+    1,
+  ];
   const layers: LayerSpecification[] = [
     { id: 'ground', type: 'background', paint: { 'background-color': color.ground } },
     {
@@ -364,7 +372,7 @@ export function mapStyle(color: MapColors, tiles: string, rem: number): StyleSpe
         'text-size': 1.375 * rem,
         'text-allow-overlap': true,
       },
-      paint: { 'text-color': color.text },
+      paint: { 'text-color': color.text, 'icon-opacity': unlessAside, 'text-opacity': unlessAside },
     },
   );
   return {

@@ -4,10 +4,13 @@ import {
   arrange,
   arrangeRoute,
   closestZoom,
+  fanBeside,
   fanOut,
+  hidden,
   nearest,
   wrapped,
   type Spot,
+  type Stand,
   fitting,
   fromMap,
   onMap,
@@ -190,6 +193,112 @@ describe('arrange', () => {
       }
     },
   );
+});
+
+describe('arrange, with groups the property would hide', () => {
+  const property = { x: 0, y: 0, name: 'Eure Unterkunft' };
+  type At = { x: number; y: number };
+  const headAt = ({ x, y }: At, { turn, arm }: Stand): At => {
+    const angle = (turn * Math.PI) / 180;
+    return { x: x + arm * Math.sin(angle), y: y - arm * Math.cos(angle) };
+  };
+  const pin = (x: number, y: number, rest: Partial<Spot> = {}): Spot => ({
+    x,
+    y,
+    name: null,
+    ...rest,
+  });
+  /** Whether a disc hides nothing of the property, nor lies below it. */
+  const besideProperty = ({ x, y }: At, name: string) => {
+    const half = (name.length * 0.56 + 1.1) / 2;
+    const symbol = Math.max(Math.abs(x), Math.abs(y)) >= 2 + 2.1 - 1e-6;
+    return symbol && (Math.abs(x) >= half + 2.1 - 1e-6 || y + 2.1 <= 2.2 || y - 2.1 >= 4.2);
+  };
+
+  it('finds those whose number is in danger', () => {
+    const near = (x: number, y: number) => hidden({ x, y }, property);
+    expect([near(0, 0), near(3, 0), near(4, 5), near(0, 5)]).toEqual([true, true, true, true]);
+    expect([near(4, 0), near(0, -4), near(0, 6), near(8, 3)]).toEqual([false, false, false, false]);
+  });
+
+  it.each(['Eure Unterkunft', 'Your accommodation'])(
+    'puts them as near as there is room, beside the property and "%s", all pins and each other',
+    (name) => {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = -3; y <= 5; y++) {
+          const groups = [
+            { x, y },
+            { x: -x, y: 1 },
+          ];
+          const pins = [pin(0.5, 0), pin(-1, 1), pin(12, 0), pin(-9, -3)];
+          const stands = arrange(pins, { ...property, name }, [], groups);
+          expect(stands).toHaveLength(6);
+          const heads = stands.map((stand, i) => headAt([...pins, ...groups][i]!, stand));
+          for (const [i, head] of heads.entries()) {
+            if (i < pins.length) {
+              continue;
+            }
+            expect(besideProperty(head, name), `${x} ${y}`).toBe(true);
+            expect(stands[i]!.arm).toBeLessThan(10);
+            for (const other of heads.slice(0, i)) {
+              expect(Math.hypot(head.x - other.x, head.y - other.y)).toBeGreaterThan(3.7);
+            }
+          }
+        }
+      }
+    },
+  );
+
+  it('leaves the numbers of the others to be read, also in an old town full of them', () => {
+    const others = [-8, -4, 0, 4, 8].flatMap((x) =>
+      [-9, -5, 7, 11].map((y) => ({ x, y, cluster: true })),
+    );
+    const [stand] = arrange([], property, others, [{ x: 0.5, y: 1 }]);
+    const head = headAt({ x: 0.5, y: 1 }, stand!);
+    expect(besideProperty(head, property.name)).toBe(true);
+    for (const { x, y } of others) {
+      expect(Math.max(Math.abs(head.x - x), Math.abs(head.y - y))).toBeGreaterThan(2.1 + 0.7);
+    }
+  });
+
+  it('leaves them where they are when a pin gets its name, and that pin too', () => {
+    const group = { x: 1, y: 0 };
+    const pins = [pin(7, -1), pin(-3, -6)];
+    const before = arrange(pins, property, [], [group]);
+    const kept = { ...group, kept: before[2]! };
+    for (const tapped of [0, 1]) {
+      const order = [tapped, 1 - tapped];
+      const spots = order.map((i) => ({
+        ...pins[i]!,
+        kept: before[i]!,
+        ...(i === tapped && { name: 'Wirtshaus Fuchsgrund', first: true }),
+      }));
+      const after = arrange(spots, property, [], [kept]);
+      expect(after[2]).toEqual(before[2]);
+      expect(after[0]).toMatchObject({ turn: before[tapped]!.turn, arm: before[tapped]!.arm });
+      expect(after[0]!.name).not.toBeNull();
+    }
+    // but it gives way to one that stands there
+    const inTheWay = headAt(group, before[2]!);
+    const standing = pin(inTheWay.x, inTheWay.y + 2.45, {
+      kept: { turn: 0, arm: 2.45, name: null },
+    });
+    expect(arrange([standing], property, [], [kept])[1]).not.toEqual(before[2]);
+    // unless it has to wait
+    expect(arrange([standing], property, [], [{ ...kept, held: true }])[1]).toEqual(before[2]);
+  });
+
+  it('spreads one out where all its places have room beside the property', () => {
+    for (const count of [2, 5, 9]) {
+      const spots = fanOut(count);
+      const { x: across, y: down } = fanBeside({ x: 0, y: 3 }, property, count);
+      for (const { x, y } of spots) {
+        const [left, top] = [Math.abs(across + x), 3 + down + y];
+        expect(left > 2 + 1.375 || Math.abs(top) > 2 + 1.375, `${count}`).toBe(true);
+        expect(left > 4.75 + 1.375 || top + 1.375 < 2.2 || top - 1.375 > 4.2).toBe(true);
+      }
+    }
+  });
 });
 
 it('puts a long name into two lines about as long', () => {

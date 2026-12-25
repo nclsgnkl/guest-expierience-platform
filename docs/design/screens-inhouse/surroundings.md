@@ -93,7 +93,7 @@ none with a style of one's own, and its one layer from elsewhere (`landcover`) i
 | Recommended | drop, `3.5rem`, in the recommendation's colour, `HeartFill` at its top right; enlarged with its name, if there is room |
 | Stop | drop, `3.5rem`, with its glyph, never in a double ring; enlarged with its name, if there is room |
 | Chosen | drop, solid, over the other pins; its name below, or on the other side of or beside the drop where it would hide the property or its name; enlarged the info card beside it |
-| Close together | double ring with the number; a tap zooms in, or spreads them out where no zoom would part them |
+| Close together | double ring with the number; a tap zooms in, or spreads them out where no zoom would part them. Where the property or its name would hide it: beside them, a line leading to its spot, as near as it covers neither pins nor numbers; spread out, each of its places on such a line. It stays there until the map has another zoom, or a pin needs the room |
 
 With the way of a line open only these and the property are there:
 
