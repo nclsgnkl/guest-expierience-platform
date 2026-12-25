@@ -1,0 +1,78 @@
+@if (overview(); as view) {
+  <header class="head">
+    <h1>{{ title(view.now) }}</h1>
+    <p class="head__state">
+      {{ t('overview.asOf', { time: clock(view.now) }) }}
+      <button type="button" class="button button--plain" [disabled]="loading()" (click)="load()">
+        {{ t('overview.reload') }}
+      </button>
+    </p>
+  </header>
+
+  @if (problem(); as text) {
+    <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+  }
+
+  @for (screen of view.silent; track screen.id) {
+    @let silent = silentText(screen, view.now);
+    <p class="notice notice--warning">
+      <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+      <span
+        >{{ silent.before }}<strong>{{ screen.room }}</strong
+        >{{ silent.after }}</span
+      >
+    </p>
+  }
+
+  <section>
+    <h2>{{ t('overview.today') }}</h2>
+    @for (entry of view.today; track $index) {
+      <p class="event">
+        <span class="event__time">{{ clock(entry.at) }}</span>
+        <span class="event__text">
+          <strong>{{ kindText(entry) }}</strong
+          >&ngsp;
+          <span class="event__guest">{{ entry.guest }}</span>
+          <span class="event__room">{{ entry.room }}</span>
+        </span>
+      </p>
+    } @empty {
+      <p class="hint">{{ t('overview.nobodyToday') }}</p>
+    }
+  </section>
+
+  <section>
+    <h2>{{ t('overview.rooms') }}</h2>
+    <ul class="rooms">
+      @for (room of view.rooms; track room.id) {
+        <li class="room">
+          <h3 class="room__name">{{ room.name }}</h3>
+          <p class="room__screen" [class]="'room__screen--' + room.screen">
+            <span class="room__screen-text">{{ screenText(room) }}</span>
+          </p>
+          <p class="room__stay">
+            <span class="room__guest" [class.room__guest--none]="!room.current">{{
+              room.current?.guest ?? t('overview.vacant')
+            }}</span>
+            <span class="room__until">{{ untilText(room, view.now) }}</span>
+          </p>
+          @if (nextText(room, view.now); as next) {
+            <p class="room__next">{{ next }}</p>
+          }
+        </li>
+      } @empty {
+        <li class="hint">{{ t('overview.noRooms') }}</li>
+      }
+    </ul>
+  </section>
+} @else {
+  <h1>{{ t('nav.overview') }}</h1>
+  @if (problem(); as text) {
+    <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+    <button type="button" class="button" [disabled]="loading()" (click)="load()">
+      {{ t('overview.retry') }}
+    </button>
+  } @else {
+    <p class="hint" role="status">{{ t('overview.loading') }}</p>
+  }
+}

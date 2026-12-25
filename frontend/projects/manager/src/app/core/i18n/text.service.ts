@@ -31,8 +31,9 @@ export class TextService {
   );
   readonly language = this.chosen.asReadonly();
 
-  /** A property, so that components can hold it on its own. */
-  readonly t = (key: TextKey): string => TEXTS[this.language()][key];
+  /** A property, so that components can hold it on its own. Fills `{name}` with the value of that name. */
+  readonly t = (key: TextKey, values: Record<string, string | number> = {}): string =>
+    TEXTS[this.language()][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
 
   choose(language: Language): void {
     this.chosen.set(language);

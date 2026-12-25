@@ -1,0 +1,173 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DeviceDto, RoomDto, StayDto } from '@gxp/api-client';
+import { provideIcons } from '@ng-icons/core';
+import { phosphorWarning } from '@ng-icons/phosphor-icons/regular';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { TextService } from '../core/i18n/text.service';
+import { Box, provideBox } from '../testing/box';
+import { OverviewComponent } from './overview.component';
+
+/** 25 December, 11:30 in Berlin. */
+const NOW = '2026-12-25T10:30:00Z';
+
+describe('OverviewComponent', () => {
+  let fixture: ComponentFixture<OverviewComponent>;
+  let page: HTMLElement;
+  let box: Box;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+    TestBed.configureTestingModule({
+      providers: [...provideBox(), provideIcons({ phosphorWarning })],
+    });
+    TestBed.inject(TextService).choose('de');
+    box = new Box();
+    await box.loginAs('lisa');
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function show(
+    stays: Partial<StayDto>[],
+    devices: Partial<DeviceDto>[] = [],
+    rooms: RoomDto[] = [{ id: 1, code: '1', displayName: 'Dachstudio' }],
+    timezone = 'Europe/Berlin',
+  ): Promise<void> {
+    fixture = TestBed.createComponent(OverviewComponent);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+    await answer(stays, devices, rooms, timezone);
+  }
+
+  async function answer(
+    stays: Partial<StayDto>[],
+    devices: Partial<DeviceDto>[],
+    rooms: RoomDto[],
+    timezone: string,
+  ): Promise<void> {
+    box.answer(
+      await box.request('GET', '/api/manager/stays'),
+      stays.map((stay) => ({ roomId: 1, status: 'BOOKED', ...stay })),
+    );
+    box.answer(
+      await box.request('GET', '/api/manager/devices'),
+      devices.map((device, id) => ({ id, roomId: 1, name: 'Tablet', createdAt: NOW, ...device })),
+    );
+    box.answer(await box.request('GET', '/api/manager/property'), { name: 'Haus', timezone });
+    box.answer(await box.request('GET', '/api/manager/rooms'), rooms);
+    await shown();
+  }
+
+  /** What follows an answer runs in promises that Angular does not wait for. */
+  async function shown(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  function texts(selector: string): string[] {
+    return [...page.querySelectorAll(selector)].map((element) =>
+      element.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+  }
+
+  const jonas = {
+    displayName: 'Jonas Weber',
+    checkIn: '2026-12-22T14:00:00Z',
+    checkOut: '2026-12-25T11:00:00Z',
+  };
+  const anna = {
+    displayName: 'Anna Hofmann',
+    checkIn: '2026-12-25T14:00:00Z',
+    checkOut: '2026-12-27T10:00:00Z',
+  };
+
+  it('shows who is here, who follows and what happens today', async () => {
+    await show([anna, jonas]);
+
+    expect(page.querySelector('h1')?.textContent).toBe('Freitag, 25. Dezember');
+    expect(texts('.event__time')).toEqual(['12:00', '15:00']);
+    expect(texts('.event strong')).toEqual(['Abreise', 'Anreise']);
+    expect(texts('.event__guest')).toEqual(['Jonas Weber', 'Anna Hofmann']);
+    expect(texts('.room__guest')).toEqual(['Jonas Weber']);
+    expect(texts('.room__until')).toEqual(['Abreise heute, 12:00']);
+    expect(texts('.room__next')).toEqual(['Danach: Anna Hofmann ab heute, 15:00']);
+  });
+
+  it('counts the day at the property as today', async () => {
+    await show([anna], [], undefined, 'Pacific/Auckland');
+
+    // there it is 23:30, and Anna arrives after midnight
+    expect(texts('.event')).toEqual([]);
+    expect(texts('.room__until')).toEqual(['bis Sa, 26.12.']);
+  });
+
+  it('ignores cancelled stays', async () => {
+    await show([{ ...jonas, status: 'CANCELLED' }]);
+
+    expect(texts('.event')).toEqual([]);
+    expect(texts('.room__guest')).toEqual(['Frei']);
+    expect(texts('.room__until')).toEqual(['kein Aufenthalt geplant']);
+  });
+
+  it('shows a stay without departure as such', async () => {
+    await show([{ ...jonas, checkOut: '9999-12-31T00:00:00Z' }]);
+
+    expect(texts('.room__until')).toEqual(['ohne Abreise']);
+    expect(texts('.room__next')).toEqual([]);
+  });
+
+  it('names the screens that do not report', async () => {
+    const rooms = [
+      { id: 1, code: '1', displayName: 'Dachstudio' },
+      { id: 2, code: '2', displayName: 'Scheune' },
+      { id: 3, code: '3', displayName: 'Kutscherhaus' },
+    ];
+    await show(
+      [],
+      [
+        { roomId: 1, lastSeenAt: '2026-12-25T10:28:00Z' },
+        { roomId: 2, lastSeenAt: '2026-12-23T20:14:00Z' },
+        { roomId: 2, lastSeenAt: '2026-12-20T20:14:00Z', revokedAt: '2026-12-21T08:00:00Z' },
+      ],
+      rooms,
+    );
+
+    expect(texts('.notice')).toEqual([
+      'Der Bildschirm in Scheune hat sich seit Mi, 23.12., 21:14 nicht gemeldet. Prüfe Strom und WLAN.',
+    ]);
+    expect(texts('.room__screen')).toEqual([
+      'Bildschirm an',
+      'Nicht erreichbar',
+      'Kein Bildschirm',
+    ]);
+  });
+
+  it('judges the screens by the clock of the box', async () => {
+    box.ahead = -60 * 60_000;
+    await box.loginAs('lisa');
+    await show([], [{ createdAt: '2026-12-01T10:00:00Z', lastSeenAt: '2026-12-25T09:29:00Z' }]);
+
+    expect(texts('.notice')).toEqual([]);
+  });
+
+  it('offers to try again when the box cannot be reached', async () => {
+    fixture = TestBed.createComponent(OverviewComponent);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+    (await box.request('GET', '/api/manager/stays')).error(new ProgressEvent('error'));
+    await shown();
+    expect(texts('[role=alert]')[0]).toContain('Die Box ist nicht erreichbar.');
+
+    // the others of the first attempt
+    for (const url of ['devices', 'property', 'rooms']) {
+      (await box.request('GET', `/api/manager/${url}`)).error(new ProgressEvent('error'));
+    }
+    await shown();
+    page.querySelector('button')!.click();
+    await answer([jonas], [], [{ id: 1, code: '1', displayName: 'Dachstudio' }], 'Europe/Berlin');
+
+    expect(texts('[role=alert]')).toEqual([]);
+    expect(texts('.room__guest')).toEqual(['Jonas Weber']);
+  });
+});

@@ -9,6 +9,11 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
   `src/styles.css`; `src/theme.scss` hands them to Angular Material and is the only Sass file.
 - **Angular Material** for what needs behaviour (menus, dialogs, selects, dates). Import the module of the
   component, no icon font: icons are `@ng-icons`.
+- **Session:** `core/session/` alone knows the token; requests go through the generated client. They wait by
+  themselves when the session has ended and are sent again after the login, so a page only keeps its form. No
+  polling: every request extends the session.
+- **Times** of stays and screens are written with `core/time/house-time.ts`, in the time zone of the property;
+  "now" is `SessionService.now()`, the clock of the box.
 - **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`.
 - **Navigation:** an entry in `shell/navigation.ts` comes with its page, never before it. Pages load lazily.
 - **Sizes:** PC first, phone below 48rem; pages may scroll. Touch targets are at least `--size-target`.

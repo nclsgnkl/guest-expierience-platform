@@ -1,5 +1,16 @@
 <div class="bar">
-  <p class="bar__name">{{ t('app.name') }}</p>
+  <div class="bar__house">
+    <p class="bar__name">{{ house.current()?.property?.name }}</p>
+    @if (house.current(); as current) {
+      <p class="bar__rooms">
+        {{
+          current.rooms.length === 1
+            ? t('house.room')
+            : t('house.rooms', { count: current.rooms.length })
+        }}
+      </p>
+    }
+  </div>
 
   <nav class="bar__entries" [attr.aria-label]="t('nav.label')">
     @for (entry of navigation; track entry.path) {
@@ -19,7 +30,7 @@
   <button type="button" class="entry entry--account" [matMenuTriggerFor]="account">
     <span class="entry__wide">
       <ng-icon name="phosphorUser" size="1.25rem" aria-hidden="true" />
-      {{ t('account.language') }}: {{ languageName() }}
+      <span class="entry__user">{{ session.user() }} · {{ languageName() }}</span>
     </span>
     <span class="entry__narrow">
       <ng-icon name="phosphorList" size="1.25rem" aria-hidden="true" />
@@ -28,7 +39,10 @@
   </button>
 </div>
 
-<mat-menu #account="matMenu">
+<mat-menu #account="matMenu" [aria-label]="t('account.label', { user: session.user() ?? '' })">
+  <button mat-menu-item (click)="changePassword()">{{ t('account.password') }}</button>
+  <a mat-menu-item routerLink="/certificate">{{ t('account.certificate') }}</a>
+  <mat-divider />
   @for (language of languages; track language.code) {
     <button
       mat-menu-item
@@ -43,8 +57,23 @@
       }
     </button>
   }
+  <mat-divider />
+  <button mat-menu-item (click)="session.logout()">
+    {{ t('account.logout', { user: session.user() ?? '' }) }}
+  </button>
 </mat-menu>
 
 <main class="page">
+  <div class="ending" role="status">
+    @if (session.minutesLeft(); as minutes) {
+      <p class="notice notice--warning">
+        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+        <span>{{ minutes === 1 ? t('warning.minute') : t('warning.minutes', { minutes }) }}</span>
+        <button type="button" class="button button--plain" (click)="session.stay()">
+          {{ t('warning.stay') }}
+        </button>
+      </p>
+    }
+  </div>
   <router-outlet />
 </main>

@@ -16,9 +16,22 @@
   border-right: 1px solid var(--color-line);
 }
 
-.bar__name {
-  margin: 0;
+.bar__house {
+  min-height: 3.5rem;
   padding: 0 0.75rem 1rem;
+}
+
+.bar__name,
+.bar__rooms {
+  margin: 0;
+}
+
+.bar__rooms {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.bar__name {
   font-size: 1.0625rem;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -61,6 +74,11 @@
   color: var(--color-text-muted);
 }
 
+.entry__user {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .entry__narrow {
   display: none;
 }
@@ -71,8 +89,10 @@
   vertical-align: middle;
 }
 
-.page {
-  padding: 1.75rem 2rem;
+.ending {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 1;
 }
 
 @media (max-width: 47.99rem) {
@@ -93,7 +113,7 @@
     border-right: 0;
   }
 
-  .bar__name,
+  .bar__house,
   .entry__wide {
     display: none;
   }
@@ -122,9 +142,5 @@
   .entry--current {
     color: var(--color-accent);
     background: none;
-  }
-
-  .page {
-    padding: 1rem 1.25rem;
   }
 }

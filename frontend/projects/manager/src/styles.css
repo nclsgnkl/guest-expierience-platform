@@ -13,6 +13,7 @@
   --color-surface: #ffffff;
   --color-side-bar: #f4f3f6;
   --color-line: #dcdae2;
+  --color-field: #7d7a8a;
 
   --size-target: 2.75rem;
 }
@@ -60,9 +61,196 @@ h1 {
   line-height: 1.25;
 }
 
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+strong {
+  font-weight: 600;
+}
+
+.page {
+  padding: 1.75rem 2rem;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-target);
+  padding: 0 1rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.5rem;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.button--plain {
+  border-color: transparent;
+  background: none;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.field__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field__input {
+  width: 100%;
+  min-height: var(--size-target);
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-field);
+  border-radius: 0.5rem;
+  color: inherit;
+  background: var(--color-surface);
+  /* below 1rem phones zoom in on the field */
+  font: inherit;
+  font-size: 1rem;
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--color-warning);
+}
+
+.field__note {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-warning);
+}
+
+.problem:empty,
+.field__note:empty {
+  display: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.notice--warning {
+  background: var(--color-warning-surface);
+}
+
+.notice > ng-icon {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.notice > .button {
+  flex: none;
+  margin: -0.25rem -0.5rem -0.25rem auto;
+}
+
+.dialog {
+  width: 26rem;
+  max-width: 100%;
+  padding: 1.25rem;
+  letter-spacing: normal;
+  --mat-dialog-subhead-size: 1.375rem;
+  --mat-dialog-subhead-weight: 600;
+  --mat-dialog-subhead-tracking: normal;
+}
+
+/* two classes: Material styles its title after this sheet */
+.dialog .dialog__title {
+  padding: 0;
+}
+
+.dialog .dialog__title::before {
+  display: none;
+}
+
+.dialog__text {
+  margin: 0.75rem 0 1rem;
+}
+
+.dialog__title + .form {
+  margin-top: 1rem;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
 @media (max-width: 47.99rem) {
   h1 {
     font-size: 1.375rem;
+  }
+
+  .page {
+    padding: 1rem 1.25rem;
+  }
+
+  .form > .button,
+  .dialog__actions > .button {
+    width: 100%;
+  }
+
+  /* dialogs rise from the bottom edge; important, because the position is set on the element */
+  .cdk-global-overlay-wrapper:has(> .sheet) {
+    align-items: flex-end !important;
+  }
+
+  .sheet.mat-mdc-dialog-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    --mat-dialog-container-shape: 1.25rem 1.25rem 0 0;
+  }
+
+  .sheet .dialog {
+    width: 100%;
   }
 }
 
