@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -223,8 +224,8 @@ class DevDataSeederTest {
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
                 .when().get("/api/guest/modules/umgebung/data")
                 .then().statusCode(200)
-                .body("places", hasSize(8))
-                .body("places[0].name", equalTo("Café Zimtschnute"))
+                .body("places", hasSize(12))
+                .body("loadedAt", nullValue())
                 .body("places.findAll { it.distance > 100000 }.name", contains("Berghütte Murmelruh"));
     }
 

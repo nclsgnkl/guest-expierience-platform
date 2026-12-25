@@ -136,9 +136,8 @@ public class DevDataSeeder {
      */
     private static final String UMGEBUNG_CONTENT = """
             {"position": {"lat": 49.0188, "lon": 12.0935},
-             "categories": ["restaurants", "cafes", "sights", "nature", "shopping", "family"],
              "signature": {"de": "Familie Lindner", "en": "The Lindner family"},
-             "additions": [], "hiddenPlaces": [], "automaticUpdates": false,
+             "adoptedPlaces": [], "automaticUpdates": false,
              "ownPlaces": [
                {"id": "own/00000000-0000-4000-8000-000000000001",
                 "name": "Wirtshaus Siebenlöffel", "category": "restaurants",
@@ -190,7 +189,26 @@ public class DevDataSeeder {
                 "lat": 47.5605, "lon": 12.2874,
                 "extras": {"images": [], "recommended": true, "partner": false,
                   "note": {"de": "Für einen ganzen Tag in den Bergen. Der Weg vom Parkplatz dauert etwa zwei Stunden.",
-                           "en": "For a whole day in the mountains. It takes about two hours from the car park."}}}
+                           "en": "For a whole day in the mountains. It takes about two hours from the car park."}}},
+               {"id": "own/00000000-0000-4000-8000-000000000009",
+                "name": "Bar Mondknopf", "category": "bars",
+                "lat": 49.0174, "lon": 12.0971, "address": "Musterweg 9, 93047 Regensburg",
+                "extras": {"images": [], "recommended": false, "partner": false,
+                  "note": {"de": "Klein und laut, am schönsten draußen auf der Treppe.",
+                           "en": "Small and loud, at its best outside on the steps."}}},
+               {"id": "own/00000000-0000-4000-8000-000000000010",
+                "name": "Museum der verlorenen Knöpfe", "category": "culture",
+                "lat": 49.0171, "lon": 12.0973, "address": "Musterweg 12, 93047 Regensburg",
+                "extras": {"images": [], "recommended": false, "partner": false}},
+               {"id": "own/00000000-0000-4000-8000-000000000011",
+                "name": "Teigstube Klecks", "category": "restaurants",
+                "lat": 49.0212, "lon": 12.0987, "address": "Beispielgasse 21, 93047 Regensburg",
+                "phone": "+49 171 3920013",
+                "extras": {"images": [], "recommended": false, "partner": false}},
+               {"id": "own/00000000-0000-4000-8000-000000000012",
+                "name": "Badeplatz Entenbucht", "category": "swimming",
+                "lat": 49.0287, "lon": 12.1204,
+                "extras": {"images": [], "recommended": false, "partner": false}}
              ]}
             """;
 
