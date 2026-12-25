@@ -14,6 +14,7 @@
         <h2 class="widget__title">{{ widget().title }}</h2>
         @if (widget().settingsVersion !== null && section().module !== null) {
           <button
+            #settingsButton
             type="button"
             class="widget__button"
             [disabled]="offline()"
@@ -43,8 +44,8 @@
         />
       </div>
       @if (notice(); as notice) {
-        <p class="widget__notice" role="status">
-          <ng-icon name="phosphorWarning" size="var(--size-icon-xs)" aria-hidden="true" />
+        <p class="widget__notice" aria-hidden="true">
+          <ng-icon name="phosphorWarning" size="var(--size-icon-xs)" />
           {{ t(notice) }}
         </p>
       }
@@ -63,4 +64,9 @@
       />
     }
   </div>
+  <p class="widget__status" role="status">
+    @if (status(); as status) {
+      {{ t(status) }}
+    }
+  </p>
 </section>

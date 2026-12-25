@@ -39,7 +39,8 @@ export const NOTICE_MS = 6_000;
 
 /** The settings of a widget while they are open. */
 export interface OpenSettings {
-  readonly settings: WidgetSettings;
+  /** `null` while they load. */
+  readonly settings: WidgetSettings | null;
   /** `turning` either way: then both sides are there. */
   readonly side: 'turning' | 'back';
   readonly saving: boolean;
@@ -98,10 +99,20 @@ export class WidgetFrameComponent {
   });
 
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
-  private readonly settingsSide = viewChild(WidgetSettingsComponent);
+  private readonly settingsButton = viewChild<ElementRef<HTMLElement>>('settingsButton');
+  private readonly settingsSide = viewChild(WidgetSettingsComponent, {
+    read: ElementRef<HTMLElement>,
+  });
+  private turning: Animation | null = null;
 
   private readonly _notice = signal<TranslationKey | null>(null);
   protected readonly notice = this._notice.asReadonly();
+
+  /** For screen readers, in a place that is never inert. */
+  protected readonly status = computed(() => {
+    const open = this.open();
+    return open?.side === 'back' && open.settings === null ? 'module.loading' : this.notice();
+  });
 
   /** What the live data belongs to, `null` without any: a string, so that a poll changes nothing. */
   private readonly contentVersion = computed(() => {
@@ -155,29 +166,42 @@ export class WidgetFrameComponent {
     this._notice.set(text);
   }
 
-  /** What the open settings need, in px. */
-  settingsHeight(): number {
-    return this.settingsSide()?.height() ?? 0;
+  /** To the side that is up now, unless it is elsewhere on the page. */
+  takeFocus(): void {
+    const side = this.settingsSide() ?? this.settingsButton();
+    const { activeElement, body } = document;
+    if (activeElement === body || this.card().nativeElement.contains(activeElement)) {
+      side?.nativeElement.focus({ preventScroll: true });
+    }
   }
 
   /**
-   * Turns by 180°, at once under reduced motion. It stays as it ends up until the
-   * returned function is called: by then the side has to be drawn without a turn.
+   * Turns by 180°, at once under reduced motion; while it turns, back from where it
+   * is. It stays as it ends up until the returned function is called: by then the
+   * side has to be drawn without a turn.
    */
   async turn(to: 'front' | 'back'): Promise<() => void> {
-    const card = this.card().nativeElement;
-    const timing = flip(card);
-    if (timing === null) {
-      return () => undefined;
+    if (this.turning !== null) {
+      this.turning.reverse();
+    } else {
+      const card = this.card().nativeElement;
+      const timing = flip(card);
+      if (timing === null) {
+        return () => undefined;
+      }
+      const turned = { transform: 'rotateY(180deg)' };
+      const straight = { transform: 'rotateY(0deg)' };
+      this.turning = card.animate(to === 'back' ? [straight, turned] : [turned, straight], {
+        ...timing,
+        fill: 'both',
+      });
     }
-    const turned = { transform: 'rotateY(180deg)' };
-    const straight = { transform: 'rotateY(0deg)' };
-    const animation = card.animate(to === 'back' ? [straight, turned] : [turned, straight], {
-      ...timing,
-      fill: 'both',
-    });
+    const animation = this.turning;
     await animation.finished;
-    return () => animation.cancel();
+    return () => {
+      animation.cancel();
+      this.turning = null;
+    };
   }
 
   /** Waits for data for these values, unless the content does not catch up. */

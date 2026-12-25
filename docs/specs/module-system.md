@@ -38,10 +38,11 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 ### Widget-Einstellungen
 - Das Modul legt fest, was einstellbar ist: Schalter, Einfach- oder Mehrfachauswahl. Der
   Betreiber gibt die Startwerte vor, der Gast ändert nur Werte.
-- Das Symbol dreht das Widget an Ort und Stelle um; die Rückseite sieht für alle gleich aus.
-  „Fertig“ speichert und dreht sichtbar zurück, wobei das Widget wieder schrumpft. Lassen sich die
-  Einstellungen nicht laden oder speichern, bleibt oder erscheint (ebenso gedreht) die Vorderseite
-  mit den bisherigen Werten und einem kurzen Hinweis. Ebenso öffnen sie nicht, solange der Box die
+- Das Symbol dreht das Widget sofort an Ort und Stelle um; die Rückseite sieht für alle gleich aus.
+  Fehlen die Einstellungen dann noch, zeigt sie, dass sie laden; „Fertig“ schließt sie so lange nur.
+  Sonst speichert „Fertig“ und dreht sichtbar zurück, wobei das Widget wieder schrumpft. Lassen sich
+  die Einstellungen nicht laden oder speichern oder fällt die Box beim Laden aus, dreht es ebenso
+  zurück und zeigt die bisherigen Werte und einen kurzen Hinweis. Das gilt auch, solange der Box die
   Möglichkeiten eines Felds ganz fehlen, z. B. ohne Fahrplan: Speichern löschte sonst Gewähltes.
 - Was es heißt, bei einer Mehrfachauswahl nichts zu wählen, sagt das Modul in einem Hinweis am Feld.
 - Ein Feld kann von einem anderen abhängen, z. B. Linien von der Haltestelle: Wechselt der Gast

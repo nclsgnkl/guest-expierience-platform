@@ -65,6 +65,9 @@ The jump opens the section with the widget's stop, offline with the stored basic
 The same for every widget: `--color-surface-popover`, the widget's title, the fields, "Fertig". No other
 button, no icons.
 
+- **While the settings load:** title and "Fertig" are there already, between them the loading state of
+  a widget (*States*). "Fertig" then only turns back. A widget too low for that grows for it. The
+  settings fade in (`--motion-duration-medium`) and the widget grows to fit them.
 - Fields `--space-6` apart, label `--text-body` 800. "Fertig": full width, solid (`--color-badge-*`),
   `--radius-md`; while saving it shows a spinner instead of its text.
 - **Toggle:** label left, switch right; the whole row is the target. On is solid.
@@ -139,15 +142,16 @@ header icons, options, toggles, "Fertig" and "Zurück" (`--size-touch-min` alone
 
 | What | Duration | Course |
 |---|---|---|
-| open settings | `--motion-flip` (450 ms) | `--ease-flip`; turns by 180° around the vertical axis (perspective `75rem`) while the widget grows and the others move |
+| open settings | `--motion-flip` (450 ms) | `--ease-flip`; turns by 180° around the vertical axis (perspective `75rem`), **at once on the tap**, without waiting for the settings. The widget grows and the others move as soon as the settings are there: during the turn in the same time and course, after it as below |
 | close settings | the same | **the exact reverse: turns back from 180° to 0° while it shrinks** and the others return |
 | other options in an open settings side | `--motion-duration-medium` | `--motion-ease-out`; height, and the shift upwards if there is one |
 | new departures after reloading | the same | fade in |
 | column when the pill or banner comes or goes | the same | `--motion-ease-out`, the whole column shifts |
 | return to the top | 250 ms, whatever the distance | ease-in-out; snapping off, the column takes no touches |
 
-- **Closing is animated in every case:** after "Fertig", after an error while saving and after
-  3 minutes without a touch. In the last case the return to the top starts when the widget has
+- **Closing is animated in every case:** after "Fertig", after an error while loading or saving and
+  after 3 minutes without a touch. If the settings turn out to be unavailable during the turn, the
+  widget turns back from where it is. In the last case the return to the top starts when the widget has
   turned back.
 - At rest neither side is transformed, so text stays sharp and the blur works. Closing therefore
   has to be put at 180° without a transition first; otherwise it turns from 0° to 0° and only the
