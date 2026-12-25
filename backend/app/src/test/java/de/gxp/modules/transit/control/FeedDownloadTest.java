@@ -26,16 +26,17 @@ class FeedDownloadTest {
     Path directory;
 
     private FakeFeedServer server;
-    private Path target;
+    private ArchiveFile target;
 
     @BeforeEach
     void start() throws IOException {
         server = new FakeFeedServer(0);
-        target = Files.createFile(directory.resolve("feed.zip"));
+        target = ArchiveFile.create(directory);
     }
 
     @AfterEach
-    void stop() {
+    void stop() throws IOException {
+        target.close();
         server.close();
     }
 
@@ -59,7 +60,7 @@ class FeedDownloadTest {
         assertFalse(answer.unchanged());
         assertEquals("\"v1\"", answer.etag());
         assertEquals(FakeFeedServer.LAST_MODIFIED, answer.lastModified());
-        assertArrayEquals(ARCHIVE, Files.readAllBytes(target));
+        assertArrayEquals(ARCHIVE, Files.readAllBytes(target.path()));
         assertEquals(new FakeFeedServer.Request("/latest.zip", null, null, "gxp-backend/9.9"),
                 server.requests.get(0));
     }
@@ -71,7 +72,7 @@ class FeedDownloadTest {
         assertTrue(fetch(LIMITS, server.url(), "\"v1\"", "yesterday").unchanged());
 
         assertEquals("yesterday", server.requests.get(0).ifModifiedSince());
-        assertEquals(0, Files.size(target));
+        assertEquals(0, Files.size(target.path()));
     }
 
     @Test
@@ -125,7 +126,7 @@ class FeedDownloadTest {
 
             fetch(LIMITS, server.url(), null, null);
 
-            assertArrayEquals(ARCHIVE, Files.readAllBytes(target));
+            assertArrayEquals(ARCHIVE, Files.readAllBytes(target.path()));
         }
     }
 

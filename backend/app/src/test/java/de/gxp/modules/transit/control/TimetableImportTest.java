@@ -29,7 +29,7 @@ class TimetableImportTest {
     Path directory;
 
     private Optional<StopTimetable> read(Path zip, GtfsZip.Limits limits) throws IOException {
-        return TimetableImport.read(zip, GtfsFixture.stops(), BUILT, limits);
+        return GtfsFixture.read(zip, GtfsFixture.stops(), BUILT, limits);
     }
 
     private Optional<StopTimetable> read(GtfsFixture feed) throws IOException {
@@ -58,7 +58,7 @@ class TimetableImportTest {
     void isEmptyWhenTheFeedNoLongerKnowsTheStop() throws IOException {
         Path zip = GtfsFixture.feed().zip(directory);
 
-        assertTrue(TimetableImport.read(zip, List.of(GtfsFixture.stop("Verschwunden", LAT, LON)), BUILT,
+        assertTrue(GtfsFixture.read(zip, List.of(GtfsFixture.stop("Verschwunden", LAT, LON)), BUILT,
                 GtfsZip.Limits.DEFAULT).isEmpty());
     }
 
@@ -69,7 +69,7 @@ class TimetableImportTest {
         TransitStopDto apart = GtfsFixture.stop("Anderswo", 49.5, 12.5);
         TransitStopDto unknown = GtfsFixture.stop("Verschwunden", LAT, LON);
 
-        StopTimetable timetable = TimetableImport.read(GtfsFixture.feed().zip(directory),
+        StopTimetable timetable = GtfsFixture.read(GtfsFixture.feed().zip(directory),
                 List.of(unknown, markt, onTheWay, apart), BUILT, GtfsZip.Limits.DEFAULT).orElseThrow();
 
         assertEquals(List.of(TimetableStore.key(markt), TimetableStore.key(onTheWay), TimetableStore.key(apart)),
@@ -88,7 +88,7 @@ class TimetableImportTest {
         Set<String> station = Set.of("st", "p1", "p2");
 
         for (List<TransitStopDto> stops : List.of(List.of(markt, platform), List.of(platform, markt))) {
-            StopTimetable timetable = TimetableImport.read(zip, stops, BUILT, GtfsZip.Limits.DEFAULT).orElseThrow();
+            StopTimetable timetable = GtfsFixture.read(zip, stops, BUILT, GtfsZip.Limits.DEFAULT).orElseThrow();
 
             assertEquals(List.of(station, Set.of()), List.copyOf(timetable.platforms().values()));
         }
@@ -100,11 +100,11 @@ class TimetableImportTest {
         List<TransitStopDto> both = List.of(GtfsFixture.stop(STOP, LAT, LON), GtfsFixture.stop("Anderswo", 49.5, 12.5));
         long big = 1 << 20;
 
-        assertTrue(TimetableImport.read(zip, both, BUILT, new GtfsZip.Limits(big, big, 200, 3, 2, 5)).isPresent());
+        assertTrue(GtfsFixture.read(zip, both, BUILT, new GtfsZip.Limits(big, big, 200, 3, 2, 5)).isPresent());
         for (GtfsZip.Limits tight : List.of(
                 new GtfsZip.Limits(big, big, 200, 3, 1, 5),
                 new GtfsZip.Limits(big, big, 200, 3, 2, 4))) {
-            assertThrows(GtfsException.class, () -> TimetableImport.read(zip, both, BUILT, tight), tight.toString());
+            assertThrows(GtfsException.class, () -> GtfsFixture.read(zip, both, BUILT, tight), tight.toString());
         }
     }
 

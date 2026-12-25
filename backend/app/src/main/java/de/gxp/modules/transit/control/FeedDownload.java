@@ -8,7 +8,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -48,11 +47,11 @@ final class FeedDownload implements AutoCloseable {
         this.limits = limits;
     }
 
-    Answer fetch(String url, Path target, String etag, String lastModified)
+    Answer fetch(String url, ArchiveFile target, String etag, String lastModified)
             throws FeedException, InterruptedException {
         AtomicBoolean tooLarge = new AtomicBoolean();
         try {
-            if (Files.getFileStore(target).getUsableSpace() < limits.freeBytes()) {
+            if (Files.getFileStore(target.path()).getUsableSpace() < limits.freeBytes()) {
                 throw new FeedException("insufficient-space", "not enough free disk space");
             }
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
@@ -64,7 +63,7 @@ final class FeedDownload implements AutoCloseable {
             if (lastModified != null) {
                 request.header("If-Modified-Since", lastModified);
             }
-            try (OutputStream out = Files.newOutputStream(target)) {
+            try (OutputStream out = target.out()) {
                 long[] written = new long[1];
                 CompletableFuture<HttpResponse<Void>> pending = http.sendAsync(request.build(),
                         HttpResponse.BodyHandlers.ofByteArrayConsumer(chunk -> chunk.ifPresent(bytes -> {

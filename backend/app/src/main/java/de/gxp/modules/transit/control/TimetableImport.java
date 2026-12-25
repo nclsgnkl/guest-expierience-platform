@@ -1,7 +1,6 @@
 package de.gxp.modules.transit.control;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -54,9 +53,9 @@ final class TimetableImport {
      *
      * @throws IOException when the archive cannot be read or passes a limit
      */
-    static Optional<StopTimetable> read(Path archive, List<TransitStopDto> wanted, Instant builtAt,
-            GtfsZip.Limits limits) throws IOException {
-        try (GtfsZip zip = new GtfsZip(archive, limits)) {
+    static Optional<StopTimetable> read(GtfsZip zip, List<TransitStopDto> wanted, Instant builtAt)
+            throws IOException {
+        try {
             Map<String, Set<String>> platforms = StopTimetable.platforms(
                     wanted.stream().map(TimetableStore::key).toList(), GtfsStops.resolve(zip, wanted));
             if (platforms.isEmpty()) {

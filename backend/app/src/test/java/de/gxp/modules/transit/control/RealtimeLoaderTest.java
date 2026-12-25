@@ -52,7 +52,7 @@ class RealtimeLoaderTest {
     @BeforeEach
     void start() throws IOException {
         server = new FakeFeedServer(0);
-        timetable = TimetableImport.read(GtfsFixture.feed().zip(directory), GtfsFixture.stops(), NOW,
+        timetable = GtfsFixture.read(GtfsFixture.feed().zip(directory), GtfsFixture.stops(), NOW,
                 GtfsZip.Limits.DEFAULT).orElseThrow();
         loader = loader(LIMITS);
     }

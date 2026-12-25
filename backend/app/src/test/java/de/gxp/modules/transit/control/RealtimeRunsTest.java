@@ -62,7 +62,7 @@ class RealtimeRunsTest {
                         "t,08:00:00,08:00:00,p1,2,0",
                         "t,08:05:00,08:05:00,mid,3,0",
                         "t,08:10:00,08:10:00,end,4,0");
-        return TimetableImport.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT).orElseThrow();
+        return GtfsFixture.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT).orElseThrow();
     }
 
     private static String id(String tripAndTime) {

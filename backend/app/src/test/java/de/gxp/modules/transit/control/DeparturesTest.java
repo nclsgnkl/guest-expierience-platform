@@ -48,7 +48,7 @@ class DeparturesTest {
     Path directory;
 
     private StopTimetable timetable(GtfsFixture feed, Instant built) throws IOException {
-        return TimetableImport.read(feed.zip(directory), GtfsFixture.stops(), built, GtfsZip.Limits.DEFAULT)
+        return GtfsFixture.read(feed.zip(directory), GtfsFixture.stops(), built, GtfsZip.Limits.DEFAULT)
                 .orElseThrow();
     }
 
@@ -99,7 +99,7 @@ class DeparturesTest {
 
     @Test
     void theWidgetShowsTheNextThreeOfItsStopWithTheirTimeByTheTimetable() throws IOException {
-        StopTimetable timetable = TimetableImport.read(trips(
+        StopTimetable timetable = GtfsFixture.read(trips(
                 "a,07:00:20,07:00:20,p1,1,0", "a,07:10:00,07:10:00,end,2,0",
                 "b,08:00:00,08:00:00,p1,1,0", "b,08:10:00,08:10:00,mid,2,0",
                 "c,09:00:00,09:00:00,other,1,0", "c,09:10:00,09:10:00,far,2,0",
@@ -508,7 +508,7 @@ class DeparturesTest {
     /** The stored stops' answer; without any picked, as a kiosk that names none gets it. */
     private TransitLiveDto picked(GtfsFixture feed, List<TransitStopDto> stored, TransitStopDto... picked)
             throws IOException {
-        StopTimetable timetable = TimetableImport.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT)
+        StopTimetable timetable = GtfsFixture.read(feed.zip(directory), stored, NOW, GtfsZip.Limits.DEFAULT)
                 .orElseThrow();
         List<String> keys = stored.stream().map(TimetableStore::key).toList();
         Map<String, String> filter = picked.length == 0 ? Map.of()

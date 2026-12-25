@@ -3,7 +3,6 @@ package de.gxp.modules.transit.control;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -155,11 +154,11 @@ class TimetableStore implements GtfsStops.StopIndex {
      * @param stops     the configured ones, empty without any
      * @param timetable empty without stops or when the build knows none of them
      */
-    void switchOver(Path archive, GtfsZip.Limits limits, Instant builtAt, String etag, String lastModified,
-            List<TransitStopDto> stops, Optional<StopTimetable> timetable) throws IOException {
+    void switchOver(GtfsZip zip, Instant builtAt, String etag, String lastModified, List<TransitStopDto> stops,
+            Optional<StopTimetable> timetable) throws IOException {
         try {
             QuarkusTransaction.requiringNew().timeout(TIMEOUT_SECONDS).run(() -> {
-                indexStops(archive, limits);
+                indexStops(zip);
                 TransitFeed feed = repository.theFeed();
                 timetable.ifPresent(loaded -> {
                     replaceTrips(loaded);
@@ -298,10 +297,10 @@ class TimetableStore implements GtfsStops.StopIndex {
                         trips));
     }
 
-    private void indexStops(Path archive, GtfsZip.Limits limits) {
+    private void indexStops(GtfsZip zip) {
         repository.clear(Table.STOP_INDEX);
         Batch batch = new Batch(Table.STOP_INDEX);
-        try (GtfsZip zip = new GtfsZip(archive, limits)) {
+        try {
             GtfsStops.scan(zip, row -> {
                 // PostgreSQL cannot hold U+0000
                 if ((row.id() + row.name() + row.parent()).indexOf('\0') >= 0) {
