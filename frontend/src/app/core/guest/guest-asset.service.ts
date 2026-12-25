@@ -8,10 +8,28 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { GuestService } from '@gxp/api-client';
-import type { Subscription } from 'rxjs';
+import { switchMap, type Subscription } from 'rxjs';
 
 /** What images nobody shows any more may take up in memory. */
 export const UNUSED_IMAGE_BYTES = 32 * 1024 * 1024;
+
+/** The height of a small image, in pixels. */
+const SMALL = 256;
+
+/** For lists: decoded, a hundred images of full size take hundreds of megabytes. */
+async function shrunk(image: Blob): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(image, {
+      resizeHeight: SMALL,
+      resizeQuality: 'medium',
+    });
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(bitmap);
+    return await canvas.convertToBlob({ type: 'image/webp', quality: 0.85 });
+  } catch {
+    return image;
+  }
+}
 
 /** An image on loan: `url` is `null` until it is there, and counts only until `release()`. */
 export interface HeldImage {
@@ -20,6 +38,8 @@ export interface HeldImage {
 }
 
 interface Entry {
+  readonly assetId: number;
+  readonly small: boolean;
   readonly url: WritableSignal<string | null>;
   /** Asked for with `url()`: stays for good. */
   kept: boolean;
@@ -30,6 +50,9 @@ interface Entry {
   /** The box did not answer, or not properly; it may next time. */
   failed: boolean;
 }
+
+const keyOf = ({ assetId, small }: Pick<Entry, 'assetId' | 'small'>) =>
+  `${assetId}${small ? ' small' : ''}`;
 
 /**
  * Every image is fetched with the device token and handed out as an object URL: a
@@ -47,7 +70,7 @@ export class GuestAssetService {
   private readonly api = inject(GuestService);
 
   /** Those released last are at the end. */
-  private readonly entries = new Map<number, Entry>();
+  private readonly entries = new Map<string, Entry>();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.clear());
@@ -55,21 +78,21 @@ export class GuestAssetService {
 
   /** Forgets every image: a revoked device shows nothing it learned before. */
   clear(): void {
-    for (const assetId of [...this.entries.keys()]) {
-      this.drop(assetId);
+    for (const key of [...this.entries.keys()]) {
+      this.drop(key);
     }
   }
 
   /** For the few images of the property, which stay. */
   url(assetId: number): Signal<string | null> {
-    const entry = this.entry(assetId);
+    const entry = this.entry(assetId, false);
     entry.kept = true;
     return entry.url.asReadonly();
   }
 
-  /** For one of many images; give it back when it is no longer shown. */
-  use(assetId: number): HeldImage {
-    const entry = this.entry(assetId);
+  /** For one of many images, `small` in a list; give it back when it is no longer shown. */
+  use(assetId: number, small = false): HeldImage {
+    const entry = this.entry(assetId, small);
     entry.users += 1;
     let held = true;
     return {
@@ -77,7 +100,7 @@ export class GuestAssetService {
       release: () => {
         if (held) {
           held = false;
-          this.release(assetId, entry);
+          this.release(entry);
         }
       },
     };
@@ -85,48 +108,58 @@ export class GuestAssetService {
 
   /** Asks again for what is wanted and could not be fetched. */
   retryFailed(): void {
-    for (const [assetId, entry] of this.entries) {
+    for (const entry of this.entries.values()) {
       if (entry.failed) {
-        this.fetch(assetId, entry);
+        this.fetch(entry);
       }
     }
   }
 
-  private entry(assetId: number): Entry {
-    let entry = this.entries.get(assetId);
+  private entry(assetId: number, small: boolean): Entry {
+    const key = keyOf({ assetId, small });
+    let entry = this.entries.get(key);
     if (!entry) {
-      entry = { url: signal(null), kept: false, users: 0, bytes: 0, failed: false };
-      this.entries.set(assetId, entry);
-      this.fetch(assetId, entry);
+      entry = {
+        assetId,
+        small,
+        url: signal(null),
+        kept: false,
+        users: 0,
+        bytes: 0,
+        failed: false,
+      };
+      this.entries.set(key, entry);
+      this.fetch(entry);
     }
     return entry;
   }
 
-  private release(assetId: number, entry: Entry): void {
+  private release(entry: Entry): void {
+    const key = keyOf(entry);
     entry.users -= 1;
-    if (entry.users > 0 || entry.kept || this.entries.get(assetId) !== entry) {
+    if (entry.users > 0 || entry.kept || this.entries.get(key) !== entry) {
       return;
     }
     if (entry.url() === null) {
-      this.drop(assetId);
+      this.drop(key);
       return;
     }
-    this.entries.delete(assetId);
-    this.entries.set(assetId, entry);
+    this.entries.delete(key);
+    this.entries.set(key, entry);
     const unused = [...this.entries].filter(([, { users, kept }]) => users === 0 && !kept);
     let bytes = unused.reduce((sum, [, { bytes }]) => sum + bytes, 0);
-    for (const [id, { bytes: freed }] of unused) {
+    for (const [other, { bytes: freed }] of unused) {
       if (bytes <= UNUSED_IMAGE_BYTES) {
         break;
       }
-      this.drop(id);
+      this.drop(other);
       bytes -= freed;
     }
   }
 
-  private drop(assetId: number): void {
-    const entry = this.entries.get(assetId);
-    this.entries.delete(assetId);
+  private drop(key: string): void {
+    const entry = this.entries.get(key);
+    this.entries.delete(key);
     entry?.request?.unsubscribe();
     const url = entry?.url() ?? null;
     if (url !== null) {
@@ -135,9 +168,10 @@ export class GuestAssetService {
     }
   }
 
-  private fetch(assetId: number, entry: Entry): void {
+  private fetch(entry: Entry): void {
     entry.failed = false;
-    entry.request = this.api.getGuestAsset(assetId).subscribe({
+    const image = this.api.getGuestAsset(entry.assetId);
+    entry.request = (entry.small ? image.pipe(switchMap(shrunk)) : image).subscribe({
       next: (blob) => {
         entry.bytes = blob.size;
         entry.url.set(URL.createObjectURL(blob));

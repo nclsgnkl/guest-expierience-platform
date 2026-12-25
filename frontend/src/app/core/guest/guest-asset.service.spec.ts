@@ -194,5 +194,56 @@ describe('GuestAssetService', () => {
       shown.release();
       expect(next.url()).toBe('blob:test-2');
     });
+
+    describe('small ones', () => {
+      const handedOut: Blob[] = [];
+      const small = new Blob(['small']);
+      const decode = vi.fn();
+      beforeEach(() => {
+        handedOut.length = 0;
+        const { createObjectURL } = URL;
+        URL.createObjectURL = (blob) => {
+          handedOut.push(blob as Blob);
+          return createObjectURL(blob);
+        };
+        decode.mockReset().mockResolvedValue({ width: 340, height: 256 });
+        vi.stubGlobal('createImageBitmap', decode);
+        vi.stubGlobal(
+          'OffscreenCanvas',
+          class {
+            getContext = () => ({ transferFromImageBitmap: () => undefined });
+            convertToBlob = () => Promise.resolve(small);
+          },
+        );
+      });
+
+      it('are images of their own beside the full size', async () => {
+        const service = TestBed.inject(GuestAssetService);
+        const inList = service.use(7, true);
+        answer(7);
+        await vi.waitFor(() => expect(inList.url()).toBe('blob:test-1'));
+        expect(handedOut).toEqual([small]);
+
+        const opened = service.use(7);
+        answer(7);
+        expect(opened.url()).toBe('blob:test-2');
+        expect(handedOut[1]).not.toBe(small);
+      });
+
+      it('keep their size when the browser cannot shrink them', async () => {
+        decode.mockRejectedValue(new Error('no memory'));
+        const image = TestBed.inject(GuestAssetService).use(7, true);
+        answer(7);
+        await vi.waitFor(() => expect(image.url()).toBe('blob:test-1'));
+      });
+
+      it('leave nothing behind when given back meanwhile', async () => {
+        const image = TestBed.inject(GuestAssetService).use(7, true);
+        answer(7);
+        image.release();
+        await new Promise((done) => setTimeout(done));
+        expect(created).toEqual([]);
+      });
+    });
   });
 });

@@ -8,7 +8,7 @@
         <button type="button" class="list__row" (click)="opened.emit(row.id)">
           @if (row.image !== null) {
             <span class="list__symbol" [class.list__symbol--photo]="image.url() !== null">
-              <img #image="moduleImage" [appModuleImage]="row.image" alt="" />
+              <img #image="moduleImage" small [appModuleImage]="row.image" alt="" />
               <span class="list__category" [class.list__category--recommended]="row.recommended">
                 <ng-icon [name]="row.icon" size="1em" aria-hidden="true" />
               </span>
