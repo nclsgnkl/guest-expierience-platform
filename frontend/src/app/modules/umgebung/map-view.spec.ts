@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrange, closestZoom, fanOut, nearest, type Spot } from './map-view';
+import {
+  arrange,
+  arrangeRoute,
+  closestZoom,
+  fanOut,
+  nearest,
+  wrapped,
+  type Spot,
+  fitting,
+  fromMap,
+  onMap,
+} from './map-view';
 import type { GuestPlace } from './places';
 
 describe('closestZoom', () => {
@@ -168,6 +179,61 @@ describe('arrange', () => {
   );
 });
 
+it('puts a long name into two lines about as long', () => {
+  expect(wrapped('Graß')).toEqual({ lines: ['Graß'], whole: true });
+  expect(wrapped('Neutraubling Haidauer Straße').lines).toEqual([
+    'Neutraubling',
+    'Haidauer Straße',
+  ]);
+  expect(wrapped('Bad Abbach Kaiser-Therme').lines).toEqual(['Bad Abbach', 'Kaiser-Therme']);
+  // both are cut with "…"
+  expect(wrapped('Regensburg Margaretenau / Krankenhaus Barmherzige Brüder').whole).toBe(false);
+  expect(wrapped('Mobilitätsdrehscheibe')).toEqual({
+    lines: ['Mobilitätsdrehscheibe'],
+    whole: false,
+  });
+});
+
+describe('arrangeRoute', () => {
+  const home = { x: 0, y: 0, name: 'Eure Unterkunft' };
+  const end = (x: number, y: number) => ({
+    x,
+    y,
+    name: ['Langer Name', 'der Endstation'],
+    first: true,
+    size: 0.64,
+  });
+
+  it('names both ends beside the property, whose names stay clear of each other', () => {
+    const { stands } = arrangeRoute([end(1, 1), end(-1, 1)], home, []);
+    const [one, other] = stands.map(({ name }, i) => ({ x: name!.x + (i ? -1 : 1), y: name!.y }));
+    // 14 letters and two lines
+    expect(Math.abs(one!.x - other!.x) > 8.9 || Math.abs(one!.y - other!.y) > 2.7).toBe(true);
+  });
+
+  it('leaves the name of the stop out where one of an end is', () => {
+    const here = { x: 20, y: 0, name: 'Halt' };
+    expect(arrangeRoute([here], home, []).stands[0]!.name).not.toBeNull();
+    const { stands } = arrangeRoute([end(20, 0.2), here], home, []);
+    expect(stands.map(({ name }) => name !== null)).toEqual([true, false]);
+  });
+
+  it('names the stops beside their dots as long as there is room', () => {
+    const dot = (x: number, y: number, name: string | null = 'Dom') => ({ x, y, name });
+    const { sides } = arrangeRoute([], home, [dot(20, 0), dot(20, 1), dot(0, 0), dot(30, 0, null)]);
+    expect(sides[0]).toBe('right');
+    expect(sides[1]).not.toBe('above');
+    expect(sides.slice(2)).toEqual([null, null]);
+
+    // nor over the dot of another stop
+    expect(arrangeRoute([], home, [dot(20, 0), dot(21, 0, null)]).sides[0]).toBe('left');
+    // nor beyond the edge of the map
+    const seen = { left: 10, right: 20.5, top: -5, bottom: 5 };
+    expect(arrangeRoute([], home, [dot(20, 0)], seen).sides[0]).toBe('left');
+    expect(arrangeRoute([], home, [dot(20, 0, 'x'.repeat(60))]).sides[0]).toBeNull();
+  });
+});
+
 it('spreads out a cluster so that each place can be tapped', () => {
   for (const count of [2, 3, 5, 8, 9, 30]) {
     const spots = fanOut(count);
@@ -178,4 +244,28 @@ it('spreads out a cluster so that each place can be tapped', () => {
       }
     }
   }
+});
+
+describe('fitting', () => {
+  const pins = (zoom: number) => ({ left: -2, right: 2 + 2 ** zoom, top: -3, bottom: 1 });
+
+  it('comes as close as the way with its pins and names has room', () => {
+    const room = { width: 20, height: 30 };
+    const { zoom, whole } = fitting(pins, room, 16);
+    expect(whole).toEqual(pins(zoom));
+    expect(whole.right - whole.left).toBeLessThanOrEqual(room.width);
+    expect(whole.right - whole.left).toBeGreaterThan(0.75 * room.width);
+    expect(fitting(pins, room, 2).zoom).toBe(2);
+  });
+
+  it('gives up where the pins alone are larger than the map', () => {
+    expect(fitting(pins, { width: 1, height: 1 }, 16).zoom).toBeLessThan(16);
+  });
+
+  it('finds the place back from the map', () => {
+    const at = { lat: 49.02, lon: 12.1 };
+    const back = fromMap(onMap(at, 12, 12.8), 12, 12.8);
+    expect(back.lat).toBeCloseTo(at.lat, 8);
+    expect(back.lon).toBeCloseTo(at.lon, 8);
+  });
 });

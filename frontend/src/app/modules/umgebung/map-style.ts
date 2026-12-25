@@ -5,7 +5,7 @@ import type {
   StyleSpecification,
 } from 'maplibre-gl';
 
-import { CLUSTERED_TO } from './map-view';
+import { CLUSTERED_TO, DOT, type Side } from './map-view';
 
 /** Each is the token `--color-map-…`. */
 const MAP_COLORS = [
@@ -23,6 +23,8 @@ const MAP_COLORS = [
   'text',
   'text-wood',
   'text-water',
+  'route',
+  'route-edge',
 ] as const;
 export type MapColors = Record<(typeof MAP_COLORS)[number], string>;
 
@@ -35,6 +37,9 @@ export function mapColors(style: CSSStyleDeclaration): MapColors {
 /** Layers a tap may find something in. */
 export const CLUSTERS = 'clusters';
 export const PLACES = 'places';
+/** The way of a line; its stops are the layer to tap. */
+export const ROUTE = 'route';
+export const ROUTE_STOPS = 'route-stops';
 export const TILES = 'map';
 export const CLUSTER_IMAGE = 'cluster';
 
@@ -208,7 +213,29 @@ export function mapStyle(color: MapColors, tiles: string, rem: number): StyleSpe
       });
     }
   }
+  // below the names, or those of the towns it passes would be struck through
+  const way = {
+    type: 'line' as const,
+    source: ROUTE,
+    filter: ['==', ['geometry-type'], 'LineString'] as ExpressionSpecification,
+  };
   layers.push(
+    {
+      ...way,
+      id: 'route-edge',
+      layout: round,
+      paint: { 'line-color': color['route-edge'], 'line-width': 0.55 * rem },
+    },
+    {
+      ...way,
+      id: ROUTE,
+      layout: { 'line-join': 'round' },
+      paint: {
+        'line-color': color.route,
+        'line-width': 0.3 * rem,
+        'line-dasharray': [2, 0.8],
+      },
+    },
     {
       ...base,
       id: 'road-name',
@@ -285,6 +312,39 @@ export function mapStyle(color: MapColors, tiles: string, rem: number): StyleSpe
       paint: label(color.text, 2),
     },
     {
+      id: ROUTE_STOPS,
+      type: 'circle',
+      source: ROUTE,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-color': color['route-edge'],
+        // from far away they would lie on each other
+        'circle-radius': [
+          ...['interpolate', ['linear'], ['zoom']],
+          ...[10, ['case', ['get', 'tapped'], 0.4 * rem, 0.15 * rem]],
+          ...[13, ['case', ['get', 'tapped'], 0.5 * rem, (DOT.half - 0.15) * rem]],
+        ] as ExpressionSpecification,
+        'circle-stroke-color': color.route,
+        'circle-stroke-width': growing(10, 0.1 * rem, 13, 0.15 * rem),
+      },
+    },
+    {
+      id: 'route-name',
+      type: 'symbol',
+      source: ROUTE,
+      filter: ['has', 'side'],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': BOLD,
+        'text-size': 0.875 * rem,
+        'text-max-width': 100,
+        'text-padding': 0,
+        'text-anchor': ['get', 'anchor'],
+        'text-offset': ['get', 'offset'],
+      },
+      paint: label(color.text, 2),
+    },
+    {
       id: PLACES,
       type: 'symbol',
       source: PLACES,
@@ -319,7 +379,22 @@ export function mapStyle(color: MapColors, tiles: string, rem: number): StyleSpe
         clusterRadius: 4 * rem,
         clusterMaxZoom: CLUSTERED_TO,
       },
+      [ROUTE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers,
   };
+}
+
+/** What a stop of the route needs to have its name on that side, for the layer `route-name`. */
+export function nameBeside(side: Side): object {
+  const away = (DOT.half + DOT.gap) / 0.875;
+  const [anchor, offset] = (
+    {
+      right: ['left', [away, 0]],
+      left: ['right', [-away, 0]],
+      below: ['top', [0, away]],
+      above: ['bottom', [0, -away]],
+    } as const
+  )[side];
+  return { side, anchor, offset };
 }

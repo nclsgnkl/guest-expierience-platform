@@ -23,7 +23,7 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   Vorabends), Bild, Notiz, Empfehlung und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
 - Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die höchstens 20
   nächsten Orte der gewählten Filter bis 1 km. Liegt keiner so nah, zeigt sie den nächsten und alle bis zur doppelten Entfernung,
-  höchstens 25 km. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene und den gewählten nie.
+  höchstens 25 km. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene, Haltestellen und den gewählten nie.
 - Antippen in Liste oder Karte öffnet den Ort an Stelle der Liste; die Karte hebt ihn hervor und rückt ihn
   ins Bild. „Zur Liste“ führt an dieselbe Stelle zurück, ein Filterwechsel an den Anfang der neuen Liste.
 - Vergrößert füllt die Karte den Platz unter den Filtern. Antippen zeigt dort eine Infokarte mit Name,
@@ -34,7 +34,7 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
 - Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers. Ohne
   Adresse mit Ort öffnet er nur die Stelle: Nach dem Namen allein fände Google womöglich eine andere Filiale.
 - Nach dem Verlassen gelten wieder der erste Filter, die normale Ansicht und der anfängliche Kartenausschnitt. Nur
-  „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle mit den Filtern von vorher.
+  „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle oder den Linienweg mit den Filtern von vorher.
 
 ### Orte des Betreibers
 - Über die Manager-API ergänzt er Orte der Kartendaten, die er nach Namen sucht, oder legt eigene mit Name, Kategorie,
@@ -59,10 +59,24 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   Zimmer aktiv ist. Der Filter steht nach den Kategorien, verhält sich wie eine und zählt nicht zu den 6. Unter „Alle“
   stehen Haltestellen nicht.
 - Eine Haltestelle zeigt Name, Entfernung, den QR-Code ihrer Stelle und „Abfahrten ansehen“, bei gültigem Fahrplan auch
-  ihre Linien und das Symbol ihres Verkehrsmittels, bei mehreren das der Bahn. Sind Haltestellen zu sehen, ist auch
-  gtfs.de als Quelle genannt.
+  ihre Linien und das Symbol ihres Verkehrsmittels, bei mehreren das der Bahn. Sind Haltestellen oder ein Linienweg zu
+  sehen, ist auch gtfs.de als Quelle genannt.
 - Aus „Abfahrten“ öffnet der Bereich mit „Bus & Bahn“: bei einer gewählten Haltestelle ist sie offen, bei mehreren
   keine, und die Karte zeigt anfangs die Unterkunft und alle gewählten.
+- Antippen einer Linie zeigt ihren Weg in beiden Richtungen zugleich: auf der Karte nur ihre Halte, deren Verbindung und
+  die Unterkunft, an jeder Endstation eine Marke mit Namen. Wo sich Hin- und Rückweg unterscheiden, sind beide
+  gezeichnet. Die übrigen Halte sind kleine Punkte, ihr Name steht da, wenn Platz ist oder der Gast sie antippt.
+- Links stehen die Halte in einer Liste von Endstation zu Endstation, die Haltestelle hervorgehoben. Hält die Linie
+  irgendwo nur in einer Richtung, steht dort „nur Richtung <Endstation>“. Eine Ringlinie hat nur eine Marke, und ihre
+  Liste endet, wo sie beginnt; statt „nur Richtung …“ heißt es dort „nur in einer Richtung“. „Zur Haltestelle“ führt
+  zurück, auch von der vergrößerten Karte.
+- Je Richtung gilt der häufigste Weg der kommenden Tage. Nimmt mindestens jede vierte Fahrt einen anderen, steht das
+  dabei. Hält die Linie an der Haltestelle selbst nur in einer Richtung, ist nur diese zu sehen und das gesagt. Die Halte
+  sind gerade und gestrichelt verbunden, mit dem Hinweis „Verbindung schematisch, nicht der genaue Fahrweg“.
+- Die Karte zeigt anfangs den ganzen Weg, auch einen langen, und die Unterkunft, wenn sie höchstens 25 km davon entfernt
+  liegt.
+- Der Weg lädt erst beim Antippen und zeigt das an Ort und Stelle; geht es nicht, heißt es „gerade nicht verfügbar“.
+  Ohne Box sind die Linien gesperrt, ein offener Weg bleibt stehen.
 
 ### Kartendaten
 - Karte und Orte liegen auf der Box: bis 25 km in vollem Detail, bis 50 km gröber, bis 250 km als Übersicht. Daraus
@@ -73,13 +87,13 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   in wachsenden Abständen erneut. Der Betreiber sieht das Alter beider, ob sie lädt, und den letzten Fehler.
 - Vor dem ersten Laden stehen nur seine Orte und die Haltestellen da; ohne beides lädt der Bereich oder ist „gerade
   nicht verfügbar“. Danach fehlt ohne Internet nichts, ohne Box nur, was von Karte und Bildern noch nicht zu sehen war;
-  gesperrt ist nichts.
+  gesperrt sind nur die Linien der Haltestellen.
 - Quelle: OpenStreetMap (ODbL), auch ohne Karte genannt. Die Server erfahren nur einen grob gerundeten Ausschnitt.
 
 ## Nicht enthalten
 Wanderrouten, Wegbeschreibung und Gehzeit, Suche für Gäste, Bewertungen, Fotos fremder Anbieter, Satellitenbild,
-weitere Haltestellen, Abfahrtszeiten, Notiz, Vorteil und Empfehlung an Haltestellen, Buchung, Aktionskarte und Widget,
-Zugriffszahlen, Manager-Oberfläche.
+weitere Haltestellen, genauer Fahrweg, Abfahrtszeiten am Linienweg, Notiz, Vorteil und Empfehlung an Haltestellen,
+Buchung, Aktionskarte und Widget, Zugriffszahlen, Manager-Oberfläche.
 
 ## Entscheidungen
 - OpenStreetMap statt Google: Google verlangt eine Verbindung vom Bildschirm zu Google, erlaubt kein Speichern

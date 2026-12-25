@@ -101,14 +101,13 @@ describe('UMGEBUNG_MODULE', () => {
   });
 });
 
-it('takes stops and filters from a jump, and nothing else', () => {
+it('takes stops, filters and a line from a jump, and nothing else', () => {
   const opened = (params: unknown) => UMGEBUNG_MODULE.parseParams!(params);
 
-  expect(opened({ stops: ['a'] })).toEqual({ stops: ['a'], filters: [] });
-  expect(opened({ stops: ['a'], filters: ['cafes', 'stops', 'space travel', 7] })).toEqual({
-    stops: ['a'],
-    filters: ['cafes', 'stops'],
-  });
+  expect(opened({ stops: ['a'] })).toEqual({ stops: ['a'], filters: [], line: null });
+  expect(
+    opened({ stops: ['a'], filters: ['cafes', 'stops', 'space travel', 7], line: '2A' }),
+  ).toEqual({ stops: ['a'], filters: ['cafes', 'stops'], line: '2A' });
   for (const broken of [null, 'a', {}, { stops: 'a' }, { stops: [7] }]) {
     expect(opened(broken)).toBeNull();
   }
@@ -122,7 +121,62 @@ describe('UMGEBUNG_LIVE', () => {
       timeZone: 'Europe/Berlin',
       places: [{ ...PLACE, address: null, phone: null, hours: null }],
       stops: [],
+      route: null,
     });
+  });
+
+  const point = (name: string, rest: object = {}) => ({ name, lat: 49, lon: 12, ...rest });
+  const ROUTE = {
+    points: [point('A'), point('B', { only: 'C' }), point('C')],
+    here: 1,
+    legs: [
+      { from: 0, to: 1 },
+      { from: 1, to: 2 },
+    ],
+    ends: [0, 2],
+    varies: true,
+  };
+  const route = (changed: object) =>
+    UMGEBUNG_LIVE.parse({ ...ANSWER, route: { ...ROUTE, ...changed } })!.route;
+
+  it('reads the way of a line', () => {
+    const at = { lat: 49, lon: 12 };
+    expect(route({})).toEqual({
+      points: [
+        { name: 'A', at, only: null },
+        { name: 'B', at, only: 'C' },
+        { name: 'C', at, only: null },
+      ],
+      here: 1,
+      legs: [
+        [0, 1],
+        [1, 2],
+      ],
+      ends: [0, 2],
+      varies: true,
+    });
+  });
+
+  it('draws no connection to a stop without a position or that is not there', () => {
+    const points = [point('A', { lat: null }), point('B'), point('C')];
+    const legs = [...ROUTE.legs, { from: 1, to: 3 }, { from: '1', to: 2 }, null];
+    const read = route({ points, legs, ends: [0, 2, 9] })!;
+
+    expect(read.points[0]).toEqual({ name: 'A', at: null, only: null });
+    expect(read.legs).toEqual([[1, 2]]);
+    expect(read.ends).toEqual([0, 2]);
+  });
+
+  it('has no way of a line it cannot number the stops of', () => {
+    for (const broken of [
+      { points: [point('A'), { lat: 49, lon: 12 }, point('C')] },
+      { points: null },
+      { here: 3 },
+      { legs: null },
+      { ends: null },
+    ]) {
+      expect(route(broken)).toBeNull();
+    }
   });
 
   const STOP = { id: 'a1', name: 'Ortsmitte', kind: 'tram', lat: 49, lon: 12, distance: 90 };

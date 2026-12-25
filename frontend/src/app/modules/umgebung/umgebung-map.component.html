@@ -18,7 +18,7 @@
       [style.--x.rem]="pin.x"
       [style.--y.rem]="pin.y"
       [attr.aria-label]="pin.name"
-      [attr.aria-pressed]="pin.look === 'chosen'"
+      [attr.aria-pressed]="pin.look === 'end' ? null : pin.look === 'chosen'"
       (click)="tap($event, pin)"
     >
       <span class="pin__head">
@@ -36,12 +36,11 @@
         }
       </span>
       @if (pin.stand.name) {
-        <b
-          class="map__name"
-          [style.left.rem]="pin.stand.name.x"
-          [style.top.rem]="pin.stand.name.y"
-          >{{ pin.name }}</b
-        >
+        <b class="map__name" [style.left.rem]="pin.stand.name.x" [style.top.rem]="pin.stand.name.y">
+          @for (line of pin.lines; track $index) {
+            <span>{{ line }}</span>
+          }
+        </b>
       }
     </button>
   }
@@ -83,16 +82,48 @@
         </button>
       </div>
     </div>
+  } @else if (pointed(); as pointed) {
+    <div class="pointed" #anchored role="status">
+      <b
+        class="map__name pointed__name"
+        [class.pointed__name--above]="pointed.above"
+        [style.left.rem]="pointed.x"
+        >{{ pointed.name }}</b
+      >
+    </div>
   }
 </div>
 @if (enlarged()) {
-  <button
-    type="button"
-    class="map__button map__button--solid map__button--over map__to-list"
-    (click)="toList()"
-  >
-    <ng-icon name="phosphorListBullets" size="1.75rem" aria-hidden="true" />{{ texts().back }}
-  </button>
+  @if (routeCard(); as card) {
+    <div class="map__route">
+      <button
+        type="button"
+        class="map__button map__button--solid map__button--over"
+        (click)="toStop()"
+      >
+        <ng-icon name="phosphorArrowLeft" size="1.5rem" aria-hidden="true" />{{ texts().toStop }}
+      </button>
+      <div class="route-card">
+        <b class="route-card__line">{{ card.line }}</b>
+        <div class="route-card__text">
+          <h2>{{ card.title }}</h2>
+          <p role="status">{{ card.note }}</p>
+        </div>
+        <button type="button" class="map__button map__button--solid" (click)="enlarge.emit(false)">
+          {{ texts().routeStops }}
+          <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  } @else {
+    <button
+      type="button"
+      class="map__button map__button--solid map__button--over map__to-list"
+      (click)="toList()"
+    >
+      <ng-icon name="phosphorListBullets" size="1.75rem" aria-hidden="true" />{{ texts().back }}
+    </button>
+  }
   <div class="map__tools">
     <button
       type="button"

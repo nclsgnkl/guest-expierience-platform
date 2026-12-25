@@ -38,6 +38,8 @@ class FakeMap {
   resized = 0;
   tiles: string[];
   features: Feature[] = [];
+  /** The way of a line and its stops. */
+  route: Feature[] = [];
   /** Tiles asked for once more. */
   readonly refreshed: object[] = [];
   /** What a tap finds. */
@@ -125,6 +127,7 @@ class FakeMap {
   }
 
   getZoom = () => this.zoom;
+  getCenter = () => ({ lng: this.center[0], lat: this.center[1] });
   isMoving = () => false;
   resize = () => this.resized++;
   remove = () => (this.removed = true);
@@ -136,8 +139,9 @@ class FakeMap {
   refreshTiles = (_: string, tiles: object[]) => this.refreshed.push(...tiles);
   queryRenderedFeatures = () => this.found;
   querySourceFeatures = () => this.found;
-  getSource = () => ({
-    setData: ({ features }: { features: Feature[] }) => (this.features = features),
+  getSource = (name: string) => ({
+    setData: ({ features }: { features: Feature[] }) =>
+      name === 'route' ? (this.route = features) : (this.features = features),
     setTiles: (tiles: string[]) => (this.tiles = tiles),
     getClusterExpansionZoom: () => Promise.resolve(this.expansionZoom),
     getClusterLeaves: () => Promise.resolve(this.leaves),
@@ -496,13 +500,13 @@ describe('UmgebungMapComponent, in its module', () => {
     const stops = [stop('near', 0.005, 350), stop('far', 0.1, 7000), stop('farther', 0.2, 14_000)];
     const withStops = () => live(PLACES, 1, { stops });
 
-    it('draws them, and shows the near ones first like places', async () => {
+    it('draws each apart from clusters, and shows the near ones first like places', async () => {
       const view = await render(content(), withStops());
+      await view.choose('Einkaufen');
       await view.choose('Bus & Bahn');
 
-      expect(view.map().features.map(({ properties }) => properties)).toEqual(
-        ['near', 'far', 'farther'].map((id) => ({ id, image: 'phosphorBus' })),
-      );
+      expect(view.pins()).toEqual(['Halt far', 'Halt farther', 'Halt near']);
+      expect(view.map().features.map(({ properties }) => properties['id'])).toEqual(['market']);
       expect(view.map().sees([12.005, 49])).toBe(true);
       expect(view.map().sees([12.1, 49])).toBe(false);
     });
@@ -537,6 +541,148 @@ describe('UmgebungMapComponent, in its module', () => {
         expect(seen()).toEqual([true, true, false]);
         view.fixture.destroy();
       }
+    });
+  });
+
+  describe('with the way of a line', () => {
+    const point = (name: string, east: number, rest: object = {}) => ({
+      name,
+      lat: HOME[1],
+      lon: HOME[0] + east,
+      ...rest,
+    });
+    const LEGS = [
+      { from: 0, to: 1 },
+      { from: 1, to: 2 },
+      { from: 2, to: 3 },
+    ];
+    const WAY = {
+      points: [
+        point('Wutzlhofen', -0.1),
+        point('Halt near', 0.005),
+        point('Dom', 0.05),
+        point('Graß', 0.2),
+        point('Ohne Lage', 0, { lat: null, lon: null }),
+      ],
+      here: 1,
+      legs: LEGS,
+      ends: [0, 3],
+      varies: false,
+    };
+    const stops = [
+      { ...place('near', 'stops', 0.005, 350), name: 'Halt near', kind: 'bus', lines: ['1'] },
+    ];
+    const withStop = () => live(PLACES, 1, { stops });
+    const answer = (route: object | null, receivedAt = 2): LiveState => ({
+      ...live(PLACES, receivedAt, { stops, route }),
+      query: { stop: 'near', line: '1' },
+    });
+
+    async function withRoute(route: object = WAY) {
+      const view = await render(content(), withStop(), { stops: ['near'], filters: [] });
+      const before = { zoom: view.map().zoom, center: view.map().center };
+      await view.press('.place__line', '');
+      await view.set('live', answer(route));
+      // an answer waits for the spinner
+      await vi.waitFor(() => expect(view.root.querySelector('.route__stops')).not.toBeNull(), 2000);
+      await view.settle();
+      const dots = () => view.map().route.filter(({ properties }) => 'point' in properties);
+      return {
+        ...view,
+        before,
+        dots,
+        lines: () => view.map().route.length - dots().length,
+        tapDot: (index: number) =>
+          view.tapMap(dots().find(({ properties }) => properties['point'] === index)!),
+      };
+    }
+
+    it('shows its stops, their connections and ends, and no other places', async () => {
+      const view = await withRoute();
+
+      expect(view.pins()).toEqual(['Graß', 'Halt near', 'Wutzlhofen']);
+      expect(view.chosen()).toBe('Halt near');
+      expect(view.map().features).toEqual([]);
+      expect(view.dots().map(({ properties }) => properties['name'])).toEqual([
+        'Halt near',
+        'Wutzlhofen',
+        'Graß',
+        'Dom',
+      ]);
+      expect(view.lines()).toBe(3);
+      expect(view.said('app-umgebung-route')).toContain('Verbindung schematisch');
+      expect(view.said('app-umgebung-route')).toContain('Ohne Lage');
+    });
+
+    it('shows all of it with the property at first, and the stop again afterwards', async () => {
+      const view = await withRoute();
+      for (const at of [HOME, [11.9, 49], [12.2, 49]] as Point[]) {
+        expect(view.map().sees(at)).toBe(true);
+      }
+
+      await view.press('.route__back');
+      expect(view.said('app-umgebung-place h2')).toBe('Halt near');
+      expect(view.map()).toMatchObject(view.before);
+      expect(view.map().route).toEqual([]);
+      expect(view.pins()).toContain('Halt near');
+    });
+
+    it('leaves the property out where it is far from it', async () => {
+      const points = WAY.points.map((it) => ({ ...it, lon: it.lon === null ? null : it.lon! + 1 }));
+      const view = await withRoute({ ...WAY, points });
+      expect(view.map().sees([13.2, 49])).toBe(true);
+      expect(view.map().sees(HOME)).toBe(false);
+
+      await view.enlarge();
+      await view.press('.map__tools .map__button', 'Zur Unterkunft');
+      expect(view.map().sees(HOME)).toBe(true);
+    });
+
+    it('stays where the guest moved it when the way changes', async () => {
+      const view = await withRoute();
+      view.map().swipe([12.3, 49.2], 11);
+      await view.set('live', answer({ ...WAY, legs: LEGS.slice(1) }, 3));
+
+      expect(view.map()).toMatchObject({ center: [12.3, 49.2], zoom: 11 });
+      expect(view.lines()).toBe(2);
+    });
+
+    it('names a tapped stop, until the guest taps elsewhere', async () => {
+      const view = await withRoute();
+      await view.tapDot(2);
+      expect(view.said('.pointed')).toBe('Dom');
+      expect(view.chosen()).toBe('Halt near');
+
+      await view.tapMap();
+      expect(view.said('.pointed')).toBeNull();
+      expect(view.said('app-umgebung-route')).not.toBeNull();
+    });
+
+    it('has a card on the enlarged map, which leads to the stops or back to the one', async () => {
+      const view = await withRoute();
+      await view.enlarge();
+      expect(view.said('.route-card')).toMatch(/^1 ?Wutzlhofen – Graß ?Verbindung schematisch/);
+      expect(view.said('.card')).toBeNull();
+
+      await view.press('.route-card .map__button', 'Alle Halte');
+      expect(view.enlarged()).toBe(false);
+      expect(view.root.querySelector('.route__stops')).not.toBeNull();
+
+      await view.enlarge();
+      await view.press('.map__route > .map__button', 'Zur Haltestelle');
+      expect(view.enlarged()).toBe(false);
+      expect(view.said('app-umgebung-place h2')).toBe('Halt near');
+    });
+
+    it('is left with another filter, also enlarged', async () => {
+      const view = await withRoute();
+      await view.enlarge();
+      await view.choose('Restaurants');
+
+      expect(view.said('.route-card')).toBeNull();
+      expect(view.map().route).toEqual([]);
+      expect(view.map().features.map(({ properties }) => properties['id'])).toEqual(['pizza']);
+      expect(view.map().sees([12.2, 49])).toBe(false);
     });
   });
 

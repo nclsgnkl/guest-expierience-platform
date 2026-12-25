@@ -52,10 +52,22 @@
         </div>
         @if (place().lines?.length) {
           <div class="place__lines">
-            <h3>{{ place().lines!.length === 1 ? texts().oneLine : texts().lines }}</h3>
+            <h3>
+              {{ place().lines!.length === 1 ? texts().oneLine : texts().lines }} ·
+              {{ texts().linesHint }}
+            </h3>
             <ul>
               @for (line of place().lines; track line) {
-                <li>{{ line }}</li>
+                <li>
+                  <button
+                    type="button"
+                    class="place__line lock-surface"
+                    [disabled]="locksLines()"
+                    (click)="lineOpened.emit(line)"
+                  >
+                    {{ line }}
+                  </button>
+                </li>
               }
             </ul>
           </div>

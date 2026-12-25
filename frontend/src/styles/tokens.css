@@ -172,6 +172,7 @@
   --map-text-wood-raw: #41592c;
   --map-text-water-raw: #27597a;
   --map-pin-raw: #ffffff;
+  --map-route-raw: #6a35d9;
   --map-shadow-raw: rgb(44 31 74 / 0.3);
   --map-ground-dark-raw: #2a2137;
   --map-wood-dark-raw: #2b4038;
@@ -188,6 +189,8 @@
   --map-text-wood-dark-raw: #bcdaa4;
   --map-text-water-dark-raw: #a6d3f2;
   --map-pin-dark-raw: #402a4a;
+  --map-route-dark-raw: #c3a6ff;
+  --map-route-edge-dark-raw: #1b1326;
   --map-shadow-dark-raw: rgb(6 3 14 / 0.6);
 }
 
@@ -279,7 +282,7 @@
   --color-benefit-background: var(--benefit-raw);
   --color-benefit-text: var(--ink-900);
 
-  /* The map of the surroundings. MapLibre reads the first fourteen (`map-style.ts`):
+  /* The map of the surroundings. MapLibre reads the first sixteen (`map-style.ts`):
      a plain colour each. Pins, names and the info card lie on `pin`. */
   --color-map-ground: var(--map-ground-raw);
   --color-map-wood: var(--map-wood-raw);
@@ -295,6 +298,8 @@
   --color-map-text: var(--map-text-raw);
   --color-map-text-wood: var(--map-text-wood-raw);
   --color-map-text-water: var(--map-text-water-raw);
+  --color-map-route: var(--map-route-raw);
+  --color-map-route-edge: var(--map-pin-raw);
   --color-map-pin: var(--map-pin-raw);
   --color-map-shadow: var(--map-shadow-raw);
   --shadow-map: 0 2px 8px 0 var(--color-map-shadow);
@@ -632,6 +637,8 @@
   --color-map-text: var(--map-text-dark-raw);
   --color-map-text-wood: var(--map-text-wood-dark-raw);
   --color-map-text-water: var(--map-text-water-dark-raw);
+  --color-map-route: var(--map-route-dark-raw);
+  --color-map-route-edge: var(--map-route-edge-dark-raw);
   --color-map-pin: var(--map-pin-dark-raw);
   --color-map-shadow: var(--map-shadow-dark-raw);
 

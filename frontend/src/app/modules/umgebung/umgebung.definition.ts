@@ -17,6 +17,7 @@ import {
   type Position,
   type Stop,
 } from './places';
+import type { Route, RoutePoint } from './route';
 import { UmgebungModuleComponent } from './umgebung-module.component';
 import { UMGEBUNG_TEXTS, type UmgebungTexts } from './umgebung.texts';
 
@@ -47,12 +48,16 @@ export interface Surroundings {
   readonly places: readonly Place[];
   /** Those of the departures, while that section is there. */
   readonly stops: readonly Stop[];
+  /** Only when asked for a line of a stop; `null` when it is not known. */
+  readonly route: Route | null;
 }
 
 /** What a jump, or the way back, opens the section with (`JumpParams`). */
 export interface Arrival {
   readonly stops: readonly string[];
   readonly filters: readonly Filter[];
+  /** Whose way is open, at a single stop. */
+  readonly line: string | null;
 }
 
 type Fields = Record<string, unknown>;
@@ -169,6 +174,34 @@ function stop(value: unknown): Stop | null {
   };
 }
 
+function routePoint(value: unknown): RoutePoint | null {
+  const entry = fields(value);
+  const name = text(entry?.['name']);
+  return name === null ? null : { name, at: position(entry), only: text(entry?.['only']) };
+}
+
+/** Its numbers refer to places in the list, so of that nothing may be left out. */
+function route(value: unknown): Route | null {
+  const entry = fields(value) ?? {};
+  const list = entry['points'];
+  const points = Array.isArray(list) ? list.map(routePoint) : [];
+  const known = (at: unknown): at is number => Number.isInteger(at) && (at as number) in points;
+  const { here, legs, ends } = entry;
+  if (points.includes(null) || !known(here) || !Array.isArray(legs) || !Array.isArray(ends)) {
+    return null;
+  }
+  const located = (at: unknown): at is number => known(at) && points[at]!.at !== null;
+  return {
+    points: points as RoutePoint[],
+    here,
+    legs: legs
+      .map((leg) => [fields(leg)?.['from'], fields(leg)?.['to']] as const)
+      .filter((leg): leg is [number, number] => leg.every(located)),
+    ends: ends.filter(known),
+    varies: entry['varies'] === true,
+  };
+}
+
 function knownZone(value: unknown): string | null {
   try {
     return typeof value === 'string' && new Intl.DateTimeFormat('en', { timeZone: value })
@@ -194,6 +227,7 @@ export const UMGEBUNG_LIVE: LiveSource<Surroundings> = {
       timeZone: knownZone(answer['timeZone']),
       places: list.map(place).filter((entry) => entry !== null),
       stops: Array.isArray(stops) ? stops.map(stop).filter((entry) => entry !== null) : [],
+      route: route(answer['route']),
     };
   },
   pending: ({ loading }) => loading,
@@ -230,9 +264,13 @@ export const UMGEBUNG_MODULE: ModuleDefinition<UmgebungContent, UmgebungScreen> 
   component: UmgebungModuleComponent,
   live: UMGEBUNG_LIVE,
   parseParams(params): Arrival | null {
-    const { stops, filters } = fields(params) ?? {};
+    const { stops, filters, line } = fields(params) ?? {};
     return strings(stops)
-      ? { stops, filters: Array.isArray(filters) ? filters.filter(isFilter) : [] }
+      ? {
+          stops,
+          filters: Array.isArray(filters) ? filters.filter(isFilter) : [],
+          line: text(line),
+        }
       : null;
   },
 };

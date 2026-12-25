@@ -15,14 +15,23 @@ import {
 } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
-import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
-import { LIVE_WAITING, type LiveNarrow, type LiveState } from '../../core/modules/module-api';
+import { LoadingSpinnerComponent, spinning } from '../../core/modules/loading-spinner.component';
+import {
+  LIVE_WAITING,
+  locked,
+  sameQuery,
+  type LiveNarrow,
+  type LiveQuery,
+  type LiveState,
+} from '../../core/modules/module-api';
 import { easeOut } from '../../core/modules/motion';
 import { momentIn } from './opening-hours';
 import { CATEGORIES, choose, filtersOf, guestPlaces, matches, type Filter } from './places';
+import type { OpenRoute, Route } from './route';
 import type { Arrival, Surroundings, UmgebungScreen } from './umgebung.definition';
 import { UmgebungListComponent } from './umgebung-list.component';
 import { UmgebungPlaceComponent } from './umgebung-place.component';
+import { UmgebungRouteComponent } from './umgebung-route.component';
 import { fill } from './umgebung.texts';
 
 const TICK_MS = 10_000;
@@ -56,7 +65,16 @@ interface Choice {
   readonly stops: readonly string[];
 }
 
-const AS_USUAL = { filters: [], stops: [], open: null };
+/** The open place, and of a stop the line whose way is open. */
+interface Opened {
+  readonly id: string;
+  readonly line: string | null;
+}
+
+interface Opening extends Choice {
+  readonly open: Opened | null;
+}
+const AS_USUAL: Opening = { filters: [], stops: [], open: null };
 
 /**
  * The places around the property (`docs/design/screens-inhouse/surroundings.md`):
@@ -65,14 +83,20 @@ const AS_USUAL = { filters: [], stops: [], open: null };
  */
 @Component({
   selector: 'app-umgebung-module',
-  imports: [LoadingSpinnerComponent, NgIcon, UmgebungListComponent, UmgebungPlaceComponent],
+  imports: [
+    LoadingSpinnerComponent,
+    NgIcon,
+    UmgebungListComponent,
+    UmgebungPlaceComponent,
+    UmgebungRouteComponent,
+  ],
   templateUrl: './umgebung-module.component.html',
   styleUrl: './umgebung-module.component.css',
 })
 export class UmgebungModuleComponent {
   readonly content = input.required<UmgebungScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
-  /** Not used: every place is in the basic view. */
+  /** Only for the way of a line: every place is in the basic view. */
   readonly narrow = input<LiveNarrow>(() => undefined);
   /** `parseParams` checked them, but the box may know none of the stops. */
   readonly params = input<Arrival | null>(null);
@@ -101,10 +125,7 @@ export class UmgebungModuleComponent {
 
   private readonly openedAt = Date.now();
   /** What the section opens with, settled once; `null` until the answer is current enough. */
-  private readonly opening = linkedSignal<
-    (Choice & { readonly open: string | null }) | null,
-    (Choice & { readonly open: string | null }) | null
-  >({
+  private readonly opening = linkedSignal<Opening | null, Opening | null>({
     source: () => {
       const params = this.params();
       if (params === null) {
@@ -112,9 +133,10 @@ export class UmgebungModuleComponent {
       }
       const { receivedAt, failed, offline } = this.live();
       const old = receivedAt === null || receivedAt < this.openedAt - CURRENT_MS;
-      const stops = this.places()
-        .filter(({ category, id }) => category === 'stops' && params.stops.includes(id))
-        .map(({ id }) => id);
+      const known = this.places().filter(
+        ({ category, id }) => category === 'stops' && params.stops.includes(id),
+      );
+      const stops = known.map(({ id }) => id);
       if (old && !failed && !offline && params.stops.some((id) => !stops.includes(id))) {
         return null;
       }
@@ -122,9 +144,11 @@ export class UmgebungModuleComponent {
         return AS_USUAL;
       }
       const filters: Filter[] = params.filters.includes('stops') ? [...params.filters] : ['stops'];
-      return stops.length === 1
-        ? { filters, stops: [], open: stops[0]! }
-        : { filters, stops, open: null };
+      if (stops.length > 1) {
+        return { filters, stops, open: null };
+      }
+      const line = known[0]!.lines?.find((line) => line === params.line) ?? null;
+      return { filters, stops: [], open: { id: stops[0]!, line: offline ? null : line } };
     },
     computation: (opening, previous) => previous?.value ?? opening,
   });
@@ -185,9 +209,52 @@ export class UmgebungModuleComponent {
     return this.places().filter((place) => filters.some((filter) => matches(place, filter)));
   });
 
-  private readonly openId = linkedSignal<string | null>(() => this.opening()?.open ?? null);
+  private readonly opened = linkedSignal<Opened | null>(() => this.opening()?.open ?? null);
   /** None or one: a list, so that each place gets a view of its own. */
-  protected readonly open = computed(() => this.places().filter(({ id }) => id === this.openId()));
+  protected readonly open = computed(() =>
+    this.places().filter(({ id }) => id === this.opened()?.id),
+  );
+
+  private readonly line = computed(() => (this.open().length > 0 ? this.opened()!.line : null));
+  private readonly query = computed(
+    (): LiveQuery => {
+      const line = this.line();
+      return line === null ? {} : { stop: this.opened()!.id, line };
+    },
+    { equal: sameQuery },
+  );
+  /** What the box says about the open line; `undefined` until it does. */
+  private readonly answer = linkedSignal<
+    { query: LiveQuery; answer: Route | null | undefined; timetable: boolean },
+    Route | null | undefined
+  >({
+    source: () => ({
+      query: this.query(),
+      answer: sameQuery(this.live().query, this.query()) ? this.surroundings()?.route : undefined,
+      // while the box reads in a new one it knows neither ways nor lines
+      timetable: this.open().some(({ lines }) => lines !== null),
+    }),
+    computation: ({ query, answer, timetable }, previous) => {
+      const before = previous?.source.query === query ? previous.value : undefined;
+      return answer || (timetable && answer !== undefined) ? answer : (before ?? answer);
+    },
+    ...SAME_CONTENT,
+  });
+  private readonly routeState = computed(() => {
+    const route = this.answer();
+    return route ? 'ready' : route === null || this.live().failed ? 'unavailable' : 'loading';
+  });
+  private readonly waiting = spinning(
+    () => this.line() !== null && this.routeState() === 'loading',
+  );
+  /** The way of a line in place of the stop. */
+  protected readonly route = computed<OpenRoute | null>(() => {
+    const line = this.line();
+    const state = this.waiting() ? 'loading' : this.routeState();
+    return line === null ? null : { line, state, route: state === 'ready' ? this.answer()! : null };
+  });
+  /** The lines of a stop need the box. */
+  protected readonly locksLines = computed(() => locked(this.live(), { line: '' }));
 
   private readonly drawing = computed(canDrawMap);
   private readonly mapFailed = signal(false);
@@ -241,6 +308,11 @@ export class UmgebungModuleComponent {
         void untracked(() => this.addMap(outlet));
       }
     });
+    effect(() => {
+      const query = this.query();
+      const narrow = this.narrow();
+      untracked(() => narrow(query));
+    });
     this.keepChosenInView();
   }
 
@@ -272,11 +344,16 @@ export class UmgebungModuleComponent {
   }
 
   protected show(id: string): void {
-    this.openId.set(id);
+    this.opened.set({ id, line: null });
+  }
+
+  /** Of the open stop; `null` goes back to it. */
+  protected showLine(line: string | null): void {
+    this.opened.update((opened) => opened && { ...opened, line });
   }
 
   protected close(): void {
-    this.openId.set(null);
+    this.opened.set(null);
   }
 
   /**
@@ -295,6 +372,7 @@ export class UmgebungModuleComponent {
         home: this.home,
         places: this.shown,
         chosen: () => this.open()[0],
+        route: this.route,
         enlarged: this.enlarged,
         start: this.chosen,
         answeredAt: () => this.live().receivedAt,
@@ -306,6 +384,7 @@ export class UmgebungModuleComponent {
       effect(handOver, { injector: map.injector });
       map.instance.opened.subscribe((id) => this.show(id));
       map.instance.closed.subscribe(() => this.close());
+      map.instance.routeClosed.subscribe(() => this.showLine(null));
       map.instance.enlarge.subscribe((enlarged) => this.enlarged.set(enlarged));
       map.instance.failed.subscribe(() => this.mapFailed.set(true));
     } catch {

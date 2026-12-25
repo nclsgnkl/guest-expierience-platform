@@ -37,7 +37,7 @@
               (opened)="show($event)"
             />
           }
-          @for (place of enlarged() ? [] : open(); track place.id) {
+          @for (place of enlarged() || route() ? [] : open(); track place.id) {
             <app-umgebung-place
               class="umgebung__panel"
               [place]="place"
@@ -46,7 +46,20 @@
               [hoursNote]="hoursNote()"
               [texts]="texts()"
               [filters]="inUse()"
+              [locksLines]="locksLines()"
+              (lineOpened)="showLine($event)"
               (closed)="close()"
+            />
+          }
+          @if (!enlarged() && route(); as route) {
+            <app-umgebung-route
+              class="umgebung__panel"
+              [open]="route"
+              [place]="open()[0]!"
+              [drawn]="map() !== null"
+              [texts]="texts()"
+              [filters]="inUse()"
+              (closed)="showLine(null)"
             />
           }
         </div>

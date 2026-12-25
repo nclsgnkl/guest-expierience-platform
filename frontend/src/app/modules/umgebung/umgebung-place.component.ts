@@ -26,6 +26,9 @@ export class UmgebungPlaceComponent {
   readonly texts = input.required<UmgebungTexts>();
   /** Those in use, for the way back from the departures of a stop. */
   readonly filters = input.required<readonly Filter[]>();
+  readonly locksLines = input.required<boolean>();
+  /** The line whose way the guest wants to see. */
+  readonly lineOpened = output<string>();
   readonly closed = output<void>();
 
   protected readonly category = computed(() => kindOf(this.place(), this.texts()));

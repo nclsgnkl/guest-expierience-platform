@@ -345,8 +345,8 @@ describe('UmgebungModuleComponent', () => {
       const opened = view.root.querySelector('app-umgebung-place');
 
       view.setLive(live(PLACES, { stops: STOPS }));
-      const lines = [...view.root.querySelectorAll('.place__lines li')];
-      expect(lines.map(({ textContent }) => textContent)).toEqual(['1', '2A']);
+      const lines = [...view.root.querySelectorAll('.place__line')];
+      expect(lines.map(({ textContent }) => textContent.trim())).toEqual(['1', '2A']);
       expect(view.root.querySelector('app-umgebung-place')).toBe(opened);
     });
 
@@ -592,6 +592,186 @@ describe('UmgebungModuleComponent', () => {
     expect(view.names()).toEqual(['Ort own/1']);
     expect(view.filters()).toEqual([]);
     expect(view.text()).not.toMatch(/OpenStreetMap|geladen/);
+  });
+
+  describe('with the way of a line', () => {
+    const at = (name: string, only: string | null = null) => ({ name, lat: 49, lon: 12, only });
+    const WAY = {
+      points: [at('Nord'), at('Ring', 'Süd'), at('Halt mitte'), at('Süd')],
+      here: 2,
+      legs: [
+        { from: 0, to: 1 },
+        { from: 1, to: 2 },
+        { from: 2, to: 3 },
+        { from: 0, to: 2 },
+      ],
+      ends: [0, 3],
+      varies: false,
+    };
+    const STOPS = [stop('mitte', 300, { lines: ['1', '2A'] })];
+    const GONE = { offline: true, failed: true };
+    const basic = (state: Partial<LiveState> = {}) => live(PLACES, { stops: STOPS }, state);
+    const answer = (
+      line: string,
+      route: object | null,
+      state: Partial<LiveState> = {},
+      stops: object[] = STOPS,
+    ) => live(PLACES, { stops, route }, { query: { stop: 'mitte', line }, ...state });
+
+    /** The stop is open. */
+    function atStop(state = basic()) {
+      const view = render(state);
+      const narrow = vi.fn();
+      view.fixture.componentRef.setInput('narrow', narrow);
+      view.choose('Bus & Bahn');
+      view.open('Halt mitte');
+      const texts = (selector: string) =>
+        [...view.root.querySelectorAll(selector)].map((it) =>
+          it.textContent!.replace(/\s+/g, ' ').trim(),
+        );
+      return {
+        ...view,
+        asked: () => narrow.mock.lastCall?.[0] as unknown,
+        line: (name: string) => {
+          const buttons = [...view.root.querySelectorAll<HTMLButtonElement>('.place__line')];
+          buttons.find((it) => it.textContent!.trim() === name)!.click();
+          view.fixture.detectChanges();
+        },
+        stops: () => texts('.route__stop'),
+        notes: () => texts('.route__note'),
+        route: () => texts('app-umgebung-route').join() || null,
+        toStop() {
+          view.root.querySelector<HTMLElement>('.route__back')!.click();
+          view.fixture.detectChanges();
+        },
+      };
+    }
+    /** An answer waits for the spinner. */
+    const settled = (view: ReturnType<typeof atStop>, state: LiveState) => {
+      view.setLive(state);
+      view.pass(1000);
+    };
+
+    it('asks for it with a tap on the line, waits in place, and goes back to the stop', () => {
+      const view = atStop();
+      expect(view.asked()).toEqual({});
+
+      view.line('2A');
+      expect(view.asked()).toEqual({ stop: 'mitte', line: '2A' });
+      expect(view.route()).toContain('Linienweg wird geladen');
+      expect(view.place()).toBeNull();
+      expect(view.chosen()).toEqual(['Bus & Bahn']);
+
+      settled(view, answer('2A', WAY));
+      expect(view.stops()).toEqual(['Nord', 'Ring nur Richtung Süd', 'Halt mitte', 'Süd']);
+      expect(view.root.querySelector('.route__stop[aria-current]')!.textContent).toContain('mitte');
+      expect(view.root.querySelectorAll('.route__stop--end')).toHaveLength(2);
+      expect(view.route()).toContain('Nord – Süd');
+      expect(view.notes()).toEqual([]);
+      expect(view.text()).toContain('gtfs.de');
+      // nothing is drawn
+      expect(view.route()).not.toContain('schematisch');
+
+      view.toStop();
+      expect(view.asked()).toEqual({});
+      expect(view.place()).toContain('Halt mitte');
+    });
+
+    it('never shows the way of another line', () => {
+      const view = atStop();
+      view.line('1');
+      settled(view, answer('1', WAY));
+      view.toStop();
+      view.line('2A');
+      view.pass(1000);
+      expect(view.route()).toContain('Linienweg wird geladen');
+      expect(view.stops()).toEqual([]);
+    });
+
+    it('says so when it fails or is not known, and shows it once it is there', () => {
+      const view = atStop();
+      view.line('1');
+      for (const without of [basic({ failed: true }), answer('1', null)]) {
+        settled(view, without);
+        expect(view.route()).toContain('Linienweg gerade nicht verfügbar');
+      }
+      settled(view, answer('1', WAY));
+      expect(view.stops()).toHaveLength(4);
+    });
+
+    it('locks the lines without the box', () => {
+      const view = atStop(basic(GONE));
+      const lines = [...view.root.querySelectorAll<HTMLButtonElement>('.place__line')];
+      expect(lines.map(({ disabled }) => disabled)).toEqual([true, true]);
+      expect(view.root.querySelectorAll(':disabled')).toHaveLength(2);
+
+      view.setLive(basic());
+      expect(view.root.querySelector(':disabled')).toBeNull();
+    });
+
+    it('keeps an open way when the box goes, and gives up one that has not come', () => {
+      const view = atStop();
+      view.line('1');
+      settled(view, basic(GONE));
+      expect(view.route()).toContain('gerade nicht verfügbar');
+
+      settled(view, answer('1', WAY));
+      settled(view, answer('1', WAY, GONE));
+      expect(view.stops()).toHaveLength(4);
+      view.toStop();
+      expect(view.place()).toContain('Halt mitte');
+    });
+
+    it('follows a new timetable, and keeps the way while the box reads it in', () => {
+      const view = atStop();
+      view.line('1');
+      settled(view, answer('1', WAY));
+
+      settled(view, answer('1', null, {}, [stop('mitte', 300, { lines: null })]));
+      expect(view.stops()).toHaveLength(4);
+      settled(view, answer('1', { ...WAY, points: [...WAY.points.slice(0, 3), at('West')] }));
+      expect(view.stops().at(-1)).toBe('West');
+      settled(view, answer('1', null, {}, [stop('mitte', 300, { lines: ['2A'] })]));
+      expect(view.route()).toContain('gerade nicht verfügbar');
+    });
+
+    it('is closed by another filter and with its stop', () => {
+      const view = atStop();
+      view.line('1');
+      settled(view, answer('1', WAY));
+      view.choose('Einkaufen');
+      expect(view.route()).toBeNull();
+      expect(view.place()).toBeNull();
+      expect(view.asked()).toEqual({});
+
+      view.open('Halt mitte');
+      view.line('1');
+      settled(view, live(PLACES));
+      expect(view.route()).toBeNull();
+      expect(view.asked()).toEqual({});
+    });
+
+    it('says what the picture leaves out', () => {
+      const view = atStop();
+      view.line('1');
+      const points = [at('Nord'), at('Ring'), at('Halt mitte', 'Süd'), at('Süd')];
+      settled(view, answer('1', { ...WAY, points, varies: true }));
+      expect(view.notes()).toEqual([
+        'An dieser Haltestelle hält die Linie nur Richtung Süd. Zu sehen ist nur dieser Weg.',
+        'Viele Fahrten nehmen einen anderen Weg. Den Weg jeder Fahrt zeigen die Abfahrten.',
+      ]);
+    });
+
+    it('shows a ring line from its one end back to it', () => {
+      const view = atStop();
+      view.line('1');
+      const points = [at('Nord'), at('Ring', 'Nord'), at('Halt mitte'), at('Nord')];
+      settled(view, answer('1', { ...WAY, points, ends: [0] }));
+
+      expect(view.route()).toContain('Ringlinie ab Nord');
+      expect(view.stops()).toEqual(['Nord', 'Ring nur in einer Richtung', 'Halt mitte', 'Nord']);
+      expect(view.root.querySelectorAll('.route__stop--end')).toHaveLength(2);
+    });
   });
 
   it('says that more places are being loaded, but not without the box', () => {

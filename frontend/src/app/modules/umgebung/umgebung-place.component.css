@@ -228,20 +228,37 @@ ng-icon {
 .place__lines ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: 0.5rem;
 }
 
-.place__lines li {
-  min-width: 3rem;
+.place__line {
+  position: relative;
+  min-width: 3.25rem;
+  min-height: 3rem;
   padding: 0.3rem var(--space-3);
-  border-radius: 0.6rem;
+  border: 0;
+  border-radius: 0.75rem;
+  font: inherit;
   background: var(--color-badge-background);
   color: var(--color-badge-text);
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.35;
-  text-align: center;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The touch target takes the gaps as well: a main station has some 70 lines. */
+.place__line::after {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+}
+
+.place__line:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
 }
 
 h2 {

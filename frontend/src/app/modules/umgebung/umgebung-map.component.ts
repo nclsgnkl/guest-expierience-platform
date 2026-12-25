@@ -16,7 +16,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { NgIcon, injectNgIcons, provideIcons } from '@ng-icons/core';
-import { phosphorHouseFill } from '@ng-icons/phosphor-icons/fill';
+import { phosphorFlagFill, phosphorHouseFill } from '@ng-icons/phosphor-icons/fill';
 import {
   phosphorArrowsOut,
   phosphorListBullets,
@@ -38,27 +38,36 @@ import {
   CLUSTER_IMAGE,
   CLUSTERS,
   PLACES,
+  ROUTE,
+  ROUTE_STOPS,
   TILES,
   mapColors,
   mapStyle,
+  nameBeside,
   type MapColors,
 } from './map-style';
 import {
   CLOSEST,
   OVERVIEW_KM,
   arrange,
+  arrangeRoute,
   atHome,
   closestZoom,
+  fitting,
+  fromMap,
   fanOut,
   kilometres,
   nearest,
   onMap,
+  wrapped,
+  type Box,
   type Stand,
 } from './map-view';
 import { MapWorker } from './map-worker';
 import { PLACE_ICONS, distanceTexts, kindOf, type GuestPlace, type Position } from './places';
+import { comesNear, endsOf, isRing, pointsOnMap, type OpenRoute, type Route } from './route';
 import { UmgebungBadgeComponent } from './umgebung-badge.component';
-import type { UmgebungTexts } from './umgebung.texts';
+import { fill, type UmgebungTexts } from './umgebung.texts';
 
 type Library = Pick<typeof import('maplibre-gl'), 'Map' | 'getVersion' | 'setWorkerUrl'>;
 /** Loaded only for a screen that can draw a map. */
@@ -74,21 +83,33 @@ const PLACE_ZOOM = 16;
 const WIDEST_ZOOM = 3;
 /** Around the finger, in rem. */
 const FINGER = 0.5;
+/** The dots of a route are small. */
+const FINGER_ON_STOP = 1.25;
+
+/** Of the pin at the end of a route; the stylesheet draws it like this. */
+const END_SIZE = 2.25 / 3.5;
 
 /** What a view keeps free for buttons, pins and names, in rem. */
 const FREE_SMALL = { top: 12, right: 6.5, bottom: 6.25, left: 6.5 };
 const FREE_ENLARGED = { top: 6, right: 13, bottom: 6.25, left: 10 };
+/** The same around a route, whose pins and names are known. */
+const FREE_ROUTE = { top: 5.75, right: 0.75, bottom: 2.75, left: 0.75 };
+const FREE_ROUTE_ENLARGED = { top: 7.5, right: 13, bottom: 2.75, left: 1.5 };
 /** The same around a tapped pin, which only has to be seen. */
 const FREE_TAPPED = { top: 5.25, right: 1, bottom: 3, left: 1 };
 /** Of the buttons at the bottom right, which the card may not cover. */
 const BUTTONS = { width: 13, height: 14 };
 
 interface Pin extends Position {
-  /** Of the place, as it is opened by. */
+  /** Of the place, as it is opened by; of the end of a route one of its own. */
   readonly place: string;
   readonly name: string;
+  /** The name as it stands on the map. */
+  readonly lines: readonly string[];
   readonly icon: string;
-  readonly look: 'plain' | 'recommended' | 'chosen';
+  readonly look: 'plain' | 'recommended' | 'chosen' | 'end';
+  /** The stop of the route it stands on. */
+  readonly point: number | null;
   readonly recommended: boolean;
   readonly benefit: boolean;
   readonly stand: Stand;
@@ -108,6 +129,9 @@ interface Shown {
   readonly home: Position;
   readonly places: readonly GuestPlace[];
   readonly chosen: GuestPlace | undefined;
+  readonly route: Route | null;
+  /** Whose way it is; stays the same when the way changes. */
+  readonly line: string | null;
   readonly enlarged: boolean;
   readonly start: Start;
 }
@@ -128,6 +152,7 @@ interface Start {
   viewProviders: [
     provideIcons({
       phosphorArrowsOut,
+      phosphorFlagFill,
       phosphorHouseFill,
       phosphorListBullets,
       phosphorMinus,
@@ -144,6 +169,8 @@ export class UmgebungMapComponent {
   /** Those of the chosen filters. */
   readonly places = input.required<readonly GuestPlace[]>();
   readonly chosen = input.required<GuestPlace | undefined>();
+  /** Of a line at the chosen stop: once it is ready the map shows it alone. */
+  readonly route = input.required<OpenRoute | null>();
   readonly enlarged = input.required<boolean>();
   /** A new value takes the map back to its first view. */
   readonly start = input.required<Start>();
@@ -155,6 +182,8 @@ export class UmgebungMapComponent {
   readonly opened = output<string>();
   /** Nothing is chosen any more. */
   readonly closed = output<void>();
+  /** Back to the stop. */
+  readonly routeClosed = output<void>();
   readonly enlarge = output<boolean>();
   /** There will be no map. */
   readonly failed = output<void>();
@@ -176,7 +205,7 @@ export class UmgebungMapComponent {
   private destroyed = false;
   private shown: Shown | null = null;
   /** The first view, a chosen place, or where the guest went. */
-  private view: 'start' | 'place' | 'free' = 'start';
+  private view: 'start' | 'place' | 'route' | 'free' = 'start';
   private tapped: string | null = null;
   /** The first view that gave way to the usual one. */
   private leftStart: Start | null = null;
@@ -192,19 +221,114 @@ export class UmgebungMapComponent {
 
   /** Of the last movement: how the pins stand depends on it. */
   private readonly zoomed = signal(ALONE_ZOOM);
+  private readonly centred = signal<Position | null>(null);
 
   /** The clusters and single places the map has drawn. */
   private readonly crowd = signal<readonly (Position & { readonly cluster: boolean })[]>([], {
     equal: (one, other) => JSON.stringify(one) === JSON.stringify(other),
   });
 
+  private readonly way = computed(() => this.route()?.route ?? null);
+
+  /** The stop of the route the guest tapped, whose name shows whatever it covers. */
+  protected readonly pointed = linkedSignal<
+    unknown,
+    (Position & { point: number; name: string; x: number; above: boolean }) | null
+  >({
+    source: () => [this.way(), this.enlarged()],
+    computation: () => null,
+  });
+
+  /** How the pins of the route stand, and the names of its stops. */
+  private readonly arranged = computed(() => {
+    const way = this.way();
+    const chosen = this.chosen();
+    const zoom = this.zoomed();
+    const centre = this.centred();
+    if (way === null || !chosen) {
+      return null;
+    }
+    const { x, y } = onMap(centre ?? this.home(), zoom, this.rem());
+    const { width, height } = this.room();
+    const seen = {
+      left: x - width / 2,
+      right: x + width / 2,
+      top: y - height / 2,
+      bottom: y + height / 2,
+    };
+    return this.arrangeWay(way, chosen, zoom, centre && seen);
+  });
+
+  private arrangeWay(way: Route, chosen: GuestPlace, zoom: number, seen: Box | null) {
+    const { points, here } = way;
+    const at = (position: Position) => onMap(position, zoom, this.rem());
+    const pin = (point: number): Pin => ({
+      ...points[point]!.at!,
+      place: point === here ? chosen.id : `end ${point}`,
+      name: points[point]!.name,
+      lines: way.ends.includes(point) ? wrapped(points[point]!.name).lines : [points[point]!.name],
+      icon: point === here ? chosen.icon : 'phosphorFlagFill',
+      look: point === here ? 'chosen' : 'end',
+      point,
+      recommended: false,
+      benefit: false,
+      stand: { turn: 0, arm: 0, name: null },
+      x: 0,
+      y: 0,
+    });
+    const shown = pointsOnMap(way);
+    const pins = [...new Set([...way.ends, here])].filter((i) => shown.includes(i)).map(pin);
+    const pinned = pins.map(({ point }) => point);
+    const pointed = this.pointed()?.point;
+    const { stands, sides, whole } = arrangeRoute(
+      pins.map((pin) => ({
+        ...at(pin),
+        name: pin.lines,
+        first: way.ends.includes(pin.point!),
+        size: pin.look === 'end' ? END_SIZE : 1,
+      })),
+      { ...at(this.home()), name: this.texts().home },
+      shown.map((point) => ({
+        ...at(points[point]!.at!),
+        name: pinned.includes(point) || point === pointed ? null : points[point]!.name,
+      })),
+      seen,
+    );
+    return {
+      whole,
+      pins: pins.map((pin, i) => ({
+        ...pin,
+        stand: { ...stands[i]!, ...(pin.point === pointed && { name: null }) },
+      })),
+      stops: shown.map((point, i) => ({
+        point,
+        ...points[point]!.at!,
+        name: points[point]!.name,
+        side: sides[i]!,
+        tapped: point === pointed,
+      })),
+    };
+  }
+
+  /** The map, in rem. */
+  private room(): { width: number; height: number } {
+    const { width, height } = this.host.getBoundingClientRect();
+    return { width: width / this.rem(), height: height / this.rem() };
+  }
+
   protected readonly pins = computed<Pin[]>(() => {
+    const arranged = this.arranged();
+    if (arranged) {
+      return arranged.pins;
+    }
     const home = this.home();
     const chosen = this.chosen();
     const fan = this.fan();
     const enlarged = this.enlarged();
     const others = this.places().filter(
-      (place) => place.id !== chosen?.id && (place.recommended || atHome(place, home)),
+      (place) =>
+        place.id !== chosen?.id &&
+        (place.recommended || place.category === 'stops' || atHome(place, home)),
     );
     const standing = [...(chosen ? [chosen] : []), ...others];
     const at = (position: Position) => onMap(position, this.zoomed(), this.rem());
@@ -213,7 +337,11 @@ export class UmgebungMapComponent {
         ...at(place),
         first: place === chosen,
         // the chosen one's is in the info card
-        name: (enlarged ? place !== chosen && place.recommended : place === chosen)
+        name: (
+          enlarged
+            ? place !== chosen && (place.recommended || place.category === 'stops')
+            : place === chosen
+        )
           ? place.name
           : null,
       })),
@@ -223,10 +351,12 @@ export class UmgebungMapComponent {
     const pin = (place: GuestPlace, rest: Partial<Pin>): Pin => ({
       place: place.id,
       name: place.name,
+      lines: [place.name],
       lat: place.lat,
       lon: place.lon,
       icon: place.icon,
       look: 'plain',
+      point: null,
       recommended: place.recommended,
       benefit: place.benefit !== null,
       stand: { turn: 0, arm: 0, name: null },
@@ -253,7 +383,7 @@ export class UmgebungMapComponent {
   /** The info card, beside the chosen pin. */
   protected readonly card = computed(() => {
     const place = this.chosen();
-    return place && this.enlarged()
+    return place && this.enlarged() && this.route() === null
       ? {
           ...place,
           category: kindOf(place, this.texts()),
@@ -263,13 +393,42 @@ export class UmgebungMapComponent {
   });
   protected readonly cardLeft = signal(false);
 
+  /** Of an open route, at the top of the enlarged map: beside the stop it would hide the way. */
+  protected readonly routeCard = computed(() => {
+    const open = this.route();
+    if (open === null || !this.enlarged()) {
+      return null;
+    }
+    const texts = this.texts();
+    const { line, state, route } = open;
+    const ends = route && endsOf(route);
+    return {
+      line,
+      title:
+        route === null || ends === null
+          ? fill(texts.lineNamed, { line })
+          : isRing(route)
+            ? fill(texts.ringLine, { end: ends })
+            : ends,
+      note:
+        state === 'ready'
+          ? texts.schematic
+          : state === 'loading'
+            ? texts.routeLoading
+            : texts.routeUnavailable,
+    };
+  });
+
   /** Where the elements over the map belong: the property, the pins, the info card. */
   private readonly anchors = computed<Position[]>(() => {
-    const card = this.card();
-    return [this.home(), ...this.pins(), ...(card ? [card] : [])];
+    const last = this.card() ?? this.pointed();
+    return [this.home(), ...this.pins(), ...(last ? [last] : [])];
   });
 
   private readonly drawn = computed(() => {
+    if (this.arranged()) {
+      return [];
+    }
     const standing = new Set(this.pins().map(({ place }) => place));
     return this.places().filter(({ id }) => !standing.has(id));
   });
@@ -298,6 +457,13 @@ export class UmgebungMapComponent {
       if (map && this.drawable()) {
         const source = map.getSource<GeoJSONSource>(PLACES);
         source?.setData({ type: 'FeatureCollection', features });
+      }
+    });
+    afterRenderEffect(() => {
+      const map = this.map();
+      const features = this.routeFeatures();
+      if (map && this.drawable()) {
+        map.getSource<GeoJSONSource>(ROUTE)?.setData({ type: 'FeatureCollection', features });
       }
     });
     afterRenderEffect(() => {
@@ -330,6 +496,8 @@ export class UmgebungMapComponent {
         home: this.home(),
         places: this.places(),
         chosen: this.chosen(),
+        route: this.way(),
+        line: this.way() && this.route()!.line,
         enlarged: this.enlarged(),
         start: this.start(),
       };
@@ -346,7 +514,12 @@ export class UmgebungMapComponent {
 
   protected toHome(): void {
     const map = this.map();
-    if (map) {
+    const way = this.way();
+    if (map && way) {
+      // whatever led there, the way of a line starts with all of it
+      this.view = 'route';
+      this.toRoute(map, way, true, true);
+    } else if (map) {
       this.view = 'start';
       this.leftStart = this.start();
       this.toStart(map, true);
@@ -358,6 +531,11 @@ export class UmgebungMapComponent {
     this.enlarge.emit(false);
   }
 
+  protected toStop(): void {
+    this.routeClosed.emit();
+    this.enlarge.emit(false);
+  }
+
   /** A long arm runs below the pins it passes. */
   protected level({ stand }: Pin): number {
     return -Math.round(stand.arm);
@@ -365,10 +543,63 @@ export class UmgebungMapComponent {
 
   protected tap(event: Event, pin: Pin): void {
     event.stopPropagation(); // the map would look for a place below
-    if (!this.dragged) {
+    if (this.dragged) {
+      return;
+    }
+    if (pin.point === null) {
       this.choose(pin.place);
+    } else {
+      const told = pin.stand.name !== null && (pin.look !== 'end' || wrapped(pin.name).whole);
+      this.point(told ? null : pin.point);
     }
   }
+
+  /** Shows the name of a stop of the route, within the map also at its edge. */
+  private point(point: number | null): void {
+    const stop = point === null ? null : this.way()?.points[point];
+    if (!stop?.at || point === null) {
+      this.pointed.set(null);
+      return;
+    }
+    const rem = this.rem();
+    const { width, height } = this.host.getBoundingClientRect();
+    const { x, y } = this.map()!.project([stop.at.lon, stop.at.lat]);
+    const half = (Math.min(18, stop.name.length * 0.56 + 1.1) / 2 + 0.75) * rem;
+    const within = Math.min(Math.max(x, half), width - half);
+    this.pointed.set({
+      ...stop.at,
+      point,
+      name: stop.name,
+      x: (within - x) / rem,
+      above: y > height - 6 * rem,
+    });
+  }
+
+  private readonly routeFeatures = computed(() => {
+    const way = this.way();
+    const stops = this.arranged()?.stops ?? [];
+    const lonLat = ({ lat, lon }: Position) => [lon, lat];
+    return [
+      ...(way?.legs ?? []).map((leg) => ({
+        type: 'Feature' as const,
+        properties: {},
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: leg.map((point) => lonLat(way!.points[point]!.at!)),
+        },
+      })),
+      ...stops.map((stop) => ({
+        type: 'Feature' as const,
+        properties: {
+          point: stop.point,
+          name: stop.name,
+          tapped: stop.tapped,
+          ...(stop.side && nameBeside(stop.side)),
+        },
+        geometry: { type: 'Point' as const, coordinates: lonLat(stop) },
+      })),
+    ];
+  });
 
   private readonly tiles = computed(() =>
     this.files.address('umgebung', this.version(), '{z}-{x}-{y}'),
@@ -418,7 +649,11 @@ export class UmgebungMapComponent {
         }
       });
       map.on('zoomstart', () => this.fan.set(null));
-      map.on('moveend', () => this.zoomed.set(map.getZoom()));
+      map.on('moveend', () => {
+        const { lat, lng } = map.getCenter();
+        this.zoomed.set(map.getZoom());
+        this.centred.set({ lat, lon: lng });
+      });
       map.on('idle', () => this.crowd.set(crowdOf(map)));
       map.on('mousedown', () => (this.dragged = false));
       map.on('dragstart', () => (this.dragged = true));
@@ -524,7 +759,8 @@ export class UmgebungMapComponent {
 
   private async find(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): Promise<void> {
     this.fan.set(null);
-    const reach = FINGER * this.rem();
+    const way = this.way();
+    const reach = (way ? FINGER_ON_STOP : FINGER) * this.rem();
     const away = ({ geometry }: MapGeoJSONFeature) => {
       const at = map.project(coordinates(geometry));
       return Math.hypot(at.x - x, at.y - y);
@@ -535,9 +771,13 @@ export class UmgebungMapComponent {
           [x - reach, y - reach],
           [x + reach, y + reach],
         ],
-        { layers: [CLUSTERS, PLACES] },
+        { layers: way ? [ROUTE_STOPS] : [CLUSTERS, PLACES] },
       )
       .sort((one, other) => away(one) - away(other))[0];
+    if (way) {
+      this.point(found ? Number(found.properties['point']) : null);
+      return;
+    }
     if (!found) {
       return;
     }
@@ -572,6 +812,7 @@ export class UmgebungMapComponent {
     const resized = now.enlarged !== was?.enlarged;
     const restarted = now.start !== was?.start || kilometres(now.home, was?.home ?? now.home) > 0;
     const rechosen = now.chosen?.id !== was?.chosen?.id;
+    const rerouted = now.line !== (was?.line ?? null);
     const byTap = rechosen && now.chosen !== undefined && now.chosen.id === this.tapped;
     this.tapped = null;
     if (resized) {
@@ -579,6 +820,8 @@ export class UmgebungMapComponent {
     }
     if (restarted && !now.chosen) {
       this.view = 'start';
+    } else if (rerouted) {
+      this.view = now.route ? 'route' : 'place';
     } else if (rechosen) {
       if (now.chosen) {
         this.view = byTap ? 'free' : 'place';
@@ -586,12 +829,17 @@ export class UmgebungMapComponent {
         this.view = 'start'; // only the choice had led away from it
       }
     }
-    if (this.view === 'start' && (restarted || resized || rechosen || now.places !== was?.places)) {
+    if (this.view === 'route' && now.route && (resized || now.route !== was?.route)) {
+      this.toRoute(map, now.route, !resized);
+    } else if (
+      this.view === 'start' &&
+      (restarted || resized || rechosen || now.places !== was?.places)
+    ) {
       this.toStart(map, !resized);
-    } else if (this.view === 'place' && now.chosen && (resized || rechosen)) {
+    } else if (this.view === 'place' && now.chosen && (resized || rechosen || rerouted)) {
       this.toPlace(map, now.chosen, !resized);
     }
-    if (now.chosen && (resized || byTap)) {
+    if (now.chosen && !now.route && (resized || byTap)) {
       this.reveal(map, now.chosen);
     }
   }
@@ -622,6 +870,30 @@ export class UmgebungMapComponent {
     const places = wanted.length && start !== this.leftStart ? wanted : nearest(this.places());
     const camera = this.around(map, [home, ...places], places.length ? FIRST_ZOOM : ALONE_ZOOM);
     this.go(map, camera, animated);
+  }
+
+  /** All of it, with room for the pins and their names. */
+  private toRoute(
+    map: MapLibreMap,
+    route: Route,
+    animated: boolean,
+    withHome = comesNear(route, this.home()),
+  ): void {
+    const chosen = this.chosen()!;
+    const rem = this.rem();
+    const { width, height } = this.room();
+    const { top, right, bottom, left } = this.enlarged() ? FREE_ROUTE_ENLARGED : FREE_ROUTE;
+    const { zoom, whole } = fitting(
+      (zoom) => this.arrangeWay(route, chosen, zoom, null).whole[withHome ? 'withHome' : 'alone'],
+      { width: width - left - right, height: height - top - bottom },
+      FIRST_ZOOM,
+    );
+    const middle = {
+      x: (whole.left + whole.right + right - left) / 2,
+      y: (whole.top + whole.bottom + bottom - top) / 2,
+    };
+    const { lat, lon } = fromMap(middle, zoom, rem);
+    this.go(map, { center: { lat, lng: lon }, zoom }, animated);
   }
 
   /** The place, with the property as long as that tells something. */

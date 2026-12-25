@@ -3,7 +3,7 @@
 **Tokens:** [../tokens.md](../tokens.md) · **Behaviour:** [../../specs/surroundings.md](../../specs/surroundings.md)
 **Source:** designed in-repo, no Figma counterpart. The owner approved the mock-ups and their icons.
 **Mock-ups:** [../assets/surroundings/](../assets/surroundings/), light, 1024 × 768, built by `build.mjs`: `overview`,
-`place-detail`, `map-focus` (enlarged map). `route` is for later. The CSS of the module is the reference for values.
+`place-detail`, `map-focus` (enlarged map), `route` (the way of a line). The CSS of the module is the reference for values.
 
 Frame, title, "loading" and "not available" are the core's ([module-system.md](module-system.md)).
 
@@ -20,6 +20,7 @@ Frame, title, "loading" and "not available" are the core's ([module-system.md](m
 | today's hours, "Montag Ruhetag" | today's in the list; in the place also the whole week, date and holiday note |
 | no partner | badge "Partner der Unterkunft", only in the place |
 | a chosen row in the list | none: a tap opens the place instead of the list |
+| on the enlarged map the card beside the stop, also with a line's way open | fixed at the top for the way: beside the stop it would hide it |
 | QR code `7.75rem`, "mit der eigenen Karten-App" | larger, and the caption names where it leads |
 
 ## Icons
@@ -46,11 +47,13 @@ known.
 | Gästevorteil | `Percent` | ticket with an outline, `--color-benefit-*` |
 | Partner der Unterkunft | `Handshake` | pill with an outline only: it is a relation, no advice |
 
+The end of a line has `FlagFill`, on the map and in the list of its stops. A chosen filter has `CheckBold` at its top right.
+
 ## Layout
 
 Blocks `--space-4` apart, filling what the frame leaves:
 
-1. **Filters**, one row, `4.75rem` high, glyph over name, the chosen one solid (`--color-badge-*`). They share the width, at
+1. **Filters**, one row, `4.75rem` high, glyph over name, chosen ones solid (`--color-badge-*`) with the check. They share the width, at
    most `13rem` each, and never get narrower than their name: where they do not fit the row is swiped, and the tiles fade out
    over `2.5rem` towards an edge beyond which there are more. Each fades by a mask of its own; one on the row would switch
    off the blur of their glass. A tile that gets chosen glides fully into view. Missing when it would hold only one.
@@ -61,7 +64,11 @@ Blocks `--space-4` apart, filling what the frame leaves:
      the panel is no higher than its rows.
    - **Place:** name with badges · category, distance, today's hours in one line · benefit · note · address, phone, the week.
    - **Stop:** name · "Haltestelle", distance · "Abfahrten ansehen" (the pill of `module-link.component.ts`) · its lines as
-     solid badges (`--color-badge-*`). In the list the lines stand where a place has its note.
+     solid buttons (`--color-badge-*`), `3rem` high with `0.25rem` more to touch on each side, under a heading that says what
+     a tap does. In the list the lines stand where a place has its note.
+   - **Way of a line**, in place of the stop: "Zur Haltestelle", "Abfahrten ansehen" · the line's badge with its ends, or
+     "Ringlinie ab …" · notes with `Info` · the stops along a line in `--color-map-route`, the chosen one solid and scrolled
+     into view, "nur Richtung …" at the right where only one direction calls · beside a map "Verbindung schematisch …".
    - **Beside a map:** picture (`15rem`, several are swiped, dots below) and text, scrolling together; below them, always in
      view, the QR code. With much to say the picture gets lower first, down to `7rem`, then the code smaller, and only then the
      text scrolls. It fades out above the code over `3rem`, but not at its end. At the top the last `5rem` of the picture stay
@@ -85,16 +92,27 @@ none with a style of one's own, and its one layer from elsewhere (`landcover`) i
 | Property | solid square with `HouseFill` and halo, "Eure Unterkunft" below; over all pins |
 | Place | disc, `2.75rem`, with the category's glyph; with a benefit the yellow `Percent` at its top left |
 | Recommended | drop, `3.5rem`, in the recommendation's colour, `HeartFill` at its top right; enlarged with its name, if there is room |
-| Stop | as a place |
+| Stop | drop, `3.5rem`, with its glyph, never in a double ring; enlarged with its name, if there is room |
 | Chosen | drop, solid, over the other pins; its name below, or on the other side of or beside the drop where it would hide the property or its name; enlarged the info card beside it |
 | Close together | double ring with the number; a tap zooms in, or spreads them out where no zoom would part them |
+
+With the way of a line open only these and the property are there:
+
+| On the map | Look |
+|---|---|
+| Way | dashed, `--color-map-route` on an edge of `--color-map-route-edge` |
+| Its stops | small discs, smaller from far away; names in the style of the map beside them, where there is room inside the view; a tapped one larger with its name on a pill |
+| Its ends | drop, `2.25rem`, with the flag, and the name in at most two lines; these names come before all others |
+| Chosen stop | as chosen, with its name |
 
 - **Small:** one wide button "Karte vergrößern". **Enlarged:** "Zur Liste" at the top left; at the bottom right plus, minus,
   "Zur Unterkunft". The board keeps its place, the list its position beneath.
 - **View:** the property with the near places of the filter, as in the spec, or with the stops chosen in "Abfahrten" until
   another filter or "Zur Unterkunft"; never closer than some 600 m across. A place from the list comes with the
   property, if that is near. Back in the list the map returns to the first view, unless the guest has moved it meanwhile.
-  A tapped pin moves the map only as far as it takes to see pin and card.
+  A tapped pin moves the map only as far as it takes to see pin and card. The way of a line comes whole, with its pins and
+  names, and with the property unless that is far away.
+- **Way of a line, enlarged:** "Zur Haltestelle" at the top left, beside it the card: badge, ends, "Alle Halte".
 
 ## Dark
 
@@ -112,7 +130,8 @@ their own. Only the quotation marks, a glyph on glass, are lighter (`--color-rec
 | the lines of a stop not known yet, or none | neither lines nor their heading |
 | opened for a stop the stored data do not have | "Wird geladen …" until the box answers |
 | all places gone while open | one panel, "Wird geladen …" or "Umgebung gerade nicht verfügbar" |
-| the box cannot be reached | unchanged, nothing is locked |
+| the way of a line loading, or not there | the panel of the way with its line, "Linienweg wird geladen …" or "Linienweg gerade nicht verfügbar"; the map stays with the stop |
+| the box cannot be reached | unchanged; the lines of a stop are locked, the way that is open stays |
 
 Texts (de/en) are in `frontend/src/app/modules/umgebung/umgebung.texts.ts`. Nothing moves by itself.
 

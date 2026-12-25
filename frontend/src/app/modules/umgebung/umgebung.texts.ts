@@ -63,7 +63,38 @@ export const UMGEBUNG_TEXTS = {
   /** Of a stop: what leaves there, before the lines in a row of the list. */
   lines: { de: 'Linien', en: 'Lines' },
   oneLine: { de: 'Linie', en: 'Line' },
+  linesHint: { de: 'antippen zeigt den Weg', en: 'tap one to see its route' },
   departures: { de: 'Abfahrten ansehen', en: 'See departures' },
+
+  /** The way of a line. */
+  toStop: { de: 'Zur Haltestelle', en: 'Back to the stop' },
+  lineNamed: { de: 'Linie {line}', en: 'Line {line}' },
+  ringLine: { de: 'Ringlinie ab {end}', en: 'Circular line from {end}' },
+  onlyTowards: { de: 'nur Richtung {end}', en: 'only towards {end}' },
+  onlyOneWay: { de: 'nur in einer Richtung', en: 'only in one direction' },
+  /** Of the line at the guest's stop: the other direction is not in the picture. */
+  onlyTowardsHere: {
+    de: 'An dieser Haltestelle hält die Linie nur Richtung {end}. Zu sehen ist nur dieser Weg.',
+    en: 'At this stop the line only calls towards {end}. Only this way is shown.',
+  },
+  onlyOneWayHere: {
+    de: 'An dieser Haltestelle hält die Linie nur in einer Richtung. Zu sehen ist nur dieser Weg.',
+    en: 'At this stop the line only calls in one direction. Only this way is shown.',
+  },
+  varies: {
+    de: 'Viele Fahrten nehmen einen anderen Weg. Den Weg jeder Fahrt zeigen die Abfahrten.',
+    en: 'Many trips take another way. The departures show the way of each trip.',
+  },
+  schematic: {
+    de: 'Verbindung schematisch, nicht der genaue Fahrweg',
+    en: 'Schematic connections, not the exact route',
+  },
+  routeStops: { de: 'Alle Halte', en: 'All stops' },
+  routeLoading: { de: 'Linienweg wird geladen …', en: 'Loading the route …' },
+  routeUnavailable: {
+    de: 'Linienweg gerade nicht verfügbar',
+    en: 'The route is not available right now',
+  },
 
   benefitTitle: { de: 'Vorteil für unsere Gäste', en: 'A benefit for our guests' },
   quote: { de: '„{note}“', en: '“{note}”' },

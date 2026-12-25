@@ -38,6 +38,7 @@ p {
 
 .home,
 .pin,
+.pointed,
 .card-anchor {
   position: absolute;
   top: 0;
@@ -64,6 +65,15 @@ p {
   text-overflow: ellipsis;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+/* Not hidden: the line box ends at the base of the letters. */
+.map__name span {
+  display: block;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  /* Of a wrapped name. */
+  line-height: 1.15rem;
 }
 
 .home__symbol {
@@ -170,6 +180,24 @@ p {
   outline: 0.3rem solid color-mix(in srgb, var(--color-badge-background) 28%, transparent);
 }
 
+/* `END_SIZE` in the component. */
+.pin--end .pin__head {
+  --head: 2.25rem;
+  font-size: 1.125rem;
+}
+
+.pin--end .map__name {
+  max-width: 11rem;
+  border-radius: 0.8rem;
+}
+
+/* The touch target. */
+.pin--end .pin__head::after {
+  content: '';
+  position: absolute;
+  inset: -0.65rem;
+}
+
 .pin--fan .pin__head {
   --head: 2.75rem;
   font-size: 1.5rem;
@@ -214,8 +242,24 @@ p {
   color: var(--color-benefit-text);
 }
 
-.card-anchor {
+.card-anchor,
+.pointed {
   z-index: 3;
+}
+
+.pointed__name {
+  top: 0.9rem;
+  border-radius: 0.8rem;
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  text-align: center;
+  white-space: normal;
+  line-height: 1.15rem;
+}
+
+.pointed__name--above {
+  top: auto;
+  bottom: 0.9rem;
 }
 
 .card {
@@ -334,6 +378,60 @@ p {
 
 .map__enlarge {
   right: var(--space-4);
+}
+
+.map__route {
+  position: absolute;
+  inset: var(--space-4) var(--space-4) auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.map__route > .map__button {
+  flex: none;
+}
+
+.route-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-map-pin);
+  box-shadow: var(--shadow-map);
+}
+
+.route-card__line {
+  flex: none;
+  min-width: 3.25rem;
+  max-width: 8rem;
+  padding: 0.4rem var(--space-3);
+  border-radius: 0.75rem;
+  background: var(--color-badge-background);
+  color: var(--color-badge-text);
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.route-card__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.route-card h2 {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.route-card .map__button {
+  flex: none;
 }
 
 .map__tools {

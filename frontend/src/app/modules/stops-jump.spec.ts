@@ -49,6 +49,13 @@ const board = (): LiveState => ({
   failed: false,
 });
 
+const WAY = {
+  points: ['Nord', 'Arkaden', 'Süd'].map((name) => ({ name, lat: 49, lon: 12 })),
+  here: 1,
+  legs: [],
+  ends: [0, 2],
+  varies: false,
+};
 function around(stops: readonly Key[], state: Partial<LiveState> = {}): LiveState {
   const at = { lat: 49, lon: 12, distance: 100 };
   return {
@@ -60,6 +67,7 @@ function around(stops: readonly Key[], state: Partial<LiveState> = {}): LiveStat
         { ...at, id: 'market', name: 'Markt', category: 'shopping' },
       ],
       stops: stops.map((id) => ({ ...at, id, name: NAMES[id], kind: 'bus', lines: ['1'] })),
+      route: WAY,
     }),
     receivedAt: Date.now(),
     failed: false,
@@ -200,6 +208,25 @@ describe('jumps between the departures and the surroundings', () => {
     expect(place()).toBe('Arkaden');
     expect(filters()).toEqual(['Einkaufen', 'Bus & Bahn']);
     expect(button('Zurück')).toBeUndefined();
+  });
+
+  it('comes back to the way of a line, without the box to its stop', async () => {
+    const line = () => said('app-umgebung-route h2');
+    await choose('Bus & Bahn');
+    await open('Arkaden');
+    await tap(root().querySelector<HTMLElement>('.place__line')!);
+    await vi.waitFor(() => expect(line()).toBe('Nord – Süd'));
+    await toDepartures();
+    expect(chosenStops()).toBe('Arkaden');
+
+    await back('/umgebung');
+    await vi.waitFor(() => expect(line()).toBe('Nord – Süd'));
+
+    await toDepartures();
+    surroundings.update((live) => ({ ...live, offline: true }));
+    await back('/umgebung');
+    expect(line()).toBeNull();
+    expect(place()).toBe('Arkaden');
   });
 
   it('opens the one stop chosen in the departures, and comes back to that choice', async () => {

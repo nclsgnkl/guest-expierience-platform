@@ -63,6 +63,16 @@ export function onMap({ lat, lon }: Position, zoom: number, rem: number): { x: n
   return { x: ((lon + 180) / 360) * size, y: ((1 - north) / 2) * size };
 }
 
+/** The other way round. */
+export function fromMap(at: { x: number; y: number }, zoom: number, rem: number): Position {
+  const size = (512 * 2 ** zoom) / rem;
+  const north = Math.PI * (1 - (2 * at.y) / size);
+  return {
+    lat: (Math.atan(Math.sinh(north)) * 180) / Math.PI,
+    lon: (at.x / size) * 360 - 180,
+  };
+}
+
 /** Closer to the property than this, a pin would lie on its symbol however close one looks. */
 const AT_HOME_KM = 0.012;
 export function atHome(place: Position, home: Position): boolean {
@@ -71,8 +81,10 @@ export function atHome(place: Position, home: Position): boolean {
 
 /** All in rem; the stylesheet draws them like this. */
 const HEAD = 1.7;
-/** `gap`: to its spot or to the head. */
-const NAME = { gap: 0.6, height: 1.6, letter: 0.56, padding: 1.1, longest: 18 };
+/** `gap`: to its spot or to the head; `line`: of each further one. */
+const NAME = { gap: 0.6, height: 1.6, line: 1.15, letter: 0.56, padding: 1.1, longest: 18 };
+/** The longest line of a name in two of them. */
+const WRAPPED = 11;
 /** The symbol of the property, and its name below it with a little room around it. */
 const HOME = { half: 2, name: { top: 2.2, bottom: 4.2 } };
 interface Way {
@@ -89,7 +101,7 @@ const WAYS: readonly Way[] = [
   ...[0, 30, -30, 60, -60, 90, -90].map((turn) => ({ turn, arm: 9 })),
 ];
 
-interface Box {
+export interface Box {
   readonly left: number;
   readonly right: number;
   readonly top: number;
@@ -99,8 +111,10 @@ interface Box {
 export interface Spot {
   readonly x: number;
   readonly y: number;
-  /** To be shown if there is room. */
-  readonly name: string | null;
+  /** To be shown if there is room; in lines, if it has several. */
+  readonly name: string | readonly string[] | null;
+  /** The size of its head, of the usual one. */
+  readonly size?: number;
   /** The name before anything else. */
   readonly first?: boolean;
 }
@@ -136,26 +150,48 @@ const NUMBER = 0.8;
 /** Half the size of its disc, in rem. */
 const drawnSize = ({ cluster }: Drawn) => (cluster ? 2.1 : 1.375);
 
-const halfWidth = (name: string) =>
-  Math.min(NAME.longest, name.length * NAME.letter + NAME.padding) / 2;
+type Name = NonNullable<Spot['name']>;
+const linesOf = (name: Name): readonly string[] => (typeof name === 'string' ? [name] : name);
+const widthOf = (text: string) => text.length * NAME.letter + NAME.padding;
+const halfWidth = (name: Name) =>
+  Math.min(NAME.longest, Math.max(...linesOf(name).map(widthOf))) / 2;
+const heightOf = (name: Name) => NAME.height + (linesOf(name).length - 1) * NAME.line;
+
+/** In two lines about as long where it is too long for one, which the stylesheet cuts with "…". */
+export function wrapped(name: string): { lines: readonly string[]; whole: boolean } {
+  const breaks = [...name.matchAll(/ |(?<=[-/])/g)].map(({ index }) => index);
+  const longer = (at: number) => Math.max(at, name.length - at);
+  const [at] = breaks.sort((one, other) => longer(one) - longer(other));
+  const lines =
+    widthOf(name) <= WRAPPED || at === undefined
+      ? [name]
+      : [name.slice(0, at).trim(), name.slice(at).trim()];
+  return { lines, whole: lines.every((line) => widthOf(line) <= WRAPPED) };
+}
 
 type Offset = Stand['name'] & object;
+/** Of a name and the head it belongs to. */
+interface Size {
+  readonly half: number;
+  readonly height: number;
+  readonly headHalf: number;
+}
 
 /** Beside the tip, on the side the head is not. */
-const atTip = (head: Offset): Offset => ({
+const atTip = (head: Offset, { height }: Size): Offset => ({
   x: 0,
-  y: head.y <= 0 ? NAME.gap : -NAME.gap - NAME.height,
+  y: head.y <= 0 ? NAME.gap : -NAME.gap - height,
 });
 /** On the other side of the head. */
-const beyond = (head: Offset): Offset => ({
+const beyond = (head: Offset, { height, headHalf }: Size): Offset => ({
   x: head.x,
-  y: head.y <= 0 ? head.y - HEAD - 0.3 - NAME.height : head.y + HEAD + 0.3,
+  y: head.y <= 0 ? head.y - headHalf - 0.3 - height : head.y + headHalf + 0.3,
 });
 /** More likely to end outside of a small map. */
-const beside = (head: Offset, half: number): Offset[] =>
+const beside = (head: Offset, { half, height, headHalf }: Size): Offset[] =>
   [1, -1].map((side) => ({
-    x: head.x + side * (HEAD + 0.3 + half),
-    y: head.y - NAME.height / 2,
+    x: head.x + side * (headHalf + 0.3 + half),
+    y: head.y - height / 2,
   }));
 
 /**
@@ -170,16 +206,26 @@ export function arrange(
   home: { readonly x: number; readonly y: number; readonly name: string },
   drawn: readonly Drawn[] = [],
 ): Stand[] {
-  const move = ({ left, right, top, bottom }: Box, x: number, y: number): Box => ({
-    left: left + x,
-    right: right + x,
-    top: top + y,
-    bottom: bottom + y,
-  });
-  const square = (half: number): Box => ({ left: -half, right: half, top: -half, bottom: half });
-  const nameBox = (name: string): Box => {
+  return place(spots, home, drawn).stands;
+}
+
+const move = ({ left, right, top, bottom }: Box, x: number, y: number): Box => ({
+  left: left + x,
+  right: right + x,
+  top: top + y,
+  bottom: bottom + y,
+});
+const square = (half: number): Box => ({ left: -half, right: half, top: -half, bottom: half });
+
+/** With what they take of the map. */
+function place(
+  spots: readonly Spot[],
+  home: { readonly x: number; readonly y: number; readonly name: string },
+  drawn: readonly Drawn[],
+): { stands: Stand[]; taken: Box[] } {
+  const nameBox = (name: Name): Box => {
     const half = halfWidth(name);
-    return { left: -half, right: half, top: 0, bottom: NAME.height };
+    return { left: -half, right: half, top: 0, bottom: heightOf(name) };
   };
   const taken = [
     move(square(HOME.half), home.x, home.y),
@@ -193,20 +239,25 @@ export function arrange(
     x: arm * Math.sin(radians(turn)),
     y: -arm * Math.cos(radians(turn)),
   });
-  const headBox = ({ x, y }: Spot, way: Way) => {
+  const headBox = ({ x, y, size = 1 }: Spot, way: Way) => {
     const head = headOf(way);
-    return move(square(HEAD), x + head.x, y + head.y);
+    return move(square(HEAD * size), x + head.x, y + head.y);
   };
+  const sizeOf = ({ size = 1 }: Spot, name: Name): Size => ({
+    half: halfWidth(name),
+    height: heightOf(name),
+    headHalf: HEAD * size,
+  });
   /** Where the name of a `first` one could go without hiding anything. */
-  const nameSpots = (spot: Spot, way: Way, offsets: (head: Offset, half: number) => Offset[]) => {
+  const nameSpots = (spot: Spot, way: Way, offsets: (head: Offset, size: Size) => Offset[]) => {
     const { name, x, y } = spot;
     return name === null
       ? []
-      : offsets(headOf(way), halfWidth(name))
+      : offsets(headOf(way), sizeOf(spot, name))
           .map((at) => ({ at, box: move(nameBox(name), x + at.x, y + at.y) }))
           .filter(({ box }) => free(box) && !overlap(box, headBox(spot, way)));
   };
-  const close = (head: Offset) => [atTip(head), beyond(head)];
+  const close = (head: Offset, size: Size) => [atTip(head, size), beyond(head, size)];
 
   const stands = spots.map((spot): Stand => {
     const strikesNumber = ({ turn, arm }: Way) =>
@@ -221,12 +272,16 @@ export function arrange(
       });
     const named = (way: Way, offsets: typeof beside = close) =>
       !spot.first || spot.name === null || nameSpots(spot, way, offsets).length > 0;
+    const { size = 1 } = spot;
+    const scaled = (ways: readonly Way[]) =>
+      size === 1 ? ways : ways.map(({ turn, arm }) => ({ turn, arm: arm * size }));
+    const [near, all] = [scaled(NEAR), scaled(WAYS)];
     const way =
-      NEAR.find((way) => clear(headBox(spot, way)) && !strikesNumber(way) && named(way)) ??
-      WAYS.find((way) => free(headBox(spot, way)) && named(way)) ??
-      WAYS.find((way) => free(headBox(spot, way)) && named(way, beside)) ??
-      WAYS.find((way) => free(headBox(spot, way))) ??
-      WAYS[0]!;
+      near.find((way) => clear(headBox(spot, way)) && !strikesNumber(way) && named(way)) ??
+      all.find((way) => free(headBox(spot, way)) && named(way)) ??
+      all.find((way) => free(headBox(spot, way)) && named(way, beside)) ??
+      all.find((way) => free(headBox(spot, way))) ??
+      all[0]!;
     const names = spot.first
       ? [...nameSpots(spot, way, close), ...nameSpots(spot, way, beside)]
       : [];
@@ -234,12 +289,12 @@ export function arrange(
     taken.push(headBox(spot, way), ...(name ? [name.box] : []));
     return { ...way, name: name?.at ?? null };
   });
-  return stands.map((stand, i) => {
+  const named = stands.map((stand, i) => {
     const { x, y, name, first } = spots[i]!;
     if (first || name === null) {
       return stand;
     }
-    const at = atTip(headOf(stand));
+    const at = atTip(headOf(stand), sizeOf(spots[i]!, name));
     const box = move(nameBox(name), x + at.x, y + at.y);
     if (!clear(box)) {
       return stand;
@@ -247,6 +302,103 @@ export function arrange(
     taken.push(box);
     return { ...stand, name: at };
   });
+  return { stands: named, taken };
+}
+
+/** A stop of a route as the map draws it: a dot, its name as plain text beside it. All in rem. */
+export const DOT = { half: 0.45, gap: 0.35, height: 1.2, letter: 0.5, longest: 15 };
+/** Where the name goes from the dot. */
+export type Side = 'right' | 'left' | 'below' | 'above';
+
+function around(boxes: readonly Box[]): Box {
+  return {
+    left: Math.min(...boxes.map(({ left }) => left)),
+    right: Math.max(...boxes.map(({ right }) => right)),
+    top: Math.min(...boxes.map(({ top }) => top)),
+    bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+  };
+}
+
+function within(one: Box, other: Box): boolean {
+  return (
+    one.left >= other.left &&
+    one.right <= other.right &&
+    one.top >= other.top &&
+    one.bottom <= other.bottom
+  );
+}
+
+export interface RouteStands {
+  readonly stands: Stand[];
+  readonly sides: (Side | null)[];
+  /** What dots, pins and their names take, without and with the property. */
+  readonly whole: { alone: Box; withHome: Box };
+}
+
+/**
+ * The pins of a route, and on which side of its dot each stop has room for its name;
+ * `null` without any. The pins and their names come first, then the dots.
+ *
+ * @param seen the part of the map in view: a name at its edge would be cut off
+ */
+export function arrangeRoute(
+  spots: readonly Spot[],
+  home: { readonly x: number; readonly y: number; readonly name: string },
+  dots: readonly { readonly x: number; readonly y: number; readonly name: string | null }[],
+  seen: Box | null = null,
+): RouteStands {
+  const { stands, taken } = place(spots, home, []);
+  const circles = dots.map(({ x, y }) => move(square(DOT.half), x, y));
+  // of `taken` the first two are the property and its name
+  const whole = { alone: around([...taken.slice(2), ...circles]), withHome: around(taken) };
+  whole.withHome = around([whole.alone, whole.withHome]);
+  taken.push(...circles);
+  const sides = dots.map(({ x, y, name }): Side | null => {
+    const width = (name?.length ?? 0) * DOT.letter;
+    if (name === null || width > DOT.longest) {
+      return null;
+    }
+    const away = DOT.half + DOT.gap;
+    const middle = {
+      left: -width / 2,
+      right: width / 2,
+      top: -DOT.height / 2,
+      bottom: DOT.height / 2,
+    };
+    const boxes: [Side, Box][] = [
+      ['right', move(middle, away + width / 2, 0)],
+      ['left', move(middle, -away - width / 2, 0)],
+      ['below', move(middle, 0, away + DOT.height / 2)],
+      ['above', move(middle, 0, -away - DOT.height / 2)],
+    ];
+    for (const [side, offset] of boxes) {
+      const box = move(offset, x, y);
+      if (!taken.some((other) => overlap(box, other)) && (seen === null || within(box, seen))) {
+        taken.push(box);
+        return side;
+      }
+    }
+    return null;
+  });
+  return { stands, sides, whole };
+}
+
+/** The closest zoom, from `zoom` outwards, at which all of a route with its pins and names has room. */
+export function fitting(
+  whole: (zoom: number) => Box,
+  room: { readonly width: number; readonly height: number },
+  zoom: number,
+): { zoom: number; whole: Box } {
+  for (let step = 0; ; step++) {
+    const box = whole(zoom);
+    const [width, height] = [box.right - box.left, box.bottom - box.top];
+    const over = Math.max(width / room.width, height / room.height);
+    if (over <= 1 || step === 40) {
+      return { zoom, whole: box };
+    }
+    // pins and names do not shrink with the map: too little of a step, never too much
+    zoom -= Math.max(0.1, Math.log2(over) / 2);
+  }
 }
 
 /** From one place of a fan to the next, in rem. */
