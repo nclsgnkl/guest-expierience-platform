@@ -73,8 +73,10 @@ tests of the places write their own small PBF files.
       hands on no `GXP_UMGEBUNG_*` yet, and do one real run: size, time, heap, places per category
 - [ ] Open item before rollout, once the device is chosen: repeat block 0 (1,000 markers, enlarging, memory after an hour)
       and the browser check on that real tablet, memory over days
-- [ ] `module-system.md`: drop "Karten- und POI-Modul" from *Nicht enthalten*; `module-content.md`: add `umgebung`, images;
-      `offline-and-staleness.md`: map parts, images; `backend/README.md`: sources, sizes, backup without tiles; `DevDataSeeder`; delete this plan
+- [x] `module-system.md`: drop "Karten- und POI-Modul" from *Nicht enthalten*; `module-content.md`: add `umgebung`, images;
+      `offline-and-staleness.md`: map parts, images; `backend/README.md`: sources, sizes, backup without tiles; `DevDataSeeder`
+- [x] Core: uploaded photos are turned upright and lose their metadata. Initial bundle below its budget again
+- [ ] After the review: delete this plan
 
 Later, each with its own plan: hiking, once this module is finished (to examine, nothing decided: a Komoot connection);
 card and widget "Empfehlung", jump from a place to its stop in `transit`, manager UI (until then coordinates are typed in).

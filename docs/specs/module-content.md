@@ -8,8 +8,8 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 
 ### Module allgemein
 - Ein Modul gehört zu genau einem Menüeintrag und ein Menüeintrag zu höchstens einem Modul.
-  Es gibt `info`, `wlan`, `transit` (`transit-departures.md`) und `weather` (`weather.md`); Home ist
-  Teil des Kerns und kein Modul.
+  Es gibt `info`, `wlan`, `transit` (`transit-departures.md`), `weather` (`weather.md`) und `umgebung`
+  (`surroundings.md`); Home ist Teil des Kerns und kein Modul.
 - Jedes Modul bestimmt Inhaltsstruktur, Verhalten und Design selbst. Was es darüber hinaus mit
   dem Kern teilt (Laden, Startseite, Sprünge), steht in `module-system.md`.
 - Ob ein Bereich sichtbar ist und wo er steht, bestimmt allein die Menükonfiguration.
@@ -22,6 +22,8 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 ### Inhalte pflegen
 - Der Betreiber pflegt Modul-Inhalte über die Manager-API, nur mit Administrator-Anmeldung.
   Jede Änderung wird protokolliert und erreicht den Kiosk ohne Neuladen.
+- Inhalte können hochgeladene Bilder nennen. Gäste erhalten nur die, die der Bereich zeigt; ein
+  genanntes Bild lässt sich nicht löschen.
 - Jeder übersetzte Text braucht beim Speichern eine Fassung in der Hauptsprache; andere Sprachen
   fallen darauf zurück. Wird die Hauptsprache später geändert, erscheint die vorhandene Fassung.
   `info` fasst höchstens 10 Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen

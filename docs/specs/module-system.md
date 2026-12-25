@@ -74,8 +74,7 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
   keine Berührung an. Wer wenig Bewegung eingestellt hat, sieht beides ohne Animation.
 
 ## Nicht enthalten
-Karten- und POI-Modul, freie Texteingabe in Widget-Einstellungen, eigene Kartentexte des
-Betreibers.
+Freie Texteingabe in Widget-Einstellungen, eigene Kartentexte des Betreibers.
 
 ## Entscheidungen
 - Der Entwickler legt das Ziel eines Sprungs fest; der Kern sucht keines.

@@ -129,6 +129,71 @@ public class DevDataSeeder {
              "place": "Pentling"}
             """;
 
+    /**
+     * Invented places, so that dev shows a filled section without internet; the
+     * position is a square in the town the weather is for. The box loads nothing by
+     * itself: each new dev database would cost the map's source 130 MB.
+     */
+    private static final String UMGEBUNG_CONTENT = """
+            {"position": {"lat": 49.0188, "lon": 12.0935},
+             "categories": ["restaurants", "cafes", "sights", "nature", "shopping", "family"],
+             "signature": {"de": "Familie Lindner", "en": "The Lindner family"},
+             "additions": [], "hiddenPlaces": [], "automaticUpdates": false,
+             "ownPlaces": [
+               {"id": "own/00000000-0000-4000-8000-000000000001",
+                "name": "Wirtshaus Siebenlöffel", "category": "restaurants",
+                "lat": 49.0172, "lon": 12.0969,
+                "address": "Musterweg 7, 93047 Regensburg", "phone": "+49 171 3920012",
+                "extras": {"images": [], "recommended": true, "partner": true,
+                  "note": {
+                    "de": "Unser Stammlokal. Fragt nach dem Tisch im Innenhof und lasst Platz für den Apfelstrudel.",
+                    "en": "Our local. Ask for the table in the courtyard and save room for the apple strudel."},
+                  "benefit": {"offer": {"de": "10 % Rabatt auf Speisen", "en": "10% off all food"},
+                              "redemption": {"de": "Zimmerkarte vor dem Bezahlen zeigen",
+                                             "en": "Show your room card before paying"}}}},
+               {"id": "own/00000000-0000-4000-8000-000000000002",
+                "name": "Café Zimtschnute", "category": "cafes",
+                "lat": 49.0201, "lon": 12.0913, "address": "Beispielgasse 3, 93047 Regensburg",
+                "extras": {"images": [], "recommended": true, "partner": false,
+                  "note": {"de": "Das beste Frühstück der Stadt. Am Wochenende lieber vor zehn Uhr kommen.",
+                           "en": "The best breakfast in town. At weekends come before ten."}}},
+               {"id": "own/00000000-0000-4000-8000-000000000003",
+                "name": "Kaffeerösterei Bohnenfuchs", "category": "cafes",
+                "lat": 49.0151, "lon": 12.1032,
+                "extras": {"images": [], "recommended": false, "partner": true,
+                  "link": "https://example.org/bohnenfuchs",
+                  "benefit": {"offer": {"de": "Ein Espresso gratis", "en": "A free espresso"},
+                              "redemption": {"de": "Beim Kauf einer Packung Bohnen, Zimmerkarte zeigen",
+                                             "en": "When you buy a bag of beans, show your room card"}}}},
+               {"id": "own/00000000-0000-4000-8000-000000000004",
+                "name": "Brunnenhof mit den drei Fischen", "category": "sights",
+                "lat": 49.0193, "lon": 12.0991,
+                "extras": {"images": [], "recommended": false, "partner": false,
+                  "note": {"de": "Leicht zu übersehen: Das Tor steht tagsüber offen.",
+                           "en": "Easy to miss: the gate is open during the day."}}},
+               {"id": "own/00000000-0000-4000-8000-000000000005",
+                "name": "Bank mit Weitblick", "category": "nature",
+                "lat": 49.0318, "lon": 12.0672,
+                "extras": {"images": [], "recommended": true, "partner": false,
+                  "note": {"de": "Hier geht die Sonne am schönsten unter.",
+                           "en": "The best spot for the sunset."}}},
+               {"id": "own/00000000-0000-4000-8000-000000000006",
+                "name": "Hofladen Krautkorb", "category": "shopping",
+                "lat": 48.9893, "lon": 12.1412, "address": "Am Beispielfeld 1, 93055 Regensburg",
+                "extras": {"images": [], "recommended": false, "partner": false}},
+               {"id": "own/00000000-0000-4000-8000-000000000007",
+                "name": "Spielplatz Räuberinsel", "category": "family",
+                "lat": 49.0236, "lon": 12.0858,
+                "extras": {"images": [], "recommended": false, "partner": false}},
+               {"id": "own/00000000-0000-4000-8000-000000000008",
+                "name": "Berghütte Murmelruh", "category": "nature",
+                "lat": 47.5605, "lon": 12.2874,
+                "extras": {"images": [], "recommended": true, "partner": false,
+                  "note": {"de": "Für einen ganzen Tag in den Bergen. Der Weg vom Parkplatz dauert etwa zwei Stunden.",
+                           "en": "For a whole day in the mountains. It takes about two hours from the car park."}}}
+             ]}
+            """;
+
     private final EntityManager entityManager;
 
     DevDataSeeder(EntityManager entityManager) {
@@ -222,6 +287,7 @@ public class DevDataSeeder {
         seedModuleContent("wlan", WLAN_CONTENT);
         seedModuleContent("transit", TRANSIT_CONTENT);
         seedModuleContent("weather", WEATHER_CONTENT);
+        seedModuleContent("umgebung", UMGEBUNG_CONTENT);
         seedWidgets();
     }
 

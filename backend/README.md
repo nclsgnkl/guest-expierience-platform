@@ -96,6 +96,8 @@ names the variable and the ≥ 8 rule.
   "Departures".
 - `GXP_WEATHER_STATIONS_URL`, `GXP_WEATHER_FORECAST_URL` — optional; see
   "Weather".
+- `GXP_UMGEBUNG_BUILDS_URL`, `GXP_UMGEBUNG_MAP_URL`, `GXP_UMGEBUNG_EXTRACTS_URL` —
+  optional; see "Surroundings".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.
@@ -244,6 +246,35 @@ To set it up, as a manager:
    `{"station":{…},"place":"…"}`: the `station` of a hit unchanged, and the name
    guests read. `GET …/weather/forecast` shows whether the forecast is there.
 3. Enable the screen as in "Departures", on the `weather` entry.
+
+## Surroundings (`umgebung`)
+
+Map and places come from [OpenStreetMap](https://www.openstreetmap.org/copyright)
+([ODbL](https://opendatacommons.org/licenses/odbl/)) and lie on the box; kiosks
+never ask the sources, which learn the position only rounded to 0.1 degrees. The
+screen names the source: change that line with the source.
+
+- `GXP_UMGEBUNG_BUILDS_URL`, `GXP_UMGEBUNG_MAP_URL` — the list of worldwide map
+  builds and what comes before a build's name; default
+  [Protomaps](https://maps.protomaps.com/builds/). Only the ranges around the
+  property are read, in about 160 requests: about 130 MB, half a minute on a fast
+  line, and as much in the database.
+- `GXP_UMGEBUNG_EXTRACTS_URL` — the list of OpenStreetMap extracts, in the format of
+  Geofabrik's `index-v1.json`; the extracts must lie on the same server. **No
+  default: without it the box loads no places** and guests see only the manager's
+  own. A load reads one to five files, in Germany about 400 MB together, Austria is
+  one of 820 MB; each is deleted after reading.
+- `compose.yaml` does not hand these three to the container yet.
+- The box loads when a position is stored, when asked to, and after a week at
+  night. What has not changed at the source is not loaded again.
+
+To set it up, as a manager:
+
+1. `PUT /api/manager/modules/umgebung` with `{"position":{"lat":…,"lon":…}}`. The
+   menu entry is enabled already. `GET …/umgebung/state` shows how the loading stands.
+2. Add own places, or additions to places found with `GET …/umgebung/places?query=…`,
+   and `PUT` the whole content back (it replaces everything). Images are uploaded first,
+   as assets of the kind `PLACE`.
 
 ## API documentation
 
@@ -497,8 +528,8 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
 with the example-property content, extra test menu entries (so the sidebar
-overflows), the departure screen for three stops in Pentling, the weather there, an
-active stay on room `1` and one paired device whose bearer token is the
+overflows), the departure screen for three stops in Pentling, the weather there, eight
+invented places in Regensburg for the surroundings, an active stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 
 ```
@@ -542,6 +573,18 @@ Then open `http://localhost:4200/transit`.
 The weather is seeded likewise: the station Regensburg, and its real forecast at
 the first view.
 
+### Surroundings in development
+
+`http://localhost:4200/umgebung` shows the seeded places without a map. The box loads
+none by itself in dev, because every new dev database would fetch it again. To load it
+(130 MB, once an hour at most):
+
+```bash
+TOKEN=$(curl -s localhost:8080/api/manager/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"test-admin-password-1"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+curl -X POST -H "Authorization: Bearer $TOKEN" localhost:8080/api/manager/modules/umgebung/update
+```
+
 ## Changing the API contract
 
 `api/openapi.yaml` is the source of truth. The workflow (REQ-209):
@@ -573,8 +616,10 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup (the timetable is left out: the box loads it again)
-docker compose exec db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' > gxp-backup.dump
+# Backup (the timetable and the map's tiles are left out: the box loads them again.
+# umgebung_part goes with the tiles: it says that they are there. umgebung_place stays:
+# it keeps places the manager added and the source no longer has.)
+docker compose exec db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=umgebung_tile --exclude-table-data=umgebung_part > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 
 # Restore (into a fresh, running db service)
@@ -582,7 +627,7 @@ docker compose exec -T db pg_restore -U gxp -d gxp --clean --if-exists < gxp-bac
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar xzf /backup/gxp-tls.tgz -C /tls
 ```
 
-Binary assets (logo, artwork) live in the database as `BYTEA` precisely so
+Binary assets (logo, artwork, images of places) live in the database as `BYTEA` precisely so
 the dump stays the data backup. Losing the TLS volume is survivable but
 expensive, stated honestly: the next start generates a **new CA** and a
 person must **re-install it in every kiosk's trust store** (device tokens
