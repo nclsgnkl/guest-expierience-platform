@@ -78,7 +78,7 @@ none with a style of one's own, and its one layer from elsewhere (`landcover`) i
 
 - **Small:** one wide button "Karte vergrößern". **Enlarged:** "Zur Liste" at the top left; at the bottom right plus, minus,
   "Zur Unterkunft". The board keeps its place, the list its position beneath.
-- **View:** the property with the 20 nearest places of the filter within 25 km, never closer than some 600 m across. A place from the list comes with the
+- **View:** the property with the near places of the filter, as in the spec, never closer than some 600 m across. A place from the list comes with the
   property, if that is near. Back in the list the map returns to the first view, unless the guest has moved it meanwhile.
   A tapped pin moves the map only as far as it takes to see pin and card.
 

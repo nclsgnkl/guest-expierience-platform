@@ -30,6 +30,17 @@ describe('nearest', () => {
   it('takes the nearest within 25 km, recommended or not', () => {
     const places = [place(400_000, true), place(40_000, true), place(300, true), place(20)];
     expect(nearest(places).map(({ id }) => id)).toEqual(['20', '300']);
+    expect(nearest([place(26_000), place(40_000, true)])).toEqual([]);
+  });
+
+  it('leaves far ones out as soon as there is a near one', () => {
+    const distances = (...metres: number[]) =>
+      nearest(metres.map((metre) => place(metre))).map(({ distance }) => distance);
+    expect(distances(50, 110, 180, 360, 500, 9600, 24_000)).toEqual([50, 110, 180, 360, 500]);
+    expect(distances(50, 800, 1000, 1100)).toEqual([50, 800, 1000]);
+    // none near: the nearest one and those that hardly take the map farther out
+    expect(distances(4000, 7000, 24_000)).toEqual([4000, 7000]);
+    expect(distances(18_000, 24_000, 36_000)).toEqual([18_000, 24_000]);
   });
 
   it('leaves the farther ones out when there are many', () => {

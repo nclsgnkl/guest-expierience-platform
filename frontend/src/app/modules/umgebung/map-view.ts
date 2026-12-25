@@ -15,8 +15,9 @@ const CLOSEST_OVERVIEW = 10;
 /** Clusters never break up by themselves at the closest zoom, so that none lies under another. */
 export const CLUSTERED_TO = 17;
 
-/** The first view takes in this many places. */
+/** The first view takes in this many places, and what lies this near in any case, in metres. */
 const NEAREST = 20;
+const NEARBY = 1000;
 
 const EARTH_KM = 6371;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -42,12 +43,17 @@ export function closestZoom(km: number): number {
     : falling(km, COARSE_KM, 5, CLOSEST_COARSE, CLOSEST_OVERVIEW);
 }
 
-/** What the first view shows besides the property. */
+/**
+ * What the first view shows besides the property: what is near, and without anything
+ * near the nearest place and those up to twice as far. A single one far away would
+ * otherwise push all the others together on the property.
+ */
 export function nearest(places: readonly GuestPlace[]): GuestPlace[] {
-  return places
+  const reachable = places
     .filter(({ distance }) => distance <= DETAILED_KM * 1000)
-    .sort((one, other) => one.distance - other.distance)
-    .slice(0, NEAREST);
+    .sort((one, other) => one.distance - other.distance);
+  const farthest = Math.max(NEARBY, 2 * (reachable[0]?.distance ?? 0));
+  return reachable.filter(({ distance }) => distance <= farthest).slice(0, NEAREST);
 }
 
 /** Where something lies on the map as a whole at that zoom, in rem. */

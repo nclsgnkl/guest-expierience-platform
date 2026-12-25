@@ -388,6 +388,25 @@ describe('UmgebungMapComponent, in its module', () => {
     expect(view.chosen()).toBeNull();
   });
 
+  it('is not pushed out by far places, neither at first nor with "Zur Unterkunft"', async () => {
+    const near = PLACES.slice(0, 2);
+    const far = [place('abbey', 'sights', 0.13, 9500), place('gorge', 'sights', 0.33, 24_000)];
+    const views = async (places: object[]) => {
+      const view = await render(content(), live(places));
+      const seen = () => ({ zoom: view.map().zoom, center: view.map().center });
+      await view.choose('Alle');
+      const small = seen();
+      await view.enlarge();
+      const enlarged = seen();
+      view.map().swipe([12.3, 49.2], 11);
+      await view.press('.map__tools .map__button', 'Zur Unterkunft');
+      expect(seen()).toEqual(enlarged);
+      return { small, enlarged };
+    };
+
+    expect(await views([...near, ...far])).toEqual(await views(near));
+  });
+
   it('draws recommended places apart from those it clusters, benefits told by their pin', async () => {
     const view = await render();
     await view.choose('Alle');

@@ -16,14 +16,16 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   erst die empfohlenen, dann die übrigen, jeweils nach Luftlinie.
 - Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten (nach Mitternacht mit dem Rest des
   Vorabends), Bild, Notiz, Empfehlung und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
-- Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die nächsten Orte
-  des Filters bis höchstens 25 km. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene und den gewählten nie.
+- Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die höchstens 20
+  nächsten Orte des Filters bis 1 km. Liegt keiner so nah, zeigt sie den nächsten und alle bis zur doppelten Entfernung,
+  höchstens 25 km. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene und den gewählten nie.
 - Antippen in Liste oder Karte öffnet den Ort an Stelle der Liste; die Karte hebt ihn hervor und rückt ihn
   ins Bild. „Zur Liste“ führt an dieselbe Stelle zurück, ein Filterwechsel an den Anfang der neuen Liste.
 - Vergrößert füllt die Karte den Platz unter den Filtern. Antippen zeigt dort eine Infokarte mit Name,
   Kategorie, Entfernung, Empfehlung und Vorteil; „Details“ und „Zur Liste“ führen in die normale Ansicht.
-- Ein Ort zeigt außerdem, soweit bekannt, Adresse, Telefon, die Zeiten der ganzen Woche mit Stand und „An Feiertagen oft
-  abweichend“ und alles vom Betreiber. „Jetzt geöffnet“ steht nirgends; unverständliche Zeiten fehlen.
+- Ein Ort zeigt nach Kategorie, Entfernung und heutigen Zeiten zuerst Vorteil und Notiz, dann, soweit bekannt, Adresse,
+  Telefon und die Zeiten der ganzen Woche mit Stand und „An Feiertagen oft abweichend“. „Jetzt geöffnet“ steht nirgends;
+  unverständliche Zeiten fehlen.
 - Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers. Ohne
   Adresse mit Ort öffnet er nur die Stelle: Nach dem Namen allein fände Google womöglich eine andere Filiale.
 - Nach dem Verlassen gelten wieder der erste Filter, die normale Ansicht und der anfängliche Kartenausschnitt.
