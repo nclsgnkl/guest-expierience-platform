@@ -35,37 +35,11 @@
           <ng-icon [name]="icon()" size="1.5rem" aria-hidden="true" />
           <p>
             {{ category() }} · <b>{{ distance() }}</b> {{ texts().crowFlies }}
+            @if (hours(); as hours) {
+              · <b>{{ hours.today }}</b>
+            }
           </p>
         </li>
-        @if (place().address; as address) {
-          <li>
-            <ng-icon name="phosphorMapPin" size="1.5rem" [attr.aria-label]="texts().address" />
-            <p>{{ address }}</p>
-          </li>
-        }
-        @if (place().phone; as phone) {
-          <li>
-            <ng-icon name="phosphorPhone" size="1.5rem" [attr.aria-label]="texts().phone" />
-            <p>{{ phone }}</p>
-          </li>
-        }
-        @if (hours(); as hours) {
-          <li>
-            <ng-icon name="phosphorClock" size="1.5rem" aria-hidden="true" />
-            <div class="place__hours">
-              <p>
-                <b>{{ hours.today }}</b>
-              </p>
-              <dl>
-                @for (group of hours.week; track group.days) {
-                  <dt>{{ group.days }}</dt>
-                  <dd>{{ group.times }}</dd>
-                }
-              </dl>
-              <p class="place__small">{{ hoursNote() }}</p>
-            </div>
-          </li>
-        }
       </ul>
       @if (place().benefit; as benefit) {
         <div class="place__benefit">
@@ -90,14 +64,43 @@
           </div>
         </figure>
       }
+      @if (place().address || place().phone || hours()) {
+        <ul class="place__facts">
+          @if (place().address; as address) {
+            <li>
+              <ng-icon name="phosphorMapPin" size="1.5rem" [attr.aria-label]="texts().address" />
+              <p>{{ address }}</p>
+            </li>
+          }
+          @if (place().phone; as phone) {
+            <li>
+              <ng-icon name="phosphorPhone" size="1.5rem" [attr.aria-label]="texts().phone" />
+              <p>{{ phone }}</p>
+            </li>
+          }
+          @if (hours(); as hours) {
+            <li>
+              <ng-icon name="phosphorClock" size="1.5rem" aria-hidden="true" />
+              <div class="place__hours">
+                <dl>
+                  @for (group of hours.week; track group.days) {
+                    <dt>{{ group.days }}</dt>
+                    <dd>{{ group.times }}</dd>
+                  }
+                </dl>
+                <p class="place__small">{{ hoursNote() }}</p>
+              </div>
+            </li>
+          }
+        </ul>
+      }
     </div>
   </div>
-  <div class="place__phone">
+  <div class="place__phone" [style.--dots]="target().code.size">
     <svg
       class="place__code"
       role="img"
       shape-rendering="crispEdges"
-      [style.--dots]="target().code.size"
       [attr.aria-label]="target().label"
       [attr.viewBox]="'0 0 ' + target().code.size + ' ' + target().code.size"
     >

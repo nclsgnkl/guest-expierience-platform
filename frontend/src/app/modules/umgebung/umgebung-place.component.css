@@ -1,6 +1,12 @@
 :host {
-  /* The way back lies over what scrolls. */
   --back: 3.5rem;
+  /* What the way back takes of the top. */
+  --covered: calc(var(--back) + 2 * var(--space-4));
+  /* As low as the picture gets when there is much to say. */
+  --picture: 7rem;
+  /* Whole pixels for each dot of the code, or phones have trouble reading it. */
+  --dot-full: round(up, 0.17rem, 1px);
+  --dot-small: max(2px, round(0.17rem, 1px));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -50,7 +56,11 @@ ng-icon {
   outline-offset: 2px;
 }
 
-/* Beside the map: pictures and text scroll together, the code stands still below them. */
+/*
+ * Beside the map: pictures and text scroll together, the code stands still below them.
+ * When there is much to say the picture gets lower first, then the code smaller, and
+ * only then something scrolls.
+ */
 .place {
   flex: 1 1 auto;
   min-height: 0;
@@ -61,7 +71,14 @@ ng-icon {
 .place__text {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
+}
+
+/* The way back lies over the picture; without one the text starts and ends below it. */
+.place:not(.place--photos) .place__text {
+  margin-top: calc(var(--back) + var(--space-4));
 }
 
 /* Only one of them scrolls, see below. */
@@ -69,17 +86,45 @@ ng-icon {
 .place__main {
   scrollbar-width: thin;
   scrollbar-color: var(--color-text-secondary) transparent;
-  /* Fades out above its end, less and less over the last of the way; not at all where nothing scrolls. */
-  mask-image: linear-gradient(to top, transparent, black var(--place-fade));
-  animation: place-end linear both;
+  /* Fades out towards what of it is out of view; not at all where nothing scrolls. */
+  mask-image:
+    linear-gradient(to top, transparent, black var(--place-fade)),
+    linear-gradient(to bottom, transparent, black var(--place-fade-top));
+  mask-composite: intersect;
+  animation:
+    place-end linear both,
+    place-start linear both;
   animation-timeline: scroll(self);
-  animation-range: calc(100% - 3rem) 100%;
+  animation-range:
+    calc(100% - 3rem) 100%,
+    0 3rem;
+}
+
+/* Here the text ends at the picture. */
+.place--photos .place__text {
+  animation-name: place-end;
 }
 
 @property --place-fade {
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
+}
+
+@property --place-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes place-start {
+  from {
+    --place-fade-top: 0rem;
+  }
+
+  to {
+    --place-fade-top: 3rem;
+  }
 }
 
 @keyframes place-end {
@@ -92,12 +137,16 @@ ng-icon {
   }
 }
 
+/* Its end stays behind the way back, and the text scrolls away beneath it. */
 .place__gallery {
-  position: relative;
-  flex: none;
+  position: sticky;
+  top: calc(var(--covered) - var(--picture));
+  z-index: 1;
+  flex: 1 0 var(--picture);
+  min-height: 0;
+  max-height: 15rem;
   display: grid;
-  height: 15rem;
-  background: var(--color-surface-glass);
+  background: linear-gradient(var(--color-surface-glass) 0 0) var(--color-surface-popover);
 }
 
 .place__symbol {
@@ -157,10 +206,6 @@ ng-icon {
   padding: var(--space-5) var(--space-6);
 }
 
-.place:not(.place--photos) .place__main {
-  margin-top: calc(var(--back) + var(--space-4));
-}
-
 .place__title {
   display: flex;
   flex-wrap: wrap;
@@ -182,6 +227,16 @@ h2 {
   margin-top: calc(-1 * var(--space-3));
   font-size: var(--text-body-lg);
   line-height: 1.35;
+}
+
+/* One list with the first, unless benefit or note stand between them. */
+.place__facts + .place__facts {
+  margin-top: calc(var(--space-2) - var(--space-5));
+}
+
+.place__quote + .place__facts,
+.place__benefit + .place__facts {
+  margin-top: 0;
 }
 
 .place__facts li {
@@ -274,9 +329,12 @@ figcaption {
 }
 
 .place__phone {
-  flex: none;
+  --edges: calc(2 * var(--space-3) + 1px);
+  /* shrinks before the text does */
+  flex: 0 100000 calc(var(--dots) * var(--dot-full) + var(--edges));
+  min-height: calc(var(--dots) * var(--dot-small) + var(--edges));
+  container-type: size;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
   margin: 0 var(--space-6);
@@ -284,9 +342,9 @@ figcaption {
   border-top: 1px solid var(--color-divider);
 }
 
-/* Whole pixels for each dot of the code, or phones have trouble reading it. */
 .place__code {
-  --dot: round(up, 0.17rem, 1px);
+  /* as large as the height allows; the pixel makes up for fractions */
+  --dot: clamp(var(--dot-small), round(down, (100cqh + 1px) / var(--dots), 1px), var(--dot-full));
   flex: none;
   width: calc(var(--dots) * var(--dot));
   aspect-ratio: 1;
@@ -339,11 +397,15 @@ figcaption {
   }
 
   .place__gallery {
+    position: relative;
+    top: 0;
     grid-area: gallery;
-    height: auto;
+    max-height: none;
   }
 
   .place__phone {
+    container-type: normal;
+    flex-wrap: wrap;
     grid-area: phone;
     margin: 0;
     padding: var(--space-5);
@@ -355,6 +417,10 @@ figcaption {
   :host:has(> .place:not(.place--photos)) {
     align-self: start;
     max-height: 100%;
+  }
+
+  .place__code {
+    --dot: var(--dot-full);
   }
 
   .place:not(.place--photos) .place__code {

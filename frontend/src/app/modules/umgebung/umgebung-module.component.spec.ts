@@ -239,6 +239,24 @@ describe('UmgebungModuleComponent', () => {
     expect(view.root.querySelector('.umgebung__list--covered')).not.toBeNull();
   });
 
+  it("puts today's hours, benefit and note of a place before its address", () => {
+    const view = render();
+    view.open('Ort inn');
+    const place = view.place()!;
+
+    const inOrder = [
+      'Luftlinie',
+      'Heute 11:30',
+      '10 % Rabatt',
+      'Fragt nach',
+      'Dorfstr. 3',
+      '+49 9999',
+    ];
+    const found = inOrder.map((text) => place.indexOf(text));
+    expect(found).not.toContain(-1);
+    expect(found).toEqual([...found].sort((one, other) => one - other));
+  });
+
   it('starts each place at its top, and leaves it where the guest scrolled to', () => {
     const view = render();
     const text = () => view.root.querySelector<HTMLElement>('.place__text')!;
