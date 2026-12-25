@@ -494,35 +494,34 @@ no multipart) and are strictly checked server-side:
 No manual database setup, ever: Flyway migrations under
 `app/src/main/resources/db/migration/` run at startup.
 
-## Serving the guest app (production)
+## Serving the apps (production)
 
-The Angular kiosk app ships **inside the backend jar** (guest-frontend-
-integration D7, decided 2026-08-20): the `bundle-guest-app` Maven profile —
-auto-activated by the existence of `frontend/dist/frontend/browser/index.html`
-— copies the **prebuilt** production bundle into `META-INF/resources`, so
-kiosks load the app at `/` on the same HTTPS origin as `/api`. The
-shippable-artifact workflow is therefore:
+Both Angular apps ship **inside the backend jar**, on the same HTTPS origin as
+`/api`: the guest app at `/`, the manager app under `/manage/`. The Maven profiles
+`bundle-guest-app` and `bundle-manager-app` copy the **prebuilt** bundles into
+`META-INF/resources`; each is active when its build exists in `frontend/dist/`.
 
 ```bash
-cd frontend && npx ng build          # 1. Angular production build
-cd ../backend/app && ./mvnw clean package   # 2. picks the bundle up automatically
+cd frontend && npx ng build frontend && npx ng build manager   # 1. Angular production builds
+cd ../backend/app && ./mvnw clean package   # 2. picks the bundles up automatically
 cd .. && docker compose up --build   # 3. unchanged image/compose
 ```
 
-- **`clean` matters** when toggling the bundle: `process-resources` copies
+- **`clean` matters** when toggling a bundle: `process-resources` copies
   into `target/classes`, and a previously copied app survives an unclean
   rebuild.
-- Without a frontend build the profile stays inactive: backend-only
+- Without a frontend build the profiles stay inactive: backend-only
   `./mvnw test`/`package` remain Node-free and green and simply serve no app.
-- A guest deep link (e.g. a reload on `/einstellungen`) is served
-  `index.html` by `de.gxp.web.SpaRoutingHandler` — which **never** rewrites
-  `/api/**`, `/q/**` or the reserved future manager path `/manage/**`, and is
-  inert when no bundle is packaged.
+- Reloading a deep link (`/einstellungen`, `/manage/x`) serves the `index.html` of
+  its app (`SpaRoutingHandler`).
+- Every answer except `/q` carries a content security policy (`ContentSecurityPolicy`):
+  the browser loads only what the box serves. `ng serve` doesn't send it, so
+  check anything it could block with the packaged apps.
 - Static-resource cache headers are disabled
   (`quarkus.http.static-resources.caching-enabled=false`): the default
   `immutable, max-age=86400` would pin a stale `index.html` for a day after
-  an update; on a LAN appliance re-downloading ~100 KB on a (rare) kiosk
-  reload is the better trade.
+  an update; on a LAN appliance the larger download on a (rare) reload is the
+  better trade.
 
 ## Development
 

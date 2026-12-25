@@ -20,8 +20,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 ## Scheiben
 
 **1 Anmelden und Übersicht** – Nutzen: sehen, wer da ist und welcher Bildschirm sich nicht meldet
-- [ ] Projekt, Maven-Profil, Auslieferung unter `/manage` samt Umleitung; CDK passend zu Material (betrifft die Gäste-App)
-- [ ] CSP für beide Apps, Swagger (`/q`) ausgenommen; die Gäste-Karte braucht `worker-src blob:`
+- [x] Projekt, Maven-Profil, Auslieferung unter `/manage` samt Umleitung; CDK passend zu Material (betrifft die Gäste-App)
+- [x] CSP für beide Apps, Swagger (`/q`) ausgenommen; die Gäste-Karte braucht `worker-src blob:`
 - [ ] Anmelden, Abmelden, eigenes Passwort, Ablaufwarnung, erneute Anmeldung über der Seite, de/en
 - [ ] Rücksetz-Befehl auf der Box: Passwort nie als Argument oder Variable, beendet Sitzungen, wird protokolliert
 - [ ] `If-Match`/412 und optionales `field` in Fehlerdetails, zuerst für Unterkunft, Zimmer, Aufenthalte
