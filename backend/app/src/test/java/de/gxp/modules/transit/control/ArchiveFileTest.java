@@ -26,9 +26,7 @@ class ArchiveFileTest {
     @Test
     void anOpenArchiveHasNoNameAndCanStillBeRead(@TempDir Path source) throws IOException {
         try (ArchiveFile archive = ArchiveFile.create(directory)) {
-            try (var out = archive.out()) {
-                Files.copy(GtfsFixture.feed().zip(source), out);
-            }
+            archive.write(Files.readAllBytes(GtfsFixture.feed().zip(source)));
             try (GtfsZip zip = archive.open(GtfsZip.Limits.DEFAULT)) {
                 assertEquals(Set.of(), names());
                 for (int pass = 0; pass < 2; pass++) {

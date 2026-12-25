@@ -63,6 +63,9 @@ class FeedDownloadTest {
         assertArrayEquals(ARCHIVE, Files.readAllBytes(target.path()));
         assertEquals(new FakeFeedServer.Request("/latest.zip", null, null, "gxp-backend/9.9"),
                 server.requests.get(0));
+        // until it is opened, an instance that starts must not take it for left behind
+        ArchiveFile.removeLeftBehind(directory);
+        assertTrue(Files.exists(target.path()));
     }
 
     @Test

@@ -2,8 +2,7 @@ package de.gxp.modules.transit.control;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.channels.Channels;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.DirectoryStream;
@@ -48,8 +47,12 @@ final class ArchiveFile implements Closeable {
         return path;
     }
 
-    OutputStream out() {
-        return Channels.newOutputStream(channel);
+    /** At the end. The file stays open: closing it would give up the lock. */
+    void write(byte[] bytes) throws IOException {
+        ByteBuffer remaining = ByteBuffer.wrap(bytes);
+        while (remaining.hasRemaining()) {
+            channel.write(remaining);
+        }
     }
 
     /** To be called once: the name is gone afterwards. */
