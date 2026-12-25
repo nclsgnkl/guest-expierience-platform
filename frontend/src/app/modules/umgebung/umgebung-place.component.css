@@ -50,15 +50,46 @@ ng-icon {
   outline-offset: 2px;
 }
 
-/* Beside the map: one below the other, scrolling together. */
+/* Beside the map: pictures and text scroll together, the code stands still below them. */
 .place {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.place__text {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+}
+
+/* Only one of them scrolls, see below. */
+.place__text,
+.place__main {
   scrollbar-width: thin;
   scrollbar-color: var(--color-text-secondary) transparent;
+  /* Fades out above its end, less and less over the last of the way; not at all where nothing scrolls. */
+  mask-image: linear-gradient(to top, transparent, black var(--place-fade));
+  animation: place-end linear both;
+  animation-timeline: scroll(self);
+  animation-range: calc(100% - 3rem) 100%;
+}
+
+@property --place-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes place-end {
+  from {
+    --place-fade: 3rem;
+  }
+
+  to {
+    --place-fade: 0rem;
+  }
 }
 
 .place__gallery {
@@ -248,8 +279,8 @@ figcaption {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
-  margin: auto var(--space-6) 0;
-  padding: var(--space-4) 0;
+  margin: 0 var(--space-6);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--color-divider);
 }
 
@@ -290,7 +321,10 @@ figcaption {
   .place {
     display: grid;
     grid-template: 'main phone' minmax(0, 1fr) / minmax(0, 1fr) 27rem;
-    overflow: hidden;
+  }
+
+  .place__text {
+    display: contents;
   }
 
   .place--photos {
@@ -302,8 +336,6 @@ figcaption {
     min-height: 0;
     overflow-y: auto;
     margin-top: calc(var(--back) + var(--space-4));
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-text-secondary) transparent;
   }
 
   .place__gallery {

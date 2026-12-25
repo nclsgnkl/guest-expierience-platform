@@ -54,9 +54,9 @@ Blocks `--space-4` apart, filling what the frame leaves:
      its corner, both in the recommendation's colour for a recommended place · name with badges · distance, category, today's
      hours · note, one line, cut with "…". A name takes two lines at most, badges that do not fit go below it. Without a map
      the panel is no higher than its rows.
-   - **Place beside a map:** picture (`15rem`, several are swiped, dots below), text, QR code, one below the other, scrolling
-     together under "Zur Liste".
-   - **Place without a map:** text at the left, scrolling if need be; at the right (`27rem`) the picture over the code, or the
+   - **Place beside a map:** picture (`15rem`, several are swiped, dots below) and text, scrolling together under "Zur
+     Liste"; below them, always in view, the QR code. The text fades out above it over `3rem`, but not at its end.
+   - **Place without a map:** text at the left, scrolling and fading likewise; at the right (`27rem`) the picture over the code, or the
      code alone, larger. Without a picture the panel is no higher than its content.
 3. **Source** with the date of the data (`--text-label`, primary as in [weather.md](weather.md)); missing without map data.
    Beside the map, which names OpenStreetMap itself, it only adds the licence.

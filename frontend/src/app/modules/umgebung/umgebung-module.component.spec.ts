@@ -239,6 +239,25 @@ describe('UmgebungModuleComponent', () => {
     expect(view.root.querySelector('.umgebung__list--covered')).not.toBeNull();
   });
 
+  it('starts each place at its top, and leaves it where the guest scrolled to', () => {
+    const view = render();
+    const text = () => view.root.querySelector<HTMLElement>('.place__text')!;
+    view.open('Ort inn');
+    const read = text();
+    read.scrollTop = 120;
+    // the code does not scroll away with it
+    expect(read.querySelector('.place__code')).toBeNull();
+    expect(view.root.querySelector('.place__code')).not.toBeNull();
+
+    view.setLive(live());
+    expect(text()).toBe(read);
+    expect(read.scrollTop).toBe(120);
+
+    view.back();
+    view.open('Ort inn');
+    expect(text().scrollTop).toBe(0);
+  });
+
   it('leaves out what is not known, and names where the code leads', () => {
     const view = render();
     view.choose('Alle');
