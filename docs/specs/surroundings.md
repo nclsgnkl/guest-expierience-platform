@@ -70,8 +70,10 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   irgendwo nur in einer Richtung, steht dort „nur Richtung <Endstation>“. Eine Ringlinie hat nur eine Marke, und ihre
   Liste endet, wo sie beginnt; statt „nur Richtung …“ heißt es dort „nur in einer Richtung“. „Zur Haltestelle“ führt
   zurück, auch von der vergrößerten Karte.
-- Je Richtung gilt der häufigste Weg der kommenden Tage. Nimmt mindestens jede vierte Fahrt einen anderen, steht das
-  dabei. Hält die Linie an der Haltestelle selbst nur in einer Richtung, ist nur diese zu sehen und das gesagt. Die Halte
+- Je Richtung gilt der häufigste Weg der kommenden Tage. Fährt mindestens jede dritte Fahrt, die ihn ganz zurücklegt,
+  noch weiter, reicht er bis dorthin. Nimmt mindestens jede vierte Fahrt der Linie einen anderen Weg als den gezeigten,
+  steht das dabei; wer nur einen Teil davon fährt, zählt nicht dazu. Eine Fahrt hin und zurück ist keine Ringlinie,
+  sondern zeigt beide Richtungen. Hält die Linie an der Haltestelle selbst nur in einer Richtung, ist nur diese zu sehen und das gesagt. Die Halte
   sind gerade und gestrichelt verbunden, mit dem Hinweis „Verbindung schematisch, nicht der genaue Fahrweg“.
 - Die Karte zeigt anfangs den ganzen Weg, auch einen langen, und die Unterkunft, wenn sie höchstens 25 km davon entfernt
   liegt.

@@ -12,7 +12,7 @@ import { UmgebungRouteLegDto } from './umgebungRouteLegDto';
 
 
 /**
- * The way of a line in both directions as one picture. By the timetable: per direction the most frequent way of the coming days.
+ * The way of a line in both directions as one picture. By the timetable: per direction the most frequent way of the coming days, or a longer one that at least every third of the trips along it takes.
  */
 export interface UmgebungRouteDto { 
     /**
@@ -32,7 +32,7 @@ export interface UmgebungRouteDto {
      */
     ends: Array<number>;
     /**
-     * At least every fourth trip goes another way.
+     * At least every fourth trip goes another way; one that goes only a part of the way shown does not count.
      */
     varies: boolean;
 }

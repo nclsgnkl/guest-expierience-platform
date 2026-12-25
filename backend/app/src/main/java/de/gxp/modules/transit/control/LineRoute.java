@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import de.gxp.api.model.TransitStopDto;
@@ -35,12 +36,18 @@ final class LineRoute {
      * lines have a few such trips: said of nearly all of them, it would tell nothing.
      */
     private static final double VARYING = 0.25;
+    /** When this share of the trips that go all of the most frequent way goes on, so does the way shown. */
+    private static final double GOING_ON = 1.0 / 3;
 
     /** A stop on the way: all platforms that count as one, and one of them for name and position. */
     private record Place(String id, StopTimetable.Stop stop) {
     }
 
     private record Run(String route, List<String> stopIds) {
+    }
+
+    /** From one place to the next. */
+    private record Hop(String from, String to) {
     }
 
     /**
@@ -66,6 +73,20 @@ final class LineRoute {
         Way withRuns(int runs) {
             return new Way(route, places, runs);
         }
+
+        Way part(int from, int to) {
+            return new Way(route, places.subList(from, to), runs);
+        }
+
+        /** The ids in an order that is the same wherever a ring begins. */
+        List<String> sequence() {
+            List<String> ids = ids();
+            if (ring()) {
+                int first = ids.indexOf(Collections.min(ids));
+                return around().subList(first, first + ids.size());
+            }
+            return ids;
+        }
     }
 
     private LineRoute() {
@@ -84,19 +105,20 @@ final class LineRoute {
                 .collect(Collectors.toMap(Function.identity(), timetable.stops()::get, (one, same) -> one,
                         LinkedHashMap::new));
         Map<String, String> places = places(stops, here);
-        // the longer ones come first, and of equals the first one is taken
-        List<Way> ways = longest(ways(runs, stops, places));
-        Comparator<Way> frequent = Comparator.comparingInt(Way::runs);
-        Way there = ways.stream().max(frequent).orElse(null);
-        if (there == null) {
+        List<Way> ways = ways(runs, stops, places);
+        Way usual = usual(ways);
+        if (usual == null) {
             return null;
         }
-        List<Way> others = ways.stream().filter(way -> way != there && way.route().equals(there.route())).toList();
-        Way back = others.stream().filter(way -> against(there, way)).max(frequent).orElse(null);
         String place = here.stream().map(places::get).filter(Objects::nonNull).findAny().orElse(null);
-        int all = ways.stream().mapToInt(Way::runs).sum();
-        int shown = there.runs() + (back == null ? 0 : back.runs());
-        return picture(there, back, others, place, stop, all - shown >= all * VARYING);
+        List<Way> parts = directions(usual);
+        Way there = parts.stream().filter(way -> way.ids().contains(place)).findFirst().orElseThrow();
+        List<Way> others = Stream.concat(parts.stream(), ways.stream().filter(way -> way != usual)
+                .filter(way -> way.route().equals(usual.route())).flatMap(way -> directions(way).stream()))
+                .filter(way -> way != there).toList();
+        Way back = parts.size() > 1 ? others.getFirst()
+                : usual(ways.stream().filter(way -> way.route().equals(there.route()) && against(there, way)).toList());
+        return picture(there, back, others, place, stop, varies(ways, there, back));
     }
 
     /**
@@ -133,22 +155,39 @@ final class LineRoute {
         Map<Run, Way> ways = new LinkedHashMap<>();
         runs.entrySet().stream().sorted(Map.Entry.<Run, Integer>comparingByValue().reversed())
                 .forEach(run -> {
-                    List<Place> way = new ArrayList<>();
+                    List<Place> called = new ArrayList<>();
                     for (String id : run.getKey().stopIds()) {
                         String place = places.get(id);
                         // two platforms in a row are one stop
-                        if (place != null && (way.isEmpty() || !way.getLast().id().equals(place))) {
-                            way.add(new Place(place, stops.get(id)));
+                        if (place != null && (called.isEmpty() || !called.getLast().id().equals(place))) {
+                            called.add(new Place(place, stops.get(id)));
                         }
                     }
-                    if (way.size() > 1) {
-                        String route = run.getKey().route();
-                        ways.merge(new Run(route, way.stream().map(Place::id).toList()),
-                                new Way(route, way, run.getValue()),
+                    if (called.size() > 1) {
+                        Way way = new Way(run.getKey().route(), called, run.getValue());
+                        ways.merge(new Run(way.route(), way.sequence()), way,
                                 (known, same) -> known.withRuns(known.runs() + same.runs()));
                     }
                 });
         return List.copyOf(ways.values());
+    }
+
+    /**
+     * Itself, or both directions in one: a way out and back, which begins and ends at one
+     * stop but comes past at least half of its stops twice, is no ring.
+     */
+    private static List<Way> directions(Way way) {
+        List<String> ids = way.ids();
+        int last = ids.size() - 1;
+        int stops = new HashSet<>(ids).size();
+        if (!way.ring() || 2 * (ids.size() - stops) < stops) {
+            return List.of(way);
+        }
+        // it turns in the middle, or close to it where that leaves fewer stops twice on one part
+        int turn = IntStream.range(1, last).boxed().min(Comparator.comparingInt((Integer at) -> -new HashSet<>(
+                ids.subList(0, at + 1)).size() - new HashSet<>(ids.subList(at, last + 1)).size())
+                .thenComparingInt(at -> Math.abs(last - 2 * at))).orElseThrow();
+        return List.of(way.part(0, turn + 1), way.part(turn, last + 1));
     }
 
     /** By the id of a platform one that stands for its stop: the same station, or the same name close by. */
@@ -188,16 +227,48 @@ final class LineRoute {
     }
 
     /**
-     * Those that do not lie within a longer one, with the runs of the ways that do:
-     * a trip that begins or ends on the way of others is no way of its own.
+     * The most frequent way, as far as enough of its trips go on: with many different
+     * trips it may be a short piece, and the line goes well beyond.
      */
-    private static List<Way> longest(List<Way> ways) {
-        List<Way> longest = new ArrayList<>();
-        ways.stream().sorted(Comparator.comparingInt((Way way) -> way.places().size()).thenComparingInt(Way::runs)
-                .reversed()).filter(way -> longest.stream().noneMatch(longer -> within(way, longer)))
-                .forEach(longest::add);
-        return longest.stream().map(longer -> longer.withRuns(ways.stream().filter(way -> within(way, longer))
-                .mapToInt(Way::runs).sum())).toList();
+    private static Way usual(List<Way> ways) {
+        Way usual = ways.stream().max(Comparator.comparingInt(Way::runs)
+                .thenComparingInt(way -> way.places().size())).orElse(null);
+        double enough = usual == null ? 0 : GOING_ON * along(usual, ways);
+        for (Way next = usual; next != null;) {
+            Way way = next;
+            usual = way;
+            next = ways.stream().filter(longer -> goesOn(way, longer) && along(longer, ways) >= enough)
+                    .max(Comparator.comparingInt(longer -> along(longer, ways))).orElse(null);
+        }
+        return usual;
+    }
+
+    /** How many trips go all of the way. */
+    private static int along(Way way, List<Way> ways) {
+        return ways.stream().filter(other -> within(way, other)).mapToInt(Way::runs).sum();
+    }
+
+    /** Whether the other is the way and more, without coming back to it. */
+    private static boolean goesOn(Way way, Way longer) {
+        List<String> once = longer.ids().subList(longer.ring() ? 1 : 0, longer.places().size());
+        return longer.places().size() > way.places().size() && within(way, longer)
+                && way.ids().stream().allMatch(id -> Collections.frequency(once, id) <= Collections.frequency(
+                        way.ids(), id));
+    }
+
+    /** Whether so many trips take a connection that is not in the picture; each counts once. */
+    private static boolean varies(List<Way> ways, Way there, Way back) {
+        Set<Hop> shown = Stream.of(there, back).filter(Objects::nonNull).flatMap(LineRoute::hops)
+                .collect(Collectors.toSet());
+        int all = ways.stream().mapToInt(Way::runs).sum();
+        int other = ways.stream().filter(way -> !way.route().equals(there.route())
+                || !hops(way).allMatch(shown::contains)).mapToInt(Way::runs).sum();
+        return other >= all * VARYING;
+    }
+
+    private static Stream<Hop> hops(Way way) {
+        List<String> ids = way.ids();
+        return IntStream.range(1, ids.size()).mapToObj(i -> new Hop(ids.get(i - 1), ids.get(i)));
     }
 
     private static boolean within(Way way, Way longer) {

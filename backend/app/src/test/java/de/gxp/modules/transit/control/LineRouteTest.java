@@ -134,11 +134,68 @@ class LineRouteTest {
     }
 
     @Test
-    void shortTripsCountForTheLongWayEvenWhenTheyAreMore() {
-        OfferedRoute route = trips(1, "A B C D E").trips(1, "E D C B A").trips(20, "B C D").trips(20, "D C B").route();
-
-        assertEquals("A B C D E", list(route));
+    void aRareLongTripDoesNotDisplaceTheUsualWay() {
+        // out and back: no ring line
+        OfferedRoute route = trips(20, "A B C D").trips(20, "D C B A").trips(1, "A B C D C B A").route();
+        assertEquals("A B C D", list(route));
+        assertEquals("A D", ends(route));
         assertFalse(route.varies());
+
+        trips.clear();
+        route = trips(20, "A B C D").trips(20, "D C B A").trips(1, "A B C D E F G H").route();
+        assertEquals("A B C D", list(route));
+        assertEquals("A D", ends(route));
+        assertFalse(route.varies());
+    }
+
+    @Test
+    void theWayGoesOnWhereEveryThirdOfItsTripsDoes() {
+        // the most frequent trips are only a piece of the line
+        assertEquals("A B C D E", list(trips(10, "B C D").trips(10, "D C B").trips(5, "A B C D E").trips(5, "E D C B A")
+                .route()));
+
+        trips.clear();
+        assertEquals("B C D", list(trips(11, "B C D").trips(11, "D C B").trips(5, "A B C D E").trips(5, "E D C B A")
+                .route()));
+
+        trips.clear();
+        // of many different ones together, as far as enough of them go
+        assertEquals("B C D E", list(trips(10, "B C D").trips(3, "B C D E F").trips(3, "B C D E G").trips(3, "B C D E")
+                .trips(10, "D C B").route()));
+    }
+
+    @Test
+    void anEndWhereFewTripsTurnBackIsNotTakenForTheEndOfTheLine() {
+        // every other trip goes out and back, and thereby past the usual end twice
+        OfferedRoute route = trips(10, "B C D").trips(8, "D C B").trips(9, "D C B A X B C D").route();
+
+        assertEquals("B C D", list(route));
+        assertTrue(route.varies());
+    }
+
+    @Test
+    void aLineWhoseTripsAllGoOutAndBackIsNoRing() {
+        OfferedRoute route = trips(5, "A B C D C B A").route();
+        assertEquals("A B C D", list(route));
+        assertEquals("AB BC CD", legs(route));
+        assertEquals("A D", ends(route));
+        assertFalse(route.varies());
+
+        trips.clear();
+        // one street out, another back
+        route = trips(5, "A B C X D Y C B A").route();
+        assertEquals("A B C X>D Y>A D", list(route));
+        assertEquals("A D", ends(route));
+    }
+
+    @Test
+    void aTripCountsOnceForWhetherTheLineVaries() {
+        // the short ones are a piece of each of the longer ones
+        assertFalse(trips(40, "B C D").trips(1, "A B C D").trips(1, "B C D E").route().varies());
+        trips.clear();
+        assertFalse(trips(40, "B C D").trips(12, "A B C D").route().varies());
+        trips.clear();
+        assertTrue(trips(40, "B C D").trips(14, "A B C D").route().varies());
     }
 
     @Test
@@ -154,7 +211,7 @@ class LineRouteTest {
     @Test
     void aStopThatABranchServesInTheOtherDirectionIsNotOneOfASingleDirection() {
         // the trips back all begin somewhere else, most of them half way
-        OfferedRoute route = trips(9, "A B C D E").trips(5, "C B A").trips(2, "X E D C B A").route();
+        OfferedRoute route = trips(9, "A B C D E").trips(5, "C B A").trips(3, "X E D C B A").route();
 
         assertEquals("A B C D E X>A", list(route));
 
@@ -190,6 +247,17 @@ class LineRouteTest {
         assertEquals("A B>A X>A C D A", list(route));
         assertEquals("AB BC CD DA CX XA", legs(route));
         assertEquals("A", ends(route));
+        assertFalse(route.varies());
+    }
+
+    @Test
+    void aRingStaysOneWithManyTripsThatGoAPartOfIt() {
+        // the most frequent single trip goes half way round, the full ones begin at different stops
+        OfferedRoute route = trips(6, "B C D").trips(3, "A B C D E A").trips(3, "D E A B C D").trips(4, "C D E")
+                .trips(5, "E A B C").route();
+
+        assertEquals("A", ends(route));
+        assertEquals("A B C>A D E A", list(route));
         assertFalse(route.varies());
     }
 
