@@ -39,9 +39,10 @@ class FirstRunSeedTest {
                 .body("languages", hasSize(2))
                 .body("languages[0].code", equalTo("de"))
                 .body("languages[1].code", equalTo("en"))
-                .body("appearances", hasSize(2))
+                .body("appearances", hasSize(3))
                 .body("appearances[0].mode", equalTo("light"))
-                .body("appearances[1].mode", equalTo("dark"));
+                .body("appearances[1].mode", equalTo("dark"))
+                .body("appearances[2].mode", equalTo("system"));
 
         // 3. the release catalogue: the five original sections first (they own
         //    default_sort_index 0..4), then wlan, transit and weather. DEFINITIONS ONLY — never the

@@ -14,6 +14,7 @@ import {
   phosphorCheckSquare,
   phosphorCircle,
   phosphorCircleDashed,
+  phosphorCircleHalf,
   phosphorClock,
   phosphorCloudSlash,
   phosphorCloudSun,
@@ -75,11 +76,6 @@ import { phosphorHeartFill, phosphorSparkleFill } from '@ng-icons/phosphor-icons
  * from drifting: registering a glyph makes it valid wire content in the same
  * line.
  *
- * `phosphorCircleHalf` — the natural icon for the `system` appearance — stays
- * deliberately unregistered: decision #4 (2026-08-18) keeps `system` out of
- * the shipped option list. A property that ever configures `system` adds it
- * here.
- *
  * Additions for guest-frontend-integration:
  *   - `phosphorWifiSlash` — the offline glyph of everything specified in
  *     docs/design/screens-inhouse/connection.md, now in three places: the
@@ -133,6 +129,7 @@ export const REGISTERED_ICONS = {
   phosphorCheckSquare,
   phosphorCircle,
   phosphorCircleDashed,
+  phosphorCircleHalf,
   phosphorClock,
   phosphorCloudSlash,
   phosphorCloudSun,

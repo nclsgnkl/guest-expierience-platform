@@ -43,7 +43,7 @@ export const de = {
   'statusBar.time.aria': 'Aktuelle Uhrzeit',
   'appearance.light': 'Hell',
   'appearance.dark': 'Dunkel',
-  'appearance.system': 'Automatisch',
+  'appearance.system': 'Systemstandard',
   'settings.title': 'Einstellungen',
   'settings.language.title': 'Sprache',
   'settings.language.hint': 'Sprache für Menüs, Texte und Hinweise auf diesem Bildschirm.',

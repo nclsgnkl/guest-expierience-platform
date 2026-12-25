@@ -18,7 +18,7 @@ export interface SettingChoiceOption {
  * Generic on purpose: it knows a label, a hint and a list of options, so a
  * third setting needs configuration, not a third component. Selection is
  * signalled three ways — background, weight and a check glyph — never colour
- * alone (02-design.md §9.1).
+ * alone (02-design.md §9.1). Projected content follows the options in their row.
  */
 @Component({
   selector: 'app-setting-choice',
@@ -31,6 +31,8 @@ export class SettingChoiceComponent {
   readonly hint = input.required<string>();
   readonly options = input.required<SettingChoiceOption[]>();
   readonly selectedValue = input.required<string>();
+  /** The options only show what is in effect. */
+  readonly disabled = input(false);
 
   readonly optionSelected = output<string>();
 
