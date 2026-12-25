@@ -262,9 +262,11 @@ screen names the source: change that line with the source.
 - `GXP_UMGEBUNG_EXTRACTS_URL` — the list of OpenStreetMap extracts, in the format of
   Geofabrik's `index-v1.json`; the extracts must lie on the same server. **No
   default: without it the box loads no places** and guests see only the manager's
-  own. A load reads one to five files, in Germany about 400 MB together, Austria is
-  one of 820 MB; each is deleted after reading.
-- `compose.yaml` does not hand these three to the container yet.
+  own. Geofabrik's `robots.txt` allows its extracts to one program only, not to this
+  one: ask them for leave, or name another server. A load reads one to five files, in
+  Germany about 400 MB together, Austria is one of 820 MB; each is deleted after reading.
+- `compose.yaml` does not hand these three to the container yet: to set one, add it to
+  the `environment` of `app`.
 - The box loads when a position is stored, when asked to, and after a week at
   night. What has not changed at the source is not loaded again.
 
