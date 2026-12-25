@@ -8,7 +8,11 @@ import type { Navigation } from '@angular/router';
  */
 export interface JumpParams {
   /** The keys of stored stops. */
-  readonly transit: { readonly stops: readonly string[] };
+  readonly transit: {
+    readonly stops: readonly string[];
+    /** One of theirs, to filter by. */
+    readonly line?: string;
+  };
   /** The same stops; the rest only for the way back to where the guest was. */
   readonly umgebung: {
     readonly stops: readonly string[];

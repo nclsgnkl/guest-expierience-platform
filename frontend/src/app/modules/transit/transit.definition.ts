@@ -195,9 +195,9 @@ export const TRANSIT_MODULE: ModuleDefinition<TransitContent, TransitScreen> = {
   component: TransitModuleComponent,
   live: TRANSIT_LIVE,
   parseParams(params): JumpParams['transit'] | null {
-    const stops = fields(params)?.['stops'];
+    const { stops, line } = fields(params) ?? {};
     return Array.isArray(stops) && stops.every((stop) => typeof stop === 'string')
-      ? { stops }
+      ? { stops, ...(typeof line === 'string' && line !== '' && { line }) }
       : null;
   },
   widgets: {

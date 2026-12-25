@@ -4,7 +4,7 @@
   </button>
   <app-module-link
     to="transit"
-    [params]="{ stops: [place().id] }"
+    [params]="{ stops: [place().id], line: open().line }"
     [here]="{ stops: [place().id], filters: filters(), line: open().line }"
     [label]="texts().departures"
   />

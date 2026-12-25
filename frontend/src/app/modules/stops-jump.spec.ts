@@ -35,13 +35,13 @@ const UMGEBUNG = {
   extras: { inn: { recommended: true } },
 };
 
-const board = (): LiveState => ({
+const board = (lines = ['1']): LiveState => ({
   data: TRANSIT_LIVE.parse({
     serverTime: new Date().toISOString(),
     loading: false,
     asOf: new Date().toISOString(),
     timeZone: 'Europe/Berlin',
-    stops: Object.keys(NAMES).map((key) => ({ key, lines: ['1'] })),
+    stops: Object.keys(NAMES).map((key) => ({ key, lines })),
     departures: [],
     destinations: [],
   }),
@@ -183,6 +183,7 @@ describe('jumps between the departures and the surroundings', () => {
     );
   const place = () => said('app-umgebung-place h2');
   const chosenStops = () => said('.stops__name');
+  const chosenLine = () => said('.filter__chosen');
 
   /** Opens the departures for these stops, as if the guest had chosen them there. */
   async function departuresOf(...stops: string[]) {
@@ -203,6 +204,7 @@ describe('jumps between the departures and the surroundings', () => {
     await open('Arkaden');
     await toDepartures();
     expect(chosenStops()).toBe('Arkaden');
+    expect(chosenLine()).toBeNull();
 
     await back('/umgebung');
     expect(place()).toBe('Arkaden');
@@ -218,6 +220,7 @@ describe('jumps between the departures and the surroundings', () => {
     await vi.waitFor(() => expect(line()).toBe('Nord – Süd'));
     await toDepartures();
     expect(chosenStops()).toBe('Arkaden');
+    expect(chosenLine()).toBe('1');
 
     await back('/umgebung');
     await vi.waitFor(() => expect(line()).toBe('Nord – Süd'));
@@ -227,6 +230,16 @@ describe('jumps between the departures and the surroundings', () => {
     await back('/umgebung');
     expect(line()).toBeNull();
     expect(place()).toBe('Arkaden');
+  });
+
+  it('shows only the stop when its departures do not have the line', async () => {
+    departures.set(board(['2']));
+    await choose('Bus & Bahn');
+    await open('Arkaden');
+    await tap(root().querySelector<HTMLElement>('.place__line')!);
+    await toDepartures();
+    expect(chosenStops()).toBe('Arkaden');
+    expect(chosenLine()).toBeNull();
   });
 
   it('opens the one stop chosen in the departures, and comes back to that choice', async () => {

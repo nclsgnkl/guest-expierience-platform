@@ -24,6 +24,8 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 - Daneben zeigt „In der Umgebung zeigen“ die gewählten Haltestellen im Bereich „Umgebung“; ist er im
   Zimmer nicht aktiv oder nicht eingerichtet, fehlt der Knopf. „Zurück“ bringt die Auswahl der
   Haltestellen wieder; Linie, Richtung und Startzeit beginnen neu.
+- Aus der „Umgebung“ öffnet der Bereich mit der Haltestelle, vom Weg einer Linie aus auch mit dem Filter
+  „Linie“ auf dieser. Gibt es sie hier nicht, gilt nur die Haltestelle.
 - Mehrere gewählte ergeben eine Liste nach Zeit, eine Fahrt an zwei davon steht zweimal darin.
   Jede Zeile nennt dann statt des Verkehrsmittels „ab <Haltestelle>“.
 - Antippen einer Fahrt zeigt Linie, Ziel, Verkehrsmittel, den weiteren Weg und immer, auch bei

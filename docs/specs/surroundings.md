@@ -69,7 +69,7 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
 - Links stehen die Halte in einer Liste von Endstation zu Endstation, die Haltestelle hervorgehoben. Hält die Linie
   irgendwo nur in einer Richtung, steht dort „nur Richtung <Endstation>“. Eine Ringlinie hat nur eine Marke, und ihre
   Liste endet, wo sie beginnt; statt „nur Richtung …“ heißt es dort „nur in einer Richtung“. „Zur Haltestelle“ führt
-  zurück, auch von der vergrößerten Karte.
+  zurück, auch von der vergrößerten Karte; „Abfahrten ansehen“ zeigt hier nur die Abfahrten dieser Linie.
 - Je Richtung gilt der häufigste Weg der kommenden Tage. Fährt mindestens jede dritte Fahrt, die ihn ganz zurücklegt,
   noch weiter, reicht er bis dorthin. Nimmt mindestens jede vierte Fahrt der Linie einen anderen Weg als den gezeigten,
   steht das dabei; wer nur einen Teil davon fährt, zählt nicht dazu. Eine Fahrt hin und zurück ist keine Ringlinie,

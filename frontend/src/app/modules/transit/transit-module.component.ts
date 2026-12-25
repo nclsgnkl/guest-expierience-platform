@@ -110,7 +110,7 @@ export class TransitModuleComponent {
   readonly content = input.required<TransitScreen>();
   readonly live = input<LiveState>(LIVE_WAITING);
   readonly narrow = input<LiveNarrow>(() => undefined);
-  /** The stops to begin with, when a jump named some. */
+  /** The stops to begin with, and the line, when a jump named some. */
   readonly params = input<JumpParams['transit'] | null>(null);
 
   private readonly tick = signal(0);
@@ -174,7 +174,7 @@ export class TransitModuleComponent {
       return (line) => runsAt(line, stops);
     },
     computation: (runs, previous) => {
-      const line = previous?.value ?? null;
+      const line = previous ? previous.value : untracked(() => this.namedLine());
       return line !== null && runs(line) === false ? null : line;
     },
   });
@@ -443,6 +443,12 @@ export class TransitModuleComponent {
         this.tapped.set(answered.tapped);
       }
     });
+  }
+
+  /** Of the jump; without its stops it says nothing. */
+  private namedLine(): string | null {
+    const { stops = [], line = null } = this.params() ?? {};
+    return this.content().stops.some(({ key }) => stops.includes(key)) ? line : null;
   }
 
   private linesAt(keys: readonly string[]): LinesOfStops {
