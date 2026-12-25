@@ -2,7 +2,8 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { qrSymbol, wifiPayload } from './wifi-qr';
+import { qrSymbol } from '../../core/modules/qr-symbol';
+import { wifiPayload } from './wifi-qr';
 import { WlanModuleComponent } from './wlan-module.component';
 import { WLAN_MODULE, type WlanScreen } from './wlan.definition';
 
