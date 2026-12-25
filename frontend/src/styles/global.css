@@ -103,8 +103,8 @@ body {
   fill: url('#icon-gradient-active') currentColor;
 }
 
-/* The crossfade between the themes (`app.component.ts`). While it runs, the browser
-   gives touches to no control of the page. */
+/* The crossfade between the themes (`app.component.ts`). A touch ends it early,
+   because the browser gives none to a control while it runs. */
 ::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) {

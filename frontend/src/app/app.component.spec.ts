@@ -143,13 +143,19 @@ describe('App', () => {
   describe('with a browser that can crossfade', () => {
     /** The browser takes its picture first and calls these afterwards, in order. */
     let updates: (() => void)[];
+    /** The crossfades that were ended early, by their number. */
+    let skipped: number[];
 
     function install(reducedMotion: boolean): void {
       updates = [];
+      skipped = [];
       Object.assign(document, {
         startViewTransition: (update: () => void) => {
-          updates.push(update);
-          return { ready: Promise.reject(new DOMException('skipped', 'AbortError')) };
+          const index = updates.push(update) - 1;
+          return {
+            ready: Promise.reject(new DOMException('skipped', 'AbortError')),
+            skipTransition: () => skipped.push(index),
+          };
         },
       });
       Object.assign(globalThis, { matchMedia: () => ({ matches: reducedMotion }) });
@@ -187,6 +193,27 @@ describe('App', () => {
       updates.forEach((update) => update());
 
       expect(root.dataset['theme']).toBe('light');
+    });
+
+    it('ends the crossfade on a touch, wherever it lands, until the app is gone', async () => {
+      install(false);
+      const { fixture, resolvedTheme } = await setup('light');
+      const touch = () => root.dispatchEvent(new Event('pointerdown'));
+      touch();
+      expect(skipped).toEqual([]);
+
+      resolvedTheme.set('dark');
+      await fixture.whenStable();
+      updates[0]();
+      resolvedTheme.set('light');
+      await fixture.whenStable();
+      expect(skipped).toEqual([]);
+      touch();
+      expect(skipped).toEqual([1]);
+
+      fixture.destroy();
+      touch();
+      expect(skipped).toEqual([1]);
     });
 
     it('switches at once with reduced motion', async () => {

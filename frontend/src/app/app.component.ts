@@ -1,4 +1,4 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, DestroyRef, effect, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { PropertyContentService } from './core/content/property-content.service';
@@ -50,6 +50,9 @@ export class App {
      injecting it here is what turns the providedIn-root class on. */
   private readonly stateRouting = inject(GuestStateRoutingService);
 
+  /** The latest crossfade; skipping one that is over does nothing. */
+  private crossfade: ViewTransition | undefined;
+
   constructor() {
     /* The only code in `src/` that touches document.documentElement
        (frontend/CLAUDE.md), so all writes live side by side (REQ-110).
@@ -82,10 +85,18 @@ export class App {
       ) {
         this.writeTheme();
       } else {
-        // `ready` rejects when the next change or a hidden page skips the crossfade.
-        document.startViewTransition(() => this.writeTheme()).ready.catch(() => undefined);
+        // `ready` rejects when a touch, the next change or a hidden page skips the crossfade.
+        this.crossfade = document.startViewTransition(() => this.writeTheme());
+        this.crossfade.ready.catch(() => undefined);
       }
     });
+    // While the crossfade runs, every touch lands on `<html>`. Ended on the way down,
+    // the click that follows reaches the control under the finger.
+    const endCrossfade = () => this.crossfade?.skipTransition();
+    document.addEventListener('pointerdown', endCrossfade, { capture: true });
+    inject(DestroyRef).onDestroy(() =>
+      document.removeEventListener('pointerdown', endCrossfade, { capture: true }),
+    );
     effect(() => {
       document.documentElement.lang = this.preferences.language();
     });
