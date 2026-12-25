@@ -13,7 +13,8 @@ import java.util.stream.Stream;
  * place has one category, the first that fits: the café in a bakery is a café.
  * Left out on purpose is what only looks like a place to go: pools of hotels and
  * single basins, single ski slopes, memorial stones, ordinary churches, ponds,
- * nature reserves (their middle leads nowhere), hairdressers and the like.
+ * nature reserves (their middle leads nowhere), hairdressers and the like, and the
+ * parts of a zoo or garden, which would crowd out the sights farther away.
  */
 enum PlaceCategory {
 
@@ -42,15 +43,20 @@ enum PlaceCategory {
     NATURE("nature",
             any("tourism", "viewpoint"),
             any("tower:type", "observation"),
-            any("natural", "peak", "volcano", "cave_entrance"),
+            any("natural", "peak", "volcano").named(),
+            any("natural", "cave_entrance"),
             any("waterway", "waterfall"),
-            any("water", "lake", "reservoir"),
+            any("water", "lake"),
+            // most are basins for floods and fire water
+            any("water", "reservoir").known(),
             any("leisure", "park"),
-            any("garden:type", "botanical"),
+            // each bed of one has this tag too
+            any("garden:type", "botanical").known(),
             any("natural", "rock", "stone", "cliff", "arch", "gorge", "spring").known(),
             any("leisure", "garden").known()),
     SIGHTS("sights",
-            any("tourism", "attraction"),
+            any("tourism", "attraction").known(),
+            any("tourism", "attraction").described(),
             any("historic", "castle", "fort", "palace"),
             any("building", "cathedral"),
             any("man_made", "lighthouse"),
@@ -71,6 +77,10 @@ enum PlaceCategory {
     static final Set<String> KEYS = Arrays.stream(values()).flatMap(category -> category.rules.stream())
             .map(Rule::key).collect(Collectors.toUnmodifiableSet());
 
+    /** Signs of a place of its own: enclosures, flower beds and boulders have none of them. */
+    private static final Set<String> DESCRIBING = Set.of("historic", "heritage", "building", "man_made",
+            "opening_hours", "website", "contact:website");
+
     /** As the database and the manager's settings name it. */
     final String key;
     private final List<Rule> rules;
@@ -89,6 +99,18 @@ enum PlaceCategory {
         /** Only one that somebody wrote about: there are many more than a guest would care for. */
         Rule known() {
             return new Rule(key, values, tags -> tags.containsKey("wikidata") || tags.containsKey("wikipedia"));
+        }
+
+        /** Only one that says more than that it is an attraction, and is no animal or ride of a park. */
+        Rule described() {
+            return new Rule(key, values, tags -> !tags.containsKey("attraction")
+                    && DESCRIBING.stream().anyMatch(tags::containsKey));
+        }
+
+        /** Only one with a word for a name: some summits have their height there. */
+        Rule named() {
+            return new Rule(key, values, tags -> tags.containsKey("name")
+                    && tags.get("name").codePoints().anyMatch(Character::isLetter));
         }
 
         boolean fits(Map<String, String> tags) {
