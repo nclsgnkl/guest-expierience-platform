@@ -49,6 +49,7 @@ describe('nearest', () => {
       nearest(metres.map((metre) => place(metre))).map(({ distance }) => distance);
     expect(distances(50, 110, 180, 360, 500, 9600, 24_000)).toEqual([50, 110, 180, 360, 500]);
     expect(distances(50, 800, 1000, 1100)).toEqual([50, 800, 1000]);
+    expect(distances(900, 1000, 1100, 1800)).toEqual([900, 1000]);
     // none near: the nearest one and those that hardly take the map farther out
     expect(distances(4000, 7000, 24_000)).toEqual([4000, 7000]);
     expect(distances(18_000, 24_000, 36_000)).toEqual([18_000, 24_000]);

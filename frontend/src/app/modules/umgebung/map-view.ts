@@ -52,7 +52,8 @@ export function nearest(places: readonly GuestPlace[]): GuestPlace[] {
   const reachable = places
     .filter(({ distance }) => distance <= DETAILED_KM * 1000)
     .sort((one, other) => one.distance - other.distance);
-  const farthest = Math.max(NEARBY, 2 * (reachable[0]?.distance ?? 0));
+  const first = reachable[0]?.distance ?? 0;
+  const farthest = first <= NEARBY ? NEARBY : 2 * first;
   return reachable.filter(({ distance }) => distance <= farthest).slice(0, NEAREST);
 }
 
