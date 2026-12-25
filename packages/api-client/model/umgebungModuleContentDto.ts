@@ -12,6 +12,9 @@ import { UmgebungPositionDto } from './umgebungPositionDto';
 import { UmgebungAdoptedPlaceDto } from './umgebungAdoptedPlaceDto';
 
 
+/**
+ * What is left out is stored empty, or as its default; any other property is refused.
+ */
 export interface UmgebungModuleContentDto { 
     position?: UmgebungPositionDto;
     /**

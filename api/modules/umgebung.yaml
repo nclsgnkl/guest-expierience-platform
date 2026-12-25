@@ -182,6 +182,12 @@ components:
     UmgebungModuleContentDto:
       title: UmgebungModuleContentDto
       type: object
+      description: >-
+        What is left out is stored empty, or as its default; any other property is
+        refused.
+      # says the same as `additionalProperties: false`, of which the generator makes a
+      # second DTO as soon as an operation names the schema directly
+      unevaluatedProperties: false
       properties:
         position:
           $ref: "#/components/schemas/UmgebungPositionDto"

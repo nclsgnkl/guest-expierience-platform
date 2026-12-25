@@ -242,6 +242,18 @@ class UmgebungModuleTest {
         get("").body("adoptedPlaces", hasSize(0));
     }
 
+    /** Else the request would say that all went well, and every adopted place were gone. */
+    @ParameterizedTest
+    @ValueSource(strings = { "additions", "adoptedPlace", "hiddenPlaces", "categories" })
+    void aFieldTheSettingsDoNotHaveIsRefusedAndTheAdoptedPlacesStay(String field) {
+        put(content("adoptedPlaces", List.of(adopted("node/1")))).statusCode(200);
+
+        put(content(field, List.of(adopted("node/2")))).statusCode(400).body("code", equalTo("validation-failed"))
+                .body(containsString(field));
+
+        get("").body("adoptedPlaces.place", contains("node/1"));
+    }
+
     static Stream<Arguments> unusableContents() {
         Map<String, String> german = Map.of("de", "Text");
         return Stream.of(
