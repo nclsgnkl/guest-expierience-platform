@@ -22,10 +22,10 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 **1 Anmelden und Übersicht** – Nutzen: sehen, wer da ist und welcher Bildschirm sich nicht meldet
 - [x] Projekt, Maven-Profil, Auslieferung unter `/manage` samt Umleitung; CDK passend zu Material (betrifft die Gäste-App)
 - [x] CSP für beide Apps, Swagger (`/q`) ausgenommen; die Gäste-Karte braucht `worker-src blob:`
-- [ ] Anmelden, Abmelden, eigenes Passwort, Ablaufwarnung, erneute Anmeldung über der Seite, de/en
-- [ ] Rücksetz-Befehl auf der Box: Passwort nie als Argument oder Variable, beendet Sitzungen, wird protokolliert
-- [ ] `If-Match`/412 und optionales `field` in Fehlerdetails, zuerst für Unterkunft, Zimmer, Aufenthalte
-- [ ] Übersicht, nur lesend (Einrichtungshinweise kommen mit ihren Seiten); Anleitung für das Zertifikat am PC und Handy
+- [x] Anmelden, Abmelden, eigenes Passwort, Ablaufwarnung, erneute Anmeldung über der Seite, de/en
+- [x] Rücksetz-Befehl auf der Box: Passwort nie als Argument oder Variable, beendet Sitzungen, wird protokolliert
+- [x] `If-Match`/412 und optionales `field` in Fehlerdetails, zuerst für Unterkunft, Zimmer, Aufenthalte
+- [x] Übersicht, nur lesend (Einrichtungshinweise kommen mit ihren Seiten); Anleitung für das Zertifikat am PC und Handy
 - Prüfung: Kiosk samt Karte unter CSP unverändert; `/manage/x` neu laden; Passwort vergessen und zurücksetzen; fremder Stand → 412
 - Doku: `specification.md` Entscheidungen 6, 17, 20, §3, §7, §8 (npm), §11 Nr. 3–4; `manager-auth.md`;
   `property-configuration.md` („gibt es noch nicht“); `backend/README.md` (Ausliefern, Aussperren)

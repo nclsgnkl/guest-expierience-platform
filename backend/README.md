@@ -124,6 +124,12 @@ never leave the volume and never appear in a log. Rotation before expiry is
 a documented manual path: remove the `gxp-tls` volume, restart (new CA),
 re-install the CA on every kiosk at the next visit.
 
+The host's own PC and phone warn about the certificate too, until the CA is
+installed there; `https://<GXP_TLS_HOST>/manage/certificate` explains how. Since the
+download comes over the still untrusted connection, compare the fingerprint the
+device shows with that of the box:
+`docker compose exec app keytool -printcert -file /tls/ca.pem`.
+
 ## Pairing a kiosk
 
 Pairing is manager-attended and needs no typing on the kiosk:

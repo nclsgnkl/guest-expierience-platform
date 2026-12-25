@@ -303,6 +303,9 @@ The auth model, as built:
   schema keeps its credential as user `admin` (Flyway V5 carry-over).
   Deactivating an account, resetting its password or its second factor drops
   that account's tokens (`UserControl.CredentialsInvalidated` → `AuthControl`).
+  A command on the box resets a forgotten password from a process of its own
+  (`ResetPassword`); so that this ends the sessions too, every request compares
+  its session with the stored password.
 - **Per-address login throttle, never global, never per account**
   (`de.gxp.auth.control.LoginThrottle`): 5 failures within 15 minutes block the
   attributed client address for 60 s, doubling per further exhaustion up to
@@ -501,7 +504,7 @@ For the project owner to ratify. Proposed, not written — per
 | 2 | **No design exists for 1–3 action cards** (decision 16). The row is specified only at four | Design |
 | 3 | ~~No design for the manager frontend~~ **Resolved:** `docs/design/screens-manager.md` | Design |
 | 4 | ~~How the manager UI gets into the artifact~~ **Resolved:** the Maven copy step, like the guest app; no Quinoa extension | Owner |
-| 5 | **Admin password rotation** — environment variable, or changeable through the UI and stored hashed in the database? Whichever is chosen, a rotation must also drop every token currently in the in-memory store, or the old credential keeps working for up to one idle window | Owner |
+| 5 | ~~Admin password rotation~~ **Resolved:** changed in the manager app, or reset on the box; both end the sessions | Owner |
 | 6 | **Clock and timezone.** Check-out times and stay dates need a correct clock on a box that may have no internet and therefore no NTP | Owner |
 | 7 | **Who backs the instance up, and how often?** Still open from `system-context.md`, and now there is real data to lose | Owner |
 | 8 | ~~**How do instances get updated?**~~ **Resolved 2026-08-26 by `update-channel`** (constitution v1.8.0, `docs/features/update-channel/`): the app polls an Ed25519-signed manifest hourly (outbound `GET` only, key in the image), a host-side root updater (`backend/updater/`, systemd timer every 5 min) verifies it again with OpenSSL, dumps the database, pulls the digest-pinned image, swaps it with one restart, checks ready + Flyway, and rolls back (image, then image + restore) on failure. Automatic by default at 04:00 local, manager-controlled via `/api/manager/updates`. The *who* is the release signer (owner, D17). **Dormant since 2026-12-22 (`remove-update-channel`):** the project scaled back to a small core for one apartment, and this whole mechanism is parked in `attic/update-channel/` (`RESTORE.md`) — not shipped in the active build. Until restored, the answer is **by hand, on site** — see `backend/README.md` → "Updating this box" | Owner |
