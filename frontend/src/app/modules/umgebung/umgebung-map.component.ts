@@ -1,6 +1,5 @@
 import {
   Component,
-  DOCUMENT,
   DestroyRef,
   ElementRef,
   InjectionToken,
@@ -56,6 +55,7 @@ import {
   onMap,
   type Stand,
 } from './map-view';
+import { MapWorker } from './map-worker';
 import { CATEGORIES, distanceTexts, type GuestPlace, type Position } from './places';
 import { UmgebungBadgeComponent } from './umgebung-badge.component';
 import type { UmgebungTexts } from './umgebung.texts';
@@ -148,9 +148,9 @@ export class UmgebungMapComponent {
   readonly failed = output<void>();
 
   private readonly library = inject(MAP_LIBRARY);
+  private readonly worker = inject(MapWorker);
   private readonly files = inject(ModuleFiles);
   private readonly theme = inject(ModuleTheme);
-  private readonly document = inject(DOCUMENT);
   private readonly glyphs = Object.assign({}, ...injectNgIcons()) as Record<string, string>;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
@@ -354,14 +354,10 @@ export class UmgebungMapComponent {
       if (this.destroyed) {
         return;
       }
-      // the version, so that the browser never pairs the library with another worker
-      const worker = new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, this.document.baseURI)
-        .href;
-      // without its worker the library would show pins on an empty map, and never recover
-      if (!(await fetch(worker)).ok || this.destroyed) {
-        throw new Error('no worker');
+      setWorkerUrl(await this.worker.address(getVersion()));
+      if (this.destroyed) {
+        return;
       }
-      setWorkerUrl(worker);
       const { lat, lon } = this.home();
       this.asked = this.tiles();
       const map = new Map({

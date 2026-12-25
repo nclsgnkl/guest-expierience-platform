@@ -180,8 +180,10 @@ describe('UmgebungMapComponent, in its module', () => {
     vi.stubGlobal('Path2D', class {});
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve({ ok: true })),
+      vi.fn(() => Promise.resolve({ ok: true, text: () => Promise.resolve('worker') })),
     );
+    let blobs = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++blobs}`);
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -335,6 +337,42 @@ describe('UmgebungMapComponent, in its module', () => {
     expect(view.root.querySelector('.umgebung__map')).toBeNull();
     await view.open('Ort inn');
     expect(view.said('app-umgebung-place h2')).toBe('Ort inn');
+  });
+
+  it('has its map again when the section is reopened while the box is switched off', async () => {
+    const workers: string[] = [];
+    library = () =>
+      Promise.resolve({
+        Map: FakeMap,
+        getVersion: () => '6.0.0',
+        setWorkerUrl: (url: string) => workers.push(url),
+      });
+    (await render()).fixture.destroy();
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+
+    for (let i = 0; i < 3; i++) {
+      const view = await render();
+      expect(view.root.querySelector('.umgebung__map')).not.toBeNull();
+      view.fixture.destroy();
+    }
+    expect(FakeMap.all.map(({ removed }) => removed)).toEqual([true, true, true, true]);
+    expect(new Set(workers)).toEqual(new Set(['blob:1']));
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the worker again after it could not be had', async () => {
+    const answers = [
+      () => Promise.reject(new TypeError('offline')),
+      () => Promise.resolve({ ok: false }),
+      () => Promise.resolve({ ok: true, text: () => Promise.resolve('worker') }),
+    ];
+    vi.stubGlobal('fetch', () => answers.shift()!());
+
+    for (const there of [false, false, true]) {
+      const view = await render();
+      expect(view.root.querySelector('.umgebung__map') !== null).toBe(there);
+      view.fixture.destroy();
+    }
   });
 
   it('first shows the property and what is near, not what is recommended far away', async () => {
