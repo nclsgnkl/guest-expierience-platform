@@ -7,13 +7,14 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
 - Menüeintrag „Umgebung“. Bis der Betreiber die Lage der Unterkunft festlegt, steht der Platzhalter da.
 - Oben stehen Filter, darunter links die Liste und rechts, kleiner, eine Karte zum Verschieben und Zoomen.
   Fehlt sie noch oder kann der Bildschirm sie nicht zeichnen (nötig ist WebGL2), füllt die Liste den Platz.
-- Es gilt immer ein Filter: „Alle“, „Empfehlungen“ (nur wenn es welche gibt) oder eine Kategorie. Der Betreiber
-  wählt bis zu 6 samt Reihenfolge und sieht, wie viele Orte jede hat. Ab Werk: Restaurants, Cafés, Sehenswürdigkeiten,
-  Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur, Baden, Wintersport und Gesundheit.
+- Es gilt immer ein Filter: „Alle“, „Empfehlungen“ oder eine Kategorie, die beiden letzten nur, wenn es Orte dazu gibt.
+  Der Betreiber wählt bis zu 6 Kategorien samt Reihenfolge und sieht, wie viele Orte jede hat. Ab Werk: Restaurants,
+  Cafés, Sehenswürdigkeiten, Natur & Aussicht, Einkaufen, Familie; möglich sind auch Bars, Kultur, Baden, Wintersport
+  und Gesundheit.
 - Die Liste nennt die Anzahl und zeigt alle Orte des Filters ohne Seiten oder Warten, egal was die Karte zeigt:
   erst die empfohlenen, dann die übrigen, jeweils nach Luftlinie.
-- Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten, Bild, Notiz, Empfehlung
-  und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
+- Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten (nach Mitternacht mit dem Rest des
+  Vorabends), Bild, Notiz, Empfehlung und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
 - Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die nächsten Orte
   bis höchstens 25 km, empfohlen oder nicht. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene und den gewählten nie.
 - Antippen in Liste oder Karte öffnet den Ort an Stelle der Liste; die Karte hebt ihn hervor und rückt ihn
@@ -22,7 +23,8 @@ Gäste finden in Liste und Karte, was es ringsum gibt, was der Gastgeber empfieh
   Kategorie, Entfernung, Empfehlung und Vorteil; „Details“ und „Zur Liste“ führen in die normale Ansicht.
 - Ein Ort zeigt außerdem, soweit bekannt, Adresse, Telefon, die Zeiten der ganzen Woche mit Stand und „An Feiertagen oft
   abweichend“ und alles vom Betreiber. „Jetzt geöffnet“ steht nirgends; unverständliche Zeiten fehlen.
-- Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers.
+- Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers. Ohne
+  Adresse mit Ort öffnet er nur die Stelle: Nach dem Namen allein fände Google womöglich eine andere Filiale.
 - Nach dem Verlassen gelten wieder „Alle“, die normale Ansicht und der anfängliche Kartenausschnitt.
 
 ### Orte des Betreibers

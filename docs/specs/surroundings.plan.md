@@ -47,11 +47,11 @@ tests of the places write their own small PBF files.
 - [x] A missing tile answers 404: with 204 its area stays blank. Tiles are stored gzip-compressed: send `Content-Encoding: gzip` or unpack
 - Tests: image of another module or none → 404, tile without token → 401, delete guard
 ## Block 5: section without the map (kiosk)
-- [ ] Design doc from the mock-ups. To draw: badge "Partner der Unterkunft". To change: recommended first, not "nächste zuerst";
+- [x] Design doc from the mock-ups. To draw: badge "Partner der Unterkunft". To change: recommended first, not "nächste zuerst";
       "Natur & Aussicht" for "Wandern"; no contour lines; hours: today in the list, week and holiday note in the place. `route.*`: later
-- [ ] Definition, texts, filters, source line. `ready` with places or a manager's place. List: 50 rows, 50 more whenever the
+- [x] Definition, texts, filters, source line. `ready` with places or a manager's place. List: 50 rows, 50 more whenever the
       guest nears the end; full width without a map; the open place covers it, so it stays put
-- [ ] Place: images, hours, QR code (`qrcode-generator` is there), benefit (the kiosk's clock hides it after its last day)
+- [x] Place: images, hours, QR code (`qrcode-generator` is there), benefit (the kiosk's clock hides it after its last day)
 - Tests: malformed answer, today's hours after midnight, recommended first in every filter, last of 1,000 places, position kept after
   "Zur Liste" and a new answer, filter change closes the place, no data with and without own places, offline, both languages, leaving
 ## Block 6: map (kiosk)
