@@ -260,11 +260,13 @@ screen names the source: change that line with the source.
   property are read, in about 160 requests: about 130 MB, half a minute on a fast
   line, and as much in the database.
 - `GXP_UMGEBUNG_EXTRACTS_URL` — the list of OpenStreetMap extracts, in the format of
-  Geofabrik's `index-v1.json`; the extracts must lie on the same server. **No
-  default: without it the box loads no places** and guests see only the manager's
-  own. Geofabrik's `robots.txt` allows its extracts to one program only, not to this
-  one: ask them for leave, or name another server. A load reads one to five files, in
-  Germany about 400 MB together, Austria is one of 820 MB; each is deleted after reading.
+  its default, [Geofabrik's](https://download.geofabrik.de/) `index-v1.json`; the
+  extracts must lie on the same server. Set but empty, the box loads no places and
+  guests see only the manager's own. A load reads one to five files one after the other,
+  in Germany about 400 MB together, Austria is one of 820 MB; each is deleted after
+  reading. Geofabrik's `robots.txt` leaves the extracts to one other program; the owner
+  decided to load them all the same, as rarely as described below and under the box's own
+  name.
 - `compose.yaml` does not hand these three to the container yet: to set one, add it to
   the `environment` of `app`.
 - The box loads when a position is stored, when asked to, and after a week at
@@ -578,8 +580,8 @@ the first view.
 ### Surroundings in development
 
 `http://localhost:4200/umgebung` shows the seeded places without a map. The box loads
-none by itself in dev, because every new dev database would fetch it again. To load it
-(130 MB, once an hour at most):
+nothing by itself in dev, because every new dev database would fetch it again. To load map
+and places (some 500 MB, once an hour at most):
 
 ```bash
 TOKEN=$(curl -s localhost:8080/api/manager/login -H 'Content-Type: application/json' \
