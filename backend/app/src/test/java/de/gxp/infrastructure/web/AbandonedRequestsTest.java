@@ -19,6 +19,7 @@ import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpVersion;
+import io.vertx.ext.web.Router;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
@@ -36,6 +37,9 @@ class AbandonedRequestsTest {
     Vertx vertx;
 
     @Inject
+    Router router;
+
+    @Inject
     EntityManager entityManager;
 
     @TestHTTPResource("/api/guest/content")
@@ -51,6 +55,30 @@ class AbandonedRequestsTest {
     @AfterEach
     void stopListening() {
         log.stop();
+    }
+
+    @Test
+    void whatWentWrongMeanwhileIsLoggedWithoutWhatWasAskedFor() throws Exception {
+        // as when the database gives no connection
+        var route = router.get("/slow-failure").order(Integer.MIN_VALUE).handler(context -> vertx.setTimer(200,
+                timer -> context.fail(new IllegalStateException("No connection left"))));
+        var client = vertx.createHttpClient();
+        try {
+            var request = client.request(HttpMethod.GET, address.getPort(), address.getHost(), "/slow-failure?q=secret")
+                    .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
+            request.putHeader("Authorization", "Bearer secret").end();
+            Thread.sleep(50);
+            request.connection().close();
+            Thread.sleep(500);
+        } finally {
+            client.close();
+            route.remove();
+        }
+
+        var records = log.records();
+        assertEquals(1, records.size(), log.describe());
+        assertEquals("GET /slow-failure failed after its client had left", records.getFirst().getMessage());
+        assertEquals("No connection left", records.getFirst().getThrown().getMessage());
     }
 
     @Test
