@@ -1,0 +1,33 @@
+<header class="head">
+  <h1>{{ t('nav.menu') }}</h1>
+  <app-preview-button />
+</header>
+
+<app-form-alerts [state]="state" outdated="menu.outdated" (reload)="load()" />
+
+@if (state.ready()) {
+  <form novalidate (submit)="$event.preventDefault(); save()">
+    <p class="intro">{{ t('menu.intro') }}</p>
+    <app-arrange-list
+      class="list"
+      name="menu"
+      [label]="t('menu.sections')"
+      [items]="items()"
+      [lineAfter]="lineAfter()"
+      [line]="t('menu.more')"
+      (moved)="arrange($event)"
+      (switched)="switch($event)"
+      (acted)="rename($event)"
+    />
+    <app-save-bar
+      [changed]="state.changed()"
+      [saved]="saved()"
+      [busy]="state.busy()"
+      (undo)="undo()"
+    />
+  </form>
+} @else if (state.busy()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+} @else {
+  <button type="button" class="button retry" (click)="load()">{{ t('overview.retry') }}</button>
+}

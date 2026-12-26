@@ -18,7 +18,9 @@ export const NAVIGATION: readonly NavigationEntry[] = [
   { path: '/', label: 'nav.overview', icon: 'phosphorHouse' },
   { path: '/stays', label: 'nav.stays', icon: 'phosphorCalendarBlank' },
   { path: '/rooms', label: 'nav.rooms', short: 'nav.roomsShort', icon: 'phosphorMonitor' },
-  { path: '/greeting', label: 'nav.greeting', icon: 'phosphorTextT', group: 'nav.guestScreen' },
+  { path: '/home', label: 'nav.home', icon: 'phosphorLayout', group: 'nav.guestScreen' },
+  { path: '/menu', label: 'nav.menu', icon: 'phosphorList' },
+  { path: '/greeting', label: 'nav.greeting', icon: 'phosphorTextT' },
   {
     path: '/property',
     label: 'nav.property',

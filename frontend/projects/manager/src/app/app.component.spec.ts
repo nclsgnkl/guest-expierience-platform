@@ -97,8 +97,8 @@ describe('App', () => {
     const more = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await more.open();
     const items = await more.getItems();
-    expect(await items[0]!.getText()).toBe('Begrüßung & Aussehen');
-    expect(await items[1]!.getText()).toBe('Unterkunft');
+    const texts = await Promise.all(items.slice(0, 4).map((item) => item.getText()));
+    expect(texts).toEqual(['Startseite', 'Menü', 'Begrüßung & Aussehen', 'Unterkunft']);
 
     narrow.next({ matches: false, breakpoints: {} });
     await box.settled(fixture);
@@ -106,6 +106,8 @@ describe('App', () => {
       'Übersicht',
       'Aufenthalte',
       'Zimmer & Bildschirme',
+      'Startseite',
+      'Menü',
       'Begrüßung & Aussehen',
       'Unterkunft',
     ]);

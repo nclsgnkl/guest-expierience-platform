@@ -1,0 +1,169 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  background: var(--color-surface);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.25rem 0.5rem 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--color-text-muted);
+  background: none;
+  cursor: grab;
+}
+
+/* where there is none, the icons still stand below each other */
+.icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.icon:first-child {
+  margin-inline-start: calc(var(--size-target) + 0.75rem);
+}
+
+.texts {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.note--warning {
+  color: var(--color-warning);
+}
+
+.note .link {
+  margin-inline-end: 0.75rem;
+}
+
+.action {
+  flex: none;
+}
+
+.toggle {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: var(--size-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+}
+
+.toggle::before,
+.toggle::after {
+  position: absolute;
+  top: 50%;
+  border-radius: 1rem;
+  content: '';
+  translate: 0 -50%;
+}
+
+.toggle::before {
+  inset-inline: 0;
+  height: 1.75rem;
+  background: var(--color-field);
+}
+
+.toggle::after {
+  left: 0.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--color-surface);
+}
+
+.toggle[aria-checked='true']::before {
+  background: var(--color-accent);
+}
+
+.toggle[aria-checked='true']::after {
+  left: 1.5rem;
+}
+
+.toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.line {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 2px solid var(--color-accent);
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.gap {
+  border-top: 1px solid var(--color-line);
+  background: var(--color-accent-tint);
+}
+
+.cdk-drag-preview {
+  border-radius: 0.5rem;
+  box-shadow: 0 0.25rem 1.5rem rgb(29 27 38 / 0.3);
+  overflow: hidden;
+}
+
+.cdk-drag-preview .line {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cdk-drag-animating {
+    transition: transform 150ms ease-out;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  /* the button goes below the texts */
+  .row {
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+
+  .texts {
+    flex-basis: 8rem;
+  }
+
+  .action {
+    order: 1;
+    /* its text below the other ones */
+    margin-inline-start: 4.0625rem;
+  }
+
+  .icon:first-child {
+    margin-inline-start: calc(var(--size-target) + 0.5rem);
+  }
+}
