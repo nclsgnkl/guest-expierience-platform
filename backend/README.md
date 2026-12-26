@@ -258,24 +258,15 @@ screen names the source: change that line with the source.
 - The box loads when a position is stored, when asked to, and after a week at
   night. What has not changed at the source is not loaded again.
 
-To set it up, as a manager:
-
-1. `PUT /api/manager/modules/umgebung` with `{"position":{"lat":…,"lon":…}}`. The
-   menu entry is enabled already. `GET …/umgebung/state` shows how the loading stands.
-2. Guests see only the places chosen here. Search the map data with
-   `GET …/umgebung/places?query=…&category=…` (one of the two is enough) and adopt a
-   result with `{"place":"node/…"}` in `adoptedPlaces`, or add places of your own to
-   `ownPlaces`; then `PUT` the whole content back (it replaces everything). Images are
-   uploaded first, as assets of the kind `PLACE`. `GET …/umgebung/places/adopted` shows
-   what the map data say now.
+It is set up in the manager app, "Bereiche" → "Umgebung": first the position, then, once the
+places are loaded, the choice of places. The menu entry is enabled from the start.
 
 ## API documentation
 
 Swagger UI is at `https://<GXP_TLS_HOST>/q/swagger-ui`, the contract it shows at
 `/q/openapi`. Both are on by default, production included, and are served from
-the box itself. Until the manager app has them, this is the way to maintain the
-surroundings: run `managerLogin`, paste the returned `token` into **Authorize** (scheme
-`bearerAuth`, the token alone), then call the operations.
+the box itself. To try the operations of a manager, run `managerLogin`, paste the
+returned `token` into **Authorize** (scheme `bearerAuth`, the token alone), then call them.
 
 The document is readable by anyone on the LAN; the operations stay protected.
 `GXP_API_DOCS_ENABLED=false` in `.env` (then `docker compose up -d`) turns both

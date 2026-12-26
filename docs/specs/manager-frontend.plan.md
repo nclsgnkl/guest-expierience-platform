@@ -74,8 +74,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
   `transit-departures.md`; `backend/README.md` (Einrichten)
 
 **8 Umgebung** – Nutzen: Tipps mit Bild und Vorteil
-- [ ] Lage per eingefügten Koordinaten oder Kartenlink (keine Ortssuche: die Box kennt vorher keine Orte); Laden mit Stand
-- [ ] Orte suchen und übernehmen, eigene anlegen; Notiz, Bilder, Empfehlung, Vorteil; Hinweis auf fehlende Orte
+- [x] Lage per eingefügten Koordinaten oder Kartenlink (keine Ortssuche: die Box kennt vorher keine Orte); Laden mit Stand
+- [x] Orte suchen und übernehmen, eigene anlegen; Notiz, Bilder, Empfehlung, Vorteil; Hinweis auf fehlende Orte
 - Prüfung: frische Box bis zum ersten sichtbaren Ort; 100 Orte; ohne Internet
 - Doku: `surroundings.md`; `backend/README.md`
 

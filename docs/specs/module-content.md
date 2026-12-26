@@ -20,7 +20,7 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
   unbelegte Zimmer übertragen werden. Sie erscheinen nie in Logs oder im Änderungsprotokoll.
 
 ### Inhalte pflegen
-- Der Betreiber pflegt Modul-Inhalte in der Manager-Oberfläche, die der Umgebung noch über die API.
+- Der Betreiber pflegt Modul-Inhalte in der Manager-Oberfläche.
   Jede Änderung wird protokolliert und erreicht den Kiosk ohne Neuladen.
 - Hat inzwischen jemand anderes gespeichert, wird nichts überschrieben. Kann die Box einen Inhalt nicht
   mehr lesen, beginnt der Betreiber nach einer Rückfrage neu; ersetzt wird der alte erst beim Speichern.

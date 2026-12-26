@@ -17,7 +17,7 @@ Schritten. Zweckmäßig vor schön, trotzdem angenehm.
 - Jede Seite hat einen Speichern-Knopf. Gespeichertes gilt sofort; der Bildschirm zeigt es meist binnen 30 Sekunden.
   Wer ungespeichert geht, wird gefragt. Fehler stehen verständlich am Feld, die Eingabe bleibt.
 - Hat inzwischen jemand anderes dasselbe gespeichert, wird nichts überschrieben: Die Seite sagt es und bietet an, den
-  neuen Stand zu laden.
+  neuen Stand zu laden. In der Umgebung bleiben die eigenen Änderungen dabei erhalten (`surroundings.md`).
 - Nach dem Speichern öffnet „Vorschau“ den echten Gästebildschirm eines Zimmers. Dort lässt sich alles ansehen, aber
   nichts für den Gast ändern. Ein leeres Zimmer zeigt Standby oder einen Beispielgast.
 - Läuft die Sitzung ab, meldet man sich über der offenen Seite neu an und verliert nichts. Vorher wird gewarnt.
