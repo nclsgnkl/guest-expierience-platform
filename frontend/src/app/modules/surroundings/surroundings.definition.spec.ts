@@ -95,13 +95,14 @@ describe('SURROUNDINGS_MODULE', () => {
   });
 });
 
-it('takes stops, filters and a line from a jump, and nothing else', () => {
+it('takes stops and a line from a jump, and nothing else', () => {
   const opened = (params: unknown) => SURROUNDINGS_MODULE.parseParams!(params);
 
-  expect(opened({ stops: ['a'] })).toEqual({ stops: ['a'], filters: [], line: null });
-  expect(
-    opened({ stops: ['a'], filters: ['cafes', 'stops', 'space travel', 7], line: '2A' }),
-  ).toEqual({ stops: ['a'], filters: ['cafes', 'stops'], line: '2A' });
+  expect(opened({ stops: ['a'] })).toEqual({ stops: ['a'], line: null });
+  expect(opened({ stops: ['a'], filters: ['cafes'], line: '2A' })).toEqual({
+    stops: ['a'],
+    line: '2A',
+  });
   for (const broken of [null, 'a', {}, { stops: 'a' }, { stops: [7] }]) {
     expect(opened(broken)).toBeNull();
   }

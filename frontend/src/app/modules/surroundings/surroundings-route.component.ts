@@ -12,7 +12,7 @@ import { phosphorFlagFill } from '@ng-icons/phosphor-icons/fill';
 
 import { LoadingSpinnerComponent } from '../../core/modules/loading-spinner.component';
 import { ModuleLinkComponent } from '../../core/modules/module-link.component';
-import type { Filter, GuestPlace } from './places';
+import type { GuestPlace } from './places';
 import { endsOf, isRing, type OpenRoute } from './route';
 import { fill, type SurroundingsTexts } from './surroundings.texts';
 
@@ -32,7 +32,6 @@ export class SurroundingsRouteComponent {
   readonly drawn = input.required<boolean>();
   readonly texts = input.required<SurroundingsTexts>();
   /** Those in use, for the way back from the departures. */
-  readonly filters = input.required<readonly Filter[]>();
   readonly closed = output<void>();
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');

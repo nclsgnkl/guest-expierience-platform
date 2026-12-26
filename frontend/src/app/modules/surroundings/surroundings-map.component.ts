@@ -245,7 +245,7 @@ export class SurroundingsMapComponent {
   /** Of the map on the box; another one replaces the tiles and nothing else. */
   readonly version = input.required<string>();
   readonly home = input.required<Position>();
-  /** Those of the chosen filters. */
+  /** Those of the chosen filter. */
   readonly places = input.required<readonly GuestPlace[]>();
   readonly chosen = input.required<GuestPlace | undefined>();
   /** Of a line at the chosen stop: once it is ready the map shows it alone. */

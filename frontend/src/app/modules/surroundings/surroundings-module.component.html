@@ -48,7 +48,6 @@
               [signature]="content().signature"
               [hoursNote]="hoursNote()"
               [texts]="texts()"
-              [filters]="inUse()"
               [locksLines]="locksLines()"
               (lineOpened)="showLine($event)"
               (closed)="close()"
@@ -61,7 +60,6 @@
               [place]="open()[0]!"
               [drawn]="map() !== null"
               [texts]="texts()"
-              [filters]="inUse()"
               (closed)="showLine(null)"
             />
           }

@@ -52,7 +52,7 @@ The end of a line has `FlagFill`, on the map and in the list of its stops. A cho
 
 Blocks `--space-4` apart, filling what the frame leaves:
 
-1. **Filters**, one row, `4.75rem` high, glyph over name, chosen ones solid (`--color-badge-*`) with the check. They share the width, at
+1. **Filters**, one row, `4.75rem` high, glyph over name, the chosen one solid (`--color-badge-*`) with the check. They share the width, at
    most `13rem` each, and never get narrower than their name: where they do not fit the row is swiped, and the tiles fade out
    over `2.5rem` towards an edge beyond which there are more. Each fades by a mask of its own; one on the row would switch
    off the blur of their glass. A tile that gets chosen glides fully into view. Missing when it would hold only one.

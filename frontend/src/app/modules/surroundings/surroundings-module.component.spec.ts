@@ -222,66 +222,52 @@ describe('SurroundingsModuleComponent', () => {
     expect(view.head()).toBe('1 Ort · nächste zuerst');
   });
 
-  it('adds and removes categories, and shows what belongs to any of them', () => {
+  it('applies one filter at a time: a tap replaces the one before', () => {
     const view = render();
 
     view.choose('Einkaufen');
-    expect(view.chosen()).toEqual(['Einkaufen']);
-    view.choose('Restaurants');
-    expect(view.chosen()).toEqual(['Restaurants', 'Einkaufen']);
-    expect(view.names()).toEqual(['Ort inn', 'Ort market', 'Ort pizza']);
-    expect(view.root.querySelectorAll('.surroundings__tick')).toHaveLength(2);
-
-    view.choose('Restaurants');
     expect(view.chosen()).toEqual(['Einkaufen']);
     expect(view.names()).toEqual(['Ort market']);
-  });
-
-  it('starts again with everything when the last category is removed', () => {
-    const view = render();
-    view.choose('Restaurants');
 
     view.choose('Restaurants');
+    expect(view.chosen()).toEqual(['Restaurants']);
+    expect(view.names()).toEqual(['Ort inn', 'Ort pizza']);
+    expect(view.root.querySelectorAll('.surroundings__tick')).toHaveLength(1);
+
+    view.choose('Alle');
     expect(view.chosen()).toEqual(['Alle']);
+    expect(view.names()).toHaveLength(4);
   });
 
-  it('never combines everything or the recommendations with a category', () => {
-    const view = render();
-    for (const alone of ['Alle', 'Empfehlungen']) {
-      view.choose('Restaurants');
-      view.choose('Einkaufen');
-      expect(view.chosen()).toEqual(['Restaurants', 'Einkaufen']);
-
-      view.choose(alone);
-      expect(view.chosen()).toEqual([alone]);
-    }
-  });
-
-  it('keeps the other category when one of two loses its places, and does not choose it again', () => {
+  it('keeps the filter with another tap on it', () => {
     const view = render();
     view.choose('Restaurants');
-    view.choose('Einkaufen');
+
+    view.choose('Restaurants');
+    expect(view.chosen()).toEqual(['Restaurants']);
+    expect(view.names()).toEqual(['Ort inn', 'Ort pizza']);
+  });
+
+  it('starts again with everything when a category loses its places, and does not choose it again', () => {
+    const view = render();
+    view.choose('Restaurants');
 
     view.setLive(live(PLACES.filter(({ category }) => category !== 'restaurants')));
-    expect(view.chosen()).toEqual(['Einkaufen']);
+    expect(view.chosen()).toEqual(['Alle']);
 
     view.setLive(live());
-    expect(view.chosen()).toEqual(['Einkaufen']);
-
-    view.setLive(live(PLACES.filter(({ category }) => category !== 'shopping')));
     expect(view.chosen()).toEqual(['Alle']);
   });
 
-  it('keeps several categories, list and place with new answers', () => {
+  it('keeps category, list and place with new answers', () => {
     const view = render();
-    view.choose('Restaurants');
     view.choose('Einkaufen');
     view.open('Ort market');
     const scroller = view.scroller();
 
     view.setLive(live([...PLACES, place('bakery', 'cafes', 100), place('kiosk', 'shopping', 50)]));
-    expect(view.chosen()).toEqual(['Restaurants', 'Einkaufen']);
-    expect(view.names()).toEqual(['Ort inn', 'Ort kiosk', 'Ort market', 'Ort pizza']);
+    expect(view.chosen()).toEqual(['Einkaufen']);
+    expect(view.names()).toEqual(['Ort kiosk', 'Ort market']);
     expect(view.place()).toContain('Ort market');
     expect(view.scroller()).toBe(scroller);
   });
@@ -310,7 +296,7 @@ describe('SurroundingsModuleComponent', () => {
       expect(view.text()).not.toContain('gtfs.de');
     });
 
-    it('shows them with their lines, alone or together with a category', () => {
+    it('shows them with their lines, alone', () => {
       const view = render(live(PLACES, { stops: STOPS }));
       view.choose('Bus & Bahn');
       expect(view.head()).toBe('3 Haltestellen · nächste zuerst');
@@ -323,8 +309,7 @@ describe('SurroundingsModuleComponent', () => {
       expect(view.text()).toContain(GTFS);
 
       view.choose('Einkaufen');
-      expect(view.names()).toEqual(['Ort market', 'Halt mitte', 'Halt bahnhof', 'Halt nachts']);
-      expect(view.head()).toBe('4 Orte · nächste zuerst');
+      expect(view.names()).toEqual(['Ort market']);
     });
 
     it('opens one with its lines, which may come later, and the code of its spot', () => {
@@ -373,7 +358,7 @@ describe('SurroundingsModuleComponent', () => {
       expect(swiped).toEqual(['Alle', 'Einkaufen', 'Bus & Bahn']);
 
       view.choose('Einkaufen');
-      expect(swiped.at(-1)).toBe('Alle');
+      expect(swiped.at(-1)).toBe('Einkaufen');
       vi.restoreAllMocks();
     });
   });
@@ -697,6 +682,7 @@ describe('SurroundingsModuleComponent', () => {
       expect(view.place()).toBeNull();
       expect(view.asked()).toEqual({});
 
+      view.choose('Bus & Bahn');
       view.open('Halt mitte');
       view.line('1');
       settled(view, live(PLACES));

@@ -5,7 +5,7 @@ import { ModuleImageDirective } from '../../core/modules/module-image.directive'
 import { ModuleLinkComponent } from '../../core/modules/module-link.component';
 import { qrSymbol } from '../../core/modules/qr-symbol';
 import { todayText, weekText, type Moment } from './opening-hours';
-import { distanceTexts, kindOf, phoneTarget, type Filter, type GuestPlace } from './places';
+import { distanceTexts, kindOf, phoneTarget, type GuestPlace } from './places';
 import { SurroundingsBadgeComponent } from './surroundings-badge.component';
 import { fill, type SurroundingsTexts } from './surroundings.texts';
 
@@ -25,7 +25,6 @@ export class SurroundingsPlaceComponent {
   readonly hoursNote = input.required<string>();
   readonly texts = input.required<SurroundingsTexts>();
   /** Those in use, for the way back from the departures of a stop. */
-  readonly filters = input.required<readonly Filter[]>();
   readonly locksLines = input.required<boolean>();
   /** The line whose way the guest wants to see. */
   readonly lineOpened = output<string>();

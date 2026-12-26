@@ -7,12 +7,10 @@ import {
 import { parseWeek } from './opening-hours';
 import {
   CATEGORIES,
-  isFilter,
   isStopKind,
   type Benefit,
   type Category,
   type Extras,
-  type Filter,
   type Place,
   type Position,
   type Stop,
@@ -51,7 +49,6 @@ export interface Surroundings {
 /** What a jump, or the way back, opens the section with (`JumpParams`). */
 export interface Arrival {
   readonly stops: readonly string[];
-  readonly filters: readonly Filter[];
   /** Whose way is open, at a single stop. */
   readonly line: string | null;
 }
@@ -253,13 +250,7 @@ export const SURROUNDINGS_MODULE: ModuleDefinition<SurroundingsContent, Surround
   component: SurroundingsModuleComponent,
   live: SURROUNDINGS_LIVE,
   parseParams(params): Arrival | null {
-    const { stops, filters, line } = fields(params) ?? {};
-    return strings(stops)
-      ? {
-          stops,
-          filters: Array.isArray(filters) ? filters.filter(isFilter) : [],
-          line: text(line),
-        }
-      : null;
+    const { stops, line } = fields(params) ?? {};
+    return strings(stops) ? { stops, line: text(line) } : null;
   },
 };

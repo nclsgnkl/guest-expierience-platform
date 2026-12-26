@@ -203,8 +203,7 @@ describe('jumps between the departures and the surroundings', () => {
     expect(filters()).toEqual(['Alle']);
   };
 
-  it('shows the departures of a stop, and comes back to it with the same filters', async () => {
-    await choose('Einkaufen');
+  it('shows the departures of a stop, and comes back to it under the same filter', async () => {
     await choose('Bus & Bahn');
     await open('Arkaden');
     await toDepartures();
@@ -213,20 +212,13 @@ describe('jumps between the departures and the surroundings', () => {
 
     await back('/surroundings');
     expect(place()).toBe('Arkaden');
-    expect(filters()).toEqual(['Einkaufen', 'Bus & Bahn']);
+    expect(filters()).toEqual(['Bus & Bahn']);
     expect(button('Zurück')).toBeUndefined();
   });
 
-  it('comes back without a filter that is no longer there', async () => {
-    await choose('Einkaufen');
+  it('comes back as usual when the stops are gone', async () => {
     await choose('Bus & Bahn');
     await open('Arkaden');
-    await toDepartures();
-    surroundings.set(around(['a', 'b', 'c'], {}, ['inn']));
-    await back('/surroundings');
-    expect(place()).toBe('Arkaden');
-    expect(filters()).toEqual(['Bus & Bahn']);
-
     await toDepartures();
     surroundings.set(around([]));
     await back('/surroundings');

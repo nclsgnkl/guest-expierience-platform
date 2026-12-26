@@ -551,17 +551,16 @@ describe('SurroundingsMapComponent, in its module', () => {
 
     it('draws each apart from clusters, and shows the near ones first like places', async () => {
       const view = await render(content(), withStops());
-      await view.choose('Einkaufen');
       await view.choose('Bus & Bahn');
 
       expect(view.pins()).toEqual(['Halt far', 'Halt farther', 'Halt near']);
-      expect(view.map().features.map(({ properties }) => properties['id'])).toEqual(['market']);
+      expect(view.map().features).toEqual([]);
       expect(view.map().sees([12.005, 49])).toBe(true);
       expect(view.map().sees([12.1, 49])).toBe(false);
     });
 
     it('opened for one stop, has it chosen and goes to it', async () => {
-      const view = await render(content(), withStops(), { stops: ['far'], filters: [] });
+      const view = await render(content(), withStops(), { stops: ['far'] });
       expect(view.chosen()).toBe('Halt far');
       expect(view.map().sees([12.1, 49])).toBe(true);
 
@@ -570,7 +569,7 @@ describe('SurroundingsMapComponent, in its module', () => {
     });
 
     it('opened for several, shows all of them until another filter or the way home', async () => {
-      const several = { stops: ['near', 'farther'], filters: [] };
+      const several = { stops: ['near', 'farther'] };
       for (const leave of [
         (view: Awaited<ReturnType<typeof render>>) => view.choose('Einkaufen'),
         (view: Awaited<ReturnType<typeof render>>) =>
@@ -628,7 +627,7 @@ describe('SurroundingsMapComponent, in its module', () => {
     });
 
     async function withRoute(route: object = WAY) {
-      const view = await render(content(), withStop(), { stops: ['near'], filters: [] });
+      const view = await render(content(), withStop(), { stops: ['near'] });
       const before = { zoom: view.map().zoom, center: view.map().center };
       await view.press('.place__line', '');
       await view.set('live', answer(route));

@@ -148,15 +148,6 @@ export function kindOf({ category }: GuestPlace, texts: SurroundingsTexts): stri
 
 export type Filter = 'all' | 'recommendations' | Category | 'stops';
 
-export function isFilter(value: unknown): value is Filter {
-  return (
-    value === 'all' ||
-    value === 'recommendations' ||
-    value === 'stops' ||
-    (typeof value === 'string' && Object.hasOwn(CATEGORIES, value))
-  );
-}
-
 const FILTERS: readonly Filter[] = [
   'all',
   'recommendations',
@@ -176,19 +167,6 @@ export function filtersOf(places: readonly GuestPlace[]): Filter[] {
     // the stops are no part of "all", every other filter is
     return shown > 0 && (filter === 'all' || filter === 'stops' || shown < all);
   });
-}
-
-/** What applies after a tap: categories go together, the two others stand alone. Empty is the start. */
-export function choose(chosen: readonly Filter[], tapped: Filter): Filter[] {
-  if (alone(tapped)) {
-    return [tapped];
-  }
-  const others = chosen.filter((filter) => !alone(filter) && filter !== tapped);
-  return chosen.includes(tapped) ? others : [...others, tapped];
-}
-
-function alone(filter: Filter): boolean {
-  return filter === 'all' || filter === 'recommendations';
 }
 
 export function matches(place: GuestPlace, filter: Filter): boolean {

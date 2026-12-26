@@ -7,7 +7,7 @@ import { distanceTexts, kindOf, type GuestPlace } from './places';
 import { SurroundingsBadgeComponent } from './surroundings-badge.component';
 import { fill, type SurroundingsTexts } from './surroundings.texts';
 
-/** The places of the chosen filters; every choice starts at the top with a list of its own. */
+/** The places of the chosen filter; every choice starts at the top with a list of its own. */
 @Component({
   selector: 'app-surroundings-list',
   imports: [ModuleImageDirective, NgIcon, SurroundingsBadgeComponent],

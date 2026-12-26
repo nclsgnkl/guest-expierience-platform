@@ -28,7 +28,6 @@ import { easeOut } from '../../core/modules/motion';
 import { momentIn } from './opening-hours';
 import {
   CATEGORIES,
-  choose,
   filtersOf,
   guestPlaces,
   matches,
@@ -67,8 +66,8 @@ const CURRENT_MS = 10_000;
 
 /** What the guest looks at. An object, so that every choice, also of the same filter, is a new one. */
 interface Choice {
-  /** Empty: the start applies. */
-  readonly filters: readonly Filter[];
+  /** `null`: the start applies. */
+  readonly filter: Filter | null;
   /** The ids of several stops the map shows at first, however far they are. */
   readonly stops: readonly string[];
 }
@@ -82,7 +81,7 @@ interface Opened {
 interface Opening extends Choice {
   readonly open: Opened | null;
 }
-const AS_USUAL: Opening = { filters: [], stops: [], open: null };
+const AS_USUAL: Opening = { filter: null, stops: [], open: null };
 
 /**
  * The places around the property (`docs/design/screens-inhouse/surroundings.md`):
@@ -151,12 +150,12 @@ export class SurroundingsModuleComponent {
       if (stops.length === 0) {
         return AS_USUAL;
       }
-      const filters: Filter[] = params.filters.includes('stops') ? [...params.filters] : ['stops'];
       if (stops.length > 1) {
-        return { filters, stops, open: null };
+        return { filter: 'stops', stops, open: null };
       }
       const line = known[0]!.lines?.find((line) => line === params.line) ?? null;
-      return { filters, stops: [], open: { id: stops[0]!, line: offline ? null : line } };
+      const open = { id: stops[0]!, line: offline ? null : line };
+      return { filter: 'stops', stops: [], open };
     },
     computation: (opening, previous) => previous?.value ?? opening,
   });
@@ -172,27 +171,24 @@ export class SurroundingsModuleComponent {
   protected readonly chosen = linkedSignal<Choice>(() => this.opening() ?? AS_USUAL);
   private readonly available = computed(() => filtersOf(this.places()), SAME_CONTENT);
   /**
-   * Those that apply. They never change under the guest's hands: one only goes once it
-   * has no places any more, and with the last of them the start applies again. Empty
-   * before the first places.
+   * The one that applies. It never changes under the guest's hands: only once it has
+   * no places any more does the start apply again. `null` before the first places.
    */
   protected readonly inUse = linkedSignal<
-    { chosen: { filters: readonly Filter[] }; available: readonly Filter[] | null },
-    readonly Filter[]
+    { chosen: Choice; available: readonly Filter[] | null },
+    Filter | null
   >({
     source: () => ({
       chosen: this.chosen(),
       available: this.places().length > 0 ? this.available() : null,
     }),
     computation: ({ chosen, available }, previous) => {
-      const filters = previous?.source.chosen === chosen ? previous.value : chosen.filters;
-      if (available === null) {
-        return filters;
+      const filter = previous?.source.chosen === chosen ? previous.value : chosen.filter;
+      if (available === null || (filter !== null && available.includes(filter))) {
+        return filter;
       }
-      const left = filters.filter((filter) => available.includes(filter));
-      return left.length > 0 ? left : available.slice(0, 1);
+      return available[0] ?? null;
     },
-    ...SAME_CONTENT,
   });
   protected readonly filters = computed(() =>
     this.available().map((key) => ({
@@ -202,14 +198,14 @@ export class SurroundingsModuleComponent {
         key === 'all' || key === 'recommendations' || key === 'stops'
           ? FILTER_ICONS[key]
           : CATEGORIES[key].icon,
-      chosen: this.inUse().includes(key),
+      chosen: key === this.inUse(),
     })),
   );
   private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
 
   protected readonly shown = computed(() => {
-    const filters = this.inUse();
-    return this.places().filter((place) => filters.some((filter) => matches(place, filter)));
+    const filter = this.inUse();
+    return this.places().filter((place) => filter !== null && matches(place, filter));
   });
 
   private readonly opened = linkedSignal<Opened | null>(() => this.opening()?.open ?? null);
@@ -325,17 +321,16 @@ export class SurroundingsModuleComponent {
 
   /** Swipes the bar to a filter that has just been chosen. */
   private keepChosenInView(): void {
-    let before: readonly Filter[] = [];
+    let before: Filter | null = null;
     afterRenderEffect(() => {
       const tiles = this.bar()?.nativeElement.children;
       const inUse = this.inUse();
-      if (!tiles) {
+      if (!tiles || inUse === before) {
         return;
       }
-      const added = inUse.filter((filter) => !before.includes(filter)).at(-1);
-      const opening = before.length === 0;
+      const opening = before === null;
       before = inUse;
-      const at = untracked(this.filters).findIndex(({ key }) => key === added);
+      const at = untracked(this.filters).findIndex(({ key }) => key === inUse);
       const tile = tiles[at];
       tile?.scrollIntoView({
         block: 'nearest',
@@ -346,7 +341,7 @@ export class SurroundingsModuleComponent {
   }
 
   protected choose(filter: Filter): void {
-    this.chosen.set({ filters: choose(this.inUse(), filter), stops: [] });
+    this.chosen.set({ filter, stops: [] });
     this.close();
   }
 

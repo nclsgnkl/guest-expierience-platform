@@ -8,22 +8,20 @@ Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
 - Menüeintrag „Umgebung“. Bis der Betreiber die Lage der Unterkunft festlegt, steht der Platzhalter da.
 - Oben stehen Filter, darunter links die Liste und rechts, kleiner, eine Karte zum Verschieben und Zoomen.
   Fehlt sie noch oder kann der Bildschirm sie nicht zeichnen (nötig ist WebGL2), füllt die Liste den Platz.
-- Es gelten „Alle“, „Empfehlungen“ oder eine oder mehrere Kategorien, in dieser Reihenfolge. Ein Filter fehlt, wenn er
-  keinen Ort oder dieselben wie „Alle“ zeigt. Mehrere Kategorien zeigen alles, was zu einer von ihnen gehört. „Alle“ und
-  „Empfehlungen“ gelten allein: Sie heben die Kategorien auf und umgekehrt. Der Bereich öffnet mit „Alle“; das gilt auch
-  wieder, wenn der Gast die letzte Kategorie abwählt oder es keine Orte mehr dazu gibt. Sonst wechselt nur der Gast den
-  Filter. Gewählte tragen einen Haken. Gibt es nur Haltestellen, öffnet der Bereich damit, ohne beides steht dort „Hier
-  sind noch keine Orte eingetragen“.
+- Es gilt immer genau ein Filter: „Alle“, „Empfehlungen“ oder eine Kategorie, in dieser Reihenfolge. Ein Filter fehlt,
+  wenn er keinen Ort oder dieselben wie „Alle“ zeigt. Der Bereich öffnet mit „Alle“; das gilt auch wieder, wenn es zum
+  gewählten keine Orte mehr gibt. Sonst wechselt nur der Gast den Filter. Der gewählte trägt einen Haken. Gibt es nur
+  Haltestellen, öffnet der Bereich damit, ohne beides steht dort „Hier sind noch keine Orte eingetragen“.
 - Passen die Filter nicht nebeneinander, lassen sie sich seitlich wischen: Ein weicher Rand zeigt, wo weitere folgen,
   der gewählte rückt ganz ins Bild.
 - Kategorien in fester Reihenfolge: Restaurants, Cafés, Bars, Sehenswürdigkeiten, Kultur, Natur & Aussicht, Baden,
   Wintersport, Familie, Einkaufen, Gesundheit.
-- Die Liste nennt die Anzahl und zeigt alle Orte der gewählten Filter ohne Seiten oder Warten, egal was die Karte zeigt:
+- Die Liste nennt die Anzahl und zeigt alle Orte des Filters ohne Seiten oder Warten, egal was die Karte zeigt:
   erst die empfohlenen, dann die übrigen, jeweils nach Luftlinie.
 - Eine Zeile zeigt Name, Entfernung, Kategorie und, soweit vorhanden, heutige Zeiten (nach Mitternacht mit dem Rest des
   Vorabends), Bild, Notiz, Empfehlung und Vorteil. Die beiden letzten sind auch auf der Karte zu erkennen.
 - Die Karte zeigt anfangs, nach jedem Filterwechsel und mit „Zur Unterkunft“ die Unterkunft und die höchstens 20
-  nächsten Orte der gewählten Filter bis 1 km. Liegt keiner so nah, zeigt sie den nächsten und alle bis zur doppelten Entfernung,
+  nächsten Orte des Filters bis 1 km. Liegt keiner so nah, zeigt sie den nächsten und alle bis zur doppelten Entfernung,
   höchstens 25 km. Dicht liegende fasst sie mit Anzahl zusammen, empfohlene, Haltestellen und den gewählten nie.
 - Antippen in Liste oder Karte öffnet den Ort an Stelle der Liste; die Karte hebt ihn hervor und rückt ihn
   ins Bild. „Zur Liste“ führt an dieselbe Stelle zurück, ein Filterwechsel an den Anfang der neuen Liste.
@@ -35,7 +33,7 @@ Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
 - Ein QR-Code öffnet ihn auf dem Handy in Google Maps (Route, Fotos, Bewertungen) oder einen Link des Betreibers. Ohne
   Adresse mit Ort öffnet er nur die Stelle: Nach dem Namen allein fände Google womöglich eine andere Filiale.
 - Nach dem Verlassen gelten wieder der erste Filter, die normale Ansicht und der anfängliche Kartenausschnitt. Nur
-  „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle oder den Linienweg mit den Filtern von vorher.
+  „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle oder den Linienweg unter „Bus & Bahn“.
 
 ### Orte des Betreibers
 - Gäste sehen nur Orte, die der Betreiber ausgewählt hat, zusammen höchstens 100: In der Manager-Oberfläche übernimmt er
