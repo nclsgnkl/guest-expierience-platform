@@ -82,8 +82,8 @@ class AuditCoverageTest {
             "writePreference", "writePreferences", "writeWidgetSettings", "createPairingRequest", "poll", "sweepExpiredPairingRequests",
             // the login verification — its outcome is audited by AuthControl#login
             "verifyLogin",
-            // a read
-            "isCurrent",
+            // reads; thumbnail may keep the small copy it made of a stored image
+            "isCurrent", "offered", "thumbnail",
             // the audit feature's own writers and the retention job
             "record", "recordLoginSuccess", "recordLoginFailure", "pruneOlderThan");
 
