@@ -1,8 +1,12 @@
 package de.gxp.infrastructure.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.net.URI;
+import java.nio.channels.ClosedChannelException;
 import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 
@@ -12,6 +16,9 @@ import org.junit.jupiter.api.Test;
 
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
+import io.netty.handler.codec.http2.Http2Error;
+import io.netty.handler.codec.http2.Http2Exception;
+import io.netty.handler.ssl.SslClosedEngineException;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.Vertx;
@@ -19,6 +26,7 @@ import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpVersion;
+import io.vertx.core.http.StreamResetException;
 import io.vertx.ext.web.Router;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -55,6 +63,23 @@ class AbandonedRequestsTest {
     @AfterEach
     void stopListening() {
         log.stop();
+    }
+
+    /** As they came when files, images and uploads were cancelled in the packaged app. */
+    @Test
+    void theKnownConsequencesOfCancellingAreToldFromErrors() {
+        assertTrue(AbandonedRequests.isCancellation(Http2Exception.streamError(3, Http2Error.STREAM_CLOSED,
+                "Stream closed before write could take place")));
+        assertTrue(AbandonedRequests.isCancellation(new SslClosedEngineException("SSLEngine closed already")));
+        assertTrue(AbandonedRequests.isCancellation(new IOException(new IOException(new StreamResetException(8)))));
+        assertTrue(AbandonedRequests.isCancellation(new IOException(new ClosedChannelException())));
+        assertTrue(AbandonedRequests.isCancellation(
+                new IOException(new IOException("Failed to write", new IOException("Connection has been closed")))));
+
+        assertFalse(AbandonedRequests.isCancellation(new IOException("No space left on device")));
+        assertFalse(AbandonedRequests.isCancellation(new NullPointerException()));
+        // another server hung up on the box
+        assertFalse(AbandonedRequests.isCancellation(new IllegalStateException(new ClosedChannelException())));
     }
 
     @Test

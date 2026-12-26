@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.jboss.logging.Logger;
 
+import io.netty.handler.codec.http2.Http2Exception;
+import io.netty.handler.ssl.SslClosedEngineException;
 import io.quarkus.security.AuthenticationException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
@@ -70,7 +72,8 @@ public class AbandonedRequests {
         }
         String message = cause.getMessage();
         return cause instanceof ClosedChannelException || cause instanceof HttpClosedException
-                || cause instanceof StreamResetException
+                || cause instanceof StreamResetException || cause instanceof SslClosedEngineException
+                || cause instanceof Http2Exception.StreamException
                 || message != null && CANCELLED.stream().anyMatch(message::startsWith);
     }
 }
