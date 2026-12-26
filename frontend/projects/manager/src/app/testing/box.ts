@@ -105,12 +105,18 @@ export class Box {
     this.answer(await this.request('GET', '/api/manager/rooms'), rooms);
   }
 
-  /** What follows an answer runs in promises that Angular does not wait for. */
+  /**
+   * What follows an answer runs in promises that Angular does not wait for. Then it is over when
+   * nothing is under way any more, or when a navigation waits for the answer to a question.
+   */
   async settled(fixture: ComponentFixture<unknown>): Promise<void> {
-    const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+    const pause = () => new Promise((resolve) => setTimeout(resolve));
     await pause();
-    // a navigation that waits for somebody's answer never gets stable
-    await Promise.race([fixture.whenStable(), pause(100)]);
+    let over = false;
+    const stable = fixture.whenStable().finally(() => (over = true));
+    while (!over && !document.querySelector('app-confirm h2')?.textContent) {
+      await Promise.race([stable, pause()]);
+    }
   }
 
   refuse(
