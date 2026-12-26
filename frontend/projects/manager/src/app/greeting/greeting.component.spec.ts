@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
+import { SessionService } from '../core/session/session.service';
 import { Box, PROPERTY, provideApp } from '../testing/box';
 import { Panel, textsOf } from '../testing/panel';
 
@@ -225,5 +226,67 @@ describe('GreetingComponent', () => {
     await panel.press('Schließen');
     await answer('preview-4');
     expect(pane()).not.toBeNull();
+  });
+
+  describe('while the whole preview is open', () => {
+    const wholePreview = () => document.querySelector('app-preview iframe');
+    const pane = () => document.querySelector('app-preview-pane iframe');
+
+    /** The only one that asks for a token. */
+    async function answerPreview(token: string): Promise<void> {
+      const request = await box.request('POST', PREVIEW);
+      expect(request.request.body).toEqual({ exampleGuest: false });
+      expect(box.open(PREVIEW)).toBe(0);
+      box.answer(request, { token });
+      await panel.settled();
+      expect(wholePreview()).not.toBeNull();
+      expect(pane()).toBeNull();
+    }
+
+    it('leaves the token of a new login to it', async () => {
+      await open();
+      box.answer(await box.request('POST', PREVIEW), { token: 'preview-1' });
+      await panel.settled();
+      await panel.press('Vorschau');
+      await answerPreview('preview-2');
+
+      TestBed.inject(SessionService).refused('token-1');
+      await panel.settled();
+      expect(wholePreview()).toBeNull();
+      await box.loginAs('lisa');
+      await panel.settled();
+      await answerPreview('preview-3');
+    });
+
+    it('asks for no token when something was saved meanwhile', async () => {
+      await open();
+      box.answer(await box.request('POST', PREVIEW), { token: 'preview-1' });
+      await type('headline.de', 'Hallo!');
+      await panel.press('Speichern');
+      const saving = await box.request('PUT', URL);
+      await panel.press('Vorschau');
+      await answerPreview('preview-2');
+
+      box.answer(saving, saving.request.body, { ETag: '"v2"' });
+      await panel.settled();
+      expect(box.open(PREVIEW)).toBe(0);
+      expect(wholePreview()).not.toBeNull();
+    });
+
+    it('waits also when the form comes later', async () => {
+      await harness.navigateByUrl('/greeting');
+      await panel.press('Vorschau');
+      await answerPreview('preview-1');
+
+      box.answer(await box.request('GET', URL), PROPERTY, { ETag: '"v1"' });
+      await panel.settled();
+      expect(box.open(PREVIEW)).toBe(0);
+      expect(wholePreview()).not.toBeNull();
+
+      await panel.press('Schließen');
+      box.answer(await box.request('POST', PREVIEW), { token: 'preview-2' });
+      await panel.settled();
+      expect(pane()).not.toBeNull();
+    });
   });
 });

@@ -59,6 +59,7 @@ export class PreviewRun {
   }
 
   end(): void {
+    this.request?.unsubscribe();
     this.started.set(undefined);
     this.ended.set(true);
   }

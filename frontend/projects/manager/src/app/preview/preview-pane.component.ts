@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, untracked, viewChild } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import type { LanguageCode, RoomDto } from '@gxp/api-client';
-import { filter, switchMap, tap } from 'rxjs';
+import { filter, startWith, switchMap, tap } from 'rxjs';
 
 import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
@@ -12,7 +12,8 @@ import { PreviewComponent } from './preview.component';
 
 /**
  * The guest screen beside a form, to look at only: it is too small to be used. It rests while the
- * whole preview is open, because the box ends the token of this one then.
+ * whole preview is open, whatever happens meanwhile: the box keeps only the token asked for last,
+ * and that must be the one of the preview somebody looks at.
  */
 @Component({
   selector: 'app-preview-pane',
@@ -72,6 +73,7 @@ export class PreviewPaneComponent {
   private readonly frame = viewChild(PreviewFrameComponent);
   protected readonly shown = computed(() => this.room() ?? this.house.current()?.rooms[0]);
   private readonly roomId = computed(() => this.shown()?.id);
+  private rests = false;
 
   constructor() {
     effect(() => {
@@ -81,19 +83,28 @@ export class PreviewPaneComponent {
     });
     effect(() => this.frame()?.show({ language: this.language() }));
 
-    inject(MatDialog)
-      .afterOpened.pipe(
+    const dialogs = inject(MatDialog);
+    dialogs.afterOpened
+      .pipe(
+        // also one that was opened before the form was there
+        startWith(...dialogs.openDialogs),
         filter(({ componentInstance }) => componentInstance instanceof PreviewComponent),
-        tap(() => this.run.end()),
+        tap(() => {
+          this.rests = true;
+          this.run.end();
+        }),
         switchMap((dialog) => dialog.afterClosed()),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.start());
+      .subscribe(() => {
+        this.rests = false;
+        this.start();
+      });
   }
 
   protected start(): void {
     const room = this.roomId();
-    if (room !== undefined) {
+    if (room !== undefined && !this.rests) {
       this.run.start(room, true);
     }
   }
