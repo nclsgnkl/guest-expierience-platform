@@ -18,6 +18,11 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Pages:** what a page shows is read with `Reading`. A page with a form saves with `If-Match`, tells `UnsavedChanges`
   when something is not saved and has `askBeforeLeaving` on its route (`core/page/`). An editor over a list is an
   `app-panel` with a `FormState`, which does that telling.
+- **Property:** several pages edit parts of the one record, each with a `PropertyEdit` (`core/house/`), which sends the
+  rest back as it was read.
+- **Texts for guests** are edited with `app-guest-text-field` and one `app-language-switch` for the page
+  (`core/guest-texts/`), **images** with `app-image-field`, or `pickImage` where there are several (`core/images/`).
+  `[appThumbnail]` shows an image; the box sends it for the token only, so never by a plain address.
 - **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`.
 - **Navigation:** an entry in `shell/navigation.ts` comes with its page, never before it. Pages load lazily.
 - **Sizes:** PC first, phone below 48rem; pages may scroll. Touch targets are at least `--size-target`.

@@ -54,9 +54,9 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
   `CLAUDE.md` (Zimmer nur aus dem Geräte-Token, Ausnahme freigegeben)
 
 **5 Begrüßung & Aussehen, Unterkunft, Bilder** – Nutzen: Bildschirm trägt Namen und Bild des Hauses
-- [ ] Bilder mit Name, Datum, Verwendung, Vorschaubild (Migration); Auswahl am Einsatzort, Handyfotos als JPEG
-- [ ] Texte samt Standby, Farben, Logo, Bild, Darstellungen; Name, Zeitzone, Sprachen
-- [ ] Fällt eine Sprache oder Darstellung weg, fallen Startwerte darauf zurück, statt späteres Speichern zu verhindern
+- [x] Bilder mit Name, Datum, Verwendung, Vorschaubild (Migration); Auswahl am Einsatzort, Handyfotos als JPEG
+- [x] Texte samt Standby, Farben, Logo, Bild, Darstellungen; Name, Zeitzone, Sprachen
+- [x] Fällt eine Sprache oder Darstellung weg, fallen Startwerte darauf zurück, statt späteres Speichern zu verhindern
 - Prüfung: zwei Seiten mit Unterkunftsdaten nacheinander speichern; iPhone-Foto; benutztes Bild löschen
 - Doku: `property-configuration.md`
 
