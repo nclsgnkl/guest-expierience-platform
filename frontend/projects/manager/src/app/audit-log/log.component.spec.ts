@@ -92,7 +92,7 @@ describe('LogComponent', () => {
       ...['23:30', 'Zimmer geändert (inzwischen gelöscht)Name', 'lisa'],
     ]);
     expect(texts('.pages__range')).toEqual(['Einträge 1 bis 3 von 3']);
-    expect(button('Neuere').disabled && button('Ältere').disabled).toBe(true);
+    expect(page.querySelectorAll('.pages button').length).toBe(0);
   });
 
   it('turns the pages and begins each at its top', async () => {

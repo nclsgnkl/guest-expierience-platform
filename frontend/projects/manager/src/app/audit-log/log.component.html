@@ -32,23 +32,27 @@
   }
 
   <nav class="pages" [attr.aria-label]="t('log.pages')">
-    <button
-      type="button"
-      class="button"
-      [disabled]="view.newer === undefined"
-      (click)="show(view.newer!)"
-    >
-      {{ t('log.newer') }}
-    </button>
+    @if (view.hasPages) {
+      <button
+        type="button"
+        class="button"
+        [disabled]="view.newer === undefined"
+        (click)="show(view.newer!)"
+      >
+        {{ t('log.newer') }}
+      </button>
+    }
     <p class="pages__range" role="status">{{ view.range }}</p>
-    <button
-      type="button"
-      class="button"
-      [disabled]="view.older === undefined"
-      (click)="show(view.older!)"
-    >
-      {{ t('log.older') }}
-    </button>
+    @if (view.hasPages) {
+      <button
+        type="button"
+        class="button"
+        [disabled]="view.older === undefined"
+        (click)="show(view.older!)"
+      >
+        {{ t('log.older') }}
+      </button>
+    }
   </nav>
 } @else if (!reading.problem()) {
   <p class="hint" role="status">{{ t('overview.loading') }}</p>

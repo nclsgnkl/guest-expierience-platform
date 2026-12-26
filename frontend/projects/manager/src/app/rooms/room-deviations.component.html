@@ -1,6 +1,7 @@
 @if (isShown()) {
-  <section
+  <div
     class="deviations"
+    role="group"
     tabindex="-1"
     [attr.aria-labelledby]="'deviations-' + roomId()"
     #frame
@@ -62,5 +63,5 @@
         </mat-menu>
       }
     </div>
-  </section>
+  </div>
 }

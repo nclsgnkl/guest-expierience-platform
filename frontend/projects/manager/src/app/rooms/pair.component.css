@@ -26,6 +26,12 @@ li {
   overflow-wrap: anywhere;
 }
 
+a.address {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-target);
+}
+
 /* as the tablet shows it; the box doesn't mind small letters */
 .code {
   letter-spacing: 0.1em;

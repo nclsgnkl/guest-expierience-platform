@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, effect, inject } from '@angular/core';
+import { Component, DOCUMENT, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
@@ -6,9 +6,12 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { TextService } from './core/i18n/text.service';
+import { EDITORS, ModuleEditor } from './core/modules/module-editor';
+import { KeptFocus } from './core/page/kept-focus';
 import { SessionService } from './core/session/session.service';
 import { LoginAgainComponent } from './session/login-again.component';
 import { LoginPageComponent } from './session/login-page.component';
+import { entryOf, navigationOf } from './shell/navigation';
 import { ShellComponent } from './shell/shell.component';
 
 @Component({
@@ -32,23 +35,28 @@ export class App {
   private readonly dialogs = inject(MatDialog);
   private readonly router = inject(Router);
 
-  /** Whether the current page is one that needs no login. */
-  protected readonly withoutLogin = toSignal(
+  private readonly page = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      map(() => this.router.routerState.snapshot.root.firstChild?.data['withoutLogin'] === true),
+      map(({ urlAfterRedirects: url }) => ({
+        url,
+        withoutLogin: this.router.routerState.snapshot.root.firstChild?.data['withoutLogin'],
+      })),
     ),
-    { initialValue: false },
   );
+  /** Whether the current page is one that needs no login. */
+  protected readonly withoutLogin = computed(() => this.page()?.withoutLogin === true);
 
   constructor() {
     const texts = inject(TextService);
     const document = inject(DOCUMENT);
     const title = inject(Title);
+    const editors = inject(EDITORS);
     effect(() => {
       document.documentElement.lang = texts.language();
-      title.setTitle(texts.t('app.name'));
+      title.setTitle([...this.pageName(texts, editors), texts.t('app.name')].join(' · '));
     });
+    inject(KeptFocus);
 
     let login: MatDialogRef<LoginAgainComponent> | undefined;
     effect(() => {
@@ -71,5 +79,17 @@ export class App {
         this.dialogs.closeAll();
       }
     });
+  }
+
+  /** Tells the tabs of the browser apart, and says where one is after a change of page. */
+  private pageName({ t, language }: TextService, editors: readonly ModuleEditor[]): string[] {
+    if (this.withoutLogin()) {
+      return [t('certificate.title')];
+    }
+    if (!this.session.signedIn()) {
+      return [t('login.title')];
+    }
+    const entry = entryOf(this.page()?.url ?? '/', navigationOf(editors, language(), t));
+    return entry ? [entry.label] : [];
   }
 }

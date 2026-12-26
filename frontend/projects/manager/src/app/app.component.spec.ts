@@ -128,6 +128,7 @@ describe('App', () => {
     await open('/certificate');
 
     expect(page.querySelector('a[download]')?.getAttribute('href')).toBe('/api/pairing/ca');
+    expect(document.title).toBe('Browserwarnung abstellen · Verwaltung');
   });
 
   it('switches all texts, the title and the language of the document', async () => {
@@ -137,8 +138,34 @@ describe('App', () => {
     await menu('English');
 
     expect(page.querySelector('h1')?.textContent).toBe('Overview');
-    expect(document.title).toBe('Administration');
+    expect(document.title).toBe('Overview · Administration');
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('tells which page is open, and begins there after a change of page', async () => {
+    await open('/');
+    expect(document.title).toBe('Anmelden · Verwaltung');
+    await logIn();
+    expect(document.title).toBe('Übersicht · Verwaltung');
+    const entry = [...page.querySelectorAll<HTMLElement>('nav .entry')].find(
+      (link) => link.textContent!.trim() === 'Zimmer & Bildschirme',
+    )!;
+
+    const scroll = vi.spyOn(window, 'scrollTo').mockReturnValue();
+    entry.focus();
+    entry.click();
+    await box.settled(fixture);
+
+    expect(document.title).toBe('Zimmer & Bildschirme · Verwaltung');
+    expect(document.activeElement).toBe(page.querySelector('main'));
+    expect(scroll).toHaveBeenCalledWith(0, 0);
+
+    // a panel only lies over the page, and has its own way with the focus
+    const add = page.querySelector<HTMLElement>('a[href$="/rooms/new"]')!;
+    add.focus();
+    await open('/rooms/new');
+    expect(document.activeElement).not.toBe(page.querySelector('main'));
+    expect(document.title).toBe('Zimmer & Bildschirme · Verwaltung');
   });
 
   it('says that a login was wrong and forgets the password', async () => {

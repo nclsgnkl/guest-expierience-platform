@@ -108,6 +108,8 @@ describe('the preview', () => {
     expect(select('room').selectedOptions[0]!.text.trim()).toBe('Scheune');
     expect(select('guest').selectedOptions[0]!.text.trim()).toBe('Familie Berger (jetzt da)');
     expect(select('guest').disabled).toBe(true);
+    // Material's own binding for the name wins over an attribute
+    expect(document.querySelector('.close')!.getAttribute('aria-label')).toBe('Schließen');
     const first = frame();
 
     await choose('room', 'Dachstudio');

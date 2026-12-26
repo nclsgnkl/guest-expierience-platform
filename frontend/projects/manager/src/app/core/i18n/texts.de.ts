@@ -2,6 +2,7 @@ export const de = {
   'app.name': 'Verwaltung',
 
   'nav.label': 'Hauptnavigation',
+  'nav.skip': 'Zum Inhalt',
   'nav.overview': 'Übersicht',
   'nav.stays': 'Aufenthalte',
   'nav.rooms': 'Zimmer & Bildschirme',

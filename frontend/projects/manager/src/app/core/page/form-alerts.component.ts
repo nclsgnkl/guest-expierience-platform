@@ -1,4 +1,13 @@
-import { Component, inject, input, output } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
 
 import { TextKey, TextService } from '../i18n/text.service';
@@ -27,11 +36,15 @@ import type { FormState } from './form-state';
     }
   `,
   styles: `
+    :host {
+      outline: none;
+    }
+
     :host:empty {
       display: none;
     }
   `,
-  host: { role: 'alert' },
+  host: { role: 'alert', tabindex: '-1' },
 })
 export class FormAlertsComponent {
   readonly state =
@@ -40,4 +53,15 @@ export class FormAlertsComponent {
   readonly outdated = input<TextKey>('problem.unexpected');
   readonly reload = output();
   protected readonly t = inject(TextService).t;
+
+  constructor() {
+    const injector = inject(Injector);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // whoever saves at the lower edge of a long page would see nothing of it
+    effect(() => {
+      if (this.state().outdated() || this.state().problem()) {
+        afterNextRender(() => host.focus(), { injector });
+      }
+    });
+  }
 }

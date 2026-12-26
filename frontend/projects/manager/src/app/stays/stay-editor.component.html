@@ -51,10 +51,13 @@
 
         <div class="when">
           <div class="field">
-            <label class="field__label" for="stay-arrival">{{ t('overview.arrival') }}</label>
+            <label class="field__label" id="stay-arrival-label" for="stay-arrival">{{
+              t('overview.arrival')
+            }}</label>
             <div class="date">
               <input
                 id="stay-arrival"
+                aria-labelledby="stay-arrival-label"
                 class="field__input"
                 formControlName="arrival"
                 autocomplete="off"
@@ -92,12 +95,13 @@
           @if (!withoutDeparture()) {
             <div class="when">
               <div class="field">
-                <label class="field__label" for="stay-departure">{{
+                <label class="field__label" id="stay-departure-label" for="stay-departure">{{
                   t('overview.departure')
                 }}</label>
                 <div class="date">
                   <input
                     id="stay-departure"
+                    aria-labelledby="stay-departure-label"
                     class="field__input"
                     formControlName="departure"
                     autocomplete="off"

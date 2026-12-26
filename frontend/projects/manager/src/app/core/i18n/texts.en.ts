@@ -4,6 +4,7 @@ export const en: Texts = {
   'app.name': 'Administration',
 
   'nav.label': 'Main navigation',
+  'nav.skip': 'To the content',
   'nav.overview': 'Overview',
   'nav.stays': 'Stays',
   'nav.rooms': 'Rooms & screens',

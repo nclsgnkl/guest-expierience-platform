@@ -80,3 +80,12 @@ export function navigationOf(
 function grouped(group: string, entries: readonly NavigationEntry[]): NavigationEntry[] {
   return entries.map((entry, index) => (index === 0 ? { ...entry, group } : entry));
 }
+
+/** The one that a page belongs to; pages of a room belong to the rooms. */
+export function entryOf(
+  url: string,
+  entries: readonly NavigationEntry[],
+): NavigationEntry | undefined {
+  const [path] = url.split(/[?#]/);
+  return entries.find((entry) => path === entry.path || path!.startsWith(`${entry.path}/`));
+}

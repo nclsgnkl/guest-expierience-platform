@@ -72,6 +72,8 @@ export class LogComponent {
     const { page, size, total } = read.page;
     const from = page * size + 1;
     const to = page * size + lines.length;
+    const newer = page > 0 ? page - 1 : undefined;
+    const older = to < total && lines.length > 0 ? page + 1 : undefined;
     return {
       time,
       days: [...byDay].map(([day, lines]) => ({
@@ -85,8 +87,9 @@ export class LogComponent {
         lines,
       })),
       range: lines.length > 0 ? this.t('log.range', { from, to, total }) : this.t('log.none'),
-      newer: page > 0 ? page - 1 : undefined,
-      older: to < total && lines.length > 0 ? page + 1 : undefined,
+      hasPages: newer !== undefined || older !== undefined,
+      newer,
+      older,
     };
   });
 

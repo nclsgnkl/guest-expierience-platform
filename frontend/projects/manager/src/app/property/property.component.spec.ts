@@ -98,6 +98,8 @@ describe('PropertyComponent', () => {
     await settled();
 
     expect(page.querySelector('[role=alert]')?.textContent).toContain('Jemand anderes');
+    // in sight from the lower edge, and "Neuen Stand laden" comes next
+    expect(document.activeElement).toBe(page.querySelector('app-form-alerts'));
     expect(field('arrival').value).toBe('16:00');
 
     await press('Neuen Stand laden');

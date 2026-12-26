@@ -136,6 +136,8 @@
 
   .action {
     order: 1;
+    flex-basis: calc(100% - 4.0625rem);
+    justify-content: flex-start;
     /* its text below the other ones */
     margin-inline-start: 4.0625rem;
   }

@@ -37,6 +37,10 @@ import { TextService } from '../i18n/text.service';
       background: var(--color-surface);
     }
 
+    .button {
+      scroll-margin: 0;
+    }
+
     .state {
       margin: 0 auto 0 0;
       color: var(--color-text-muted);
@@ -54,6 +58,13 @@ import { TextService } from '../i18n/text.service';
         flex: 1;
         min-width: 0;
         font-size: 0.8125rem;
+      }
+    }
+
+    /* a phone on its side or a page enlarged: the fields need the room */
+    @media (max-height: 30rem) {
+      :host {
+        position: static;
       }
     }
   `,

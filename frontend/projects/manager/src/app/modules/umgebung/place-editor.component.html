@@ -192,10 +192,16 @@
         />
       }
       <div class="field">
-        <label class="field__label" for="umgebung-place-lastDay">{{ t('lastDay') }}</label>
+        <label
+          class="field__label"
+          id="umgebung-place-lastDay-label"
+          for="umgebung-place-lastDay"
+          >{{ t('lastDay') }}</label
+        >
         <div class="date">
           <input
             id="umgebung-place-lastDay"
+            aria-labelledby="umgebung-place-lastDay-label"
             class="field__input"
             formControlName="lastDay"
             autocomplete="off"

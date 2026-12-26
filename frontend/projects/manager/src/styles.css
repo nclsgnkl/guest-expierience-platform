@@ -77,6 +77,11 @@ strong {
   padding: 1.75rem 2rem;
 }
 
+/* what gets the focus is not left behind the save bar */
+.page :is(a, button, input, select, textarea, summary) {
+  scroll-margin-bottom: 6rem;
+}
+
 .hint {
   margin: 0;
   color: var(--color-text-muted);
@@ -416,6 +421,11 @@ strong {
 
   .page {
     padding: 1rem 1.25rem;
+  }
+
+  /* and the bar with the pages below that */
+  .page :is(a, button, input, select, textarea, summary) {
+    scroll-margin-bottom: 10rem;
   }
 
   .panel__body {
