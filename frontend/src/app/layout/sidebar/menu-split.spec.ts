@@ -29,7 +29,7 @@ function nine(): ResolvedMenuItem[] {
   return [
     item('home', 'Home', ''),
     item('info', 'Info'),
-    item('umgebung', 'Umgebung'),
+    item('surroundings', 'Umgebung'),
     item('smart-home', 'Smart Home'),
     item('services', 'Services'),
     item('alpha', 'Alpha'),
@@ -60,11 +60,11 @@ describe('routeMatches / itemForRoute', () => {
   });
 
   it('does not match a different route', () => {
-    expect(routeMatches(item('info', 'Info'), '/umgebung')).toBe(false);
+    expect(routeMatches(item('info', 'Info'), '/surroundings')).toBe(false);
   });
 
   it('finds the delivered item claiming a url, and null when none does', () => {
-    expect(itemForRoute(nine(), '/umgebung')?.id).toBe('umgebung');
+    expect(itemForRoute(nine(), '/surroundings')?.id).toBe('surroundings');
     expect(itemForRoute(nine(), '/')?.id).toBe('home');
     expect(itemForRoute(nine(), '/nothing-claims-this')).toBeNull();
   });
@@ -82,10 +82,10 @@ describe('splitMenu — at or below the slot count (REQ-931)', () => {
 
   it('does the same for a short menu, and ignores a chosen key entirely', () => {
     const delivered = nine().slice(0, 3);
-    const split = splitMenu(delivered, '/', 'umgebung', 'de-DE');
+    const split = splitMenu(delivered, '/', 'surroundings', 'de-DE');
 
     expect(split.hasOverflow).toBe(false);
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings']);
   });
 });
 
@@ -94,7 +94,7 @@ describe('splitMenu — above the slot count', () => {
     const split = splitMenu(nine(), '/', null, 'de-DE');
 
     expect(split.hasOverflow).toBe(true);
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'smart-home']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'smart-home']);
     expect(split.sidebar).toHaveLength(SIDEBAR_SLOTS - 1);
   });
 
@@ -107,7 +107,7 @@ describe('splitMenu — above the slot count', () => {
   it('honours a chosen key in slot 4, leaving slots 1-3 untouched (REQ-923, 930)', () => {
     const split = splitMenu(nine(), '/', 'charlie', 'de-DE');
 
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'charlie']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'charlie']);
     /* The module previously in slot 4 goes back into the popover. */
     expect(ids(split.overflow)).toEqual(['alpha', 'bravo', 'delta', 'services', 'smart-home']);
   });
@@ -116,35 +116,35 @@ describe('splitMenu — above the slot count', () => {
     const delivered = nine().filter((i) => i.id !== 'charlie');
     const split = splitMenu(delivered, '/', 'charlie', 'de-DE');
 
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'smart-home']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'smart-home']);
     expect(ids(split.overflow)).toEqual(['alpha', 'bravo', 'delta', 'services']);
   });
 
   it('promotes the active module into slot 4 when it would be in the popover (REQ-932)', () => {
     const split = splitMenu(nine(), '/services', null, 'de-DE');
 
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'services']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'services']);
     expect(ids(split.overflow)).toEqual(['alpha', 'bravo', 'charlie', 'delta', 'smart-home']);
   });
 
   it('lets the active route win over an older choice — however the guest got there', () => {
     const split = splitMenu(nine(), '/bravo', 'charlie', 'de-DE');
 
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'bravo']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'bravo']);
     expect(ids(split.overflow)).toContain('charlie');
   });
 
   it('keeps the promoted module in slot 4 when the active module is fixed (REQ-928)', () => {
     const split = splitMenu(nine(), '/info', 'charlie', 'de-DE');
 
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'charlie']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'charlie']);
     expect(ids(split.overflow)).not.toContain('charlie');
   });
 
   it('falls back to the delivered order when nothing is active and nothing is chosen', () => {
     const split = splitMenu(nine(), '/no-such-route', null, 'de-DE');
 
-    expect(ids(split.sidebar)).toEqual(['home', 'info', 'umgebung', 'smart-home']);
+    expect(ids(split.sidebar)).toEqual(['home', 'info', 'surroundings', 'smart-home']);
   });
 
   it('never lists the same module in both surfaces', () => {

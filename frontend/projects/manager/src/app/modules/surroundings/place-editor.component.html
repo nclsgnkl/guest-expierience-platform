@@ -1,0 +1,239 @@
+<app-panel [name]="title()" (closed)="close()">
+  <form
+    class="panel__form"
+    novalidate
+    [formGroup]="form"
+    (submit)="$event.preventDefault(); take()"
+  >
+    @let values = state.values();
+    @let problems = state.problems();
+    <div class="panel__body form">
+      @if (place().own) {
+        <div class="field">
+          <label class="field__label" for="surroundings-place-name">{{ t('name') }}</label>
+          <input
+            id="surroundings-place-name"
+            class="field__input"
+            autocomplete="off"
+            formControlName="name"
+            aria-describedby="surroundings-place-name-note"
+            [maxlength]="maxName"
+            [attr.aria-invalid]="!!problems.name"
+          />
+          <span id="surroundings-place-name-note" class="field__note"
+            ><span class="problem">{{ problems.name }}</span></span
+          >
+        </div>
+        <div class="field">
+          <label class="field__label" for="surroundings-place-category">{{ t('category') }}</label>
+          <select
+            id="surroundings-place-category"
+            class="field__input"
+            formControlName="category"
+            aria-describedby="surroundings-place-category-note"
+            [attr.aria-invalid]="!!problems.category"
+          >
+            @if (values.category === null) {
+              <option [ngValue]="null">{{ t('chooseCategory') }}</option>
+            }
+            @for (category of categories; track category) {
+              <option [ngValue]="category">{{ t(category) }}</option>
+            }
+          </select>
+          <span id="surroundings-place-category-note" class="field__note"
+            ><span class="problem">{{ problems.category }}</span></span
+          >
+        </div>
+        <app-position-field
+          name="surroundings-place-position"
+          [label]="t('placePosition')"
+          [control]="form.controls.position"
+          [value]="values.position"
+          [property]="base()"
+          [problem]="problems.position"
+        />
+        <div class="field">
+          <label class="field__label" for="surroundings-place-address">{{ t('address') }}</label>
+          <input
+            id="surroundings-place-address"
+            class="field__input"
+            autocomplete="off"
+            formControlName="address"
+            [maxlength]="maxAddress"
+          />
+        </div>
+        <div class="field">
+          <label class="field__label" for="surroundings-place-phone">{{ t('phone') }}</label>
+          <input
+            id="surroundings-place-phone"
+            class="field__input"
+            type="tel"
+            autocomplete="off"
+            formControlName="phone"
+            aria-describedby="surroundings-place-phone-note"
+            [attr.aria-invalid]="!!problems.phone"
+          />
+          <span id="surroundings-place-phone-note" class="field__note"
+            ><span class="problem">{{ problems.phone }}</span></span
+          >
+        </div>
+      } @else {
+        <div class="facts">
+          @if (facts()?.gone) {
+            <p class="notice notice--warning">
+              <span>
+                <strong>{{ t('gone') }}.</strong>
+                {{ t(facts()!.name ? 'goneSeen' : 'goneUnseen') }}
+              </span>
+            </p>
+          }
+          @for (line of lines(); track line) {
+            <p>{{ line }}</p>
+          }
+          <p class="field__note">{{ t('fromMap') }}</p>
+        </div>
+      }
+
+      <div class="head">
+        <h3>{{ t('extras') }}</h3>
+        <app-language-switch [(language)]="language" [incomplete]="incomplete()" />
+      </div>
+      <label class="check">
+        <input
+          type="checkbox"
+          formControlName="recommended"
+          aria-describedby="surroundings-recommended-note"
+        />
+        {{ t('recommended') }}
+      </label>
+      <span id="surroundings-recommended-note" class="field__note below">{{
+        t('recommendedNote')
+      }}</span>
+      <app-guest-text-field
+        name="surroundings-place-note"
+        [label]="t('note')"
+        [texts]="form.controls.note"
+        [values]="values.note"
+        [language]="language()"
+        [property]="property()"
+        [placeholders]="placeholders"
+        [long]="true"
+        [max]="max.note"
+        [problem]="textProblem('note')"
+        [current]="current() === 'note'"
+        (used)="current.set('note')"
+      />
+
+      <section class="field">
+        <h3>{{ t('images') }}</h3>
+        <p class="field__note">{{ t('imagesNote', { max: maxImages }) }}</p>
+        <app-arrange-list
+          name="surroundings-images"
+          [label]="t('images')"
+          [items]="images()"
+          (moved)="arrangeImages($event)"
+          (removed)="removeImage($event)"
+        >
+          <ng-template let-item>
+            <span class="image">
+              <img class="image__picture picture-ground" [appThumbnail]="+item.key" alt="" />
+              {{ item.name }}
+            </span>
+          </ng-template>
+        </app-arrange-list>
+        @if (images().length < maxImages) {
+          <button type="button" class="button add" (click)="addImage()">
+            {{ t('addImage') }}
+          </button>
+        }
+      </section>
+
+      <div class="field">
+        <label class="field__label" for="surroundings-place-link">{{ t('link') }}</label>
+        <input
+          id="surroundings-place-link"
+          class="field__input"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          formControlName="link"
+          aria-describedby="surroundings-place-link-note"
+          [attr.aria-invalid]="!!problems.link"
+          (blur)="completeLink()"
+        />
+        <span id="surroundings-place-link-note" class="field__note">
+          @if (problems.link; as text) {
+            <span class="problem">{{ text }}</span>
+          }
+          {{ t('linkNote') }}
+        </span>
+      </div>
+
+      <h3>{{ t('benefit') }}</h3>
+      <label class="check">
+        <input type="checkbox" formControlName="partner" />
+        {{ t('partnerOf') }}
+      </label>
+      <p class="field__note">{{ t('benefitNote') }}</p>
+      @for (field of benefitTexts; track field) {
+        <app-guest-text-field
+          [name]="'surroundings-place-' + field"
+          [label]="t(field)"
+          [texts]="form.controls[field]"
+          [values]="values[field]"
+          [language]="language()"
+          [property]="property()"
+          [placeholders]="placeholders"
+          [max]="max[field]"
+          [problem]="textProblem(field)"
+          [current]="current() === field"
+          (used)="current.set(field)"
+        />
+      }
+      <div class="field">
+        <label
+          class="field__label"
+          id="surroundings-place-lastDay-label"
+          for="surroundings-place-lastDay"
+          >{{ t('lastDay') }}</label
+        >
+        <div class="date">
+          <input
+            id="surroundings-place-lastDay"
+            aria-labelledby="surroundings-place-lastDay-label"
+            class="field__input"
+            formControlName="lastDay"
+            autocomplete="off"
+            inputmode="numeric"
+            aria-describedby="surroundings-place-lastDay-note"
+            [matDatepicker]="lastDay"
+            [attr.aria-invalid]="!!problems.lastDay"
+          />
+          <mat-datepicker-toggle class="date__open" [for]="lastDay" />
+          <mat-datepicker #lastDay />
+        </div>
+        <span id="surroundings-place-lastDay-note" class="field__note" role="status">
+          @if (problems.lastDay; as text) {
+            <span class="problem">{{ text }}</span>
+          } @else if (isOver()) {
+            <span class="problem">{{ t('lastDayOver') }}</span>
+          } @else {
+            {{ t('lastDayNote') }}
+          }
+        </span>
+      </div>
+
+      @if (!isNew()) {
+        <div class="panel__actions">
+          <button type="button" class="button" (click)="remove()">{{ t('remove') }}</button>
+        </div>
+      }
+    </div>
+
+    <footer class="panel__foot">
+      <span class="field__note later">{{ t('takeNote') }}</span>
+      <button type="submit" class="button button--primary">{{ t('take') }}</button>
+    </footer>
+  </form>
+</app-panel>

@@ -70,8 +70,8 @@ class MenuCatalogueAndConfigTest {
                 .body("[1].route", equalTo("/info"))
                 .body("[1].defaultIcon", equalTo("phosphorInfo"))
                 .body("[1].label.de", equalTo("Info"))
-                .body("[2].key", equalTo("umgebung"))
-                .body("[2].route", equalTo("/umgebung"))
+                .body("[2].key", equalTo("surroundings"))
+                .body("[2].route", equalTo("/surroundings"))
                 .body("[2].defaultIcon", equalTo("phosphorMapPin"))
                 .body("[2].label.de", equalTo("Umgebung"))
                 .body("[2].label.en", equalTo("Nearby"))
@@ -131,11 +131,11 @@ class MenuCatalogueAndConfigTest {
         try {
             given().header("Authorization", "Bearer " + token)
                     .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", true, "sortIndex", 1,
+                    .body(List.of(Map.of("menuItemKey", "surroundings", "enabled", true, "sortIndex", 1,
                             "iconOverride", "phosphorTree", "label", Map.of("de", "Draußen", "en", "Outside"))))
                     .when().put("/api/manager/menu-config")
                     .then().statusCode(200)
-                    .body("[0].menuItemKey", equalTo("umgebung"));
+                    .body("[0].menuItemKey", equalTo("surroundings"));
             given().header("Authorization", "Bearer " + token)
                     .when().get("/api/manager/menu-config")
                     .then().statusCode(200)
@@ -200,7 +200,8 @@ class MenuCatalogueAndConfigTest {
             for (String empty : List.of("", " ")) {
                 given().header("Authorization", "Bearer " + token())
                         .contentType("application/json")
-                        .body(List.of(Map.of("menuItemKey", "umgebung", "label", Map.of("de", empty, "en", "Nearby"))))
+                        .body(List.of(Map.of("menuItemKey", "surroundings",
+                                "label", Map.of("de", empty, "en", "Nearby"))))
                         .when().put("/api/manager/menu-config")
                         .then().statusCode(200)
                         .body("[0].label", equalTo(Map.of("en", "Nearby")));
@@ -208,7 +209,7 @@ class MenuCatalogueAndConfigTest {
             long room = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
                     .getSingleResult()).longValue();
             GuestMenuItem item = menuControl.guestResolvedMenu(room, List.of("de", "en")).stream()
-                    .filter(resolved -> resolved.getKey().equals("umgebung")).findFirst().orElseThrow();
+                    .filter(resolved -> resolved.getKey().equals("surroundings")).findFirst().orElseThrow();
             assertEquals(Map.of("de", "Umgebung", "en", "Nearby"), item.getLabel());
         } finally {
             MenuFixtures.resetPropertyConfig(entityManager);

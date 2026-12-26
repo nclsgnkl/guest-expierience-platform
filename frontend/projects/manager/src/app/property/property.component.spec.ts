@@ -225,7 +225,7 @@ describe('PropertyComponent', () => {
         { place: 'ROOM_ARTWORK', roomId: 2, roomName: 'Scheune' },
       ]),
       image(3, '', [
-        { place: 'MODULE', module: 'umgebung', moduleLabel: { de: 'Umgebung', en: 'Nearby' } },
+        { place: 'MODULE', module: 'surroundings', moduleLabel: { de: 'Umgebung', en: 'Nearby' } },
       ]),
     ];
     const items = () =>
@@ -249,7 +249,7 @@ describe('PropertyComponent', () => {
       expect(links.map((link) => link.getAttribute('href'))).toEqual([
         '/greeting',
         '/rooms/2/look',
-        '/sections/umgebung',
+        '/sections/surroundings',
       ]);
 
       await press('Löschen');

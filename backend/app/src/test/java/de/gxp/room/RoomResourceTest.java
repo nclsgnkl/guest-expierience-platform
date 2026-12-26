@@ -224,7 +224,7 @@ class RoomResourceTest {
         int roomId = createRoom(token, "T18-casc", "Kaskade");
         given().header("Authorization", "Bearer " + token)
                 .contentType("application/json")
-                .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))
+                .body(List.of(Map.of("menuItemKey", "surroundings", "enabled", false)))
                 .when().put("/api/manager/rooms/" + roomId + "/menu-config")
                 .then().statusCode(200);
         given().header("Authorization", "Bearer " + token)

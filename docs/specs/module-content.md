@@ -8,7 +8,7 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 
 ### Module allgemein
 - Ein Modul gehört zu genau einem Menüeintrag und ein Menüeintrag zu höchstens einem Modul.
-  Es gibt `info`, `wlan`, `transit` (`transit-departures.md`), `weather` (`weather.md`) und `umgebung`
+  Es gibt `info`, `wlan`, `transit` (`transit-departures.md`), `weather` (`weather.md`) und `surroundings`
   (`surroundings.md`); Home ist Teil des Kerns und kein Modul.
 - Jedes Modul bestimmt Inhaltsstruktur, Verhalten und Design selbst. Was es darüber hinaus mit
   dem Kern teilt (Laden, Startseite, Sprünge), steht in `module-system.md`.

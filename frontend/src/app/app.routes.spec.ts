@@ -32,7 +32,7 @@ const CONFIG: PropertyConfig = {
   menuItems: [
     { id: 'home', label: { de: 'Home' }, icon: 'phosphorHouse', route: '', module: null },
     { id: 'info', label: { de: 'Info' }, icon: 'phosphorInfo', route: '/info', module: null },
-    { id: 'umgebung', label: { de: 'Umgebung' }, icon: 'phosphorMapPin', route: '/umgebung', module: null },
+    { id: 'surroundings', label: { de: 'Umgebung' }, icon: 'phosphorMapPin', route: '/surroundings', module: null },
     {
       id: 'smart-home',
       label: { de: 'Smart Home' },
@@ -132,7 +132,7 @@ describe('app.routes', () => {
 
   const sections: Array<[string, string]> = [
     ['/info', 'Info'],
-    ['/umgebung', 'Umgebung'],
+    ['/surroundings', 'Umgebung'],
     ['/smart-home', 'Smart Home'],
     ['/services', 'Services'],
   ];
