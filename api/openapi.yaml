@@ -109,9 +109,9 @@ tags:
       The transit module's stops, stop search and departure preview (admin only).
   - name: manager-module-weather
     description: The weather module's station, station search and forecast state (admin only).
-  - name: manager-module-umgebung
+  - name: manager-module-surroundings
     description: >-
-      The umgebung module's position and places, place search and the loading of
+      The surroundings module's position and places, place search and the loading of
       its map data (admin only).
 paths:
   /api/system/health:
@@ -2271,16 +2271,16 @@ paths:
     $ref: "./modules/weather.yaml#/stationsEndpoint"
   /api/manager/modules/weather/forecast:
     $ref: "./modules/weather.yaml#/forecastEndpoint"
-  /api/manager/modules/umgebung:
-    $ref: "./modules/umgebung.yaml#/endpoint"
-  /api/manager/modules/umgebung/places:
-    $ref: "./modules/umgebung.yaml#/placesEndpoint"
-  /api/manager/modules/umgebung/places/adopted:
-    $ref: "./modules/umgebung.yaml#/adoptedEndpoint"
-  /api/manager/modules/umgebung/state:
-    $ref: "./modules/umgebung.yaml#/stateEndpoint"
-  /api/manager/modules/umgebung/update:
-    $ref: "./modules/umgebung.yaml#/updateEndpoint"
+  /api/manager/modules/surroundings:
+    $ref: "./modules/surroundings.yaml#/endpoint"
+  /api/manager/modules/surroundings/places:
+    $ref: "./modules/surroundings.yaml#/placesEndpoint"
+  /api/manager/modules/surroundings/places/adopted:
+    $ref: "./modules/surroundings.yaml#/adoptedEndpoint"
+  /api/manager/modules/surroundings/state:
+    $ref: "./modules/surroundings.yaml#/stateEndpoint"
+  /api/manager/modules/surroundings/update:
+    $ref: "./modules/surroundings.yaml#/updateEndpoint"
   /api/guest/content:
     get:
       tags: [guest]
@@ -3794,10 +3794,10 @@ components:
     WeatherLiveDto:
       $ref: "./modules/weather.yaml#/components/schemas/WeatherLiveDto"
     # the guest view of the module, and its answer to getGuestModuleData
-    UmgebungViewDto:
-      $ref: "./modules/umgebung.yaml#/components/schemas/UmgebungViewDto"
-    UmgebungLiveDto:
-      $ref: "./modules/umgebung.yaml#/components/schemas/UmgebungLiveDto"
+    SurroundingsViewDto:
+      $ref: "./modules/surroundings.yaml#/components/schemas/SurroundingsViewDto"
+    SurroundingsLiveDto:
+      $ref: "./modules/surroundings.yaml#/components/schemas/SurroundingsLiveDto"
     GuestHome:
       type: object
       required: [headline, subtitle, paragraph, actionCards]

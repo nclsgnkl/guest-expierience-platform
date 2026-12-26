@@ -134,7 +134,7 @@ public class DevDataSeeder {
      * position is a square in the town the weather is for. The box loads nothing by
      * itself: each new dev database would cost the map's source 130 MB.
      */
-    private static final String UMGEBUNG_CONTENT = """
+    private static final String SURROUNDINGS_CONTENT = """
             {"position": {"lat": 49.0188, "lon": 12.0935},
              "signature": {"de": "Familie Lindner", "en": "The Lindner family"},
              "adoptedPlaces": [], "automaticUpdates": false,
@@ -305,7 +305,7 @@ public class DevDataSeeder {
         seedModuleContent("wlan", WLAN_CONTENT);
         seedModuleContent("transit", TRANSIT_CONTENT);
         seedModuleContent("weather", WEATHER_CONTENT);
-        seedModuleContent("umgebung", UMGEBUNG_CONTENT);
+        seedModuleContent("surroundings", SURROUNDINGS_CONTENT);
         seedWidgets();
     }
 

@@ -133,7 +133,7 @@ const SCREENS = [
   ['Home',        {}],
   ['Settings',    { route: '/einstellungen' }],
   ['InfoModule',  { route: '/info' }],
-  ['Placeholder', { route: '/umgebung' }],
+  ['Placeholder', { route: '/surroundings' }],
   ['MenuOverflow',{ after: openOverflow }],
   ['Standby',     { vacantPayload: true }],
   ['Connection',  { blockApi: true }],

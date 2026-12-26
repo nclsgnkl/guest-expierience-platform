@@ -57,7 +57,7 @@ class ModuleContentTagTest {
                 Arguments.of("wlan", wifi(" Gäste ", "geheim 123 "), wifi("Gäste", "geheim 123")),
                 Arguments.of("weather", weather("Pentling"), weather("Regensburg")),
                 Arguments.of("transit", Map.of("region", "Regensburg"), Map.of("region", "Pentling")),
-                Arguments.of("umgebung", Map.of("automaticUpdates", false), Map.of("automaticUpdates", true)));
+                Arguments.of("surroundings", Map.of("automaticUpdates", false), Map.of("automaticUpdates", true)));
     }
 
     @ParameterizedTest(name = "{0}")

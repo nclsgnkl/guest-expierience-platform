@@ -1,4 +1,4 @@
-# Screen: Surroundings (`umgebung` module) — in-repo design
+# Screen: Surroundings (`surroundings` module) — in-repo design
 
 **Tokens:** [../tokens.md](../tokens.md) · **Behaviour:** [../../specs/surroundings.md](../../specs/surroundings.md)
 **Source:** designed in-repo, no Figma counterpart. The owner approved the mock-ups and their icons.
@@ -133,7 +133,7 @@ their own. Only the quotation marks, a glyph on glass, are lighter (`--color-rec
 | the way of a line loading, or not there | the panel of the way with its line, "Linienweg wird geladen …" or "Linienweg gerade nicht verfügbar"; the map stays with the stop |
 | the box cannot be reached | unchanged; the lines of a stop are locked, the way that is open stays |
 
-Texts (de/en) are in `frontend/src/app/modules/umgebung/umgebung.texts.ts`. Nothing moves by itself.
+Texts (de/en) are in `frontend/src/app/modules/surroundings/surroundings.texts.ts`. Nothing moves by itself.
 
 ## Contrast
 

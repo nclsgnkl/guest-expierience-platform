@@ -17,7 +17,7 @@ import { GUEST_MODULES, type LiveState } from '../core/modules/module-api';
 import { PREFERENCE_GATEWAY } from '../core/preferences/preference-gateway';
 import { SectionHostComponent } from '../features/section-host/section-host.component';
 import { TRANSIT_LIVE, TRANSIT_MODULE } from './transit/transit.definition';
-import { UMGEBUNG_LIVE, UMGEBUNG_MODULE } from './umgebung/umgebung.definition';
+import { SURROUNDINGS_LIVE, SURROUNDINGS_MODULE } from './surroundings/surroundings.definition';
 
 /** From the stops of the departures to the surroundings and back, over the browser's real history. */
 const NAMES = { a: 'Ortsmitte', b: 'Arkaden', c: 'Bahnhof' };
@@ -27,7 +27,7 @@ const german = <T>(text: Record<string, T>) => text['de']!;
 const TRANSIT = {
   stops: Object.entries(NAMES).map(([key, name]) => ({ key, name })),
 };
-const UMGEBUNG = {
+const SURROUNDINGS = {
   position: { lat: 49, lon: 12 },
   mapVersion: null,
   signature: {},
@@ -62,7 +62,7 @@ function around(
 ): LiveState {
   const at = { lat: 49, lon: 12, distance: 100 };
   return {
-    data: UMGEBUNG_LIVE.parse({
+    data: SURROUNDINGS_LIVE.parse({
       timeZone: 'Europe/Berlin',
       places: [
         { ...at, id: 'inn', name: 'Gasthof', category: 'restaurants' },
@@ -91,7 +91,10 @@ describe('jumps between the departures and the surroundings', () => {
     departures.set(board());
     active.set({
       transit: TRANSIT_MODULE.resolve(TRANSIT_MODULE.parse(TRANSIT, 'de')!, german),
-      umgebung: UMGEBUNG_MODULE.resolve(UMGEBUNG_MODULE.parse(UMGEBUNG, 'de')!, german),
+      surroundings: SURROUNDINGS_MODULE.resolve(
+        SURROUNDINGS_MODULE.parse(SURROUNDINGS, 'de')!,
+        german,
+      ),
     });
     epoch.set(1);
     const item = (id: string, module: object | null) => ({
@@ -106,7 +109,7 @@ describe('jumps between the departures and the surroundings', () => {
         provideZonelessChangeDetection(),
         provideIcons(REGISTERED_ICONS),
         provideRouter([{ path: ':sectionKey', component: SectionHostComponent }]),
-        { provide: GUEST_MODULES, useValue: [TRANSIT_MODULE, UMGEBUNG_MODULE] },
+        { provide: GUEST_MODULES, useValue: [TRANSIT_MODULE, SURROUNDINGS_MODULE] },
         {
           provide: PropertyContentService,
           useValue: {
@@ -141,7 +144,7 @@ describe('jumps between the departures and the surroundings', () => {
         { provide: PREFERENCE_GATEWAY, useValue: { load: () => Promise.resolve(null) } },
       ],
     });
-    harness = await RouterTestingHarness.create('/umgebung');
+    harness = await RouterTestingHarness.create('/surroundings');
     router = TestBed.inject(Router);
     router.setUpLocationChangeListener();
   });
@@ -160,7 +163,7 @@ describe('jumps between the departures and the surroundings', () => {
     await settle();
   }
   const toDepartures = () => tap(button('Abfahrten ansehen'), '/transit');
-  const toSurroundings = () => tap(button('In der Umgebung zeigen'), '/umgebung');
+  const toSurroundings = () => tap(button('In der Umgebung zeigen'), '/surroundings');
   const back = (url: string) => tap(button('Zurück'), url);
   const visit = async (url: string) => {
     await harness.navigateByUrl(url);
@@ -169,7 +172,7 @@ describe('jumps between the departures and the surroundings', () => {
   /** In the surroundings. */
   const choose = (filter: string) =>
     tap(
-      [...root().querySelectorAll<HTMLElement>('.umgebung__filter')].find((it) =>
+      [...root().querySelectorAll<HTMLElement>('.surroundings__filter')].find((it) =>
         it.textContent!.includes(filter),
       ),
     );
@@ -180,10 +183,10 @@ describe('jumps between the departures and the surroundings', () => {
       ),
     );
   const filters = () =>
-    [...root().querySelectorAll('.umgebung__filter[aria-pressed=true]')].map((it) =>
+    [...root().querySelectorAll('.surroundings__filter[aria-pressed=true]')].map((it) =>
       it.textContent!.trim(),
     );
-  const place = () => said('app-umgebung-place h2');
+  const place = () => said('app-surroundings-place h2');
   const chosenStops = () => said('.stops__name');
   const chosenLine = () => said('.filter__chosen');
 
@@ -208,7 +211,7 @@ describe('jumps between the departures and the surroundings', () => {
     expect(chosenStops()).toBe('Arkaden');
     expect(chosenLine()).toBeNull();
 
-    await back('/umgebung');
+    await back('/surroundings');
     expect(place()).toBe('Arkaden');
     expect(filters()).toEqual(['Einkaufen', 'Bus & Bahn']);
     expect(button('Zurück')).toBeUndefined();
@@ -220,18 +223,18 @@ describe('jumps between the departures and the surroundings', () => {
     await open('Arkaden');
     await toDepartures();
     surroundings.set(around(['a', 'b', 'c'], {}, ['inn']));
-    await back('/umgebung');
+    await back('/surroundings');
     expect(place()).toBe('Arkaden');
     expect(filters()).toEqual(['Bus & Bahn']);
 
     await toDepartures();
     surroundings.set(around([]));
-    await back('/umgebung');
+    await back('/surroundings');
     usual();
   });
 
   it('comes back to the way of a line, without the box to its stop', async () => {
-    const line = () => said('app-umgebung-route h2');
+    const line = () => said('app-surroundings-route h2');
     await choose('Bus & Bahn');
     await open('Arkaden');
     await tap(root().querySelector<HTMLElement>('.place__line')!);
@@ -240,12 +243,12 @@ describe('jumps between the departures and the surroundings', () => {
     expect(chosenStops()).toBe('Arkaden');
     expect(chosenLine()).toBe('1');
 
-    await back('/umgebung');
+    await back('/surroundings');
     await vi.waitFor(() => expect(line()).toBe('Nord – Süd'));
 
     await toDepartures();
     surroundings.update((live) => ({ ...live, offline: true }));
-    await back('/umgebung');
+    await back('/surroundings');
     expect(line()).toBeNull();
     expect(place()).toBe('Arkaden');
   });
@@ -294,7 +297,7 @@ describe('jumps between the departures and the surroundings', () => {
 
     await visit('/transit');
     expect(chosenStops()).toBe('Ortsmitte');
-    await visit('/umgebung');
+    await visit('/surroundings');
     usual();
   });
 
@@ -306,7 +309,7 @@ describe('jumps between the departures and the surroundings', () => {
     await back('/transit');
     expect(chosenStops()).toBe('Arkaden, Bahnhof');
 
-    await visit('/umgebung');
+    await visit('/surroundings');
     await departuresOf('a', 'b');
     await toSurroundings();
     expect(place()).toBe('Ortsmitte');
@@ -320,7 +323,7 @@ describe('jumps between the departures and the surroundings', () => {
     });
 
     it('waits for the next answer', async () => {
-      expect(said('.umgebung__message')).toContain('Wird geladen');
+      expect(said('.surroundings__message')).toContain('Wird geladen');
 
       surroundings.set(around(['a', 'b']));
       await settle();
@@ -372,16 +375,16 @@ describe('jumps between the departures and the surroundings', () => {
     expect(button('Zurück')).toBeUndefined();
 
     TestBed.inject(Location).back();
-    await vi.waitFor(() => expect(router.url).toBe('/umgebung'));
+    await vi.waitFor(() => expect(router.url).toBe('/surroundings'));
     await settle();
     usual();
   });
 
   it('has no button to a section the room does not have or that is not set up', async () => {
-    const { transit, umgebung } = active();
+    const { transit, surroundings } = active();
     await choose('Bus & Bahn');
     await open('Arkaden');
-    active.set({ umgebung: umgebung! });
+    active.set({ surroundings: surroundings! });
     await settle();
     expect(place()).toBe('Arkaden');
     expect(button('Abfahrten ansehen')).toBeUndefined();
@@ -391,7 +394,7 @@ describe('jumps between the departures and the surroundings', () => {
     expect(chosenStops()).toBe('Ortsmitte');
     expect(button('In der Umgebung zeigen')).toBeUndefined();
 
-    active.set({ transit: transit!, umgebung: null });
+    active.set({ transit: transit!, surroundings: null });
     await settle();
     expect(button('In der Umgebung zeigen')).toBeUndefined();
   });

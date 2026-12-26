@@ -1,0 +1,88 @@
+@switch (view()) {
+  @case ('ready') {
+    <div class="surroundings">
+      @if (filters().length > 1) {
+        <div class="surroundings__filters" role="group" [attr.aria-label]="texts().filters" #bar>
+          @for (filter of filters(); track filter.key) {
+            <button
+              type="button"
+              class="surroundings__filter"
+              [attr.aria-pressed]="filter.chosen"
+              (click)="choose(filter.key)"
+            >
+              <ng-icon [name]="filter.icon" size="var(--size-icon-md)" aria-hidden="true" />
+              {{ filter.label }}
+              @if (filter.chosen) {
+                <ng-icon
+                  class="surroundings__tick"
+                  name="phosphorCheckBold"
+                  size="1rem"
+                  aria-hidden="true"
+                />
+              }
+            </button>
+          }
+        </div>
+      }
+      <div class="surroundings__board">
+        <div
+          class="surroundings__places"
+          [class.surroundings__places--beneath]="enlarged()"
+          [inert]="enlarged()"
+        >
+          @for (list of [chosen()]; track list) {
+            <app-surroundings-list
+              class="surroundings__panel surroundings__list"
+              [class.surroundings__list--covered]="open().length > 0"
+              [places]="shown()"
+              [moment]="moment()"
+              [texts]="texts()"
+              (opened)="show($event)"
+            />
+          }
+          @for (place of route() ? [] : beside(); track place.id) {
+            <app-surroundings-place
+              class="surroundings__panel"
+              [place]="place"
+              [moment]="moment()"
+              [signature]="content().signature"
+              [hoursNote]="hoursNote()"
+              [texts]="texts()"
+              [filters]="inUse()"
+              [locksLines]="locksLines()"
+              (lineOpened)="showLine($event)"
+              (closed)="close()"
+            />
+          }
+          @if (route(); as route) {
+            <app-surroundings-route
+              class="surroundings__panel"
+              [open]="route"
+              [place]="open()[0]!"
+              [drawn]="map() !== null"
+              [texts]="texts()"
+              [filters]="inUse()"
+              (closed)="showLine(null)"
+            />
+          }
+        </div>
+        @if (map() !== null) {
+          <div class="surroundings__map" [class.surroundings__map--enlarged]="enlarged()">
+            <ng-container #mapOutlet />
+          </div>
+        }
+      </div>
+      @if (source(); as source) {
+        <p class="surroundings__source">{{ source }}</p>
+      }
+    </div>
+  }
+  @case ('loading') {
+    <app-loading-spinner class="surroundings__panel surroundings__message" role="status">
+      {{ texts().loading }}
+    </app-loading-spinner>
+  }
+  @default {
+    <p class="surroundings__panel surroundings__message" role="status">{{ texts().noPlaces }}</p>
+  }
+}

@@ -96,7 +96,7 @@ names the variable and the ≥ 8 rule.
   "Departures".
 - `GXP_WEATHER_STATIONS_URL`, `GXP_WEATHER_FORECAST_URL` — optional; see
   "Weather".
-- `GXP_UMGEBUNG_BUILDS_URL`, `GXP_UMGEBUNG_MAP_URL`, `GXP_UMGEBUNG_EXTRACTS_URL` —
+- `GXP_SURROUNDINGS_BUILDS_URL`, `GXP_SURROUNDINGS_MAP_URL`, `GXP_SURROUNDINGS_EXTRACTS_URL` —
   optional; see "Surroundings".
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
@@ -237,19 +237,19 @@ the source.
 
 It is set up in the manager app, "Bereiche" → "Wetter", and switched on under "Menü".
 
-## Surroundings (`umgebung`)
+## Surroundings
 
 Map and places come from [OpenStreetMap](https://www.openstreetmap.org/copyright)
 ([ODbL](https://opendatacommons.org/licenses/odbl/)) and lie on the box; kiosks
 never ask the sources, which learn the position only rounded to 0.1 degrees. The
 screen names the source: change that line with the source.
 
-- `GXP_UMGEBUNG_BUILDS_URL`, `GXP_UMGEBUNG_MAP_URL` — the list of worldwide map
+- `GXP_SURROUNDINGS_BUILDS_URL`, `GXP_SURROUNDINGS_MAP_URL` — the list of worldwide map
   builds and what comes before a build's name; default
   [Protomaps](https://maps.protomaps.com/builds/). Only the ranges around the
   property are read, in about 160 requests: about 130 MB, half a minute on a fast
   line, and as much in the database.
-- `GXP_UMGEBUNG_EXTRACTS_URL` — the list of OpenStreetMap extracts, in the format of
+- `GXP_SURROUNDINGS_EXTRACTS_URL` — the list of OpenStreetMap extracts, in the format of
   its default, [Geofabrik's](https://download.geofabrik.de/) `index-v1.json`; the
   extracts must lie on the same server. Set but empty, the box loads no places and
   guests see only the manager's own. A load reads one to five files one after the other,
@@ -581,14 +581,14 @@ the first view.
 
 ### Surroundings in development
 
-`http://localhost:4200/umgebung` shows the seeded places without a map. The box loads
+`http://localhost:4200/surroundings` shows the seeded places without a map. The box loads
 nothing by itself in dev, because every new dev database would fetch it again. To load map
 and places, which the search needs (some 500 MB, once an hour at most):
 
 ```bash
 TOKEN=$(curl -s localhost:8080/api/manager/login -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"test-admin-password-1"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl -X POST -H "Authorization: Bearer $TOKEN" localhost:8080/api/manager/modules/umgebung/update
+curl -X POST -H "Authorization: Bearer $TOKEN" localhost:8080/api/manager/modules/surroundings/update
 ```
 
 ## Changing the API contract
@@ -623,8 +623,8 @@ key material):
 
 ```bash
 # Backup (without the timetable and the map's tiles, which the box loads again. The other
-# umgebung_* tables stay: they hold places the manager adopted and the source no longer has.)
-docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=umgebung_tile > gxp-backup.dump
+# surroundings_* tables stay: they hold places the manager adopted and the source no longer has.)
+docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=surroundings_tile > gxp-backup.dump
 docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
 
 # Restore (the app must be down: when it starts it sees that the map is missing and loads

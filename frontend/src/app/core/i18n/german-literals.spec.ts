@@ -119,7 +119,7 @@ describe('no German literal in the UI layer', () => {
   });
 
   it('does not mistake a German route path for a German literal', () => {
-    // `/einstellungen` and `/umgebung` are URLs, not user-visible copy. The
+    // `/einstellungen` and `/surroundings` are URLs, not user-visible copy. The
     // catalogue's `Einstellungen` is capitalised, so the match stays exact.
     const routes = FILES.find((file) => shortPath(file.path) === 'app.routes.ts')!;
     expect(routes.code).toContain('einstellungen');

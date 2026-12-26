@@ -141,7 +141,7 @@ class GuestModuleContentTest {
                 .body(INFO + ".rows[0].value.en", equalTo(localized(checkOut, "en-GB")))
                 .body(INFO + ".rows[1].value.en", equalTo(SECRET))
                 // an entry without a module carries none
-                .body("menu.items.find { it.key == 'umgebung' }.module", nullValue())
+                .body("menu.items.find { it.key == 'surroundings' }.module", nullValue())
                 .extract().asString();
 
         assertFalse(body.contains("{stay.") || body.contains("{property."),
@@ -185,11 +185,11 @@ class GuestModuleContentTest {
     /** A content row no registered module claims is ignored. */
     @Test
     void contentUnderAKeyWithoutAModuleIsNotServed() {
-        store("umgebung", 1, "{\"text\": \"" + SECRET + "\"}");
+        store("surroundings", 1, "{\"text\": \"" + SECRET + "\"}");
 
         String body = content()
-                .body("menu.items.find { it.key == 'umgebung' }", notNullValue())
-                .body("menu.items.find { it.key == 'umgebung' }.module", nullValue())
+                .body("menu.items.find { it.key == 'surroundings' }", notNullValue())
+                .body("menu.items.find { it.key == 'surroundings' }.module", nullValue())
                 .extract().asString();
 
         assertFalse(body.contains(SECRET), body);

@@ -14,7 +14,7 @@ export interface JumpParams {
     readonly line?: string;
   };
   /** The same stops; the rest only for the way back to where the guest was. */
-  readonly umgebung: {
+  readonly surroundings: {
     readonly stops: readonly string[];
     readonly filters?: readonly string[];
     /** Of the one stop: its way was open. */

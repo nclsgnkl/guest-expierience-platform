@@ -58,7 +58,7 @@ class LiveModuleComponent {
 }
 
 const LIVE_MODULE: ModuleDefinition = {
-  key: 'umgebung',
+  key: 'surroundings',
   parse: () => null,
   resolve: (content) => content,
   component: LiveModuleComponent,
@@ -93,7 +93,7 @@ const TEST_PROPERTY = {
   menuItems: [
     item('home', '', null),
     item('info', '/info', { note: 'Meeresrauschen-77' }),
-    item('umgebung', '/umgebung', null),
+    item('surroundings', '/surroundings', null),
   ],
   settings: item('einstellungen', '/einstellungen', null),
   settingsConfig: {
@@ -209,7 +209,7 @@ describe('SectionHostComponent', () => {
     menuItems: [
       item('home', '', null),
       item('info', '/info', { note: 'Meeresrauschen-77' }),
-      item('umgebung', '/umgebung', { note }),
+      item('surroundings', '/surroundings', { note }),
     ],
   });
 
@@ -237,7 +237,7 @@ describe('SectionHostComponent', () => {
 
   it('passes a module’s query on until the section is left', async () => {
     property.set(withLive());
-    const { fixture, url, live } = renderAtUrl('/umgebung', ANSWERED);
+    const { fixture, url, live } = renderAtUrl('/surroundings', ANSWERED);
     const narrow = fixture.debugElement
       .query(By.directive(LiveModuleComponent))
       .componentInstance.narrow() as LiveNarrow;
@@ -253,14 +253,14 @@ describe('SectionHostComponent', () => {
 
     url.next(segmentsOf('/info'));
     await fixture.whenStable();
-    url.next(segmentsOf('/umgebung'));
+    url.next(segmentsOf('/surroundings'));
     await fixture.whenStable();
     expect(live.sessions.at(-1)!.query).toEqual({});
   });
 
   it('gives the next guest a view of its own, without the choice of the one before', async () => {
     property.set(withLive());
-    const { fixture, live } = renderAtUrl('/umgebung', ANSWERED);
+    const { fixture, live } = renderAtUrl('/surroundings', ANSWERED);
     const view = () => fixture.debugElement.query(By.directive(LiveModuleComponent));
     const before = view().componentInstance as LiveModuleComponent;
     before.narrow()({ to: 'hbf' });
@@ -278,9 +278,9 @@ describe('SectionHostComponent', () => {
     const { fixture, url, live, text } = renderAtUrl('/info');
     expect(live.sessions).toHaveLength(0);
 
-    url.next(segmentsOf('/umgebung'));
+    url.next(segmentsOf('/surroundings'));
     await fixture.whenStable();
-    expect(live.sessions.map((session) => session.key)).toEqual(['umgebung']);
+    expect(live.sessions.map((session) => session.key)).toEqual(['surroundings']);
     expect(text()).toContain('Wird geladen …');
 
     live.sessions[0]!.state.set({ data: 'bald', receivedAt: 1, failed: false });
@@ -302,7 +302,7 @@ describe('SectionHostComponent', () => {
   it('shows what is held at once', () => {
     property.set(withLive());
 
-    expect(renderAtUrl('/umgebung', ANSWERED).text()).toContain('Haltestelle: bald');
+    expect(renderAtUrl('/surroundings', ANSWERED).text()).toContain('Haltestelle: bald');
   });
 
   it('starts another module with its own loading, whatever the last one had', async () => {
@@ -310,7 +310,7 @@ describe('SectionHostComponent', () => {
       ...withLive(),
       menuItems: [...withLive().menuItems, item('wetter', '/wetter', { note: 'Wetter' })],
     });
-    const { fixture, url, live, text } = renderAtUrl('/umgebung', ANSWERED);
+    const { fixture, url, live, text } = renderAtUrl('/surroundings', ANSWERED);
 
     live.held = LIVE_WAITING;
     url.next(segmentsOf('/wetter'));
@@ -325,14 +325,14 @@ describe('SectionHostComponent', () => {
       ...withLive(),
       menuItems: [...withLive().menuItems, item('wetter', '/wetter', { note: 'Wetter' })],
     });
-    const { fixture, url } = renderAtUrl('/umgebung', ANSWERED);
+    const { fixture, url } = renderAtUrl('/surroundings', ANSWERED);
     expect(holds).toBe(0);
 
     url.next(segmentsOf('/wetter'));
     await fixture.whenStable();
     expect(holds).toBe(1);
 
-    url.next(segmentsOf('/umgebung'));
+    url.next(segmentsOf('/surroundings'));
     await fixture.whenStable();
     expect(holds).toBe(0);
 
@@ -344,7 +344,7 @@ describe('SectionHostComponent', () => {
 
   it('starts afresh when the module content changes, without leaving the screen', async () => {
     property.set(withLive());
-    const { fixture, live, text } = renderAtUrl('/umgebung', ANSWERED);
+    const { fixture, live, text } = renderAtUrl('/surroundings', ANSWERED);
     await fixture.whenStable();
     live.held = LIVE_WAITING;
 
@@ -359,7 +359,7 @@ describe('SectionHostComponent', () => {
 
   it('stops polling when the screen is left or the section loses its content', async () => {
     property.set(withLive());
-    const left = renderAtUrl('/umgebung');
+    const left = renderAtUrl('/surroundings');
     await left.fixture.whenStable();
     property.set(TEST_PROPERTY);
     await left.fixture.whenStable();
@@ -382,11 +382,11 @@ describe('SectionHostComponent', () => {
   });
 
   it('renders the placeholder for a claimed route with nothing to show', () => {
-    const { element, text } = renderAtUrl('/umgebung');
+    const { element, text } = renderAtUrl('/surroundings');
 
     expect(element.querySelector('app-note-module')).toBeNull();
     /* The sidebar entry is untouched — the section still has its own label. */
-    expect(text()).toContain('umgebung-Label');
+    expect(text()).toContain('surroundings-Label');
     expect(text()).toContain('Bald verfügbar.');
   });
 
@@ -401,7 +401,7 @@ describe('SectionHostComponent', () => {
     const { fixture, element, url } = renderAtUrl('/info');
     expect(element.querySelector('app-note-module')).not.toBeNull();
 
-    url.next(segmentsOf('/umgebung'));
+    url.next(segmentsOf('/surroundings'));
     fixture.detectChanges();
 
     expect(element.querySelector('app-note-module')).toBeNull();

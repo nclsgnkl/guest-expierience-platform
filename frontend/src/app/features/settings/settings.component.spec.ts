@@ -353,10 +353,10 @@ describe('Settings routing', () => {
       { id: 'home', label: { de: 'Home', en: 'Home' }, icon: 'phosphorHouse', route: '', module: null },
       { id: 'info', label: { de: 'Info', en: 'Info' }, icon: 'phosphorInfo', route: '/info', module: null },
       {
-        id: 'umgebung',
+        id: 'surroundings',
         label: { de: 'Umgebung-L', en: 'Nearby-L' },
         icon: 'phosphorMapPin',
-        route: '/umgebung',
+        route: '/surroundings',
         module: null,
       },
       {
@@ -458,7 +458,7 @@ describe('Settings routing', () => {
     expect(el.querySelector('.sidebar__settings .sidebar-item--active')).toBeTruthy();
   });
 
-  for (const path of ['/info', '/umgebung', '/smart-home', '/services']) {
+  for (const path of ['/info', '/surroundings', '/smart-home', '/services']) {
     it(`still renders the placeholder at ${path}`, async () => {
       setup();
       const harness = await RouterTestingHarness.create();

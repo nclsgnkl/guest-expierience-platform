@@ -173,7 +173,7 @@ Why:
   content, and REQ-963's per-member bounds would have nothing type-specific
   left to bind to.
 - **The rest of the catalogue is visibly not rows.** Its sections name their
-  own shapes already: `umgebung` and `gastronomie` are places with distances,
+  own shapes already: `surroundings` and `gastronomie` are places with distances,
   `smart-home` is control tiles, `hausordnung` is prose, `aktivitaeten` is
   cards. Forcing those into label/value rows does not simplify them — it pushes
   the structure into the value string, where nothing can validate it and the

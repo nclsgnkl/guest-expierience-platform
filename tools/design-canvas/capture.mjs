@@ -67,7 +67,7 @@ const content = (over = {}) => ({
     items: [
       menuItem('home', 'Home', 'Home', 'phosphorHouse', '', 0),
       menuItem('info', 'Info', 'Info', 'phosphorInfo', '/info', 1, infoModule),
-      menuItem('umgebung', 'Umgebung', 'Nearby', 'phosphorMapPin', '/umgebung', 2),
+      menuItem('surroundings', 'Umgebung', 'Nearby', 'phosphorMapPin', '/surroundings', 2),
       menuItem('smart-home', 'Smart Home', 'Smart home', 'phosphorLightbulbFilament', '/smart-home', 3),
       menuItem('services', 'Services', 'Services', 'phosphorShoppingBag', '/services', 4),
       menuItem('wlan', 'WLAN', 'Wi-Fi', 'phosphorWifiHigh', '/wlan', 5),
@@ -85,7 +85,7 @@ const content = (over = {}) => ({
       { icon: 'phosphorKey', title: L('Check-Out', 'Check-out'), description: L('Bis 11:00 Uhr', 'By 11:00'), targetKey: 'info', targetRoute: '/info' },
       { icon: 'phosphorWifiHigh', title: L('WLAN', 'Wi-Fi'), description: L('Netzwerk & Passwort', 'Network & password'), targetKey: 'wlan', targetRoute: '/wlan' },
       { icon: 'phosphorForkKnife', title: L('Frühstück', 'Breakfast'), description: L('Ab 7:30 Uhr', 'From 7:30'), targetKey: 'gastronomie', targetRoute: '/gastronomie' },
-      { icon: 'phosphorMapPin', title: L('Umgebung', 'Nearby'), description: L('Was gibt es in der Nähe', "What's around"), targetKey: 'umgebung', targetRoute: '/umgebung' },
+      { icon: 'phosphorMapPin', title: L('Umgebung', 'Nearby'), description: L('Was gibt es in der Nähe', "What's around"), targetKey: 'surroundings', targetRoute: '/surroundings' },
     ],
   },
   ...over,
@@ -128,7 +128,7 @@ for (const theme of ['light', 'dark']) {
   await shot(`home-${theme}`,          { payload: p, theme });
   await shot(`settings-${theme}`,      { payload: p, theme, route: '/einstellungen' });
   await shot(`info-${theme}`,          { payload: p, theme, route: '/info' });
-  await shot(`placeholder-${theme}`,   { payload: p, theme, route: '/umgebung' });
+  await shot(`placeholder-${theme}`,   { payload: p, theme, route: '/surroundings' });
   await shot(`menu-overflow-${theme}`, { payload: p, theme, after: openOverflow });
   await shot(`standby-${theme}`,       { payload: vacant(), theme });
   await shot(`connection-${theme}`,    { payload: p, theme, blockApi: true });
