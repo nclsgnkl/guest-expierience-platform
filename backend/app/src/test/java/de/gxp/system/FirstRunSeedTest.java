@@ -54,7 +54,7 @@ class FirstRunSeedTest {
                 .then().statusCode(200)
                 .body("$", hasSize(8))
                 .body("key[0..4]",
-                        equalTo(java.util.List.of("home", "info", "umgebung", "smart-home", "services")));
+                        equalTo(java.util.List.of("home", "info", "surroundings", "smart-home", "services")));
 
         // 4. one default room exists
         given().header("Authorization", "Bearer " + token)

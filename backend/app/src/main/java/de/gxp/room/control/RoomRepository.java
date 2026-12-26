@@ -5,6 +5,7 @@ import java.util.List;
 import de.gxp.room.entity.Room;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 
 /**
  * Control (data access) — package-private data access for rooms. It lives in
@@ -16,6 +17,11 @@ class RoomRepository implements PanacheRepository<Room> {
 
     Room byCode(String code) {
         return find("code", code).firstResult();
+    }
+
+    /** Held until the transaction ends, so that nobody else changes it between reading and writing. */
+    Room locked(Long roomId) {
+        return findById(roomId, LockModeType.PESSIMISTIC_WRITE);
     }
 
     List<Room> allOrdered() {

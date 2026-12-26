@@ -63,7 +63,7 @@ import { chromium } from 'playwright';
 const ROUTES = [
   '/',
   '/info',
-  '/umgebung',
+  '/surroundings',
   '/smart-home',
   '/services',
   '/einstellungen',

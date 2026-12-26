@@ -1,0 +1,66 @@
+.intro {
+  margin: 0;
+  font-size: 1rem;
+}
+
+summary {
+  min-height: var(--size-target);
+  align-content: center;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+li {
+  margin-bottom: 0.75rem;
+}
+
+.address {
+  display: block;
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+}
+
+a.address {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-target);
+}
+
+/* as the tablet shows it; the box doesn't mind small letters */
+.code {
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.notice {
+  margin: 0;
+}
+
+.step {
+  outline: none;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.step__title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+  font-weight: 600;
+}
+
+.step__title--ok ng-icon {
+  flex: none;
+  color: var(--color-ok);
+}
+
+mat-progress-bar {
+  margin-bottom: 1rem;
+}

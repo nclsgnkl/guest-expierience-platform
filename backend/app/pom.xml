@@ -224,16 +224,16 @@
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                         <maven.home>${maven.home}</maven.home>
                     </systemPropertyVariables>
-                    <!-- An exported GXP_TRANSIT_*, GXP_WEATHER_* or GXP_UMGEBUNG_*
+                    <!-- An exported GXP_TRANSIT_*, GXP_WEATHER_* or GXP_SURROUNDINGS_*
                          outranks %test; tests never leave the machine. -->
                     <environmentVariables>
                         <GXP_TRANSIT_STATIC_URL>http://127.0.0.1:1/latest.zip</GXP_TRANSIT_STATIC_URL>
                         <GXP_TRANSIT_REALTIME_URL>http://127.0.0.1:1/realtime.pb</GXP_TRANSIT_REALTIME_URL>
                         <GXP_WEATHER_STATIONS_URL>http://127.0.0.1:1/stations.cfg</GXP_WEATHER_STATIONS_URL>
                         <GXP_WEATHER_FORECAST_URL>http://127.0.0.1:1/{station}.kmz</GXP_WEATHER_FORECAST_URL>
-                        <GXP_UMGEBUNG_BUILDS_URL>http://127.0.0.1:1/builds.json</GXP_UMGEBUNG_BUILDS_URL>
-                        <GXP_UMGEBUNG_MAP_URL>http://127.0.0.1:1/</GXP_UMGEBUNG_MAP_URL>
-                        <GXP_UMGEBUNG_EXTRACTS_URL>http://127.0.0.1:1/index-v1.json</GXP_UMGEBUNG_EXTRACTS_URL>
+                        <GXP_SURROUNDINGS_BUILDS_URL>http://127.0.0.1:1/builds.json</GXP_SURROUNDINGS_BUILDS_URL>
+                        <GXP_SURROUNDINGS_MAP_URL>http://127.0.0.1:1/</GXP_SURROUNDINGS_MAP_URL>
+                        <GXP_SURROUNDINGS_EXTRACTS_URL>http://127.0.0.1:1/index-v1.json</GXP_SURROUNDINGS_EXTRACTS_URL>
                     </environmentVariables>
                 </configuration>
             </plugin>
@@ -293,6 +293,39 @@
                                     <resources>
                                         <resource>
                                             <directory>../../frontend/dist/frontend/browser</directory>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- The manager app, the same way, served under /manage/ -->
+            <id>bundle-manager-app</id>
+            <activation>
+                <file>
+                    <exists>../../frontend/dist/manager/browser/index.html</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>copy-manager-app</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/META-INF/resources/manage</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>../../frontend/dist/manager/browser</directory>
                                         </resource>
                                     </resources>
                                 </configuration>

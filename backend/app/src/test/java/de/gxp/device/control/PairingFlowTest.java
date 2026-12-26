@@ -23,8 +23,10 @@ import org.junit.jupiter.api.Test;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
+import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 
 /**
@@ -69,17 +71,26 @@ class PairingFlowTest {
     }
 
     private static void confirm(String token, String code, long roomId) {
-        given().header("Authorization", "Bearer " + token)
+        tryToConfirm(token, code, roomId).statusCode(204);
+    }
+
+    private static ValidatableResponse tryToConfirm(String token, String code, long roomId) {
+        return given().header("Authorization", "Bearer " + token)
                 .contentType("application/json")
-                .body(Map.of("roomId", roomId))
-                .when().post("/api/manager/pairings/" + code + "/confirm")
-                .then().statusCode(204);
+                .body(Map.of("code", code, "roomId", roomId))
+                .when().post("/api/manager/pairings")
+                .then();
     }
 
     private void forceExpire(String code) {
+        forceExpire(code, 1);
+    }
+
+    private void forceExpire(String code, int minutesAgo) {
         QuarkusTransaction.requiringNew().run(() -> entityManager
-                .createNativeQuery("update pairing_request set expires_at = now() - interval '1 minute'"
+                .createNativeQuery("update pairing_request set expires_at = now() - :ago * interval '1 minute'"
                         + " where code = :code")
+                .setParameter("ago", minutesAgo)
                 .setParameter("code", code).executeUpdate());
     }
 
@@ -192,22 +203,45 @@ class PairingFlowTest {
     void confirmErrorsAreNamed() {
         String token = adminToken();
         // unknown code → 404
-        given().header("Authorization", "Bearer " + token)
-                .contentType("application/json").body(Map.of("roomId", seededRoomId()))
-                .when().post("/api/manager/pairings/ZZZZZZZZ/confirm")
-                .then().statusCode(404).body("code", equalTo("pairing-not-found"));
+        tryToConfirm(token, "ZZZZZZZZ", seededRoomId())
+                .statusCode(404).body("code", equalTo("pairing-not-found"));
         // unknown room → 400
         Response created = createPairing();
-        given().header("Authorization", "Bearer " + token)
-                .contentType("application/json").body(Map.of("roomId", 999999))
-                .when().post("/api/manager/pairings/" + created.path("code") + "/confirm")
-                .then().statusCode(400).body("code", equalTo("unknown-room"));
+        tryToConfirm(token, created.path("code"), 999999)
+                .statusCode(400).body("code", equalTo("unknown-room"));
         // double confirm → 409
         confirm(token, created.path("code"), seededRoomId());
-        given().header("Authorization", "Bearer " + token)
-                .contentType("application/json").body(Map.of("roomId", seededRoomId()))
-                .when().post("/api/manager/pairings/" + created.path("code") + "/confirm")
-                .then().statusCode(409).body("code", equalTo("pairing-already-confirmed"));
+        tryToConfirm(token, created.path("code"), seededRoomId())
+                .statusCode(409).body("code", equalTo("pairing-already-confirmed"));
+    }
+
+    /** The kiosk asks for its next code as soon as one runs out, which must not make the old one unknown. */
+    @Test
+    void anExpiredCodeIsNamedAsSuchAlsoAfterTheNextCreate() {
+        String token = adminToken();
+        String code = createPairing().path("code");
+        forceExpire(code);
+        createPairing();
+        tryToConfirm(token, code, seededRoomId())
+                .statusCode(404).body("code", equalTo("pairing-expired"));
+
+        // one that was confirmed in time stays "used", whatever the clock says since
+        String used = createPairing().path("code");
+        confirm(token, used, seededRoomId());
+        forceExpire(used);
+        tryToConfirm(token, used, seededRoomId())
+                .statusCode(409).body("code", equalTo("pairing-already-confirmed"));
+    }
+
+    @Test
+    void theCodeMayBeTypedInSmallLettersAndGroups() {
+        Response created = createPairing();
+        String code = created.path("code");
+        confirm(adminToken(), " " + code.substring(0, 4).toLowerCase() + " - " + code.substring(4).toLowerCase() + " ",
+                seededRoomId());
+
+        assertEquals(200, poll(code, created.path("pollSecret")).statusCode());
+        deleteDevice(lastDeviceId());
     }
 
     /**
@@ -257,12 +291,43 @@ class PairingFlowTest {
     void expiredRequestsAreCleanedUpOnTheNextCreate() {
         Response stale = createPairing();
         String staleCode = stale.path("code");
-        forceExpire(staleCode);
+        forceExpire(staleCode, 31);
         createPairing(); // opportunistic delete runs first (REQ-409)
         Number remaining = (Number) entityManager
                 .createNativeQuery("select count(*) from pairing_request where code = :code")
                 .setParameter("code", staleCode).getSingleResult();
         assertEquals(0L, remaining.longValue(), "expired row must be gone after the next create");
+    }
+
+    @Test
+    void renamingOverwritesNothingThatSomebodyElseSaved() {
+        String token = adminToken();
+        String deviceToken = DeviceFixtures.seedDevice(entityManager, seededRoomId(), "Tablet");
+        long deviceId = DeviceFixtures.deviceIdOf(entityManager, deviceToken);
+        String path = "/api/manager/devices/" + deviceId;
+        String version = given().header("Authorization", "Bearer " + token)
+                .when().get(path)
+                .then().statusCode(200).body("name", equalTo("Tablet"))
+                .extract().header("ETag");
+
+        // the kiosk reports in between: no change of the name
+        given().header("Authorization", "Bearer " + deviceToken)
+                .when().get("/api/guest/content").then().statusCode(200);
+        given().header("Authorization", "Bearer " + token).header("If-Match", version)
+                .contentType("application/json").body(Map.of("name", "Tablet Flur"))
+                .when().put(path)
+                .then().statusCode(200);
+        given().header("Authorization", "Bearer " + token).header("If-Match", version)
+                .contentType("application/json").body(Map.of("name", "Tablet Bad"))
+                .when().put(path)
+                .then().statusCode(412).body("code", equalTo("changed-meanwhile"));
+        given().header("Authorization", "Bearer " + token)
+                .when().get(path).then().body("name", equalTo("Tablet Flur"));
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/devices/999999")
+                .then().statusCode(404).body("code", equalTo("unknown-device"));
+
+        deleteDevice(deviceId);
     }
 
     @Test

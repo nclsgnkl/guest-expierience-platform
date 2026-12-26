@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import de.gxp.device.entity.Device;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -73,6 +74,22 @@ class DeviceLastSeenTest {
         assertNotNull(second);
         assertEquals(first.deviceId(), second.deviceId());
         assertEquals(afterFirst, lastSeenAt(), "an immediate second verification must NOT write again");
+    }
+
+    /** The kiosk's request has read the row when the manager revokes the device. */
+    @Test
+    void aReportDoesNotUndoARevocationOfTheSameMoment() {
+        String hash = PairingCodes.sha256Hex(seedDevice());
+        QuarkusTransaction.requiringNew().run(() -> {
+            entityManager.find(Device.class, deviceId);
+            QuarkusTransaction.requiringNew().run(() -> entityManager
+                    .createNativeQuery("update device set revoked_at = now() where id = :id")
+                    .setParameter("id", deviceId).executeUpdate());
+            deviceControl.verifyToken(hash);
+        });
+
+        assertNotNull(lastSeenAt(), "the report itself is kept");
+        assertNull(deviceControl.verifyToken(hash), "and the device stays revoked");
     }
 
     @Test

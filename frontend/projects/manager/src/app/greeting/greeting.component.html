@@ -1,0 +1,139 @@
+<header class="head">
+  <h1>{{ t('nav.greeting') }}</h1>
+  <app-preview-button />
+</header>
+
+<app-form-alerts [state]="state" outdated="property.outdated" (reload)="edit.load()" />
+
+@if (edit.stored(); as stored) {
+  <form novalidate [formGroup]="form" (submit)="$event.preventDefault(); save()">
+    <div class="columns">
+      <section class="form texts">
+        <div class="texts__head">
+          <h2>{{ t('greeting.texts') }}</h2>
+          <app-language-switch [(language)]="language" [incomplete]="incomplete()" />
+        </div>
+        @if (languageNote(); as note) {
+          <p class="field__note" role="status">
+            {{ note.text }}
+            @if (note.link) {
+              <a class="link" routerLink="/property">{{ t('greeting.offer') }}</a>
+            }
+          </p>
+        }
+        @for (section of sections; track $index) {
+          @if (section.title; as title) {
+            <h2 class="standby">{{ t(title) }}</h2>
+          }
+          @for (text of section.texts; track text.field) {
+            <app-guest-text-field
+              [name]="'greeting-' + text.field"
+              [label]="t(text.label)"
+              [texts]="form.controls[text.field]"
+              [values]="state.values()[text.field]"
+              [language]="language()"
+              [property]="stored.property"
+              [placeholders]="text.placeholders"
+              [long]="text.long"
+              [problem]="problem(text.field)"
+              [current]="current() === text.field"
+              (used)="current.set(text.field)"
+            />
+          }
+        }
+      </section>
+
+      <div class="form">
+        @if (!narrow()) {
+          <app-preview-pane [language]="previewLanguage()" [version]="stored" />
+        }
+        <section class="form">
+          <h2>{{ t('greeting.look') }}</h2>
+          <div class="colours">
+            @for (colour of colours; track colour.field) {
+              <label class="colour">
+                <input
+                  class="colour__value"
+                  type="color"
+                  [id]="'greeting-' + colour.field"
+                  [formControlName]="colour.field"
+                  aria-describedby="greeting-colours-note"
+                />
+                <span>
+                  <span class="field__label">{{ t(colour.label) }}</span>
+                  <span class="colour__code">{{ state.values()[colour.field] }}</span>
+                </span>
+              </label>
+            }
+          </div>
+          <p id="greeting-colours-note" class="field__note" role="status">
+            @if (paleColours(); as colours) {
+              <span class="problem">{{ t('greeting.pale', { colours }) }}</span>
+            } @else {
+              {{ t('greeting.coloursNote') }}
+            }
+          </p>
+
+          <app-image-field
+            name="greeting-logoAssetId"
+            formControlName="logoAssetId"
+            kind="LOGO"
+            label="image.logo"
+            choose="greeting.chooseLogo"
+            hint="greeting.logoHint"
+            none="greeting.noLogo"
+            [problem]="state.problems().logoAssetId"
+          />
+          <app-image-field
+            name="greeting-artworkAssetId"
+            formControlName="artworkAssetId"
+            kind="ARTWORK"
+            label="image.artwork"
+            choose="greeting.chooseArtwork"
+            hint="greeting.artworkHint"
+            none="greeting.noArtwork"
+            [problem]="state.problems().artworkAssetId"
+          />
+          <app-deviating-rooms what="artwork" />
+
+          <div class="field">
+            <label class="field__label" for="greeting-defaultAppearance">{{
+              t('start.appearance')
+            }}</label>
+            <select
+              id="greeting-defaultAppearance"
+              class="field__input"
+              formControlName="defaultAppearance"
+              aria-describedby="greeting-defaultAppearance-note"
+              [attr.aria-invalid]="!!state.problems().defaultAppearance"
+            >
+              @for (appearance of appearances(); track appearance.mode) {
+                <option [value]="appearance.mode">{{ t(appearance.label) }}</option>
+              }
+            </select>
+            <span id="greeting-defaultAppearance-note" class="field__note">
+              @if (state.problems().defaultAppearance; as text) {
+                <span class="problem">{{ text }}</span>
+              } @else {
+                {{ t('greeting.appearanceNote') }}
+              }
+            </span>
+            <app-deviating-rooms what="appearance" />
+          </div>
+        </section>
+      </div>
+    </div>
+    <app-save-bar
+      [changed]="state.changed()"
+      [saved]="edit.saved()"
+      [busy]="state.busy()"
+      (undo)="edit.undo()"
+    />
+  </form>
+} @else if (state.busy()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+} @else {
+  <button type="button" class="button retry" (click)="edit.load()">
+    {{ t('overview.retry') }}
+  </button>
+}

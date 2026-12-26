@@ -1,0 +1,57 @@
+<app-module-page class="wide" [edit]="edit" [intro]="t('intro')">
+  <ng-template>
+    <div class="head">
+      <h2>{{ t('rows') }}</h2>
+      <app-language-switch [(language)]="edit.language" [incomplete]="incomplete()" />
+    </div>
+    @if (items().length === 0) {
+      <p class="hint">{{ t('none') }}</p>
+    }
+    <app-arrange-list
+      name="info"
+      [label]="t('rows')"
+      [items]="items()"
+      (moved)="arrange($event)"
+      (removed)="remove($event)"
+    >
+      <ng-template let-item>
+        <div class="row">
+          @for (part of parts; track part) {
+            @let name = fieldName(item.key, part);
+            <app-guest-text-field
+              [name]="'info-' + name"
+              [label]="t(part)"
+              [texts]="form.controls.rows.at(+item.key).controls[part]"
+              [values]="rows()[+item.key]![part]"
+              [language]="edit.language()"
+              [property]="edit.property()"
+              [placeholders]="placeholders"
+              [long]="part === 'value'"
+              [max]="maxText"
+              [problem]="edit.textProblem(name)"
+              [current]="current() === name"
+              (used)="current.set(name)"
+            />
+          }
+        </div>
+      </ng-template>
+    </app-arrange-list>
+    <div class="add">
+      <button
+        type="button"
+        class="button"
+        [disabled]="items().length >= maxRows"
+        aria-describedby="info-count"
+        (click)="add()"
+      >
+        <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+        {{ t('add') }}
+      </button>
+      <span id="info-count" class="hint">{{
+        items().length >= maxRows
+          ? t('full', { max: maxRows })
+          : t('count', { count: items().length, max: maxRows })
+      }}</span>
+    </div>
+  </ng-template>
+</app-module-page>

@@ -25,8 +25,13 @@ public class DeviceAdminResource implements ManagerDevicesApi {
     }
 
     @Override
-    public void confirmPairing(String code, ConfirmPairingRequest confirmPairingRequest) {
-        deviceControl.confirmPairing(code, confirmPairingRequest);
+    public void confirmPairing(ConfirmPairingRequest confirmPairingRequest) {
+        deviceControl.confirmPairing(confirmPairingRequest);
+    }
+
+    @Override
+    public DeviceDto getDevice(Long deviceId) {
+        return deviceControl.getDevice(deviceId);
     }
 
     @Override
@@ -35,8 +40,8 @@ public class DeviceAdminResource implements ManagerDevicesApi {
     }
 
     @Override
-    public DeviceDto renameDevice(Long deviceId, DeviceUpdateRequest deviceUpdateRequest) {
-        return deviceControl.renameDevice(deviceId, deviceUpdateRequest);
+    public DeviceDto renameDevice(Long deviceId, DeviceUpdateRequest deviceUpdateRequest, String ifMatch) {
+        return deviceControl.renameDevice(deviceId, deviceUpdateRequest, ifMatch);
     }
 
     @Override

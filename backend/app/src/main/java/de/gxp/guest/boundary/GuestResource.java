@@ -14,11 +14,10 @@ import jakarta.annotation.security.RolesAllowed;
 
 /**
  * Boundary — JAX-RS adapter over the generated {@link GuestApi} (tag
- * {@code guest}, device bearer token). Every method body is ONE delegating
- * line (spec §4, binding). No method carries a room/stay/device parameter —
- * checkable on the contract itself (REQ-411).
+ * {@code guest}, bearer token of a device or, for reading, of a preview). Every
+ * method body is ONE delegating line. No method carries a room/stay/device
+ * parameter — checkable on the contract itself.
  */
-@RolesAllowed("device")
 public class GuestResource implements GuestApi {
 
     private final GuestControl guestControl;
@@ -28,41 +27,49 @@ public class GuestResource implements GuestApi {
     }
 
     @Override
+    @RolesAllowed({ "device", "preview" })
     public File getGuestAsset(Long assetId, String ifNoneMatch) {
         return guestControl.asset(assetId, ifNoneMatch);
     }
 
     @Override
+    @RolesAllowed({ "device", "preview" })
     public GuestContent getGuestContent(String ifNoneMatch) {
         return guestControl.content(ifNoneMatch);
     }
 
     @Override
+    @RolesAllowed({ "device", "preview" })
     public Map<String, Object> getGuestModuleData(String key, List<String> filter) {
         return guestControl.moduleData(key, filter);
     }
 
     @Override
+    @RolesAllowed({ "device", "preview" })
     public File getGuestModuleFile(String key, String version, String name) {
         return guestControl.moduleFile(key, version, name);
     }
 
     @Override
+    @RolesAllowed({ "device", "preview" })
     public Map<String, Object> getGuestWidgetData(String module, String widget) {
         return guestControl.widgetData(module, widget);
     }
 
     @Override
+    @RolesAllowed("device")
     public void putGuestPreferences(GuestPreferencesUpdate guestPreferencesUpdate) {
         guestControl.writePreferences(guestPreferencesUpdate);
     }
 
     @Override
+    @RolesAllowed({ "device", "preview" })
     public GuestWidgetSettings getGuestWidgetSettings(String module, String widget) {
         return guestControl.widgetSettings(module, widget);
     }
 
     @Override
+    @RolesAllowed("device")
     public void putGuestWidgetSettings(String module, String widget,
             GuestWidgetSettingsUpdate guestWidgetSettingsUpdate) {
         guestControl.writeWidgetSettings(module, widget, guestWidgetSettingsUpdate);

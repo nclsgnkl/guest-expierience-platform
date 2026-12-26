@@ -17,6 +17,11 @@ import jakarta.persistence.LockModeType;
 @ApplicationScoped
 class StayRepository implements PanacheRepository<Stay> {
 
+    /** Held until the transaction ends, so that nobody else changes it between reading and writing. */
+    Stay locked(Long stayId) {
+        return findById(stayId, LockModeType.PESSIMISTIC_WRITE);
+    }
+
     List<Stay> allOrdered() {
         return list("order by checkIn");
     }
@@ -62,7 +67,8 @@ class StayRepository implements PanacheRepository<Stay> {
      * lock for the whole transaction.
      */
     List<Stay> overlapping(long roomId, Instant checkIn, Instant checkOut, Long selfId) {
-        return list("roomId = ?1 and status <> 'CANCELLED' and checkIn < ?2 and checkOut > ?3 and id <> ?4",
+        return list("roomId = ?1 and status <> 'CANCELLED' and checkIn < ?2 and checkOut > ?3 and id <> ?4"
+                        + " order by checkIn",
                 roomId, checkOut, checkIn, selfId == null ? -1L : selfId);
     }
 }

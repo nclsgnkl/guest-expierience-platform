@@ -1,0 +1,87 @@
+<header class="head">
+  <h1>{{ t('nav.rooms') }}</h1>
+  <a class="button" routerLink="/rooms/new">
+    <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+    {{ t('rooms.new') }}
+  </a>
+  @if (view()?.rooms?.length !== 0) {
+    <a class="button button--primary" routerLink="/rooms/pair">
+      <ng-icon name="phosphorMonitor" size="1.125rem" aria-hidden="true" />
+      {{ t('rooms.pair') }}
+    </a>
+  }
+</header>
+
+@if (reading.problem(); as text) {
+  <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+  <button type="button" class="button" [disabled]="reading.loading()" (click)="reading.load()">
+    {{ t('overview.retry') }}
+  </button>
+}
+
+@if (view(); as view) {
+  <ul class="rooms">
+    @for (room of view.rooms; track room.id) {
+      <li class="room" tabindex="-1" [id]="'room-' + room.id">
+        <div class="room__head">
+          <h2 class="room__name">{{ room.name }}</h2>
+          <app-preview-button [room]="{ id: room.id, displayName: room.name }" />
+          <a
+            class="button"
+            [routerLink]="['/rooms', room.id]"
+            [attr.aria-label]="t('rooms.editRoom', { room: room.name })"
+            >{{ t('rooms.edit') }}</a
+          >
+        </div>
+        @for (screen of room.screens; track screen.id) {
+          <div class="screen">
+            <ng-icon
+              class="screen__icon"
+              name="phosphorMonitor"
+              size="1.375rem"
+              aria-hidden="true"
+            />
+            <div class="screen__text">
+              <a class="screen__open" [routerLink]="['/rooms/screens', screen.id]">{{
+                screen.name
+              }}</a>
+              <app-screen-state [screen]="screen" [now]="view.now" />
+            </div>
+            <ng-icon
+              class="screen__more"
+              name="phosphorCaretRight"
+              size="1rem"
+              aria-hidden="true"
+            />
+          </div>
+        } @empty {
+          <p class="none">
+            {{ t('rooms.noScreen') }}
+            <a
+              class="button button--plain"
+              routerLink="/rooms/pair"
+              [queryParams]="{ room: room.id }"
+              [attr.aria-label]="t('rooms.pairFor', { room: room.name })"
+              >{{ t('rooms.pairHere') }}</a
+            >
+          </p>
+        }
+        <app-room-deviations
+          [roomId]="room.id"
+          [name]="room.name"
+          [deviations]="room.deviations"
+          [mayAdd]="view.rooms.length > 1"
+          [sectionName]="view.sectionName"
+          (changed)="reading.load()"
+        />
+      </li>
+    } @empty {
+      <li class="hint">{{ t('rooms.none') }}</li>
+    }
+  </ul>
+} @else if (!reading.problem()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+}
+
+<!-- the editors; what they did may have changed the list -->
+<router-outlet (deactivate)="reading.load()" />

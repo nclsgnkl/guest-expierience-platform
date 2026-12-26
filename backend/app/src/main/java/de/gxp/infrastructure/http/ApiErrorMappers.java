@@ -3,11 +3,13 @@ package de.gxp.infrastructure.http;
 import java.util.List;
 
 import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 
 import de.gxp.api.model.ApiError;
 import de.gxp.api.model.ApiErrorDetail;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -37,7 +39,8 @@ public final class ApiErrorMappers {
             List<ApiErrorDetail> details = exception.getConstraintViolations().stream()
                     .map(violation -> new ApiErrorDetail(
                             violation.getPropertyPath() + ": " + violation.getMessage())
-                            .reference(String.valueOf(violation.getPropertyPath())))
+                            .reference(String.valueOf(violation.getPropertyPath()))
+                            .field(fieldOf(violation.getPropertyPath())))
                     .toList();
             return Response.status(Response.Status.BAD_REQUEST)
                     .type(MediaType.APPLICATION_JSON)
@@ -46,6 +49,12 @@ public final class ApiErrorMappers {
                             .message("The request does not satisfy the contract's constraints")
                             .details(details))
                     .build();
+        }
+
+        /** Without the method and its parameter in front; null when a parameter itself is at fault. */
+        private static String fieldOf(Path path) {
+            String[] parts = path.toString().split("\\.", 3);
+            return parts.length == 3 ? parts[2] : null;
         }
     }
 
@@ -68,6 +77,9 @@ public final class ApiErrorMappers {
                     .map(field -> new ApiErrorDetail("Property '" + field + "' is missing or has the wrong type")
                             .reference(field))
                     .toList();
+            if (!details.isEmpty()) {
+                details.getLast().field(fieldOf(exception.getPath()));
+            }
             return Response.status(Response.Status.BAD_REQUEST)
                     .type(MediaType.APPLICATION_JSON)
                     .entity(new ApiError()
@@ -77,6 +89,18 @@ public final class ApiErrorMappers {
                                     ? List.of(new ApiErrorDetail("The request body does not match the schema"))
                                     : details))
                     .build();
+        }
+
+        private static String fieldOf(List<JsonMappingException.Reference> path) {
+            StringBuilder field = new StringBuilder();
+            for (JsonMappingException.Reference step : path) {
+                if (step.getFieldName() == null) {
+                    field.append('[').append(step.getIndex()).append(']');
+                } else {
+                    field.append(field.isEmpty() ? "" : ".").append(step.getFieldName());
+                }
+            }
+            return field.toString();
         }
     }
 

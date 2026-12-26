@@ -97,19 +97,23 @@ export class ManagerPropertyService extends BaseService {
      * Validates the IANA timezone, hex brand colors, defaults contained in their offered sets, language codes (de/en in v1), referenced asset kinds and every template field against its allowed placeholder set. Every text needs a version in the main language; another language left empty falls back to it.
      * @endpoint put /api/manager/property
      * @param propertyDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateProperty(propertyDto: PropertyDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PropertyDto>;
-    public updateProperty(propertyDto: PropertyDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PropertyDto>>;
-    public updateProperty(propertyDto: PropertyDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PropertyDto>>;
-    public updateProperty(propertyDto: PropertyDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateProperty(propertyDto: PropertyDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PropertyDto>;
+    public updateProperty(propertyDto: PropertyDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PropertyDto>>;
+    public updateProperty(propertyDto: PropertyDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PropertyDto>>;
+    public updateProperty(propertyDto: PropertyDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (propertyDto === null || propertyDto === undefined) {
             throw new Error('Required parameter propertyDto was null or undefined when calling updateProperty.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

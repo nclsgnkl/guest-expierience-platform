@@ -1,0 +1,88 @@
+<app-module-page [edit]="edit" [intro]="t('intro')">
+  <ng-template>
+    <section class="part" id="transit-stops" tabindex="-1">
+      <h2>{{ t('stops') }}</h2>
+      <p class="hint">
+        {{ items().length === 0 ? t('none') : t('stopsNote', { max: maxStops }) }}
+      </p>
+      <app-arrange-list
+        name="transit"
+        [label]="t('stops')"
+        [items]="items()"
+        (moved)="arrange($event)"
+        (removed)="remove($event)"
+      />
+    </section>
+
+    <div class="field">
+      <label class="field__label" for="transit-region">{{ t('region') }}</label>
+      <input
+        id="transit-region"
+        class="field__input"
+        autocomplete="off"
+        [maxlength]="maxRegion"
+        [formControl]="form.controls.region"
+        aria-describedby="transit-region-note"
+      />
+      <span id="transit-region-note" class="field__note">{{ t('regionNote') }}</span>
+    </div>
+
+    <app-module-search
+      name="transit-search"
+      [search]="search"
+      [label]="t('search')"
+      [note]="t('searchNote')"
+      [waiting]="waiting() ? t('waiting') : undefined"
+    >
+      <ng-template let-hit>
+        <span>
+          <strong>{{ hit.name }}</strong>
+          @if (hit.area) {
+            <span class="hint">{{
+              searchedRegion()
+                ? t('areaOf', { area: hit.area, region: searchedRegion() })
+                : t('area', { area: hit.area })
+            }}</span>
+          }
+        </span>
+        @if (isAdded(hit)) {
+          <span class="is-added">{{ t('added') }}</span>
+        } @else {
+          <button
+            type="button"
+            class="button"
+            [attr.aria-label]="t('addStop', { stop: hit.name })"
+            [disabled]="stops().length >= maxStops"
+            (click)="add(hit)"
+          >
+            {{ t('add') }}
+          </button>
+        }
+      </ng-template>
+    </app-module-search>
+    @if (search.hits()?.length && stops().length >= maxStops) {
+      <p class="hint" role="status">{{ t('full', { max: maxStops }) }}</p>
+    }
+
+    @if (hasTimetable()) {
+      <app-load-state
+        [progress]="progress"
+        [heading]="t('timetable')"
+        [loading]="t('loading')"
+        [error]="error()"
+        [lines]="lines()"
+      >
+        @if (canRetry()) {
+          <button
+            type="button"
+            class="button"
+            [disabled]="edit.state.busy()"
+            (click)="edit.saveAgain()"
+          >
+            {{ t('retry') }}
+          </button>
+        }
+      </app-load-state>
+    }
+  </ng-template>
+</app-module-page>

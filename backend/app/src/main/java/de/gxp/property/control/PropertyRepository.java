@@ -8,6 +8,7 @@ import de.gxp.property.entity.PropertyLanguageOption;
 import de.gxp.property.entity.PropertyTranslation;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 
 /**
  * Control (data access) — package-private data access for the property
@@ -22,6 +23,11 @@ class PropertyRepository implements PanacheRepositoryBase<Property, Short> {
 
     Property theRow() {
         return findById(THE_ID);
+    }
+
+    /** Held until the transaction ends; the translations and options below it are only written under this lock. */
+    Property theRowLocked() {
+        return findById(THE_ID, LockModeType.PESSIMISTIC_WRITE);
     }
 
     List<PropertyTranslation> translations() {

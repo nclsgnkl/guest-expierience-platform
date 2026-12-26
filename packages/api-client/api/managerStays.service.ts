@@ -297,14 +297,15 @@ export class ManagerStaysService extends BaseService {
      * @endpoint put /api/manager/stays/{stayId}
      * @param stayId 
      * @param stayDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateStay(stayId: number, stayDto: StayDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<StayDto>;
-    public updateStay(stayId: number, stayDto: StayDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<StayDto>>;
-    public updateStay(stayId: number, stayDto: StayDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<StayDto>>;
-    public updateStay(stayId: number, stayDto: StayDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateStay(stayId: number, stayDto: StayDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<StayDto>;
+    public updateStay(stayId: number, stayDto: StayDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<StayDto>>;
+    public updateStay(stayId: number, stayDto: StayDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<StayDto>>;
+    public updateStay(stayId: number, stayDto: StayDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (stayId === null || stayId === undefined) {
             throw new Error('Required parameter stayId was null or undefined when calling updateStay.');
         }
@@ -313,6 +314,9 @@ export class ManagerStaysService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

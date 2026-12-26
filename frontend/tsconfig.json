@@ -39,6 +39,12 @@
     },
     {
       "path": "./tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/manager/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/manager/tsconfig.spec.json"
     }
   ]
 }

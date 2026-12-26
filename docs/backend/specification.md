@@ -65,7 +65,7 @@ recorded because the pipeline's later phases will be tempted to re-open them.
 | 3 | **Device pairing with an opaque token** | The kiosk is paired once by the manager and stores a long-lived token. The token is identity **and** authentication: no valid token, no room data, and a device cannot change which room it claims to be. Resolves the open `NEEDS DECISION` in `system-context.md` → "does the app authenticate the guest at all?" |
 | 4 | **One shared admin password, exchanged for a short-lived bearer token** | *Superseded 2026-08-26 by `auth-hardening` (named `manager_user` accounts, per-address throttle, TOTP via the trusted proxy, audit trail — see §6).* Original reasoning: Per-user accounts were deliberately deferred. Consequence accepted and recorded: there is **no** "who changed this" audit trail and no revoking an individual person's access. The password is sent **once**, to `/api/manager/login`, and exchanged for an opaque token that idles out after 10 minutes and is refreshed by every action — see §6. Auth is to be isolated so a user table can replace it later without touching a Boundary or a Control |
 | 5 | **The menu catalogue is release data** | A menu item *is* a route with an implemented screen, so the manager cannot invent one. The backend seeds a catalogue per release (stable `key`, default label, default icon, frontend route); the manager only enables/disables, reorders, and overrides label and icon. A new menu item becomes a seed row plus a frontend screen — not a feature |
-| 6 | **i18n: structure now, one language maintained** | Every manager-authored text carries a language key from day one, but the manager UI maintains only the house's main language in v1. Avoids the expensive migration across every content type that WiFi/house-rules/surroundings will add, without paying for translation workflows yet |
+| 6 | **i18n: every text per language, German and English maintained** | Every manager-authored text carries a language key. The manager UI maintains German and English with a language switch; there is no translation workflow |
 | 7 | **Guest API is split: shell vs. screen** | *Superseded 2026-08-27 by `guest-payload-consolidation` D7 (Part B): the two guest reads are **one** resource, `GET /api/guest/content`, carrying `home` for an occupied room and omitting it for a vacant one. Original reasoning:* `GET /api/guest/session` for everything route-independent, `GET /api/guest/screens/{key}` for screen content. Two calls at boot, one per navigation. New screens are a new `screens/{key}` without touching the existing contract, and a screen holding sensitive data can be secured separately instead of riding in a shared payload |
 | 8 | **Contract-first OpenAPI with code generation** | `api/openapi.yaml` is the source of truth. JAX-RS interfaces + DTOs are generated for the backend (interfaces only; implementations are hand-written), and a typed TypeScript client for the frontends. The contract becomes a constraint, not documentation: a breach fails the build instead of surfacing at runtime |
 | 9 | **Vacant rooms get their own standby screen** | Between check-out and the next check-in the kiosk shows a dedicated, reduced screen — not the previous guest's data, and not a half-filled normal screen. Maximally data-sparing, and it makes an unoccupied room unmistakable to cleaning staff. **Needs a Figma design that does not exist yet** (see §11) |
@@ -76,10 +76,10 @@ recorded because the pipeline's later phases will be tempted to re-open them.
 | 14 | **Panache Repository** | Entities stay free of persistence methods; data access lives in repository classes that read cleanly as BCE *Control*. Chosen over plain `EntityManager` for the boilerplate saving across many CRUD endpoints, and over Active Record because that would fuse Entity and data access — the very split BCE opens |
 | 15 | **Flyway, migrating at startup** | Versioned SQL in the repo, applied when the instance boots. Plain SQL is reviewable without an intermediate language, an instance update brings its own schema, and it is the natural home for seeding and extending the menu catalogue per release. Hibernate schema generation was rejected outright for an instance holding real guest data |
 | 16 | **Action cards: 0–4, hard cap at 4** | The backend validates `<= 4`. A small apartment is not forced to invent a fourth quick action. **Consequence:** the frontend now needs a rule for 1–3 cards, which the design does not have (see §11) |
-| 17 | **Monorepo; manager UI ships inside the backend artifact** | `api/`, `frontend/`, `backend/` and the shared UI library side by side. A contract change is one commit that moves both sides — which is the whole point of contract-first |
+| 17 | **Monorepo; manager UI ships inside the backend artifact** | `api/`, `frontend/` (both Angular apps) and `backend/` side by side. A contract change is one commit that moves both sides — which is the whole point of contract-first |
 | 18 | **HTTPS on the LAN, certificate distributed at pairing** | The instance generates its own CA and server certificate on first start; the pairing flow installs the CA on the kiosk. No internet, no ACME, no manual certificate work on site. Resolves the second open `NEEDS DECISION` in `system-context.md`. Non-negotiable given decision 4: a shared admin password over plain HTTP is readable by anything on the guest WiFi |
 | 19 | **Docker Compose: app + Postgres** | One `compose.yaml`, one named volume. An update is an image tag change plus a restart, and Flyway pulls the schema forward. Reproducible identically in every building |
-| 20 | **Manager UI is Angular; shared preview components are a plain Angular library. LIT rejected (again)** | See §7 |
+| 20 | **Manager UI is Angular with Angular Material; the preview is the real guest app** | See §7 |
 
 ---
 
@@ -90,21 +90,16 @@ api/
   openapi.yaml                  # the contract — source of truth
 backend/
   app/                          # Quarkus, Maven, Java 21
-  manager-ui/                   # Angular admin app, bundled into the artifact
   compose.yaml
 packages/
-  ui/                           # shared Angular library (ng-packagr)
   api-client/                   # GENERATED TypeScript client — not hand-edited
-frontend/                       # existing Angular guest kiosk
+frontend/                       # Angular workspace: guest kiosk in src/
+  projects/manager/             # Angular manager app; both are bundled into the artifact
 docs/
 ```
 
-Two rules that follow and should go into the nested `CLAUDE.md` files:
-
-- **The shared UI library never lives under `backend/`.** Both apps consume it;
-  the guest app must not need the backend tree to build.
-- **`packages/api-client/` is generated output.** Nothing in it is edited by
-  hand, and a diff there is a signal that `api/openapi.yaml` changed.
+**`packages/api-client/` is generated output.** Nothing in it is edited by hand, and a
+diff there is a signal that `api/openapi.yaml` changed.
 
 ---
 
@@ -180,8 +175,8 @@ Conventions to write down once and then enforce at review:
 
 **`Property`** — exactly one row per instance, enforced by a check constraint.
 Name, main language, timezone, brand primitives (`--brand-primary`,
-`--brand-primary-deep`, `--brand-secondary`), default theme, logo asset,
-greeting texts, and the standby-screen texts.
+`--brand-primary-deep`, `--brand-secondary`), default theme, usual check-in
+and check-out times, logo asset, greeting texts, and the standby-screen texts.
 
 **`Room`** — code (`"101"`), display name, plus optional overrides: artwork
 asset, default language, default theme.
@@ -203,11 +198,16 @@ per scope. Icon and texts are the module's.
 **`WidgetConfig`** — the same for the home screen's widgets, with `widget_key` and
 without a limit, plus the start values of the widget's fields (JSON).
 
+**`RoomShowsNone`** — a room that shows no cards, or no widgets, on purpose. A room
+with neither this nor rows of its own shows the property's.
+
 **`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional
-language and theme override, status, and a random key the kiosk tells stays apart
-by. At most one *active* stay per room at any instant.
+start values for language and theme set by the manager, the guest's own choice of
+both, status, and a random key the kiosk tells stays apart by. The guest's choice
+goes before the start value, and saving a stay never changes it. At most one
+*active* stay per room at any instant.
 
 **`Asset`** — MIME type, byte size, dimensions, SHA-256, `BYTEA` payload, kind
 (`LOGO` | `ARTWORK`). The SHA-256 doubles as the strong ETag.
@@ -265,9 +265,9 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 |---|---|---|
 | `POST` | `/api/pairing/requests` | Kiosk asks for a pairing code; receives code + expiry and displays it |
 | `GET` | `/api/pairing/requests/{code}` | Kiosk polls; `202` while pending, `200` with the device token once the manager confirms — **returned exactly once** |
-| `POST` | `/api/manager/pairings/{code}/confirm` | Manager assigns the code to a room |
+| `POST` | `/api/manager/pairings` | Manager assigns the code to a room |
 
-### Guest (device token required, room-scoped)
+### Guest (device or preview token required, room-scoped)
 
 | Method | Path | Returns |
 |---|---|---|
@@ -277,7 +277,7 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 | `GET` | `/api/guest/assets/{id}` | Binary, strong ETag, long `Cache-Control` |
 
 Every guest response carries an `ETag`; the kiosk polls with `If-None-Match` and
-normally gets `304`. **The room is derived from the device token — never from a
+normally gets `304`. **The room is derived from the token — never from a
 path, query or header parameter the client supplies.** A room id in the URL would
 reintroduce exactly the enumeration hole that decision 3 closes.
 
@@ -293,7 +293,7 @@ reintroduce exactly the enumeration hole that decision 3 closes.
 | `PUT` | `/api/manager/password` | Own password change; drops every token of that account |
 | `GET`/`POST` | `/api/manager/users`, `…/{id}/deactivate`, `…/{id}/reactivate`, `PUT …/{id}/password`, `DELETE …/{id}/second-factor` | Account administration by an admin — never on yourself (`409`), so the last account cannot lock itself out |
 | `GET`/`POST`/`DELETE` | `/api/manager/users/me/second-factor`, `…/confirm`, `POST …/me/recovery-codes` | Own TOTP enrolment (secret + `otpauth://` URI), confirmation (returns the ten recovery codes once), status, disable, regenerate |
-| `GET` | `/api/manager/audit?page&size` | Append-only audit trail, newest first, default 50 / max 200; no update or delete operation exists |
+| `GET` | `/api/manager/audit?page&size` | Append-only audit trail, one entry per save, newest first, default 50 / max 200; no update or delete operation exists |
 
 Every other manager request carries `Authorization: Bearer <token>`. The token
 is idle-expiring: **10 minutes** by default, and every authenticated request
@@ -308,6 +308,9 @@ The auth model, as built:
   schema keeps its credential as user `admin` (Flyway V5 carry-over).
   Deactivating an account, resetting its password or its second factor drops
   that account's tokens (`UserControl.CredentialsInvalidated` → `AuthControl`).
+  A command on the box resets a forgotten password from a process of its own
+  (`ResetPassword`); so that this ends the sessions too, every request compares
+  its session with the stored password.
 - **Per-address login throttle, never global, never per account**
   (`de.gxp.auth.control.LoginThrottle`): 5 failures within 15 minutes block the
   attributed client address for 60 s, doubling per further exhaustion up to
@@ -381,47 +384,29 @@ WiFi.
 
 Endpoints beyond login/logout: CRUD over property, rooms, menu configuration,
 action cards, stays, assets and devices (including **revoking** a device);
-read-only access to the menu catalogue; and a preview endpoint returning the
-guest screen shape for an unsaved draft configuration.
+read-only access to the menu catalogue; and `POST /api/manager/rooms/{id}/preview`,
+which hands out a **preview token**. With it the real guest app reads the room's
+saved guest screen inside the manager app, and nothing else: every write and every
+other endpoint answers `403`. It is kept like a session, for 30 minutes at most, ends
+with the session that asked for it, and using it does not extend that session.
 
 ---
 
-## 7. The manager frontend and the shared UI library
+## 7. The manager frontend
 
-**Decision: a second Angular app, plus a plain Angular library for the handful
-of components a manager preview shares with the guest screen. No LIT.**
+**Decision: a second Angular app in the same workspace, with Angular Material. The
+preview is the real guest app; there is no shared component library and no LIT.**
 
-`docs/design/tokens.md` had already rejected LIT once, reasoning that it solves
-framework independence — something this project does not need. The project owner
-reopened the question when a genuine use case appeared: the manager must show a
-live preview of individual guest UI elements. It was rejected a second time, and
-the reasoning belongs in the record because it will come up again:
-
-- **Both consumers are Angular.** A LIT-only manager would not remove Angular
-  from the picture; it would push LIT *into the guest app*, which would then have
-  to consume the shared custom elements. Two frameworks instead of one.
-- **The shared surface is small** — action card, menu item, perhaps the heading
-  block. Not a design system. The manager's own UI is forms, tables and sortable
-  lists in a completely different visual language, for which no Figma design
-  exists at all.
-- **Icons would have to be re-solved.** The guest components use `@ng-icons`,
-  which injects its SVG via `Renderer2` outside the template
-  (`docs/system-context.md` documents this and the styling trap it creates).
-  Inside a LIT component `@ng-icons` does not exist.
-- **Shadow DOM would be a third variant** of a problem this project has already
-  been bitten by twice (the `:host` layout convention and the icon-styling rule).
-
-The manager app is kept deliberately dependency-lean: no component library,
-plain CSS, native form controls. That recovers most of the longevity argument
-that spoke for LIT, without changing paradigm — which matters because every
-existing convention, test setup and review checklist in this repo is
-Angular-shaped, and a second paradigm would double the surface every agent has
-to respect.
-
-**Token sharing:** the shared library consumes the same primitive layer, so a
-preview shows real brand colours. The manager's own chrome needs its *own*
-semantic layer — dense admin UI is not soft-glass — and must not borrow the
-guest screen's roles.
+- **The preview cannot drift**, because nothing is rebuilt for it. That leaves nothing for a
+  shared library, and nothing for LIT, which would only bring a second framework.
+- **Angular Material** supplies what is laborious to build accessibly: dialogs, menus,
+  selects, date ranges. It is released in step with Angular and loads nothing from the
+  internet. UI5 Web Components load from a CDN unless configured otherwise, and PrimeNG is
+  commercial.
+- **The guest app imports neither the manager app nor Material**; a boundary test
+  enforces it.
+- The manager has its own colours and sizes (`docs/design/screens-manager.md`) and does
+  not borrow the guest screen's roles.
 
 ---
 
@@ -465,10 +450,9 @@ nobody can reach.
 | `quarkus-quartz` | The core `quarkus-scheduler` covers `@Scheduled` in-JVM. Quartz adds a database job store and cluster coordination — both answer problems a single self-hosted instance does not have (constitution v1.7.0) |
 | Any mapping framework, Lombok, utility libraries | Hand-written mappers and plain Java |
 
-**A pleasant consequence worth protecting:** because the TypeScript client is
-generated by the *Maven* build into `packages/api-client/`, **neither Angular app
-needs a new npm dependency**. The generated client uses `@angular/common/http`
-and `rxjs`, both already present. `frontend/package.json` stays untouched.
+**npm:** the TypeScript client is generated by the *Maven* build into
+`packages/api-client/` and needs only `@angular/common/http` and `rxjs`. The manager app
+adds `@angular/material` (§7), in the same version as the CDK.
 
 ---
 
@@ -511,8 +495,7 @@ For the project owner to ratify. Proposed, not written — per
    beyond this without approval" force as the frontend list.
 5. **Record the infrastructure decisions** — PostgreSQL, Docker Compose, Flyway,
    assets in the database — each of which is approval-gated and now approved.
-6. **Record the second frontend** and the shared Angular library, including the
-   renewed rejection of LIT and its reasoning, so it is not re-litigated.
+6. **Record the second frontend** and its component library (§7).
 7. **Add a caching constraint:** the kiosk's last-known-good cache never holds
    guest-sensitive values.
 8. **Update `docs/system-context.md`** — *Persistence*, *Auth*, *Logging*, the
@@ -527,9 +510,9 @@ For the project owner to ratify. Proposed, not written — per
 |---|---|---|
 | 1 | **No design exists for the standby screen** (decision 9). Needs a Figma frame before the guest frontend can implement it | Design |
 | 2 | **No design exists for 1–3 action cards** (decision 16). The row is specified only at four | Design |
-| 3 | **No design exists for the manager frontend at all** — not tokens, not layout, not components | Design |
-| 4 | **How the manager UI gets into the artifact:** the Quinoa extension, or a plain Maven step copying the built `dist` into `META-INF/resources`. Quinoa is a Quarkiverse (community) extension; on a system that cannot be patched centrally, the zero-extension copy is the leaner choice. *Recommendation: the copy step* | Owner |
-| 5 | **Admin password rotation** — environment variable, or changeable through the UI and stored hashed in the database? Whichever is chosen, a rotation must also drop every token currently in the in-memory store, or the old credential keeps working for up to one idle window | Owner |
+| 3 | ~~No design for the manager frontend~~ **Resolved:** `docs/design/screens-manager.md` | Design |
+| 4 | ~~How the manager UI gets into the artifact~~ **Resolved:** the Maven copy step, like the guest app; no Quinoa extension | Owner |
+| 5 | ~~Admin password rotation~~ **Resolved:** changed in the manager app, or reset on the box; both end the sessions | Owner |
 | 6 | **Clock and timezone.** Check-out times and stay dates need a correct clock on a box that may have no internet and therefore no NTP | Owner |
 | 7 | **Who backs the instance up, and how often?** Still open from `system-context.md`, and now there is real data to lose | Owner |
 | 8 | ~~**How do instances get updated?**~~ **Resolved 2026-08-26 by `update-channel`** (constitution v1.8.0, `docs/features/update-channel/`): the app polls an Ed25519-signed manifest hourly (outbound `GET` only, key in the image), a host-side root updater (`backend/updater/`, systemd timer every 5 min) verifies it again with OpenSSL, dumps the database, pulls the digest-pinned image, swaps it with one restart, checks ready + Flyway, and rolls back (image, then image + restore) on failure. Automatic by default at 04:00 local, manager-controlled via `/api/manager/updates`. The *who* is the release signer (owner, D17). **Dormant since 2026-12-22 (`remove-update-channel`):** the project scaled back to a small core for one apartment, and this whole mechanism is parked in `attic/update-channel/` (`RESTORE.md`) — not shipped in the active build. Until restored, the answer is **by hand, on site** — see `backend/README.md` → "Updating this box" | Owner |
@@ -548,7 +531,7 @@ Five features, in dependency order. Each is small enough to survive
 | `backend-domain-config` | Property, Room, menu catalogue + configuration, action cards, stays, assets, translations — with the manager CRUD API and every invariant in §5 |
 | `device-pairing-and-guest-api` | Pairing flow, device tokens, HTTPS with the self-generated CA, `/api/guest/**` including ETags and the occupancy state |
 | `guest-frontend-integration` | The guest app moves from `example-property.data.ts` to the real API, plus the last-known-good cache and the standby screen. `PropertyContentService` is the only file that should meaningfully change — that was the point of constitution principle 2, and this feature is where the claim gets tested |
-| `manager-frontend` | The Angular admin app, the shared component library, and the preview |
+| `manager-frontend` | The Angular admin app and the preview |
 
 **Start with `backend-foundation`, and do not let it grow.** Its real job is to
 prove that a change to `api/openapi.yaml` propagates into both a Java interface

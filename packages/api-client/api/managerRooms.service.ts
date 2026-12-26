@@ -284,14 +284,15 @@ export class ManagerRoomsService extends BaseService {
      * @endpoint put /api/manager/rooms/{roomId}
      * @param roomId 
      * @param roomDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateRoom(roomId: number, roomDto: RoomDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RoomDto>;
-    public updateRoom(roomId: number, roomDto: RoomDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RoomDto>>;
-    public updateRoom(roomId: number, roomDto: RoomDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RoomDto>>;
-    public updateRoom(roomId: number, roomDto: RoomDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateRoom(roomId: number, roomDto: RoomDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RoomDto>;
+    public updateRoom(roomId: number, roomDto: RoomDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RoomDto>>;
+    public updateRoom(roomId: number, roomDto: RoomDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RoomDto>>;
+    public updateRoom(roomId: number, roomDto: RoomDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (roomId === null || roomId === undefined) {
             throw new Error('Required parameter roomId was null or undefined when calling updateRoom.');
         }
@@ -300,6 +301,9 @@ export class ManagerRoomsService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

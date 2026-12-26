@@ -19,8 +19,9 @@ auf der Startseite und Sprüngen zu anderen Modulen. Alles außer dem Bereich is
 
 ### Karten und Widgets
 - Der Betreiber wählt je Unterkunft oder Zimmer aus dem Angebot der Module bis zu 4 Karten und
-  beliebig viele Widgets und ihre Reihenfolge, jedes höchstens einmal. Eine eigene Auswahl des
-  Zimmers ersetzt die der Unterkunft ganz. Ein Modul kann mehrere Karten und Widgets anbieten.
+  beliebig viele Widgets und ihre Reihenfolge, jedes höchstens einmal. Ein Zimmer
+  folgt der Unterkunft, bis es eine eigene Auswahl hat; die ersetzt ihre ganz. „Hier keine Karten“
+  oder „Hier keine Widgets“ ist eine eigene Angabe. Ein Modul kann mehrere Karten und Widgets anbieten.
 - Symbol, Titel und Beschreibung einer Karte kommen vom Modul. Es gibt „Gäste-WLAN“ (WLAN) und
   „Check-out“ mit der Uhrzeit des Aufenthalts (führt zu Info).
 - Widgets stehen rechts untereinander, jedes in der festen Höhe, die sein Modul vorgibt, höchstens

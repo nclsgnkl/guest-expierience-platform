@@ -8,10 +8,19 @@
  * Do not edit the class manually.
  */
 import { AssetKind } from './assetKind';
+import { AssetUseDto } from './assetUseDto';
 
 
 export interface AssetMetadataDto { 
     readonly id: number;
+    /**
+     * Name of the uploaded file; empty when it was not sent.
+     */
+    name: string;
+    /**
+     * Absent for images from before the box kept it.
+     */
+    uploadedAt?: string;
     mimeType: AssetMetadataDto.MimeTypeEnum;
     byteSize: number;
     width: number;
@@ -21,6 +30,10 @@ export interface AssetMetadataDto {
      */
     sha256: string;
     kind: AssetKind;
+    /**
+     * Everything that shows the image; empty when it can be deleted.
+     */
+    uses: Array<AssetUseDto>;
 }
 export namespace AssetMetadataDto {
     export const MimeTypeEnum = {

@@ -1,7 +1,9 @@
 package de.gxp.asset.entity;
 
+import java.time.Instant;
+
 /**
- * Payload-free projection row for metadata reads (REQ-316/REQ-324): the JPQL
+ * Payload-free projection row for metadata reads: the JPQL
  * constructor expression selecting into this record never touches the BYTEA
  * column, so listing assets never materializes payloads.
  *
@@ -12,5 +14,6 @@ package de.gxp.asset.entity;
  * Keeping it in {@code .control} would have forced the mapping for it to live
  * somewhere else than the mapping for {@link Asset}.
  */
-public record AssetMetaRow(Long id, String mimeType, int byteSize, int width, int height, String sha256, String kind) {
+public record AssetMetaRow(Long id, String mimeType, int byteSize, int width, int height, String sha256, String kind,
+        String name, Instant uploadedAt) {
 }

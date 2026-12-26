@@ -74,12 +74,12 @@ public class WlanModuleControl implements SectionModule<WlanModuleContentDto>, H
                 "No content is stored for 'wlan' yet"));
     }
 
-    public WlanModuleContentDto replace(WlanModuleContentDto content) {
+    public WlanModuleContentDto replace(WlanModuleContentDto content, String ifMatch) {
         if (content.getNote() == null) {
             content.setNote(new HashMap<>());
         }
         validate(content);
-        store.write(this, content);
+        store.write(this, content, ifMatch);
         return content;
     }
 

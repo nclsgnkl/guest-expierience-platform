@@ -1,0 +1,104 @@
+:host,
+:host > form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.retry {
+  align-self: start;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  align-items: start;
+  gap: 2rem 2.5rem;
+  max-width: 80rem;
+  margin-bottom: 2rem;
+}
+
+.columns > * {
+  min-width: 0;
+}
+
+.form {
+  gap: 1.125rem;
+}
+
+.form h2 {
+  margin: 0;
+}
+
+.texts__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.standby.standby {
+  margin-top: 0.5rem;
+}
+
+p.field__note {
+  margin: 0;
+}
+
+.colours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.colour {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  cursor: pointer;
+}
+
+.colour__value {
+  flex: none;
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: 0;
+  border: 1px solid var(--color-field);
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.colour__value::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colour__value::-webkit-color-swatch {
+  border: 0;
+}
+
+.colour__value::-moz-color-swatch {
+  border: 0;
+}
+
+.colour__code {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 47.99rem) {
+  .head {
+    margin-bottom: 1rem;
+  }
+}

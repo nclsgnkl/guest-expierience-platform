@@ -24,7 +24,7 @@ public class PropertyResource implements ManagerPropertyApi {
     }
 
     @Override
-    public PropertyDto updateProperty(PropertyDto propertyDto) {
-        return propertyControl.update(propertyDto);
+    public PropertyDto updateProperty(PropertyDto propertyDto, String ifMatch) {
+        return propertyControl.update(propertyDto, ifMatch);
     }
 }

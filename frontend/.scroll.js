@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 (async () => {
-  const routes = ['/', '/info', '/umgebung', '/smart-home', '/services', '/einstellungen'];
+  const routes = ['/', '/info', '/surroundings', '/smart-home', '/services', '/einstellungen'];
   const sizes = [[1024, 768], [1280, 832], [1440, 900]];
   const b = await chromium.launch();
   for (const [w, h] of sizes) {

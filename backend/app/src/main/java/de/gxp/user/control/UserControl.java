@@ -2,8 +2,10 @@ package de.gxp.user.control;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.regex.Pattern;
@@ -79,14 +81,16 @@ public class UserControl {
      * not), null when nothing matched — it exists for the audit row of a
      * failure (REQ-620: never the submitted free text, which may be a
      * mistyped password) and is NEVER surfaced to the client (REQ-609).
+     * {@code credential}, on success only, stands for the password that was
+     * verified, for {@link #isCurrent}.
      */
-    public record Verdict(boolean ok, String username, String matchedUsername) {
+    public record Verdict(boolean ok, String username, String matchedUsername, String credential) {
         static Verdict fail(ManagerUser matched) {
-            return new Verdict(false, null, matched == null ? null : matched.username);
+            return new Verdict(false, null, matched == null ? null : matched.username, null);
         }
 
-        static Verdict ok(String username) {
-            return new Verdict(true, username, username);
+        static Verdict ok(ManagerUser user) {
+            return new Verdict(true, user.username, user.username, credentialOf(user));
         }
     }
 
@@ -362,7 +366,29 @@ public class UserControl {
         if (requireSecondFactor && !secondFactorAccepted(user, totpCode, recoveryCode)) {
             return Verdict.fail(user);
         }
-        return Verdict.ok(user.username);
+        return Verdict.ok(user);
+    }
+
+    /**
+     * Whether a session begun with that {@link Verdict#credential} may go on: the account
+     * is active and has the same password. Asked on every request, because
+     * {@link ResetPassword} changes the password from another process, where
+     * {@link CredentialsInvalidated} does not reach the session store.
+     */
+    @Transactional
+    public boolean isCurrent(String username, String credential) {
+        ManagerUser user = users.byUsername(username);
+        return user != null && user.active && credentialOf(user).equals(credential);
+    }
+
+    /** Every stored hash has a salt of its own, so setting the same password again changes it too. */
+    private static String credentialOf(ManagerUser user) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(user.passwordHash.getBytes(StandardCharsets.US_ASCII)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     private boolean secondFactorAccepted(ManagerUser user, String totpCode, String recoveryCode) {

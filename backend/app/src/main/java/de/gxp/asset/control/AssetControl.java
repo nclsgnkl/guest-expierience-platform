@@ -3,14 +3,18 @@ package de.gxp.asset.control;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.AssetKind;
 import de.gxp.api.model.AssetMetadataDto;
+import de.gxp.api.model.AssetUseDto;
 import de.gxp.asset.entity.Asset;
 import de.gxp.asset.entity.AssetMapper;
 import de.gxp.audit.control.AuditControl;
@@ -23,7 +27,7 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Control — binary assets (REQ-310, REQ-316, REQ-324). Upload pipeline:
+ * Control — binary assets. Upload pipeline:
  * app-level 10 MiB cap (413 — the HTTP layer's limit is set higher so THIS
  * error answers), content-vs-declared verification by decoding (400),
  * downscale beyond the kind's longest edge, sha/dimensions/size computed over the STORED
@@ -59,7 +63,7 @@ public class AssetControl {
     }
 
     @Transactional
-    public AssetMetadataDto upload(AssetKind kind, File body) {
+    public AssetMetadataDto upload(AssetKind kind, String name, File body) {
         if (body == null || body.length() == 0) {
             throw ApiErrors.badRequest("empty-body", "The request carries no image bytes");
         }
@@ -96,6 +100,9 @@ public class AssetControl {
         asset.sha256 = stored.sha256();
         asset.kind = kind.name();
         asset.data = stored.bytes();
+        asset.name = name == null ? "" : name.replaceAll("\\p{Cntrl}", "").strip();
+        asset.uploadedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        asset.thumbnail = stored.thumbnail();
         repository.persist(asset);
         AssetMetadataDto created = AssetMapper.toDto(asset);
         auditControl.record(AuditControl.ACTION_CREATE, AuditControl.ENTITY_ASSET, String.valueOf(created.getId()), null);
@@ -104,7 +111,10 @@ public class AssetControl {
 
     @Transactional
     public List<AssetMetadataDto> list() {
-        return repository.listMetadata().stream().map(AssetMapper::toDto).toList();
+        Map<Long, List<AssetUseDto>> uses = repository.uses(null).stream().collect(Collectors.groupingBy(
+                AssetUse::assetId, Collectors.mapping(AssetUse::toDto, Collectors.toList())));
+        return repository.listMetadata().stream().map(AssetMapper::toDto)
+                .map(image -> image.uses(uses.getOrDefault(image.getId(), List.of()))).toList();
     }
 
     /** Always throws the built 200/304 Response — see the class comment. */
@@ -114,11 +124,40 @@ public class AssetControl {
         if (asset == null) {
             throw ApiErrors.notFound("unknown-asset", "No asset " + assetId);
         }
-        throw deliver(asset, ifNoneMatch, 3600);
+        throw deliver(asset.data, asset.mimeType, asset.sha256, ifNoneMatch, 3600);
+    }
+
+    /** Always throws the built 200/304 Response, like {@link #binary}, but keeps a thumbnail made on the way. */
+    @Transactional(dontRollbackOn = WebApplicationException.class)
+    public File thumbnail(Long assetId, String ifNoneMatch) {
+        AssetRepository.Thumbnail thumbnail = repository.thumbnailOf(assetId);
+        if (thumbnail == null) {
+            throw ApiErrors.notFound("unknown-asset", "No asset " + assetId);
+        }
+        byte[] bytes = thumbnail.bytes() == null ? firstThumbnail(assetId, thumbnail.mimeType()) : thumbnail.bytes();
+        throw deliver(bytes, thumbnail.mimeType(), thumbnail.sha256() + "-" + ImageProcessor.THUMBNAIL_EDGE,
+                ifNoneMatch, 3600);
+    }
+
+    private byte[] firstThumbnail(long assetId, String mimeType) {
+        try {
+            byte[] made = ImageProcessor.thumbnail(() -> {
+                byte[] image = repository.dataOf(assetId);
+                if (image == null) {
+                    // deleted while this waited
+                    throw ApiErrors.notFound("unknown-asset", "No asset " + assetId);
+                }
+                return image;
+            }, FORMAT_BY_MIME.get(mimeType));
+            repository.keepThumbnail(assetId, made);
+            return made;
+        } catch (IOException e) {
+            throw new IllegalStateException("Asset " + assetId + " does not decode");
+        }
     }
 
     /**
-     * Guest delivery variant (REQ-422): the same thrown-Response binary
+     * Guest delivery variant: the same thrown-Response binary
      * path, with the guest cache
      * pin — asset content per id is IMMUTABLE (a replacement is a new id),
      * so {@code private, max-age=2592000}. Reachability is
@@ -131,18 +170,19 @@ public class AssetControl {
         if (asset == null) {
             throw ApiErrors.notFound("asset-not-found", "No such asset");
         }
-        throw deliver(asset, ifNoneMatch, GUEST_MAX_AGE_SECONDS);
+        throw deliver(asset.data, asset.mimeType, asset.sha256, ifNoneMatch, GUEST_MAX_AGE_SECONDS);
     }
 
-    private static WebApplicationException deliver(Asset asset, String ifNoneMatch, int maxAgeSeconds) {
-        EntityTag etag = new EntityTag(asset.sha256);
-        if (ifNoneMatch != null && asset.sha256.equals(ifNoneMatch.replace("\"", ""))) {
+    private static WebApplicationException deliver(byte[] bytes, String mimeType, String tag,
+            String ifNoneMatch, int maxAgeSeconds) {
+        EntityTag etag = new EntityTag(tag);
+        if (ifNoneMatch != null && tag.equals(ifNoneMatch.replace("\"", ""))) {
             return new WebApplicationException(Response.notModified(etag).build());
         }
         CacheControl cacheControl = new CacheControl();
         cacheControl.setPrivate(true);
         cacheControl.setMaxAge(maxAgeSeconds);
-        return new WebApplicationException(Response.ok(asset.data, asset.mimeType)
+        return new WebApplicationException(Response.ok(bytes, mimeType)
                 .tag(etag)
                 .cacheControl(cacheControl)
                 .build());
@@ -154,7 +194,7 @@ public class AssetControl {
         if (asset == null) {
             throw ApiErrors.notFound("unknown-asset", "No asset " + assetId);
         }
-        List<String> referrers = repository.findReferrers(assetId);
+        List<String> referrers = repository.uses(assetId).stream().map(AssetUse::reference).toList();
         if (!referrers.isEmpty()) {
             throw ApiErrors.conflict("asset-in-use",
                     "The asset is still referenced — remove the references first",
@@ -177,10 +217,10 @@ public class AssetControl {
         }
         Asset asset = repository.findById(assetId);
         if (asset == null) {
-            throw ApiErrors.badRequest("unknown-asset", fieldName + " references a nonexistent asset");
+            throw ApiErrors.badField(fieldName, "unknown-asset", fieldName + " references a nonexistent asset");
         }
         if (!expectedKind.name().equals(asset.kind)) {
-            throw ApiErrors.badRequest("asset-kind-mismatch",
+            throw ApiErrors.badField(fieldName, "asset-kind-mismatch",
                     fieldName + " must reference an asset of kind " + expectedKind.name());
         }
     }

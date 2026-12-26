@@ -3,8 +3,10 @@ package de.gxp.property;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,12 +16,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 
 /**
- * Property endpoint (REQ-303, REQ-304, REQ-311, REQ-317..319, REQ-334):
+ * Property endpoint:
  * seeded neutral row, raw templates on read, full replace roundtrip, every
  * 400 path, and the DB-level single-row invariant. The roundtrip test
  * restores the seed state (tests share one database).
@@ -101,6 +104,40 @@ class PropertyResourceTest {
                     .when().put("/api/manager/property")
                     .then().statusCode(200);
         }
+    }
+
+    @Test
+    void theUsualTimesOfStaysAreStoredAndSurviveAClientThatDoesNotKnowThem() {
+        String token = token();
+        Map<String, Object> property = currentProperty(token);
+        assertEquals("15:00", property.get("defaultCheckInTime"));
+        assertEquals("11:00", property.get("defaultCheckOutTime"));
+        try {
+            Map<String, Object> changed = new HashMap<>(property);
+            changed.put("defaultCheckInTime", "00:00");
+            changed.put("defaultCheckOutTime", "09:30");
+            put(token, changed).statusCode(200);
+
+            changed.remove("defaultCheckInTime");
+            changed.remove("defaultCheckOutTime");
+            put(token, changed).statusCode(200)
+                    .body("defaultCheckInTime", equalTo("00:00"))
+                    .body("defaultCheckOutTime", equalTo("09:30"));
+
+            changed.put("defaultCheckInTime", "24:00");
+            put(token, changed).statusCode(400)
+                    .body("code", equalTo("validation-failed"))
+                    .body("details[0].field", equalTo("defaultCheckInTime"));
+        } finally {
+            put(token, property).statusCode(200);
+        }
+    }
+
+    private static ValidatableResponse put(String token, Map<String, Object> property) {
+        return given().header("Authorization", "Bearer " + token)
+                .contentType("application/json").body(property)
+                .when().put("/api/manager/property")
+                .then();
     }
 
     @Test

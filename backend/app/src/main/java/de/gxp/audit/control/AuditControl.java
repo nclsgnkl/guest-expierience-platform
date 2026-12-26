@@ -43,7 +43,6 @@ public class AuditControl {
     // actions
     public static final String ACTION_LOGIN_SUCCESS = "login-success";
     public static final String ACTION_LOGIN_FAILURE = "login-failure";
-    /** A via-proxy login that carried no code (D6): nothing verified, answered 401 before the password work. */
     public static final String ACTION_CREATE = "create";
     public static final String ACTION_UPDATE = "update";
     public static final String ACTION_DELETE = "delete";
@@ -92,32 +91,34 @@ public class AuditControl {
         this.identity = identity;
     }
 
-    // ------------------------------------------------------------ writing (REQ-621, REQ-624)
+    // ------------------------------------------------------------ writing
 
     /**
-     * Records a manager mutation IN THE CALLER'S TRANSACTION (D19): one row
+     * Records a manager mutation IN THE CALLER'S TRANSACTION: one row
      * per changed field, or one field-less row when the list is null or
-     * empty (create / delete / replace — D18). Actor is the principal name
+     * empty (create / delete / replace). The rows of one call carry the same
+     * time, by which reading joins them again. Actor is the principal name
      * (null when anonymous); address and via-proxy come from the request's
      * {@link ClientAttribution}.
      */
     @Transactional(Transactional.TxType.REQUIRED)
     public void record(String action, String entity, String entityId, List<String> changedFields) {
+        Instant now = Instant.now();
         String actor = identity.isAnonymous() ? null : identity.getPrincipal().getName();
         ClientAttribution.Attribution attribution = clientAttribution.attribution();
         if (changedFields == null || changedFields.isEmpty()) {
-            entries.persist(row(actor, attribution, action, entity, entityId, null));
+            entries.persist(row(now, actor, attribution, action, entity, entityId, null));
             return;
         }
         for (String field : changedFields) {
-            entries.persist(row(actor, attribution, action, entity, entityId, field));
+            entries.persist(row(now, actor, attribution, action, entity, entityId, field));
         }
     }
 
     /** A successful login — its own transaction (REQUIRES_NEW); actor and entity id are the username. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void recordLoginSuccess(String username, ClientAttribution.Attribution attribution) {
-        entries.persist(row(username, attribution, ACTION_LOGIN_SUCCESS, ENTITY_USER, username, null));
+        entries.persist(row(Instant.now(), username, attribution, ACTION_LOGIN_SUCCESS, ENTITY_USER, username, null));
     }
 
     /**
@@ -129,14 +130,13 @@ public class AuditControl {
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void recordLoginFailure(String matchedUsername, ClientAttribution.Attribution attribution) {
-        entries.persist(row(null, attribution, ACTION_LOGIN_FAILURE, ENTITY_USER, matchedUsername, null));
+        entries.persist(row(Instant.now(), null, attribution, ACTION_LOGIN_FAILURE, ENTITY_USER, matchedUsername, null));
     }
 
-
-    private static AuditEntry row(String actor, ClientAttribution.Attribution attribution, String action,
+    private static AuditEntry row(Instant at, String actor, ClientAttribution.Attribution attribution, String action,
             String entity, String entityId, String field) {
         AuditEntry entry = new AuditEntry();
-        entry.occurredAt = Instant.now();
+        entry.occurredAt = at;
         entry.actor = actor;
         entry.address = attribution.address();
         entry.viaProxy = attribution.viaTrustedProxy();
@@ -193,9 +193,9 @@ public class AuditControl {
         return null;
     }
 
-    // ------------------------------------------------------------ reading (REQ-622)
+    // ------------------------------------------------------------ reading
 
-    /** Newest first; {@code page} defaults to 0 and {@code size} to 50 (the contract bounds size to 1..200, D22). */
+    /** One entry per save, newest first; {@code page} defaults to 0 and {@code size} to 50, bounded by the contract. */
     public AuditPageDto page(Integer page, Integer size) {
         int pageIndex = page == null ? 0 : page;
         int pageSize = size == null ? DEFAULT_PAGE_SIZE : size;
@@ -203,7 +203,7 @@ public class AuditControl {
                 .entries(entries.newestFirst(pageIndex, pageSize).stream().map(AuditEntryMapper::toDto).toList())
                 .page(pageIndex)
                 .size(pageSize)
-                .total(entries.count());
+                .total(entries.countSaves());
     }
 
     /**

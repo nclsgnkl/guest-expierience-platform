@@ -12,6 +12,9 @@ endpoint:
     responses:
       "200":
         description: The stored content.
+        headers:
+          ETag:
+            $ref: "../openapi.yaml#/components/headers/ContentTag"
         content:
           application/json:
             schema:
@@ -31,10 +34,11 @@ endpoint:
       search results, sent back as received, in the order to show them; the
       first is the default. Two entries with the same name within 500 m are
       refused. A changed set of stops starts loading their timetable, a new
-      order does not. Without stops the guest screen shows the placeholder. To
-      search within a region, save it first.
+      order does not. Without stops the guest screen shows the placeholder.
     security:
       - bearerAuth: []
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/IfMatch"
     requestBody:
       required: true
       content:
@@ -44,6 +48,9 @@ endpoint:
     responses:
       "200":
         description: The stored content.
+        headers:
+          ETag:
+            $ref: "../openapi.yaml#/components/headers/ContentTag"
         content:
           application/json:
             schema:
@@ -52,6 +59,10 @@ endpoint:
         description: "ApiError: validation-failed or invalid-text."
       "401":
         description: Missing, unknown or expired token.
+      "412":
+        description: >-
+          ApiError: somebody else saved in the meantime (changed-meanwhile);
+          nothing was written. Read again to get the current state.
 
 stopsEndpoint:
   get:
@@ -60,7 +71,7 @@ stopsEndpoint:
     summary: Search stops by name
     description: >-
       Searches the stops of the loaded timetable; every word of the query must
-      be in the name. Hits near the stored region rank first. At most 10
+      be in the name. Hits near the region rank first. At most 10
       results. Without a loaded timetable the box starts loading one.
     security:
       - bearerAuth: []
@@ -71,6 +82,12 @@ stopsEndpoint:
         schema:
           type: string
           minLength: 2
+          maxLength: 100
+      - name: region
+        in: query
+        description: Place name; without one the stored region counts.
+        schema:
+          type: string
           maxLength: 100
     responses:
       "200":

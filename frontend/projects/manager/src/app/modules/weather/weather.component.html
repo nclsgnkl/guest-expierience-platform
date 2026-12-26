@@ -1,0 +1,89 @@
+<app-module-page [edit]="edit" [intro]="t('intro')">
+  <ng-template>
+    <section class="part">
+      <h2>{{ t('station') }}</h2>
+      @if (station(); as chosen) {
+        <div class="chosen">
+          <span>
+            <strong>{{ nameOf(chosen) }}</strong>
+            <span class="hint">{{ t('elevation', { metres: chosen.elevation }) }}</span>
+          </span>
+          <button type="button" class="button button--plain" (click)="remove()">
+            {{ t('remove') }}
+          </button>
+        </div>
+      } @else {
+        <p class="hint">{{ t('noStation') }}</p>
+      }
+      @if (edit.problem('station'); as text) {
+        <p class="problem" role="alert">{{ text }}</p>
+      }
+      <app-module-search
+        name="weather-station"
+        [search]="search"
+        [label]="station() ? t('searchOther') : t('search')"
+        [note]="t('searchNote')"
+      >
+        <ng-template let-hit>
+          <span>
+            <strong>{{ nameOf(hit.station) }}</strong>
+            <span class="hint">
+              {{ t('elevation', { metres: hit.station.elevation }) }}
+              @if (hit.distance !== null && hit.distance !== undefined) {
+                · {{ t('distance', { kilometres: hit.distance }) }}
+              }
+            </span>
+          </span>
+          @if (hit.station.id === station()?.id) {
+            <span class="is-chosen">{{ t('chosen') }}</span>
+          } @else {
+            <button
+              type="button"
+              class="button"
+              [attr.aria-label]="t('chooseStation', { station: nameOf(hit.station) })"
+              (click)="choose(hit)"
+            >
+              {{ t('choose') }}
+            </button>
+          }
+        </ng-template>
+      </app-module-search>
+      @if (search.hits()?.length) {
+        <p class="field__note">{{ t('height') }}</p>
+      }
+    </section>
+
+    <div class="field">
+      <label class="field__label" for="weather-place">{{ t('place') }}</label>
+      <input
+        id="weather-place"
+        class="field__input"
+        autocomplete="off"
+        [maxlength]="maxPlace"
+        [formControl]="form.controls.place"
+        aria-describedby="weather-place-note"
+        [attr.aria-invalid]="!!edit.problem('place')"
+      />
+      <span id="weather-place-note" class="field__note" role="status">
+        @if (edit.problem('place'); as text) {
+          <span class="problem">{{ text }}</span>
+        }
+        {{ t('placeNote', { max: maxPlace }) }}
+      </span>
+    </div>
+
+    @if (station()) {
+      @if (isStored()) {
+        <app-load-state
+          [progress]="progress"
+          [heading]="t('forecast')"
+          [loading]="t('loading')"
+          [error]="error()"
+          [lines]="lines()"
+        />
+      } @else {
+        <p class="hint">{{ t('afterSaving') }}</p>
+      }
+    }
+  </ng-template>
+</app-module-page>

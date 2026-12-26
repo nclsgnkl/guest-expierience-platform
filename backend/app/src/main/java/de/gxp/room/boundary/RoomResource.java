@@ -44,7 +44,7 @@ public class RoomResource implements ManagerRoomsApi {
     }
 
     @Override
-    public RoomDto updateRoom(Long roomId, RoomDto roomDto) {
-        return roomControl.update(roomId, roomDto);
+    public RoomDto updateRoom(Long roomId, RoomDto roomDto, String ifMatch) {
+        return roomControl.update(roomId, roomDto, ifMatch);
     }
 }

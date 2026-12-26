@@ -3,6 +3,7 @@ package de.gxp.stay;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.HashMap;
@@ -17,11 +18,12 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.PropertyFixtures;
 
 /**
- * Stays CRUD + invariant 5 (REQ-309, REQ-315, REQ-323): range check, offered
+ * Stays CRUD + invariant 5: range check, offered
  * overrides, overlap 409 naming the conflict, adjacency allowed, CANCELLED
  * ignored, and the concurrency proof (two parallel overlapping creates —
  * exactly one wins). All created rooms/stays are removed again.
@@ -56,6 +58,27 @@ class StayResourceTest {
                 .contentType("application/json").body(body)
                 .when().post("/api/manager/stays")
                 .then().statusCode(201).extract().path("id");
+    }
+
+    @Test
+    void anOverlapNamesEveryStayInTheWayAndTheFieldThatRunsIntoIt() {
+        String token = token();
+        int roomId = createRoom(token, "T22-field");
+        int later = createStay(token, stay(roomId, "Later", "2027-04-10T15:00:00Z", "2027-04-15T11:00:00Z"));
+        int earlier = createStay(token, stay(roomId, "Earlier", "2027-04-01T15:00:00Z", "2027-04-05T11:00:00Z"));
+        try {
+            given().header("Authorization", "Bearer " + token)
+                    .contentType("application/json")
+                    .body(stay(roomId, "Mitten", "2027-04-04T15:00:00Z", "9999-12-31T00:00:00Z"))
+                    .when().post("/api/manager/stays")
+                    .then().statusCode(409)
+                    .body("details.reference", equalTo(List.of(String.valueOf(earlier), String.valueOf(later))))
+                    .body("details.field", equalTo(List.of("checkIn", "checkOut")));
+        } finally {
+            deleteStay(token, later);
+            deleteStay(token, earlier);
+            deleteRoom(token, roomId);
+        }
     }
 
     private static void deleteStay(String token, int stayId) {
@@ -138,6 +161,31 @@ class StayResourceTest {
                     .then().statusCode(400)
                     .body("code", equalTo("appearance-not-offered")));
         } finally {
+            deleteRoom(token, roomId);
+        }
+    }
+
+    @Test
+    void aStartValueThatIsNoLongerOfferedKeepsNobodyFromSavingTheStay() {
+        String token = token();
+        int roomId = createRoom(token, "T22-gone");
+        Map<String, Object> created = stay(roomId, "Lisa", "2027-03-01T15:00:00Z", "2027-03-02T11:00:00Z");
+        created.put("appearance", "system");
+        int stayId = createStay(token, created);
+        try {
+            PropertyFixtures.withoutSystemAppearance(token, () -> {
+                Response stay = given().header("Authorization", "Bearer " + token)
+                        .when().get("/api/manager/stays/" + stayId);
+                stay.then().statusCode(200).body("appearance", nullValue());
+                Map<String, Object> body = stay.jsonPath().getMap("$");
+                body.put("checkOut", "2027-03-03T11:00:00Z");
+                given().header("Authorization", "Bearer " + token).header("If-Match", stay.header("ETag"))
+                        .contentType("application/json").body(body)
+                        .when().put("/api/manager/stays/" + stayId)
+                        .then().statusCode(200).body("appearance", nullValue());
+            });
+        } finally {
+            deleteStay(token, stayId);
             deleteRoom(token, roomId);
         }
     }

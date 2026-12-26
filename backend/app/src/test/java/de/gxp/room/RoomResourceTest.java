@@ -3,6 +3,7 @@ package de.gxp.room;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.OffsetDateTime;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
@@ -129,6 +131,46 @@ class RoomResourceTest {
     }
 
     @Test
+    void aStartValueThatIsNoLongerOfferedKeepsNobodyFromSavingTheRoom() {
+        String token = token();
+        int roomId = given().header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .body(Map.of("code", "T18-gone", "displayName", "Vorher", "defaultAppearance", "system"))
+                .when().post("/api/manager/rooms")
+                .then().statusCode(201).extract().path("id");
+        try {
+            PropertyFixtures.withoutSystemAppearance(token, () -> {
+                Response room = given().header("Authorization", "Bearer " + token)
+                        .when().get("/api/manager/rooms/" + roomId);
+                room.then().statusCode(200).body("defaultAppearance", nullValue());
+                given().header("Authorization", "Bearer " + token)
+                        .when().get("/api/manager/rooms")
+                        .then().body("find { it.id == " + roomId + " }.defaultAppearance", nullValue());
+            });
+            // offered again, and nobody saved the room meanwhile
+            given().header("Authorization", "Bearer " + token)
+                    .when().get("/api/manager/rooms/" + roomId)
+                    .then().body("defaultAppearance", equalTo("system"));
+
+            PropertyFixtures.withoutSystemAppearance(token, () -> {
+                Response room = given().header("Authorization", "Bearer " + token)
+                        .when().get("/api/manager/rooms/" + roomId);
+                Map<String, Object> body = room.jsonPath().getMap("$");
+                body.put("displayName", "Nachher");
+                given().header("Authorization", "Bearer " + token).header("If-Match", room.header("ETag"))
+                        .contentType("application/json").body(body)
+                        .when().put("/api/manager/rooms/" + roomId)
+                        .then().statusCode(200).body("displayName", equalTo("Nachher"));
+            });
+            given().header("Authorization", "Bearer " + token)
+                    .when().get("/api/manager/rooms/" + roomId)
+                    .then().body("defaultAppearance", nullValue());
+        } finally {
+            deleteRoom(token, roomId);
+        }
+    }
+
+    @Test
     void artworkOverrideMustReferenceAnArtworkKindAsset() throws Exception {
         String token = token();
         // upload a LOGO-kind asset and try to use it as room artwork
@@ -182,7 +224,7 @@ class RoomResourceTest {
         int roomId = createRoom(token, "T18-casc", "Kaskade");
         given().header("Authorization", "Bearer " + token)
                 .contentType("application/json")
-                .body(List.of(Map.of("menuItemKey", "umgebung", "enabled", false)))
+                .body(List.of(Map.of("menuItemKey", "surroundings", "enabled", false)))
                 .when().put("/api/manager/rooms/" + roomId + "/menu-config")
                 .then().statusCode(200);
         given().header("Authorization", "Bearer " + token)

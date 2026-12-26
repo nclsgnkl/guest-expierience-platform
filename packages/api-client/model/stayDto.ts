@@ -17,8 +17,17 @@ export interface StayDto {
     roomId: number;
     displayName: string;
     checkIn: string;
+    /**
+     * From the year 9999 on it means \"without departure\".
+     */
     checkOut: string;
+    /**
+     * What the stay starts with; the guest\'s own choice is not part of this.
+     */
     language?: LanguageCode;
+    /**
+     * Like `language`.
+     */
     appearance?: AppearanceMode;
     status: StayStatus;
 }

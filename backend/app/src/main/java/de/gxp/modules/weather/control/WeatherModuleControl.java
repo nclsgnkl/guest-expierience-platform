@@ -103,12 +103,12 @@ public class WeatherModuleControl implements LiveDataModule<WeatherModuleContent
         return contents.read(this).orElseGet(WeatherModuleContentDto::new);
     }
 
-    public WeatherModuleContentDto replace(WeatherModuleContentDto content) {
+    public WeatherModuleContentDto replace(WeatherModuleContentDto content, String ifMatch) {
         validate(content);
         if (content.getPlace() != null) {
             content.setPlace(content.getPlace().strip());
         }
-        contents.write(this, content);
+        contents.write(this, content, ifMatch);
         loader.stationStored(this::storedStation);
         return content;
     }

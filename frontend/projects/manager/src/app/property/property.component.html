@@ -1,0 +1,193 @@
+<header class="head">
+  <h1>{{ t('nav.property') }}</h1>
+  <app-preview-button />
+</header>
+
+<app-form-alerts [state]="state" outdated="property.outdated" (reload)="edit.load()" />
+
+@if (edit.stored(); as stored) {
+  <form novalidate [formGroup]="form" (submit)="$event.preventDefault(); save()">
+    <div class="form fields">
+      <div class="field">
+        <label class="field__label" for="property-name">{{ t('room.name') }}</label>
+        <input
+          id="property-name"
+          class="field__input"
+          formControlName="name"
+          autocomplete="off"
+          aria-describedby="property-name-note"
+          [attr.aria-invalid]="!!state.problems().name"
+        />
+        <span id="property-name-note" class="field__note">
+          @if (state.problems().name; as text) {
+            <span class="problem">{{ text }}</span>
+          } @else {
+            {{ t('property.nameNote') }}
+          }
+        </span>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="property-timezone">{{ t('property.timezone') }}</label>
+        <select
+          id="property-timezone"
+          class="field__input"
+          formControlName="timezone"
+          aria-describedby="property-timezone-note"
+          [attr.aria-invalid]="!!state.problems().timezone"
+        >
+          @for (group of zones(); track group.name) {
+            <optgroup [label]="group.name">
+              @for (zone of group.zones; track zone.id) {
+                <option [value]="zone.id">{{ zone.name }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+        <span id="property-timezone-note" class="field__note" role="status">
+          @if (state.problems().timezone; as text) {
+            <span class="problem">{{ text }}</span>
+          } @else if (zoneChanged()) {
+            {{ t('property.timezoneNote') }}
+          }
+        </span>
+      </div>
+    </div>
+
+    <fieldset class="group">
+      <legend>{{ t('property.times') }}</legend>
+      <p class="hint">{{ t('property.timesNote', { zone: stored.property.timezone }) }}</p>
+      <div class="times">
+        @for (time of times; track time.name) {
+          <div class="field">
+            <label class="field__label" [for]="'property-' + time.name">{{ t(time.label) }}</label>
+            <input
+              class="field__input"
+              autocomplete="off"
+              inputmode="numeric"
+              [id]="'property-' + time.name"
+              [formControlName]="time.name"
+              [attr.aria-invalid]="!!state.problems()[time.name]"
+              [attr.aria-describedby]="'property-' + time.name + '-note'"
+              (blur)="complete(time.name)"
+            />
+            <span class="field__note" [id]="'property-' + time.name + '-note'"
+              ><span class="problem">{{ state.problems()[time.name] }}</span></span
+            >
+          </div>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>{{ t('property.choices') }}</legend>
+      <p class="hint">{{ t('property.choicesNote') }}</p>
+      <div class="field choice">
+        <label class="field__label" for="property-mainLanguage">{{
+          t('property.mainLanguage')
+        }}</label>
+        <select
+          id="property-mainLanguage"
+          class="field__input"
+          formControlName="mainLanguage"
+          aria-describedby="property-mainLanguage-note"
+          [attr.aria-invalid]="!!mainProblem()"
+        >
+          @for (language of languages; track language.code) {
+            <option [value]="language.code">{{ t(language.label) }}</option>
+          }
+        </select>
+        <span id="property-mainLanguage-note" class="field__note" role="status">
+          @if (state.problems().mainLanguage && !mainProblem()) {
+            <span class="problem">{{ state.problems().mainLanguage }}</span>
+          } @else if (mainProblem(); as text) {
+            <span class="problem">{{ text }}</span>
+            <a
+              class="link"
+              routerLink="/greeting"
+              [queryParams]="{ language: form.controls.mainLanguage.value }"
+              >{{ t('property.completeTexts') }}</a
+            >
+          } @else {
+            {{ t('property.mainLanguageNote') }}
+          }
+        </span>
+        <app-deviating-rooms what="language" />
+      </div>
+
+      <div
+        id="property-languages"
+        class="field choice"
+        role="group"
+        tabindex="-1"
+        aria-labelledby="property-languages-label"
+        aria-describedby="property-languages-note"
+        formGroupName="languages"
+      >
+        <span id="property-languages-label" class="field__label">{{
+          t('property.otherLanguages')
+        }}</span>
+        @for (language of languages; track language.code) {
+          @if (language.code !== state.values().mainLanguage) {
+            <label class="check">
+              <input type="checkbox" [formControlName]="language.code" />
+              {{ t(language.label) }}
+            </label>
+          }
+        }
+        <span id="property-languages-note" class="field__note" role="status">
+          @if (state.problems().languages; as text) {
+            <span class="problem">{{ text }}</span>
+          } @else if (incomplete(); as language) {
+            {{ t('property.incomplete', { language: t(language.label) }) }}
+            <a class="link" routerLink="/greeting" [queryParams]="{ language: language.code }">{{
+              t('property.completeTexts')
+            }}</a>
+          }
+        </span>
+      </div>
+
+      <div
+        id="property-appearances"
+        class="field choice"
+        role="group"
+        tabindex="-1"
+        aria-labelledby="property-appearances-label"
+        aria-describedby="property-appearances-note"
+        formGroupName="appearances"
+      >
+        <span id="property-appearances-label" class="field__label">{{
+          t('property.appearances')
+        }}</span>
+        @for (appearance of appearances; track appearance.mode) {
+          <label class="check">
+            <input type="checkbox" [formControlName]="appearance.mode" />
+            {{ t(appearance.label) }}
+          </label>
+        }
+        <span id="property-appearances-note" class="field__note" role="status">
+          @if (state.problems().appearances; as text) {
+            <span class="problem">{{ text }}</span>
+          } @else {
+            {{ newStartText() }}
+          }
+        </span>
+      </div>
+    </fieldset>
+
+    <app-image-list class="group group--wide" />
+
+    <app-save-bar
+      [changed]="state.changed()"
+      [saved]="edit.saved()"
+      [busy]="state.busy()"
+      (undo)="edit.undo()"
+    />
+  </form>
+} @else if (state.busy()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+} @else {
+  <button type="button" class="button retry" (click)="edit.load()">
+    {{ t('overview.retry') }}
+  </button>
+}

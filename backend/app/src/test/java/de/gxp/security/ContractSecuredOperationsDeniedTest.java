@@ -2,6 +2,7 @@ package de.gxp.security;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +22,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
+import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.PreviewFixtures;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.specification.RequestSpecification;
 
@@ -118,6 +121,13 @@ class ContractSecuredOperationsDeniedTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("securedOperations")
     void everySecuredContractOperationChallengesAnonymous(SecuredOperation operation) {
+        request(operation).when().request(operation.httpMethod().toUpperCase(), operation.path())
+                .then()
+                .statusCode(401)
+                .header("WWW-Authenticate", equalTo("Bearer"));
+    }
+
+    private static RequestSpecification request(SecuredOperation operation) {
         RequestSpecification request = given();
         if (operation.requestContentType() != null) {
             // a minimal payload of the declared type: never parsed, the eager
@@ -130,10 +140,30 @@ class ContractSecuredOperationsDeniedTest {
                     ? request.body("{}")
                     : request.body(new byte[] { 0 });
         }
-        request.when().request(operation.httpMethod().toUpperCase(), operation.path())
-                .then()
-                .statusCode(401)
-                .header("WWW-Authenticate", equalTo("Bearer"));
+        return request;
+    }
+
+    static Stream<SecuredOperation> everyOperation() throws Exception {
+        return allOperations().stream().map(ContractOperation::operation);
+    }
+
+    /** What nobody has to log in for included: a preview opens the guest screen and nothing else. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("everyOperation")
+    void aPreviewOnlyReadsTheGuestScreen(SecuredOperation operation) {
+        String manager = ManagerFixtures.login();
+        String preview = PreviewFixtures.start(manager, PreviewFixtures.firstRoom(manager), true);
+
+        int status = request(operation).header("Authorization", "Bearer " + preview)
+                .when().request(operation.httpMethod().toUpperCase(), operation.path())
+                .statusCode();
+
+        if (operation.httpMethod().equals("get") && operation.path().startsWith("/api/guest/")) {
+            // the made-up ids of the paths are nowhere on the screen
+            assertEquals(operation.operationId().equals("getGuestContent") ? 200 : 404, status);
+        } else {
+            assertEquals(403, status);
+        }
     }
 
     /**

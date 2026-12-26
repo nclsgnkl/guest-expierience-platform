@@ -1,5 +1,7 @@
 package de.gxp.asset.entity;
 
+import java.time.Instant;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -53,4 +55,15 @@ public class Asset {
 
     @Column(nullable = false)
     public byte[] data;
+
+    /** Of the uploaded file; empty when unknown. */
+    @Column(nullable = false)
+    public String name;
+
+    /** Null for images from before it was kept. */
+    @Column(name = "uploaded_at")
+    public Instant uploadedAt;
+
+    /** In the format of the image. Null until somebody looks at an image from before there were any. */
+    public byte[] thumbnail;
 }

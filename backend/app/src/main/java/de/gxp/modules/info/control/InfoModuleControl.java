@@ -68,9 +68,9 @@ public class InfoModuleControl implements SectionModule<InfoModuleContentDto>, H
         return store.read(this).orElseGet(InfoModuleContentDto::new);
     }
 
-    public InfoModuleContentDto replace(InfoModuleContentDto content) {
+    public InfoModuleContentDto replace(InfoModuleContentDto content, String ifMatch) {
         validate(content.getRows());
-        store.write(this, content);
+        store.write(this, content, ifMatch);
         return content;
     }
 

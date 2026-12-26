@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 
 /**
  * One chosen widget of a scope: {@code roomId} NULL is the property scope; a room
- * with at least one row replaces the property's set as a whole.
+ * with at least one row, or with a {@link RoomShowsNone}, replaces the property's set as a whole.
  */
 @Entity
 @Table(name = "widget_config")

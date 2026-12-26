@@ -66,8 +66,8 @@ services:
       GXP_TRUSTED_PROXY: ${GXP_TRUSTED_PROXY:-127.0.0.1/32}
       GXP_TLS_HOST: ${GXP_TLS_HOST:?set the host/IP kiosks use (GXP_TLS_HOST) - the TLS certificate is issued for it}
       # Optional: Swagger UI (/q/swagger-ui) and the API document (/q/openapi),
-      # on by default; "false" turns both off (see README, "API documentation").
-      GXP_API_DOCS_ENABLED: ${GXP_API_DOCS_ENABLED:-true}
+      # off by default; "true" turns both on (see README, "API documentation").
+      GXP_API_DOCS_ENABLED: ${GXP_API_DOCS_ENABLED:-false}
       # Optional: other sources for the departure screen's timetable and
       # realtime data (see README, "Departures"); empty means gtfs.de.
       GXP_TRANSIT_STATIC_URL: ${GXP_TRANSIT_STATIC_URL:-}

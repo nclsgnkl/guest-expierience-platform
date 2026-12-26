@@ -1,0 +1,276 @@
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
+import { Router, RouterLink } from '@angular/router';
+import {
+  DeviceDto,
+  ManagerDevicesService,
+  ManagerRoomsService,
+  ManagerStaysService,
+  RoomDto,
+  StayDto,
+  StayStatus,
+} from '@gxp/api-client';
+import { firstValueFrom } from 'rxjs';
+
+import { HouseStore } from '../core/house/house.store';
+import { TextKey, TextService } from '../core/i18n/text.service';
+import { confirmed } from '../core/page/confirm.component';
+import { FormAlertsComponent } from '../core/page/form-alerts.component';
+import { FormState, Problems, detailsOf } from '../core/page/form-state';
+import { PanelComponent } from '../core/page/panel.component';
+import { pairedOf } from '../core/screens/screen';
+import { errorCode } from '../core/session/attempt';
+import { SessionService } from '../core/session/session.service';
+import { visitOf } from '../core/stays/visit';
+
+interface RoomForm {
+  name: string;
+  code: string;
+}
+
+type RoomField = keyof RoomForm;
+
+/** The fields of the box's errors that are named differently here. */
+const FIELDS: Record<string, RoomField> = {
+  displayName: 'name',
+  code: 'code',
+};
+
+/** One room, new or stored: what it is called. What it shows differently has pages of its own. */
+@Component({
+  selector: 'app-room-editor',
+  imports: [FormAlertsComponent, PanelComponent, ReactiveFormsModule, RouterLink],
+  templateUrl: './room-editor.component.html',
+  styles: `
+    .blocked {
+      padding: 1rem;
+      border-radius: 0.625rem;
+      background: var(--color-warning-surface);
+      overflow-wrap: anywhere;
+    }
+
+    .blocked h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .blocked p {
+      margin: 0.5rem 0 0;
+    }
+
+    .blocked ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  `,
+})
+export class RoomEditorComponent {
+  private readonly rooms = inject(ManagerRoomsService);
+  private readonly stays = inject(ManagerStaysService);
+  private readonly devices = inject(ManagerDevicesService);
+  private readonly house = inject(HouseStore);
+  private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
+  private readonly dialogs = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  protected readonly t = inject(TextService).t;
+
+  /** From the address; absent for a new room. */
+  readonly id = input<string>();
+
+  protected readonly form = inject(FormBuilder).nonNullable.group({
+    name: '',
+    code: '',
+  });
+  protected readonly state = new FormState<RoomForm, RoomField>(this.form, {
+    name: 'room',
+    fields: ['name', 'code'],
+    explain: (error) => this.explain(error),
+  });
+  /** As the box has it, with the version that saving compares; undefined for a new one. */
+  protected readonly stored = signal<{ room: RoomDto; version: string | undefined } | undefined>(
+    undefined,
+  );
+  /** What still belongs to the room and so keeps it from being deleted. */
+  protected readonly blockers = signal<{ stays: StayDto[]; screens: DeviceDto[] } | undefined>(
+    undefined,
+  );
+  private readonly blockersShown = viewChild<ElementRef<HTMLElement>>('blocked');
+
+  constructor() {
+    effect(() => {
+      this.id();
+      untracked(() => this.load());
+    });
+  }
+
+  /** Also takes the current state after somebody else saved, in place of what was entered here. */
+  protected async load(): Promise<void> {
+    const id = this.id() ?? this.stored()?.room.id;
+    this.blockers.set(undefined);
+    await this.state.run(async () => {
+      const [answer] = await Promise.all([
+        id ? firstValueFrom(this.rooms.getRoom(Number(id), 'response')) : undefined,
+        this.house.load(),
+      ]);
+      this.state.fill(
+        answer ? this.store(answer) : { name: '', code: unusedNumber(this.house.current()!.rooms) },
+      );
+    });
+  }
+
+  /** Keeps it as the box has it now. */
+  private store({ body, headers }: HttpResponse<RoomDto>): RoomForm {
+    this.stored.set({ room: body!, version: headers.get('ETag') ?? undefined });
+    return { name: body!.displayName, code: body!.code };
+  }
+
+  protected async save(): Promise<void> {
+    const stored = this.stored();
+    if (stored && !this.state.changed()) {
+      return this.close();
+    }
+    const form = this.form.getRawValue();
+    const room: RoomDto = {
+      // with what this page doesn't show
+      ...stored?.room,
+      displayName: form.name.trim(),
+      code: form.code.trim(),
+    };
+    if (!room.displayName || !room.code) {
+      this.state.show({
+        ...(!room.displayName && { name: this.t('room.nameMissing') }),
+        ...(!room.code && { code: this.t('room.codeMissing') }),
+      });
+      return;
+    }
+    const isDone = await this.state.save(async () =>
+      this.store(
+        await firstValueFrom(
+          stored
+            ? this.rooms.updateRoom(stored.room.id!, room, stored.version, 'response')
+            : this.rooms.createRoom(room, 'response'),
+        ),
+      ),
+    );
+    if (isDone) {
+      await this.close();
+    }
+  }
+
+  protected async remove(): Promise<void> {
+    const { room } = this.stored()!;
+    let free = false;
+    await this.state.run(async () => {
+      free = !(await this.findBlockers(room.id!));
+    });
+    if (
+      !free ||
+      !(await confirmed(this.dialogs, {
+        title: this.t('room.deleteTitle', { room: room.displayName }),
+        text: this.t('room.deleteText'),
+        yes: this.t('page.delete'),
+        no: this.t('page.cancel'),
+      }))
+    ) {
+      return;
+    }
+    await this.state.run(async () => {
+      try {
+        await firstValueFrom(this.rooms.deleteRoom(room.id!));
+      } catch (error) {
+        const status = error instanceof HttpErrorResponse && error.status;
+        // something was added to the room meanwhile
+        if (status === 409 && (await this.findBlockers(room.id!))) {
+          return;
+        }
+        // for 404 somebody else was faster
+        if (status !== 404) {
+          throw error;
+        }
+      }
+      await this.done();
+    });
+  }
+
+  protected stayText(stay: StayDto): string {
+    const time = this.house.time()!;
+    const now = this.session.now();
+    const { guest, from, until } = visitOf(stay);
+    const begin = time.date(from, now);
+    return [
+      guest,
+      until
+        ? this.t('stays.period', { from: begin, to: time.date(until, now) })
+        : `${begin}, ${this.t('stays.noDeparture')}`,
+      ...(stay.status === StayStatus.Cancelled ? [this.t('stays.cancelled')] : []),
+    ].join(', ');
+  }
+
+  protected close(): Promise<void> {
+    // the closed editor is no page to go back to
+    return this.router.navigate(['/rooms'], { replaceUrl: true }).then(() => undefined);
+  }
+
+  /** Shows them, if there are any. */
+  private async findBlockers(roomId: number): Promise<boolean> {
+    const [stays, devices] = await Promise.all([
+      firstValueFrom(this.stays.listStays(roomId)),
+      firstValueFrom(this.devices.listDevices()),
+    ]);
+    const screens = pairedOf(devices).filter((device) => device.roomId === roomId);
+    if (stays.length === 0 && screens.length === 0) {
+      this.blockers.set(undefined);
+      return false;
+    }
+    this.blockers.set({ stays, screens });
+    afterNextRender(() => this.blockersShown()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+    return true;
+  }
+
+  /** Nothing is unsaved any more. */
+  private done(): Promise<void> {
+    this.state.settle();
+    return this.close();
+  }
+
+  private explain(error: HttpErrorResponse): TextKey | Problems<RoomField> {
+    if (error.status === 404) {
+      return 'room.gone';
+    }
+    const text = errorCode(error) === 'room-code-exists' ? 'room.codeTaken' : 'field.refused';
+    return Object.fromEntries(
+      detailsOf(error)
+        .map(({ field }) => FIELDS[field ?? ''])
+        .filter((field) => field)
+        .map((field) => [field, this.t(text)]),
+    );
+  }
+}
+
+/** A suggestion for the code of a new room. */
+function unusedNumber(rooms: readonly RoomDto[]): string {
+  const used = new Set(rooms.map(({ code }) => code));
+  let number = 1;
+  while (used.has(String(number))) {
+    number++;
+  }
+  return String(number);
+}

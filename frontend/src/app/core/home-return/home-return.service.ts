@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GuestStateRoutingService, isStateRoute } from '../guest/guest-state-routing.service';
+import { inPreview } from '../preview/preview';
 
 /** Without a touch for this long, the kiosk goes back to Home. */
 export const HOME_RETURN_MS = 3 * 60_000;
@@ -10,7 +11,8 @@ export const HOME_RETURN_MS = 3 * 60_000;
 /**
  * Brings the kiosk back to Home once nobody has touched it for a while. On a
  * state screen (standby, pairing, no connection) it only makes the app start at
- * Home afterwards. `ShellComponent` starts it; it then runs for the app's lifetime.
+ * Home afterwards. `ShellComponent` starts it; it then runs for the app's lifetime. In the
+ * manager's preview it leaves the screen alone.
  */
 @Injectable({ providedIn: 'root' })
 export class HomeReturnService {
@@ -52,7 +54,7 @@ export class HomeReturnService {
 
   private restart(): void {
     clearTimeout(this.timer);
-    if (this.holds === 0) {
+    if (this.holds === 0 && !inPreview()) {
       this.timer = setTimeout(() => this.goHome(), HOME_RETURN_MS);
     }
   }

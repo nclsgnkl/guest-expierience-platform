@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 /**
  * One chosen action card of a scope: {@code roomId} NULL is the property scope; a
- * room with at least one row replaces the property's set as a whole. The card
+ * room with at least one row, or with a {@link RoomShowsNone}, replaces the property's set as a whole. The card
  * itself is the module's; its key is also the section the card leads to.
  */
 @Entity

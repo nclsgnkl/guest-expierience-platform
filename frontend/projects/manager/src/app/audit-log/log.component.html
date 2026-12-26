@@ -1,0 +1,59 @@
+<h1 #title tabindex="-1">{{ t('nav.log') }}</h1>
+<p class="hint note">{{ t('log.note') }}</p>
+
+@if (reading.problem(); as text) {
+  <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+  <button type="button" class="button" [disabled]="reading.loading()" (click)="reading.load()">
+    {{ t('overview.retry') }}
+  </button>
+}
+
+@if (view(); as view) {
+  @for (day of view.days; track day.day) {
+    <section>
+      <h2>{{ day.name }}</h2>
+      <ul class="lines">
+        @for (line of day.lines; track line.id) {
+          <li class="line">
+            <time class="line__time" [attr.datetime]="line.at.toISOString()">{{
+              view.time.time(line.at)
+            }}</time>
+            <div class="line__what">
+              <p class="line__text">{{ line.what }}</p>
+              @if (line.details) {
+                <p class="line__details">{{ line.details }}</p>
+              }
+            </div>
+            <p class="line__who">{{ line.who }}</p>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <nav class="pages" [attr.aria-label]="t('log.pages')">
+    @if (view.hasPages) {
+      <button
+        type="button"
+        class="button"
+        [disabled]="view.newer === undefined"
+        (click)="show(view.newer!)"
+      >
+        {{ t('log.newer') }}
+      </button>
+    }
+    <p class="pages__range" role="status">{{ view.range }}</p>
+    @if (view.hasPages) {
+      <button
+        type="button"
+        class="button"
+        [disabled]="view.older === undefined"
+        (click)="show(view.older!)"
+      >
+        {{ t('log.older') }}
+      </button>
+    }
+  </nav>
+} @else if (!reading.problem()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+}

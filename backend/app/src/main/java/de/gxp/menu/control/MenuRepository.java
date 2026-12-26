@@ -7,6 +7,7 @@ import de.gxp.menu.entity.MenuItemConfig;
 import de.gxp.menu.entity.MenuItemConfigTranslation;
 import de.gxp.menu.entity.MenuItemDefinition;
 import de.gxp.menu.entity.MenuItemDefinitionTranslation;
+import de.gxp.menu.entity.RoomShowsNone;
 import de.gxp.menu.entity.WidgetConfig;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -92,6 +93,13 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
         return query.getResultList();
     }
 
+    /** Of every scope, the property's first. */
+    List<ActionCardConfig> allCards() {
+        return getEntityManager().createQuery(
+                "select c from ActionCardConfig c order by c.roomId nulls first, c.sortIndex", ActionCardConfig.class)
+                .getResultList();
+    }
+
     void deleteCardsOf(Long roomId) {
         var em = getEntityManager();
         if (roomId == null) {
@@ -116,6 +124,13 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
         return query.getResultList();
     }
 
+    /** Of every scope, the property's first. */
+    List<WidgetConfig> allWidgets() {
+        return getEntityManager().createQuery(
+                "select w from WidgetConfig w order by w.roomId nulls first, w.sortIndex", WidgetConfig.class)
+                .getResultList();
+    }
+
     void deleteWidgetsOf(Long roomId) {
         var em = getEntityManager();
         if (roomId == null) {
@@ -128,5 +143,20 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
 
     void persistWidget(WidgetConfig widget) {
         getEntityManager().persist(widget);
+    }
+
+    boolean showsNone(Long roomId, String kind) {
+        return getEntityManager().createQuery(
+                "select count(n) from RoomShowsNone n where n.roomId = :roomId and n.kind = :kind", Long.class)
+                .setParameter("roomId", roomId).setParameter("kind", kind).getSingleResult() > 0;
+    }
+
+    void setShowsNone(Long roomId, String kind, boolean none) {
+        var em = getEntityManager();
+        em.createQuery("delete from RoomShowsNone n where n.roomId = :roomId and n.kind = :kind")
+                .setParameter("roomId", roomId).setParameter("kind", kind).executeUpdate();
+        if (none) {
+            em.persist(new RoomShowsNone(roomId, kind));
+        }
     }
 }

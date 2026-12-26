@@ -1,0 +1,108 @@
+<p class="hint" hidden [id]="name() + '-how'">{{ t('arrange.how') }}</p>
+<ul
+  class="list"
+  cdkDropList
+  cdkDropListOrientation="mixed"
+  cdkDropListLockAxis="y"
+  [attr.aria-label]="label()"
+  [cdkDropListSortPredicate]="mayStandAt"
+  (cdkDropListSorted)="sort($event)"
+  (cdkDropListDropped)="drop($event)"
+>
+  @for (item of items(); track item.key) {
+    <li class="item" cdkDrag [cdkDragDisabled]="!item.movable" (cdkDragStarted)="begin(row)">
+      <div #row class="row" [class.row--body]="!!body()">
+        @if (item.movable) {
+          <button
+            type="button"
+            class="handle"
+            cdkDragHandle
+            [id]="name() + '-' + item.key + '-handle'"
+            [attr.aria-label]="
+              t('arrange.handle', {
+                name: item.name,
+                position: places().indexOf(item.key) + 1,
+                count: places().length,
+              })
+            "
+            [attr.aria-describedby]="name() + '-how'"
+            (keydown.arrowUp)="step($event, $index, -1)"
+            (keydown.arrowDown)="step($event, $index, 1)"
+          >
+            <ng-icon name="phosphorDotsSixVertical" size="1.25rem" aria-hidden="true" />
+          </button>
+        }
+        @if (item.icon) {
+          <ng-icon class="icon" [name]="item.icon" size="1.375rem" aria-hidden="true" />
+        }
+        <div class="texts">
+          @if (body(); as template) {
+            <ng-container
+              [ngTemplateOutlet]="template"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          } @else {
+            <span class="name" [id]="name() + '-' + item.key + '-name'">{{ item.name }}</span>
+            @for (note of item.notes; track note.text) {
+              <p
+                class="note"
+                [class.note--warning]="note.warning"
+                [attr.role]="note.warning ? 'alert' : null"
+              >
+                {{ note.text }}
+                @for (link of note.links; track $index) {
+                  <a class="link" [routerLink]="link.path" [fragment]="link.fragment">{{
+                    link.text
+                  }}</a>
+                }
+              </p>
+            }
+          }
+        </div>
+        @if (item.action; as action) {
+          <button
+            type="button"
+            class="button button--plain action"
+            [id]="name() + '-' + item.key + '-action'"
+            [attr.aria-describedby]="name() + '-' + item.key + '-name'"
+            (click)="acted.emit(item.key)"
+          >
+            {{ action }}
+          </button>
+        }
+        @if (item.removable) {
+          <button
+            type="button"
+            class="remove"
+            [id]="name() + '-' + item.key + '-remove'"
+            [attr.aria-label]="t('arrange.remove', { name: item.name })"
+            (click)="remove($index)"
+          >
+            <ng-icon name="phosphorX" size="1.25rem" aria-hidden="true" />
+          </button>
+        }
+        @if (item.on !== undefined) {
+          <button
+            type="button"
+            class="toggle"
+            role="switch"
+            [id]="name() + '-' + item.key + '-switch'"
+            [attr.aria-checked]="item.on"
+            [attr.aria-labelledby]="name() + '-' + item.key + '-name'"
+            [disabled]="item.fixed"
+            (click)="switch(item)"
+          ></button>
+        }
+      </div>
+      @if (lineKey() === item.key) {
+        <p class="line">{{ line() }}</p>
+      }
+      <div *cdkDragPlaceholder class="item">
+        <div class="gap" [style.height.px]="height()"></div>
+        @if (lineKey() === item.key) {
+          <p class="line">{{ line() }}</p>
+        }
+      </div>
+    </li>
+  }
+</ul>

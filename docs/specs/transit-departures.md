@@ -4,10 +4,11 @@
 Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug fährt und wohin.
 
 ## Verhalten
-- Menüeintrag „Abfahrten“, ab Werk deaktiviert. Über die Manager-API sucht der Betreiber
-  Haltestellen nach Namen (optional eine Gegend bevorzugt) und speichert bis zu 8 in fester
-  Reihenfolge; die erste ist der Standard. Er sieht eine Vorschau über alle, den Stand des
-  Fahrplans, Fehler und Haltestellen ohne Daten. Ohne Haltestelle steht der Platzhalter da.
+- Menüeintrag „Abfahrten“, ab Werk deaktiviert. In der Manager-Oberfläche sucht der Betreiber
+  Haltestellen nach Namen (optional ein Ort bevorzugt) und speichert bis zu 8 in fester
+  Reihenfolge; die erste ist der Standard. Er sieht den Stand des Fahrplans, Fehler und
+  Haltestellen ohne Daten. Ohne Haltestelle steht der Platzhalter da. Die erste Suche wartet, bis
+  der Fahrplan geladen ist; ohne Internet lässt sich Gespeichertes trotzdem ändern.
 - Enthalten sind Bus, Tram, U-Bahn, Fähre und die Züge des Regionalverkehrs samt S-Bahn. Führt der
   Fahrplan Bahnhof und Bushaltestelle als eine Station oder heißen sie gleich und liegen höchstens
   500 m auseinander, sind sie eine Haltestelle; sonst speichert der Betreiber den Bahnhof eigens.
@@ -87,7 +88,7 @@ Gäste sehen auf einen Blick, wann nahe der Unterkunft der nächste Bus oder Zug
 ## Nicht enthalten
 Verbindungsauskunft, Ankünfte, Abfahrtsvorschau in der Haltestellenauswahl, im Bereich
 gemerkte oder zimmerabhängige Auswahl, Fernzüge (ICE, IC, EC, Nachtzüge, Flixtrain und ähnliche),
-eigene Karte, Störungsmeldungen, Fußweg, Zugangsdaten für Datenquellen, Manager-Oberfläche.
+eigene Karte, Störungsmeldungen, Fußweg, Zugangsdaten für Datenquellen.
 
 ## Entscheidungen
 - Offene Daten selbst auswerten: Die Bedingungen der Auskunftsdienste passen nicht zu einem

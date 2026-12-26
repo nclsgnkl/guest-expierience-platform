@@ -38,7 +38,7 @@ import jakarta.persistence.EntityManager;
 class CatalogueExpansionTest {
 
     private static final List<String> ORIGINAL_KEYS =
-            List.of("home", "info", "umgebung", "smart-home", "services");
+            List.of("home", "info", "surroundings", "smart-home", "services");
     private static final String ADDED_KEY = "wlan";
 
     @Inject
@@ -66,7 +66,7 @@ class CatalogueExpansionTest {
 
     @Test
     void theAddedEntriesFollowTheFiveOriginalSections() {
-        assertEquals(List.of("home", "info", "umgebung", "smart-home", "services", ADDED_KEY, "transit", "weather"),
+        assertEquals(List.of("home", "info", "surroundings", "smart-home", "services", ADDED_KEY, "transit", "weather"),
                 catalogueKeys(ManagerFixtures.login()));
     }
 

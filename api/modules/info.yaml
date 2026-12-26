@@ -12,6 +12,9 @@ endpoint:
     responses:
       "200":
         description: The stored content.
+        headers:
+          ETag:
+            $ref: "../openapi.yaml#/components/headers/ContentTag"
         content:
           application/json:
             schema:
@@ -33,6 +36,8 @@ endpoint:
       and {stay.checkOut|date}. An empty row list shows the placeholder screen.
     security:
       - bearerAuth: []
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/IfMatch"
     requestBody:
       required: true
       content:
@@ -42,6 +47,9 @@ endpoint:
     responses:
       "200":
         description: The stored content.
+        headers:
+          ETag:
+            $ref: "../openapi.yaml#/components/headers/ContentTag"
         content:
           application/json:
             schema:
@@ -52,6 +60,10 @@ endpoint:
           missing-main-language, invalid-text or unknown-placeholder.
       "401":
         description: Missing, unknown or expired token.
+      "412":
+        description: >-
+          ApiError: somebody else saved in the meantime (changed-meanwhile);
+          nothing was written. Read again to get the current state.
 
 components:
   schemas:

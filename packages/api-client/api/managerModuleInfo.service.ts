@@ -96,19 +96,23 @@ export class ManagerModuleInfoService extends BaseService {
      * Every label and value needs a non-blank text in the property\&#39;s main language; other languages fall back to it. Texts may use the placeholders {property.name}, {stay.displayName}, {stay.checkOut|time} and {stay.checkOut|date}. An empty row list shows the placeholder screen.
      * @endpoint put /api/manager/modules/info
      * @param infoModuleContentDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<InfoModuleContentDto>;
-    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<InfoModuleContentDto>>;
-    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<InfoModuleContentDto>>;
-    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<InfoModuleContentDto>;
+    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<InfoModuleContentDto>>;
+    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<InfoModuleContentDto>>;
+    public updateInfoModuleContent(infoModuleContentDto: InfoModuleContentDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (infoModuleContentDto === null || infoModuleContentDto === undefined) {
             throw new Error('Required parameter infoModuleContentDto was null or undefined when calling updateInfoModuleContent.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

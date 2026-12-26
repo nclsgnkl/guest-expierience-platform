@@ -17,7 +17,7 @@ const TEST_PROPERTY: ResolvedPropertyConfig = {
   menuItems: [
     { id: 'home', label: 'Home-Label', icon: 'phosphorHouse', route: '', module: null },
     { id: 'info', label: 'Info-Label', icon: 'phosphorInfo', route: '/info', module: null },
-    { id: 'umgebung', label: 'Umgebung-Label', icon: 'phosphorMapPin', route: '/umgebung', module: null },
+    { id: 'surroundings', label: 'Umgebung-Label', icon: 'phosphorMapPin', route: '/surroundings', module: null },
   ],
   settings: {
     id: 'einstellungen',
@@ -93,7 +93,7 @@ describe('SectionPlaceholderComponent', () => {
   });
 
   it('resolves a different URL to a different section', () => {
-    const { text } = renderAtUrl('/umgebung');
+    const { text } = renderAtUrl('/surroundings');
 
     expect(text()).toContain('Umgebung-Label');
   });
@@ -128,7 +128,7 @@ describe('SectionPlaceholderComponent', () => {
     const { fixture, url, text } = renderAtUrl('/info');
     expect(text()).toContain('Info-Label');
 
-    url.next(segmentsOf('/umgebung'));
+    url.next(segmentsOf('/surroundings'));
     fixture.detectChanges();
 
     expect(text()).toContain('Umgebung-Label');

@@ -14,7 +14,7 @@ import { AppearanceOptionDto } from './appearanceOptionDto';
 
 
 /**
- * The kiosk\'s settingsConfig plus resolved defaults (room override, else property).
+ * The kiosk\'s settingsConfig plus resolved defaults (start value of the active stay, else room override, else property), always offered ones.
  */
 export interface GuestSettings { 
     languages: Array<LanguageOptionDto>;

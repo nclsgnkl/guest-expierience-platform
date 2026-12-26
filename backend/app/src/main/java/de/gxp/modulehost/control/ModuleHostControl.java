@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 import org.jboss.logging.Logger;
@@ -100,6 +101,18 @@ public class ModuleHostControl {
             }
         }
         return views;
+    }
+
+    /** The keys of all modules. */
+    public Set<String> keys() {
+        return Set.copyOf(modules.keySet());
+    }
+
+    /** The keys of the modules that have something to show, as in {@link #guestViews}. */
+    @Transactional
+    public Set<String> keysWithContent() {
+        return guestViews(modules.keySet(), new ModuleContext(new ModuleContext.Room(0, "", ""), null, List.of(),
+                UnaryOperator.identity())).keySet();
     }
 
     /**

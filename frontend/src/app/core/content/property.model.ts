@@ -78,7 +78,7 @@ interface MenuItemShape<TText> {
   id: string; // the server's menu item key, e.g. 'home' | 'info' | … | 'einstellungen'
   label: TText;
   icon: string; // Phosphor glyph name (validated against the registered set at the boundary)
-  route: string; // e.g. '' for Home, '/info', '/umgebung', …
+  route: string; // e.g. '' for Home, '/info', '/surroundings', …
   // The section's module content, opaque to the app: parsed by the module
   // named like `id`, or null when there is nothing to show (none delivered, no
   // such module in this build, or one it cannot show). Required on purpose.

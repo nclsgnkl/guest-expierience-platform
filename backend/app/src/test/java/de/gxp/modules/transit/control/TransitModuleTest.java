@@ -217,6 +217,10 @@ class TransitModuleTest {
         return admin().queryParam("query", query).when().get(PATH + "/stops").then();
     }
 
+    private ValidatableResponse searchIn(String query, String region) {
+        return admin().queryParam("query", query).queryParam("region", region).when().get(PATH + "/stops").then();
+    }
+
     private ValidatableResponse data() {
         return given().header("Authorization", "Bearer " + deviceToken)
                 .when().get("/api/guest/modules/transit/data")
@@ -808,6 +812,10 @@ class TransitModuleTest {
 
         put(Map.of("region", "Musterdorf")).statusCode(200);
         search("bahnhof").statusCode(200).body("$", hasSize(10)).body("[0].name", equalTo("Musterdorf Bahnhof"));
+
+        // one that nobody has stored yet
+        put(Map.of("region", "Bahnhof")).statusCode(200);
+        searchIn("bahnhof", "Musterdorf").statusCode(200).body("[0].name", equalTo("Musterdorf Bahnhof"));
     }
 
     @Test

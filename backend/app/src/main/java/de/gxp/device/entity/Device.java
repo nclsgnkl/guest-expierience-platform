@@ -21,8 +21,8 @@ import jakarta.persistence.Table;
  * the architecture guards enforce instead of the compiler.
  *
  * <p>Every field is public here, unlike most entities: {@code DeviceControl}
- * builds the row at claim time and then writes {@code name},
- * {@code lastSeenAt} and {@code revokedAt} on the managed entity, and reads
+ * builds the row at claim time and then writes {@code name} and
+ * {@code revokedAt} on the managed entity, and reads
  * {@code id}/{@code roomId}/{@code tokenHash}/{@code createdAt} back — there
  * is no field left that only {@link DeviceMapper} touches.
  */

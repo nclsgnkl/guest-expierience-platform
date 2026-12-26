@@ -99,14 +99,14 @@ class RoomScopingTest {
                 .then().statusCode(200)
                 .body("room.code", equalTo("SCOPE-A"))
                 .body("guestDisplayName", equalTo("Gast Alpha"))
-                .body("preference.language", equalTo("de"))
+                .body("settings.defaultLanguage", equalTo("de"))
                 .body("menu.items.key", hasItem("smart-home")); // room A inherits — enabled
         given().header("Authorization", "Bearer " + deviceB)
                 .when().get("/api/guest/content")
                 .then().statusCode(200)
                 .body("room.code", equalTo("SCOPE-B"))
                 .body("guestDisplayName", equalTo("Gast Beta"))
-                .body("preference.language", equalTo("en"))
+                .body("settings.defaultLanguage", equalTo("en"))
                 .body("menu.items.key", not(hasItem("smart-home"))); // room B's own opt-out
     }
 

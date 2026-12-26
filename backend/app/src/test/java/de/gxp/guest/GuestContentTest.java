@@ -109,7 +109,7 @@ class GuestContentTest {
                 // 5 catalogue items, catalogue order, none disabled in the seed
                 .body("menu.items", hasSize(5))
                 .body("menu.items.key",
-                        equalTo(java.util.List.of("home", "info", "umgebung", "smart-home", "services")))
+                        equalTo(java.util.List.of("home", "info", "surroundings", "smart-home", "services")))
                 .body("menu.items[1].label.de", equalTo("Info"))
                 .body("menu.items[2].label.en", equalTo("Nearby"))
                 .body("menu.items[3].icon", equalTo("phosphorLightbulbFilament"))
@@ -160,8 +160,9 @@ class GuestContentTest {
         content()
                 .body("occupancy", equalTo("OCCUPIED"))
                 .body("guestDisplayName", equalTo("Anna Schmidt"))
-                // the RAW override — only what the stay carries (language here)
-                .body("preference.language", equalTo("en"))
+                // what the manager set is where the stay starts, not a choice of the guest
+                .body("settings.defaultLanguage", equalTo("en"))
+                .body("preference.language", nullValue())
                 .body("preference.appearance", nullValue())
                 .body("home", notNullValue())
                 .body("home.headline.de", equalTo("Willkommen, Anna Schmidt!"));

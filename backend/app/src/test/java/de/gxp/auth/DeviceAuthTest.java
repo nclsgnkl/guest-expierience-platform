@@ -116,6 +116,10 @@ class DeviceAuthTest {
                     .when().get(managerPath)
                     .then().statusCode(403);
         }
+        given().header("Authorization", "Bearer " + deviceToken)
+                .contentType("application/json").body("{\"exampleGuest\": false}")
+                .when().post("/api/manager/rooms/1/preview") // PreviewResource
+                .then().statusCode(403);
     }
 
     @Test

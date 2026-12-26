@@ -1,0 +1,95 @@
+<button type="button" class="button skip" (click)="toContent()">{{ t('nav.skip') }}</button>
+
+<header class="bar">
+  <div class="bar__house">
+    <p class="bar__name">{{ house.current()?.property?.name }}</p>
+    @if (house.current(); as current) {
+      <p class="bar__rooms">
+        {{
+          current.rooms.length === 1
+            ? t('house.room')
+            : t('house.rooms', { count: current.rooms.length })
+        }}
+      </p>
+    }
+  </div>
+
+  <nav class="bar__entries" [attr.aria-label]="t('nav.label')">
+    @for (entry of inBar(); track entry.path) {
+      @if (entry.group; as group) {
+        <p class="bar__group">{{ group }}</p>
+      }
+      <a
+        class="entry"
+        [routerLink]="entry.path"
+        routerLinkActive="entry--current"
+        [routerLinkActiveOptions]="{ exact: entry.path === '/' }"
+        ariaCurrentWhenActive="page"
+      >
+        <ng-icon [svg]="entry.icon" size="1.25rem" aria-hidden="true" />
+        <span>{{ narrow() ? entry.short : entry.label }}</span>
+      </a>
+    }
+  </nav>
+
+  <button
+    type="button"
+    class="entry entry--account"
+    [class.entry--current]="isUnderMore()"
+    [matMenuTriggerFor]="account"
+  >
+    <span class="entry__wide">
+      <ng-icon name="phosphorUser" size="1.25rem" aria-hidden="true" />
+      <span class="entry__user">{{ session.user() }} · {{ languageName() }}</span>
+    </span>
+    <span class="entry__narrow">
+      <ng-icon name="phosphorList" size="1.25rem" aria-hidden="true" />
+      {{ t('nav.more') }}
+    </span>
+  </button>
+</header>
+
+<mat-menu #account="matMenu" [aria-label]="t('account.label', { user: session.user() ?? '' })">
+  @for (entry of underMore(); track entry.path) {
+    <a mat-menu-item [routerLink]="entry.path">{{ entry.label }}</a>
+  }
+  @if (underMore().length > 0) {
+    <mat-divider />
+  }
+  <button mat-menu-item (click)="changePassword()">{{ t('account.password') }}</button>
+  <a mat-menu-item routerLink="/certificate">{{ t('account.certificate') }}</a>
+  <mat-divider />
+  @for (language of languages; track language.code) {
+    <button
+      mat-menu-item
+      role="menuitemradio"
+      [attr.aria-checked]="language.code === texts.language()"
+      [attr.lang]="language.code"
+      (click)="texts.choose(language.code)"
+    >
+      {{ language.name }}
+      @if (language.code === texts.language()) {
+        <ng-icon class="chosen" name="phosphorCheck" size="1.25rem" aria-hidden="true" />
+      }
+    </button>
+  }
+  <mat-divider />
+  <button mat-menu-item (click)="logout()">
+    {{ t('account.logout', { user: session.user() ?? '' }) }}
+  </button>
+</mat-menu>
+
+<main #main class="page" tabindex="-1">
+  <div class="ending" role="status">
+    @if (session.minutesLeft(); as minutes) {
+      <p class="notice notice--warning">
+        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+        <span>{{ minutes === 1 ? t('warning.minute') : t('warning.minutes', { minutes }) }}</span>
+        <button type="button" class="button button--plain" (click)="session.stay()">
+          {{ t('warning.stay') }}
+        </button>
+      </p>
+    }
+  </div>
+  <router-outlet />
+</main>

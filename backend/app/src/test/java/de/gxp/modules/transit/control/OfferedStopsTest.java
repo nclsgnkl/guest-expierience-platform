@@ -78,9 +78,9 @@ class OfferedStopsTest {
         token = ManagerFixtures.login();
         auditMark = number("select coalesce(max(id), 0) from audit_entry");
         roomId = number("select id from room where code = '1'");
-        deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Umgebung-Kiosk");
+        deviceToken = DeviceFixtures.seedDevice(entityManager, roomId, "Surroundings-Kiosk");
         MenuFixtures.enableTransit(entityManager);
-        put("umgebung", Map.of("position", Map.of("lat", LAT, "lon", LON), "automaticUpdates", false));
+        put("surroundings", Map.of("position", Map.of("lat", LAT, "lon", LON), "automaticUpdates", false));
     }
 
     @AfterEach
@@ -118,7 +118,7 @@ class OfferedStopsTest {
 
     private ValidatableResponse data(String... filter) {
         return given().header("Authorization", "Bearer " + deviceToken).queryParam("filter", (Object[]) filter)
-                .when().get("/api/guest/modules/umgebung/data").then();
+                .when().get("/api/guest/modules/surroundings/data").then();
     }
 
     private ValidatableResponse route(String stop, String line) {
@@ -200,7 +200,7 @@ class OfferedStopsTest {
     @Test
     void aFailingSectionLeavesOnlyItsStopsOut() {
         loaded();
-        put("umgebung", Map.of("position", Map.of("lat", LAT, "lon", LON), "automaticUpdates", false, "ownPlaces",
+        put("surroundings", Map.of("position", Map.of("lat", LAT, "lon", LON), "automaticUpdates", false, "ownPlaces",
                 List.of(Map.of("id", "own/00000000-0000-4000-8000-000000000001", "name", "Mein Ort", "category",
                         "cafes", "lat", LAT, "lon", LON))));
         QuarkusMock.installMockForType(new TransitModuleControl(null, null, null, null, null) {
