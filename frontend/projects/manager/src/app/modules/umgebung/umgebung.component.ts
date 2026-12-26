@@ -142,6 +142,7 @@ export class UmgebungComponent {
       return form;
     },
     stored: (content) => this.stored(content),
+    undone: () => this.clashes.set(undefined),
   });
 
   protected readonly values = this.edit.state.values;
@@ -238,7 +239,11 @@ export class UmgebungComponent {
       [
         ...(clashes.position ? [this.t('position')] : []),
         ...(clashes.signature ? [this.t('signature')] : []),
-        ...clashes.places.map((key) => this.nameOf(ours.get(key)!)),
+        // one that they deleted is in neither list once it is removed here, too
+        ...clashes.places.flatMap((key) => {
+          const place = ours.get(key);
+          return place ? [this.nameOf(place)] : [];
+        }),
       ].join(', ')
     );
   });

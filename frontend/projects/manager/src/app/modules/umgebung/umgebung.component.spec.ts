@@ -495,6 +495,44 @@ describe('UmgebungComponent', () => {
       expect(body.ownPlaces).toEqual(myOwn);
     });
 
+    describe('of which somebody else deleted a place', () => {
+      beforeEach(async () => {
+        await page.press('Speichern');
+        page.box.refuse(await page.box.request('PUT', URL), 412, 'changed-meanwhile');
+        await page.settled();
+        await page.press('Neuen Stand laden');
+        page.box.answer(
+          await page.box.request('GET', URL),
+          content({ adoptedPlaces: [adopted(2)], ownPlaces: [OWN] }),
+          { ETag: '"v7"' },
+        );
+        await answer(ADOPTED, facts);
+        expect(page.text('app-umgebung')).toContain('auch jemand anderes geändert: Bar.');
+      });
+
+      it('goes back to what they saved, and says nothing of both any more', async () => {
+        await page.press('Verwerfen');
+        expect(page.text('app-umgebung')).not.toContain('auch jemand anderes geändert');
+        expect(row('Bar')).toBeUndefined();
+        expect(row('Dom')).toBeDefined();
+
+        await note('Dom', 'Hoch');
+        expect(row('Dom')).toContain('Noch nicht gespeichert');
+        expect(page.text('app-umgebung')).not.toContain('auch jemand anderes geändert');
+      });
+
+      it('lets that place go here, too', async () => {
+        await edit('Bar');
+        await page.press('Aus deinen Orten entfernen');
+        await page.press('Entfernen');
+        expect(row('Bar')).toBeUndefined();
+        expect(page.text('app-umgebung')).not.toContain('auch jemand anderes geändert');
+
+        const { body } = await page.save('"v8"');
+        expect(body.adoptedPlaces).toEqual([adopted(2), adopted(4)]);
+      });
+    });
+
     it('has nothing left to save when only the answer to saving was lost', async () => {
       await page.press('Speichern');
       const lost = await page.box.request('PUT', URL);
