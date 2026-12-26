@@ -16,30 +16,34 @@
 </svg>
 
 <div class="shell mesh-background">
-  <app-sidebar
-    [menuItems]="property().menuItems"
-    [settings]="property().settings"
-    [logoAsset]="logoAsset()"
-    [activeRoute]="activeRoute()"
-    [locale]="locale()"
-  />
+  <!-- Once the content is wiped (a revoked screen), nothing of it renders any more: the
+       way to the next screen takes a moment. -->
+  @if (loaded()) {
+    <app-sidebar
+      [menuItems]="property().menuItems"
+      [settings]="property().settings"
+      [logoAsset]="logoAsset()"
+      [activeRoute]="activeRoute()"
+      [locale]="locale()"
+    />
 
-  <main class="shell__content">
-    <router-outlet />
-  </main>
+    <main class="shell__content">
+      <router-outlet />
+    </main>
 
-  <!-- App chrome, so a sibling of <main> and not inside it: the status bar is
-       not part of the main landmark. It is an absolute overlay in `.shell`'s
-       top-right padding box and takes no flow space, so adding it moves
-       nothing (REQ-112, 02-design.md §8.1). -->
-  <app-status-bar />
+    <!-- App chrome, so a sibling of <main> and not inside it: the status bar is
+         not part of the main landmark. It is an absolute overlay in `.shell`'s
+         top-right padding box and takes no flow space, so adding it moves
+         nothing (REQ-112, 02-design.md §8.1). -->
+    <app-status-bar />
 
-  <!-- The staleness pill (REQ-519): overlay chrome directly below the
-       status-bar cluster, rendered only in the STALE state — see
-       docs/design/screens-inhouse/connection.md -> "The staleness pill". -->
-  <app-staleness-pill />
+    <!-- The staleness pill (REQ-519): overlay chrome directly below the
+         status-bar cluster, rendered only in the STALE state — see
+         docs/design/screens-inhouse/connection.md -> "The staleness pill". -->
+    <app-staleness-pill />
 
-  <!-- Its escalation after an hour without contact (REQ-952): the same anchor,
-       grown into a BAR. One derived level decides which of the two is up. -->
-  <app-staleness-banner />
+    <!-- Its escalation after an hour without contact (REQ-952): the same anchor,
+         grown into a BAR. One derived level decides which of the two is up. -->
+    <app-staleness-banner />
+  }
 </div>

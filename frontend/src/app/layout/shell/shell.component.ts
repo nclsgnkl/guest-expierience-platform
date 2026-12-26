@@ -45,6 +45,7 @@ export class ShellComponent {
   private readonly assets = inject(GuestAssetService);
   private readonly router = inject(Router);
 
+  protected readonly loaded = this.content.loaded;
   protected readonly property = this.content.property;
   /* The sidebar stays input-driven and injects no content service, so the
      popover's collation locale is passed in like everything else (REQ-925). */

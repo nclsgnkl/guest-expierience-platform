@@ -102,6 +102,7 @@ describe('StandbyComponent', () => {
         {
           provide: PropertyContentService,
           useValue: {
+            loaded: signal(true),
             property: () => config(language()),
             settingsConfig: () => config(language()).settingsConfig,
           },
