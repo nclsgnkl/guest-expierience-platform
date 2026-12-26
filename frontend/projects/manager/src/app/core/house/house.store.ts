@@ -1,12 +1,16 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { ManagerPropertyService, ManagerRoomsService, PropertyDto, RoomDto } from '@gxp/api-client';
 import { firstValueFrom } from 'rxjs';
+
+import { TextService } from '../i18n/text.service';
+import { HouseTime } from '../time/house-time';
 
 /** What nearly every page needs: the property and its rooms. */
 @Injectable({ providedIn: 'root' })
 export class HouseStore {
   private readonly properties = inject(ManagerPropertyService);
   private readonly roomService = inject(ManagerRoomsService);
+  private readonly texts = inject(TextService);
 
   private readonly loaded = signal<{ property: PropertyDto; rooms: RoomDto[] } | undefined>(
     undefined,
@@ -14,6 +18,11 @@ export class HouseStore {
   private loading: Promise<void> | undefined;
 
   readonly current = this.loaded.asReadonly();
+  /** Dates and times at the property, in the language of the app. */
+  readonly time = computed(() => {
+    const house = this.loaded();
+    return house && new HouseTime(house.property.timezone, this.texts.language());
+  });
 
   /** Reads both again; whoever asks meanwhile waits for the same answer. */
   load(): Promise<void> {

@@ -1,0 +1,242 @@
+<div class="backdrop" (click)="close()"></div>
+<section
+  class="panel"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="stay-title"
+  cdkTrapFocus
+  [cdkTrapFocusAutoCapture]="true"
+  (keydown.escape)="close()"
+>
+  <header class="panel__head">
+    <h2 id="stay-title" class="panel__title" tabindex="-1" cdkFocusInitial>
+      {{ id() ? t('stay.title') : t('stays.new') }}
+    </h2>
+    <button
+      type="button"
+      class="panel__close"
+      [attr.aria-label]="t('stay.close')"
+      (click)="close()"
+    >
+      <ng-icon class="panel__x" name="phosphorX" size="1.25rem" aria-hidden="true" />
+      <ng-icon class="panel__back" name="phosphorCaretLeft" size="1.5rem" aria-hidden="true" />
+    </button>
+  </header>
+
+  <form
+    class="panel__form"
+    novalidate
+    [formGroup]="form"
+    (submit)="$event.preventDefault(); save()"
+  >
+    <div class="panel__body form">
+      <div role="alert" class="alerts">
+        @if (outdated()) {
+          <p class="notice notice--warning">
+            <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+            <span>{{ t('stay.outdated') }}</span>
+          </p>
+          <button type="button" class="button" [disabled]="busy()" (click)="load()">
+            {{ t('page.loadCurrent') }}
+          </button>
+        }
+        @if (problem(); as text) {
+          <p class="notice notice--warning">
+            <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+            <span>{{ t(text) }}</span>
+          </p>
+        }
+      </div>
+
+      @if (ready()) {
+        <div class="field">
+          <label class="field__label" for="stay-roomId">{{ t('stays.room') }}</label>
+          <select
+            id="stay-roomId"
+            class="field__input"
+            formControlName="roomId"
+            aria-describedby="stay-roomId-note"
+            [attr.aria-invalid]="!!problems().roomId"
+          >
+            @if (form.controls.roomId.value === null) {
+              <option [ngValue]="null">{{ t('stay.chooseRoom') }}</option>
+            }
+            @for (room of house.current()!.rooms; track room.id) {
+              <option [ngValue]="room.id">{{ room.displayName }}</option>
+            }
+          </select>
+          <span id="stay-roomId-note" class="field__note"
+            ><span class="problem">{{ problems().roomId }}</span></span
+          >
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="stay-guest">{{ t('stay.guest') }}</label>
+          <input
+            id="stay-guest"
+            class="field__input"
+            formControlName="guest"
+            autocomplete="off"
+            aria-describedby="stay-guest-note"
+            [attr.aria-invalid]="!!problems().guest"
+          />
+          <span id="stay-guest-note" class="field__note">
+            @if (problems().guest; as text) {
+              <span class="problem">{{ text }}</span>
+            } @else {
+              {{ t('stay.guestNote') }}
+            }
+          </span>
+        </div>
+
+        <div class="when">
+          <div class="field">
+            <label class="field__label" for="stay-arrival">{{ t('overview.arrival') }}</label>
+            <div class="date">
+              <input
+                id="stay-arrival"
+                class="field__input"
+                formControlName="arrival"
+                autocomplete="off"
+                inputmode="numeric"
+                aria-describedby="stay-arrival-note"
+                [matDatepicker]="arrival"
+                [attr.aria-invalid]="!!problems().arrival"
+              />
+              <mat-datepicker-toggle class="date__open" [for]="arrival" />
+              <mat-datepicker #arrival />
+            </div>
+            <span id="stay-arrival-note" class="field__note"
+              ><span class="problem">{{ problems().arrival }}</span></span
+            >
+          </div>
+          <div class="field">
+            <label class="field__label" for="stay-arrivalTime">{{ t('stay.time') }}</label>
+            <input
+              id="stay-arrivalTime"
+              class="field__input"
+              formControlName="arrivalTime"
+              autocomplete="off"
+              inputmode="numeric"
+              aria-describedby="stay-arrivalTime-note"
+              [attr.aria-invalid]="!!problems().arrivalTime"
+              (blur)="complete('arrivalTime')"
+            />
+            <span id="stay-arrivalTime-note" class="field__note"
+              ><span class="problem">{{ problems().arrivalTime }}</span></span
+            >
+          </div>
+        </div>
+
+        <div class="departure">
+          @if (!withoutDeparture()) {
+            <div class="when">
+              <div class="field">
+                <label class="field__label" for="stay-departure">{{
+                  t('overview.departure')
+                }}</label>
+                <div class="date">
+                  <input
+                    id="stay-departure"
+                    class="field__input"
+                    formControlName="departure"
+                    autocomplete="off"
+                    inputmode="numeric"
+                    aria-describedby="stay-departure-note"
+                    [matDatepicker]="departure"
+                    [attr.aria-invalid]="!!problems().departure"
+                  />
+                  <mat-datepicker-toggle class="date__open" [for]="departure" />
+                  <mat-datepicker #departure [startAt]="form.controls.arrival.value" />
+                </div>
+                <span id="stay-departure-note" class="field__note"
+                  ><span class="problem">{{ problems().departure }}</span></span
+                >
+              </div>
+              <div class="field">
+                <label class="field__label" for="stay-departureTime">{{ t('stay.time') }}</label>
+                <input
+                  id="stay-departureTime"
+                  class="field__input"
+                  formControlName="departureTime"
+                  autocomplete="off"
+                  inputmode="numeric"
+                  aria-describedby="stay-departureTime-note"
+                  [attr.aria-invalid]="!!problems().departureTime"
+                  (blur)="complete('departureTime')"
+                />
+                <span id="stay-departureTime-note" class="field__note"
+                  ><span class="problem">{{ problems().departureTime }}</span></span
+                >
+              </div>
+            </div>
+          }
+          <label class="check">
+            <!-- in the place of the date, when that is where the problem is -->
+            <input
+              type="checkbox"
+              formControlName="withoutDeparture"
+              [id]="withoutDeparture() ? 'stay-departure' : 'stay-withoutDeparture'"
+              aria-describedby="stay-endless-note"
+            />
+            {{ t('stay.withoutDeparture') }}
+          </label>
+          <span id="stay-endless-note" class="field__note">
+            @if (withoutDeparture()) {
+              @if (problems().departure; as text) {
+                <span class="problem">{{ text }}</span>
+              } @else {
+                {{ t('stay.withoutDepartureNote') }}
+              }
+            }
+          </span>
+        </div>
+
+        @for (choice of choices(); track choice.name) {
+          <div class="field">
+            <label class="field__label" [for]="'stay-' + choice.name">{{ t(choice.label) }}</label>
+            <select
+              class="field__input"
+              [id]="'stay-' + choice.name"
+              [formControlName]="choice.name"
+              [attr.aria-describedby]="'stay-' + choice.name + '-note'"
+              [attr.aria-invalid]="!!problems()[choice.name]"
+            >
+              @for (option of choice.options; track option.value) {
+                <option [value]="option.value">{{ option.text }}</option>
+              }
+            </select>
+            <span [id]="'stay-' + choice.name + '-note'" class="field__note"
+              ><span class="problem">{{ problems()[choice.name] }}</span></span
+            >
+          </div>
+        }
+        <p class="field__note">{{ t('stay.guestChoice') }}</p>
+
+        @if (storedStay()) {
+          <div class="actions">
+            @if (isHere()) {
+              <button type="button" class="button" [disabled]="busy()" (click)="endNow()">
+                {{ t('stay.end') }}
+              </button>
+            }
+            <button type="button" class="button" [disabled]="busy()" (click)="remove()">
+              {{ t('stay.delete') }}
+            </button>
+          </div>
+        }
+      } @else if (busy()) {
+        <p class="hint" role="status">{{ t('overview.loading') }}</p>
+      }
+    </div>
+
+    <footer class="panel__foot">
+      <button type="button" class="button button--plain panel__cancel" (click)="close()">
+        {{ t('stay.cancel') }}
+      </button>
+      <button type="submit" class="button button--primary" [disabled]="busy() || !ready()">
+        {{ id() ? t('page.save') : t('stay.create') }}
+      </button>
+    </footer>
+  </form>
+</section>

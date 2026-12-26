@@ -1,0 +1,113 @@
+:host {
+  display: block;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+}
+
+.timeline {
+  --names: 8.75rem;
+
+  /* below that it scrolls */
+  min-width: calc(var(--names) + var(--days) * 1.625rem);
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+  margin-inline-start: var(--names);
+}
+
+.day {
+  padding: 0.5rem 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.day__date {
+  display: block;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.day--today,
+.day--today .day__date {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.rooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  border-top: 1px solid var(--color-line);
+}
+
+/* stays in sight while the days scroll */
+.room__name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-content: center;
+  padding: 0.5rem 0.875rem;
+  background: var(--color-surface);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.room__days {
+  position: relative;
+  min-height: 3.75rem;
+  background: linear-gradient(to right, var(--color-line) 1px, transparent 1px) 0 0 /
+    calc(100% / var(--days)) 100%;
+}
+
+.today {
+  position: absolute;
+  inset-block: 0;
+  left: calc(100% / var(--days) * var(--index));
+  width: calc(100% / var(--days));
+  background: var(--color-accent-tint);
+  opacity: 0.5;
+}
+
+.bar {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  height: var(--size-target);
+  padding: 0 0.4375rem;
+  border-radius: 0.5rem;
+  color: var(--color-accent);
+  background: var(--color-accent-tint);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-50%);
+}
+
+.bar--here,
+.bar--leavesToday {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.bar--past {
+  color: var(--color-text-muted);
+  background: var(--color-side-bar);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.bar__guest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

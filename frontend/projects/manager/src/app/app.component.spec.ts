@@ -2,20 +2,11 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
-import { Router, provideRouter } from '@angular/router';
-import { provideIcons } from '@ng-icons/core';
-import {
-  phosphorCheck,
-  phosphorHouse,
-  phosphorList,
-  phosphorUser,
-  phosphorWarning,
-} from '@ng-icons/phosphor-icons/regular';
+import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app.component';
-import { routes } from './app.routes';
-import { Box, provideBox, tokenOf } from './testing/box';
+import { Box, PROPERTY, provideApp, tokenOf } from './testing/box';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -25,17 +16,7 @@ describe('App', () => {
   beforeEach(() => {
     localStorage.setItem('gxp.manager.language', 'de');
     TestBed.configureTestingModule({
-      providers: [
-        ...provideBox(),
-        provideRouter(routes),
-        provideIcons({
-          phosphorCheck,
-          phosphorHouse,
-          phosphorList,
-          phosphorUser,
-          phosphorWarning,
-        }),
-      ],
+      providers: provideApp(),
     });
     fixture = TestBed.createComponent(App);
     page = fixture.nativeElement;
@@ -209,6 +190,26 @@ describe('App', () => {
       expect(box.open('/api/manager/password')).toBe(0);
       await answerPage('Haus');
     });
+  });
+
+  it('asks before a logout throws away what is not saved', async () => {
+    await open('/property');
+    await logIn();
+    await box.answerHouse([]);
+    box.answer(await box.request('GET', '/api/manager/property'), PROPERTY);
+    await box.settled(fixture);
+    const arrival = page.querySelector<HTMLInputElement>('#property-arrival')!;
+    arrival.value = '16:00';
+    arrival.dispatchEvent(new Event('input', { bubbles: true }));
+
+    await menu('lisa abmelden');
+    expect(await dialogs()).toEqual(['Änderungen verwerfen?']);
+    expect(box.open('/api/manager/logout')).toBe(0);
+    [...document.querySelectorAll<HTMLElement>('app-confirm button')].at(-1)!.click();
+
+    box.answer(await box.request('POST', '/api/manager/logout'), null);
+    await box.settled(fixture);
+    expect(page.querySelector('app-login-page')).not.toBeNull();
   });
 
   it('names the field when a new password cannot be used', async () => {

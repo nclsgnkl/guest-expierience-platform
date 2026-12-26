@@ -1,0 +1,57 @@
+<h1>{{ t('nav.property') }}</h1>
+
+<div role="alert">
+  @if (outdated()) {
+    <p class="notice notice--warning">
+      <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('property.outdated') }}</span>
+      <button type="button" class="button button--plain" [disabled]="busy()" (click)="load()">
+        {{ t('page.loadCurrent') }}
+      </button>
+    </p>
+  }
+  @if (problem(); as text) {
+    <p class="notice notice--warning">{{ t(text) }}</p>
+    @if (!stored()) {
+      <button type="button" class="button" [disabled]="busy()" (click)="load()">
+        {{ t('overview.retry') }}
+      </button>
+    }
+  }
+</div>
+
+@if (stored(); as stored) {
+  <form novalidate [formGroup]="form" (submit)="$event.preventDefault(); save()">
+    <fieldset class="times">
+      <legend>{{ t('property.times') }}</legend>
+      <p class="hint">{{ t('property.timesNote', { zone: stored.property.timezone }) }}</p>
+      <div class="times__fields">
+        @for (field of fields; track field.name) {
+          <div class="field">
+            <label class="field__label" [for]="'property-' + field.name">{{
+              t(field.label)
+            }}</label>
+            <input
+              class="field__input"
+              autocomplete="off"
+              inputmode="numeric"
+              [id]="'property-' + field.name"
+              [formControlName]="field.name"
+              [attr.aria-invalid]="!!wrong()[field.name]"
+              [attr.aria-describedby]="'property-' + field.name + '-note'"
+              (blur)="complete(field.name)"
+            />
+            <span class="field__note" [id]="'property-' + field.name + '-note'">
+              @if (wrong()[field.name]) {
+                <span class="problem">{{ t('stay.timeWrong') }}</span>
+              }
+            </span>
+          </div>
+        }
+      </div>
+    </fieldset>
+    <app-save-bar [changed]="changed()" [saved]="saved()" [busy]="busy()" (undo)="undo()" />
+  </form>
+} @else if (busy()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+}

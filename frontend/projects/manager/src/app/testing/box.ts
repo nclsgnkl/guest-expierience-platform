@@ -5,10 +5,14 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { EnvironmentProviders, Provider, provideZonelessChangeDetection } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { Configuration } from '@gxp/api-client';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { ApiErrorDetail, Configuration, RoomDto } from '@gxp/api-client';
+import { provideIcons } from '@ng-icons/core';
 
+import { ICONS } from '../app.icons';
+import { routes } from '../app.routes';
 import { sessionInterceptor } from '../core/session/session.interceptor';
 import { SessionService } from '../core/session/session.service';
 
@@ -23,6 +27,23 @@ export function provideBox(): (Provider | EnvironmentProviders)[] {
   ];
 }
 
+/** With all pages, to open them at their address. */
+export function provideApp(): (Provider | EnvironmentProviders)[] {
+  return [...provideBox(), provideRouter(routes, withComponentInputBinding()), provideIcons(ICONS)];
+}
+
+/** As the box answers it, and what a page may send back only in full. */
+export const PROPERTY = {
+  name: 'Haus am See',
+  timezone: 'Europe/Berlin',
+  mainLanguage: 'de',
+  languages: [{ code: 'de' }, { code: 'en' }],
+  defaultAppearance: 'light',
+  appearances: [{ mode: 'light' }, { mode: 'dark' }],
+  defaultCheckInTime: '15:00',
+  defaultCheckOutTime: '11:00',
+};
+
 export const IDLE_SECONDS = 600;
 
 /** The box in the specs, whose clock runs `ahead` of the browser's. */
@@ -34,8 +55,9 @@ export class Box {
   /** Waits for the request, because requests start a few microtasks after what caused them. */
   async request(method: string, url: string): Promise<TestRequest> {
     for (let i = 0; i < 50; i++) {
+      let taken = false; // only the first: another one waits for its own answer
       const [found] = this.http.match(
-        (request) => request.method === method && request.url === url,
+        (request) => !taken && (taken = request.method === method && request.url === url),
       );
       if (found) {
         return found;
@@ -50,12 +72,32 @@ export class Box {
   }
 
   /** An answer as the box gives it to a valid token. */
-  answer(request: TestRequest, body: object | null): void {
-    request.flush(body, { headers: { 'GXP-Token-Expires': this.expires() } });
+  answer(request: TestRequest, body: object | null, headers: Record<string, string> = {}): void {
+    request.flush(body, { headers: { 'GXP-Token-Expires': this.expires(), ...headers } });
   }
 
-  refuse(request: TestRequest, status: number, code = 'x', headers: HttpHeaders | {} = {}): void {
-    request.flush({ code, message: '' }, { status, statusText: code, headers });
+  /** What nearly every page asks for. */
+  async answerHouse(rooms: RoomDto[], property: object = PROPERTY): Promise<void> {
+    this.answer(await this.request('GET', '/api/manager/property'), property);
+    this.answer(await this.request('GET', '/api/manager/rooms'), rooms);
+  }
+
+  /** What follows an answer runs in promises that Angular does not wait for. */
+  async settled(fixture: ComponentFixture<unknown>): Promise<void> {
+    const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+    await pause();
+    // a navigation that waits for somebody's answer never gets stable
+    await Promise.race([fixture.whenStable(), pause(100)]);
+  }
+
+  refuse(
+    request: TestRequest,
+    status: number,
+    code = 'x',
+    headers: HttpHeaders | {} = {},
+    details: Partial<ApiErrorDetail>[] = [],
+  ): void {
+    request.flush({ code, message: '', details }, { status, statusText: code, headers });
   }
 
   /** Accepts the login request that is under way; the token is `token-1`, `token-2`, ... */

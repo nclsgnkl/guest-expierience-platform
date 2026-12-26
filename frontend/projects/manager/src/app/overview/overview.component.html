@@ -3,13 +3,22 @@
     <h1>{{ title(view.now) }}</h1>
     <p class="head__state">
       {{ t('overview.asOf', { time: clock(view.now) }) }}
-      <button type="button" class="button button--plain" [disabled]="loading()" (click)="load()">
+      <button
+        type="button"
+        class="button button--plain"
+        [disabled]="reading.loading()"
+        (click)="reading.load()"
+      >
         {{ t('overview.reload') }}
       </button>
     </p>
+    <a class="button button--primary head__new" routerLink="/stays/new">
+      <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+      {{ t('stays.new') }}
+    </a>
   </header>
 
-  @if (problem(); as text) {
+  @if (reading.problem(); as text) {
     <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
   }
 
@@ -35,6 +44,12 @@
           <span class="event__guest">{{ entry.guest }}</span>
           <span class="event__room">{{ entry.room }}</span>
         </span>
+        <a
+          class="button button--plain event__open"
+          [routerLink]="['/stays', entry.stayId]"
+          [attr.aria-label]="t('overview.openStay', { guest: entry.guest })"
+          >{{ t('overview.open') }}</a
+        >
       </p>
     } @empty {
       <p class="hint">{{ t('overview.nobodyToday') }}</p>
@@ -59,6 +74,26 @@
           @if (nextText(room, view.now); as next) {
             <p class="room__next">{{ next }}</p>
           }
+          @if (stayOf(room); as stay) {
+            <a
+              class="button room__open"
+              [routerLink]="['/stays', stay]"
+              [attr.aria-label]="t('overview.stayIn', { room: room.name })"
+            >
+              <span class="room__open-text">{{ t('overview.stay') }}</span>
+              <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+            </a>
+          } @else {
+            <a
+              class="button room__open"
+              routerLink="/stays/new"
+              [queryParams]="{ room: room.id }"
+              [attr.aria-label]="t('overview.newStayIn', { room: room.name })"
+            >
+              <span class="room__open-text">{{ t('stays.new') }}</span>
+              <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+            </a>
+          }
         </li>
       } @empty {
         <li class="hint">{{ t('overview.noRooms') }}</li>
@@ -67,9 +102,9 @@
   </section>
 } @else {
   <h1>{{ t('nav.overview') }}</h1>
-  @if (problem(); as text) {
+  @if (reading.problem(); as text) {
     <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
-    <button type="button" class="button" [disabled]="loading()" (click)="load()">
+    <button type="button" class="button" [disabled]="reading.loading()" (click)="reading.load()">
       {{ t('overview.retry') }}
     </button>
   } @else {

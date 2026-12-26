@@ -1,13 +1,13 @@
 import { Injectable, signal } from '@angular/core';
 
+import type { Language } from './language';
 import { de } from './texts.de';
 import { en } from './texts.en';
 
 export type TextKey = keyof typeof de;
 export type Texts = Record<TextKey, string>;
 
-const TEXTS = { de, en };
-export type Language = keyof typeof TEXTS;
+const TEXTS: Record<Language, Texts> = { de, en };
 
 /** Each named in itself, so that it is found in either language. */
 export const LANGUAGES: readonly { code: Language; name: string }[] = [

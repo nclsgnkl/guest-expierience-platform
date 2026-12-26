@@ -1,0 +1,95 @@
+<header class="head">
+  <h1>{{ t('nav.stays') }}</h1>
+  <a class="button button--primary head__new" routerLink="/stays/new">
+    <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+    {{ t('stays.new') }}
+  </a>
+</header>
+
+@if (reading.problem(); as text) {
+  <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+  <button type="button" class="button" [disabled]="reading.loading()" (click)="reading.load()">
+    {{ t('overview.retry') }}
+  </button>
+}
+
+@if (view(); as view) {
+  <section class="plan" [attr.aria-label]="t('stays.timeline')">
+    <div class="plan__head">
+      <button type="button" class="button" (click)="showToday()">{{ t('stays.today') }}</button>
+      <span class="plan__steps">
+        <button
+          type="button"
+          class="button button--plain step"
+          [attr.aria-label]="t('stays.earlier')"
+          (click)="step(-1)"
+        >
+          <ng-icon name="phosphorCaretLeft" size="1.25rem" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="button button--plain step"
+          [attr.aria-label]="t('stays.later')"
+          (click)="step(1)"
+        >
+          <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+        </button>
+      </span>
+      <p class="plan__period" aria-live="polite">{{ periodText() }}</p>
+      <div class="switch" role="group" [attr.aria-label]="t('stays.span')">
+        @for (choice of spans; track choice.span) {
+          <button
+            type="button"
+            class="switch__choice"
+            [attr.aria-pressed]="choice.span === span()"
+            (click)="span.set(choice.span)"
+          >
+            {{ t(choice.label) }}
+          </button>
+        }
+      </div>
+    </div>
+    <app-timeline
+      [rooms]="view.rooms"
+      [entries]="view.all"
+      [period]="period()"
+      [now]="view.now"
+      [time]="view.time"
+    />
+  </section>
+
+  @if (view.current.length > 0) {
+    <app-stay-table
+      [name]="t('stays.current')"
+      [entries]="view.current"
+      [now]="view.now"
+      [time]="view.time"
+    />
+  } @else {
+    <p class="hint">{{ t('stays.none') }}</p>
+  }
+
+  @if (view.past.length > 0) {
+    <button
+      type="button"
+      class="button button--plain past"
+      [attr.aria-expanded]="showsPast()"
+      (click)="showsPast.set(!showsPast())"
+    >
+      {{ showsPast() ? t('stays.hidePast') : t('stays.showPast', { count: view.past.length }) }}
+    </button>
+    @if (showsPast()) {
+      <app-stay-table
+        [name]="t('stays.pastOnes')"
+        [entries]="view.past"
+        [now]="view.now"
+        [time]="view.time"
+      />
+    }
+  }
+} @else if (!reading.problem()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+}
+
+<!-- the editor; what it did may have changed the list -->
+<router-outlet (deactivate)="reading.load()" />

@@ -14,6 +14,9 @@
 
   <nav class="bar__entries" [attr.aria-label]="t('nav.label')">
     @for (entry of navigation; track entry.path) {
+      @if (entry.group; as group) {
+        <p class="bar__group">{{ t(group) }}</p>
+      }
       <a
         class="entry"
         [routerLink]="entry.path"
@@ -58,7 +61,7 @@
     </button>
   }
   <mat-divider />
-  <button mat-menu-item (click)="session.logout()">
+  <button mat-menu-item (click)="logout()">
     {{ t('account.logout', { user: session.user() ?? '' }) }}
   </button>
 </mat-menu>

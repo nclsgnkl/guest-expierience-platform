@@ -1,11 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DeviceDto, RoomDto, StayDto } from '@gxp/api-client';
-import { provideIcons } from '@ng-icons/core';
-import { phosphorWarning } from '@ng-icons/phosphor-icons/regular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TextService } from '../core/i18n/text.service';
-import { Box, provideBox } from '../testing/box';
+import { Box, provideApp } from '../testing/box';
 import { OverviewComponent } from './overview.component';
 
 /** 25 December, 11:30 in Berlin. */
@@ -19,7 +17,7 @@ describe('OverviewComponent', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
     TestBed.configureTestingModule({
-      providers: [...provideBox(), provideIcons({ phosphorWarning })],
+      providers: provideApp(),
     });
     TestBed.inject(TextService).choose('de');
     box = new Box();
@@ -48,7 +46,7 @@ describe('OverviewComponent', () => {
   ): Promise<void> {
     box.answer(
       await box.request('GET', '/api/manager/stays'),
-      stays.map((stay) => ({ roomId: 1, status: 'BOOKED', ...stay })),
+      stays.map((stay, index) => ({ id: index + 1, roomId: 1, status: 'BOOKED', ...stay })),
     );
     box.answer(
       await box.request('GET', '/api/manager/devices'),
@@ -59,11 +57,7 @@ describe('OverviewComponent', () => {
     await shown();
   }
 
-  /** What follows an answer runs in promises that Angular does not wait for. */
-  async function shown(): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve));
-    await fixture.whenStable();
-  }
+  const shown = () => box.settled(fixture);
 
   function texts(selector: string): string[] {
     return [...page.querySelectorAll(selector)].map((element) =>
@@ -92,6 +86,23 @@ describe('OverviewComponent', () => {
     expect(texts('.room__guest')).toEqual(['Jonas Weber']);
     expect(texts('.room__until')).toEqual(['Abreise heute, 12:00']);
     expect(texts('.room__next')).toEqual(['Danach: Anna Hofmann ab heute, 15:00']);
+  });
+
+  it('leads to the stays, and to a new one where there is none', async () => {
+    await show(
+      [anna, jonas],
+      [],
+      [
+        { id: 1, code: '1', displayName: 'Dachstudio' },
+        { id: 2, code: '2', displayName: 'Scheune' },
+      ],
+    );
+    const links = (selector: string) =>
+      [...page.querySelectorAll(selector)].map((link) => link.getAttribute('href'));
+
+    expect(links('.head a')).toEqual(['/stays/new']);
+    expect(links('.event a')).toEqual(['/stays/2', '/stays/1']);
+    expect(links('.room a')).toEqual(['/stays/2', '/stays/new?room=2']);
   });
 
   it('counts the day at the property as today', async () => {

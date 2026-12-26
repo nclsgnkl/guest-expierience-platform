@@ -7,6 +7,7 @@ import { NgIcon } from '@ng-icons/core';
 
 import { HouseStore } from '../core/house/house.store';
 import { LANGUAGES, TextService } from '../core/i18n/text.service';
+import { UnsavedChanges } from '../core/page/unsaved-changes';
 import { SessionService } from '../core/session/session.service';
 import { ChangePasswordComponent } from '../session/change-password.component';
 import { NAVIGATION } from './navigation';
@@ -20,6 +21,7 @@ import { NAVIGATION } from './navigation';
 })
 export class ShellComponent {
   private readonly dialogs = inject(MatDialog);
+  private readonly unsaved = inject(UnsavedChanges);
   protected readonly session = inject(SessionService);
   protected readonly house = inject(HouseStore);
   protected readonly texts = inject(TextService);
@@ -33,6 +35,12 @@ export class ShellComponent {
   constructor() {
     // for the name in the side bar; a page that needs more reports its own failure
     this.house.load().catch(() => undefined);
+  }
+
+  protected async logout(): Promise<void> {
+    if (await this.unsaved.mayLeave()) {
+      await this.session.logout();
+    }
   }
 
   protected changePassword(): void {

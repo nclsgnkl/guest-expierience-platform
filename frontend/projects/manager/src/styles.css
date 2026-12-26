@@ -10,6 +10,8 @@
   --color-warning: #8a4100;
   --color-warning-surface: #fff0dc;
   --color-ok: #1f6b4a;
+  --color-ok-surface: #e0f3ea;
+  --color-neutral-surface: #eae8ee;
   --color-surface: #ffffff;
   --color-side-bar: #f4f3f6;
   --color-line: #dcdae2;
@@ -92,6 +94,7 @@ strong {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   min-height: var(--size-target);
   padding: 0 1rem;
   border: 1px solid var(--color-accent);
