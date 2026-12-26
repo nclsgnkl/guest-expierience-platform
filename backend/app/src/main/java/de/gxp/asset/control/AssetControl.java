@@ -134,16 +134,23 @@ public class AssetControl {
         if (thumbnail == null) {
             throw ApiErrors.notFound("unknown-asset", "No asset " + assetId);
         }
-        byte[] bytes = thumbnail.bytes() == null ? firstThumbnail(assetId) : thumbnail.bytes();
+        byte[] bytes = thumbnail.bytes() == null ? firstThumbnail(assetId, thumbnail.mimeType()) : thumbnail.bytes();
         throw deliver(bytes, thumbnail.mimeType(), thumbnail.sha256() + "-" + ImageProcessor.THUMBNAIL_EDGE,
                 ifNoneMatch, 3600);
     }
 
-    private byte[] firstThumbnail(long assetId) {
-        Asset asset = repository.findById(assetId);
+    private byte[] firstThumbnail(long assetId, String mimeType) {
         try {
-            asset.thumbnail = ImageProcessor.thumbnail(asset.data, FORMAT_BY_MIME.get(asset.mimeType));
-            return asset.thumbnail;
+            byte[] made = ImageProcessor.thumbnail(() -> {
+                byte[] image = repository.dataOf(assetId);
+                if (image == null) {
+                    // deleted while this waited
+                    throw ApiErrors.notFound("unknown-asset", "No asset " + assetId);
+                }
+                return image;
+            }, FORMAT_BY_MIME.get(mimeType));
+            repository.keepThumbnail(assetId, made);
+            return made;
         } catch (IOException e) {
             throw new IllegalStateException("Asset " + assetId + " does not decode");
         }

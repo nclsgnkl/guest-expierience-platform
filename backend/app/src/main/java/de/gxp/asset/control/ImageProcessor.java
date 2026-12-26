@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Iterator;
+import java.util.function.Supplier;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -105,9 +106,13 @@ final class ImageProcessor {
                 thumbnail(upright, png));
     }
 
-    /** The thumbnail of an image that is stored without one. */
-    static synchronized byte[] thumbnail(byte[] storedBytes, String formatName) throws IOException {
-        return thumbnail(ImageIO.read(new ByteArrayInputStream(storedBytes)), "png".equals(formatName));
+    /**
+     * The thumbnail of an image that is stored without one.
+     *
+     * @param stored loads the image, only when it is its turn: a list asks for many at once
+     */
+    static synchronized byte[] thumbnail(Supplier<byte[]> stored, String formatName) throws IOException {
+        return thumbnail(ImageIO.read(new ByteArrayInputStream(stored.get())), "png".equals(formatName));
     }
 
     /** Halves step by step: a single large step would leave out most pixels. */

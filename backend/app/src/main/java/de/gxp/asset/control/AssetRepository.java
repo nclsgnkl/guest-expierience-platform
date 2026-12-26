@@ -39,6 +39,17 @@ class AssetRepository implements PanacheRepository<Asset> {
     record Thumbnail(byte[] bytes, String mimeType, String sha256) {
     }
 
+    /** The stored image alone; {@code null} when there is no such asset. */
+    byte[] dataOf(long assetId) {
+        return getEntityManager().createQuery("select a.data from Asset a where a.id = :id", byte[].class)
+                .setParameter("id", assetId).getResultStream().findFirst().orElse(null);
+    }
+
+    /** Writes nothing else of the asset: with it the image would go back to the database as well. */
+    void keepThumbnail(long assetId, byte[] thumbnail) {
+        update("thumbnail = ?1 where id = ?2", thumbnail, assetId);
+    }
+
     /** The kinds of those of the assets that exist. */
     Map<Long, String> kindsOf(Collection<Long> assetIds) {
         return getEntityManager()
