@@ -680,7 +680,9 @@ room read as occupied — so the home screen renders at all, instead of
 standby — is a stay per room that runs for all practical purposes forever,
 rather than re-booking each room every week by hand.
 
-For each room, create one stay with this exact shape:
+In the manager app that is a stay with "Ohne Abreise" ticked: it is saved with
+the `checkOut` below, and every stay from the year 9999 on is shown that way.
+Through the API, create one stay for each room with this exact shape:
 
 ```bash
 curl -sk https://<host>/api/manager/stays \
@@ -724,11 +726,11 @@ five-digit year that still formats but is not what this convention intends.
 
 - **The permanent stay blocks every other non-cancelled stay of that room.**
   Invariant 5 (no overlapping stays per room) applies to it like any other
-  stay: to put a real, shorter-term guest in a room later, first **shorten
-  or cancel** (`status: CANCELLED`) the permanent stay — a cancelled stay
-  conflicts with nothing. Attempting to create an overlapping stay without
-  doing so answers `409 stay-overlap`, naming the permanent stay by its
-  `displayName`.
+  stay: to put a real, shorter-term guest in a room later, first end it
+  ("Jetzt beenden" in the manager app) or **shorten or cancel** it
+  (`status: CANCELLED`) — a cancelled stay conflicts with nothing. Attempting
+  to create an overlapping stay without doing so answers `409 stay-overlap`,
+  naming the permanent stay by its `displayName`.
 - **The guest's language/appearance choice is never reset.** It lives on
   the stay row and goes before the start values a manager sets there; under
   normal operation a new stay starts clean by construction. A permanent stay removes that reset — a

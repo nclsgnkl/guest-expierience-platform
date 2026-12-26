@@ -31,10 +31,10 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
   `property-configuration.md` („gibt es noch nicht“); `backend/README.md` (Ausliefern, Aussperren)
 
 **2 Aufenthalte** – Nutzen: Gästewechsel am Handy
-- [ ] Migration: Startwerte getrennt von der Gastwahl (vorhandene Werte gelten als Gastwahl); Standarduhrzeiten der Unterkunft
-- [ ] Gastwahl → Start des Aufenthalts → Zimmer → Unterkunft; Kiosk-Vertrag bleibt gleich
-- [ ] Liste (Karten am Handy), Anlegen, Ändern, Beenden, Löschen, „ohne Abreise“ (9999-Regel aus der README)
-- [ ] Seite Unterkunft, zunächst nur Uhrzeiten; Datumsadapter für deutsche Eingabe, Ortszeit der Unterkunft
+- [x] Migration: Startwerte getrennt von der Gastwahl (vorhandene Werte gelten als Gastwahl); Standarduhrzeiten der Unterkunft
+- [x] Gastwahl → Start des Aufenthalts → Zimmer → Unterkunft; Kiosk-Vertrag bleibt gleich
+- [x] Liste (Karten am Handy), Anlegen, Ändern, Beenden, Löschen, „ohne Abreise“ (9999-Regel aus der README)
+- [x] Seite Unterkunft, zunächst nur Uhrzeiten; Datumsadapter für deutsche Eingabe, Ortszeit der Unterkunft
 - Prüfung: Gast stellt Englisch ein, Manager verlängert, es bleibt Englisch; „03.04.2026“ ist April; Sommerzeitwechsel;
   Browser in anderer Zeitzone; Überschneidung
 - Doku: `appearance-and-language.md`, `property-configuration.md`; `backend/README.md` (Permanent stays); `specification.md` §5 Stay
