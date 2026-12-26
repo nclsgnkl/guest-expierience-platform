@@ -231,7 +231,7 @@ class ScheduledJobExecutionTest {
     private void seedExpiredPairingRequest() {
         QuarkusTransaction.requiringNew().run(() -> entityManager
                 .createNativeQuery("insert into pairing_request (code, poll_secret_hash, created_at, expires_at)"
-                        + " values (:code, :hash, now() - interval '20 minutes', now() - interval '1 minute')")
+                        + " values (:code, :hash, now() - interval '50 minutes', now() - interval '40 minutes')")
                 .setParameter("code", EXPIRED_CODE)
                 .setParameter("hash", POLL_SECRET_HASH)
                 .executeUpdate());

@@ -262,7 +262,7 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 |---|---|---|
 | `POST` | `/api/pairing/requests` | Kiosk asks for a pairing code; receives code + expiry and displays it |
 | `GET` | `/api/pairing/requests/{code}` | Kiosk polls; `202` while pending, `200` with the device token once the manager confirms — **returned exactly once** |
-| `POST` | `/api/manager/pairings/{code}/confirm` | Manager assigns the code to a room |
+| `POST` | `/api/manager/pairings` | Manager assigns the code to a room |
 
 ### Guest (device token required, room-scoped)
 

@@ -10,6 +10,10 @@
 
 
 export interface ConfirmPairingRequest { 
+    /**
+     * As the kiosk shows it; case, spaces and hyphens don\'t matter.
+     */
+    code: string;
     roomId: number;
     /**
      * Optional; defaults to \"Kiosk <room code>\".

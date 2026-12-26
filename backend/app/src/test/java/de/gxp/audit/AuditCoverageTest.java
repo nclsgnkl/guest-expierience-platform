@@ -77,7 +77,7 @@ class AuditCoverageTest {
             "list", "get", "getConfig", "getCards", "getWidgets", "getCatalogue", "guestView", "guestResolvedMenu",
             "guestActiveKeys", "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "preferenceOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
-            "asset", "moduleFile", "ready", "info", "listDevices", "verifyToken",
+            "asset", "moduleFile", "ready", "info", "listDevices", "getDevice", "verifyToken",
             // kiosk / guest side writes (not manager mutations)
             "writePreference", "writePreferences", "writeWidgetSettings", "createPairingRequest", "poll", "sweepExpiredPairingRequests",
             // the login verification — its outcome is audited by AuthControl#login
@@ -370,8 +370,8 @@ class AuditCoverageTest {
             Response created = given().when().post("/api/pairing/requests").then().statusCode(201).extract().response();
             String code = created.path("code");
             given().header("Authorization", "Bearer " + token).contentType("application/json")
-                    .body(Map.of("roomId", roomId))
-                    .when().post("/api/manager/pairings/" + code + "/confirm").then().statusCode(204);
+                    .body(Map.of("code", code, "roomId", roomId))
+                    .when().post("/api/manager/pairings").then().statusCode(204);
             given().header("Authorization", "Bearer " + token).contentType("application/json")
                     .body(Map.of("name", "Flur"))
                     .when().put("/api/manager/devices/" + deviceId).then().statusCode(200);

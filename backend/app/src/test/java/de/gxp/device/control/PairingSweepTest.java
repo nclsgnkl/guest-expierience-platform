@@ -69,7 +69,7 @@ class PairingSweepTest {
 
     @Test
     void theSweepDeletesExpiredRequestsAndKeepsLiveOnes() {
-        seed(EXPIRED_CODE, "now() - interval '1 minute'");
+        seed(EXPIRED_CODE, "now() - interval '31 minutes'");
         seed(LIVE_CODE, "now() + interval '10 minutes'");
         assertTrue(exists(EXPIRED_CODE) && exists(LIVE_CODE), "both rows must be seeded before the sweep");
 

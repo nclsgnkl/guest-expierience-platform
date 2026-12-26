@@ -35,8 +35,7 @@ the public dev-only token `gxp-dev-device-token`
 Useful dev states:
 - **Pairing screen:** revoke the seeded device via the manager API (or set an
   invalid `gxp.device-token` in localStorage) — the next poll's 401 wipes the
-  kiosk to `/pairing`; confirm the shown code via
-  `POST /api/manager/pairings/{code}/confirm`.
+  kiosk to `/pairing`; pair it again in the manager app (`/manage/rooms/pair`).
 - **Standby:** delete the active stay via `DELETE /api/manager/stays/{id}`.
 - **Staleness pill / connection screen:** stop the backend; with a cache the
   kiosk renders stale, without one it shows the connection screen — both heal

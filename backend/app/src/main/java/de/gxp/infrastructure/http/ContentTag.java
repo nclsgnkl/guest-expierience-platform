@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
+import de.gxp.api.model.DeviceDto;
+
 /**
  * The ETag of something a manager edits, calculated from its content, and the check of
  * an {@code If-Match}. {@link ContentTagFilter} sends it with the answer.
@@ -28,8 +30,10 @@ public final class ContentTag {
 
     /** The tag with its quotes, as it stands in the header. */
     public static String of(Object content) {
+        // a screen reports every minute, and only its name is edited
+        Object edited = content instanceof DeviceDto device ? device.getName() : content;
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(MAPPER.writeValueAsBytes(content));
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(MAPPER.writeValueAsBytes(edited));
             return '"' + HexFormat.of().formatHex(hash) + '"';
         } catch (JsonProcessingException e) {
             // without the cause: its message may quote the content

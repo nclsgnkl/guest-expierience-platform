@@ -1703,7 +1703,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /api/manager/pairings/{code}/confirm:
+  /api/manager/pairings:
     post:
       tags: [manager-devices]
       operationId: confirmPairing
@@ -1711,15 +1711,9 @@ paths:
       description: >-
         Assigns the pending request to an existing room, with an optional
         device name (default derived from the room code). The kiosk's next
-        poll then claims the token.
+        poll then claims the token; only from then on is there a device.
       security:
         - bearerAuth: []
-      parameters:
-        - name: code
-          in: path
-          required: true
-          schema:
-            type: string
       requestBody:
         required: true
         content:
@@ -1738,13 +1732,15 @@ paths:
         "401":
           description: Missing, unknown or expired token.
         "404":
-          description: Unknown or expired pairing code.
+          description: >-
+            No such code (`pairing-not-found`), or one that ran out within the
+            last half hour (`pairing-expired`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Already confirmed.
+          description: Already confirmed (`pairing-already-confirmed`).
           content:
             application/json:
               schema:
@@ -1768,6 +1764,37 @@ paths:
         "401":
           description: Missing, unknown or expired token.
   /api/manager/devices/{deviceId}:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [manager-devices]
+      operationId: getDevice
+      summary: Read one device
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The device.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
     put:
       tags: [manager-devices]
       operationId: renameDevice
@@ -1775,12 +1802,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: deviceId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1790,6 +1812,9 @@ paths:
       responses:
         "200":
           description: The renamed device.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1804,6 +1829,14 @@ paths:
           description: Missing, unknown or expired token.
         "404":
           description: No such device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -2958,8 +2991,12 @@ components:
           type: string
     ConfirmPairingRequest:
       type: object
-      required: [roomId]
+      required: [code, roomId]
       properties:
+        code:
+          type: string
+          minLength: 1
+          description: As the kiosk shows it; case, spaces and hyphens don't matter.
         roomId:
           type: integer
           format: int64

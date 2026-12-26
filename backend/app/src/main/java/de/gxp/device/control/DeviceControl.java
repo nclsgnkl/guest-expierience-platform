@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.api.model.ConfirmPairingRequest;
 import de.gxp.api.model.DeviceDto;
 import de.gxp.api.model.DeviceUpdateRequest;
@@ -52,6 +53,8 @@ public class DeviceControl {
     }
 
     static final Duration PAIRING_TTL = Duration.ofMinutes(10); // pinned (spec §6 "short-lived")
+    /** How long a code that ran out is kept, to tell the manager that it did. */
+    static final Duration EXPIRED_KEPT = Duration.ofMinutes(30);
     static final Duration LAST_SEEN_INTERVAL = Duration.ofSeconds(60); // pinned (REQ-413)
 
     private final DeviceRepository deviceRepository;
@@ -97,13 +100,13 @@ public class DeviceControl {
      * from a 32-symbol alphabet ≈ 1.1 × 10¹² combinations, valid 10 minutes),
      * and a flooder reaches neither {@code confirm} (admin-only) nor
      * {@code poll} (256-bit secret). Live rows are therefore unbounded in
-     * count, bounded only in age: the 10-minute TTL plus the opportunistic
-     * {@code deleteExpired} below.
+     * count, bounded only in age: the 10-minute TTL, {@link #EXPIRED_KEPT} and
+     * the opportunistic {@code deleteExpired} below.
      */
     @Transactional
     public PairingRequestCreated createPairingRequest() {
         Instant now = clock.instant();
-        pairingRequestRepository.deleteExpired(now);
+        pairingRequestRepository.deleteExpired(now.minus(EXPIRED_KEPT));
         String code = PairingCodes.newDisplayCode();
         while (pairingRequestRepository.byCode(code) != null) { // unique among live requests
             code = PairingCodes.newDisplayCode();
@@ -192,7 +195,7 @@ public class DeviceControl {
      */
     @Transactional
     public long sweepExpiredPairingRequests() {
-        return pairingRequestRepository.deleteExpired(clock.instant());
+        return pairingRequestRepository.deleteExpired(clock.instant().minus(EXPIRED_KEPT));
     }
 
     // ------------------------------------------------------------ pairing (manager)
@@ -202,32 +205,21 @@ public class DeviceControl {
      * room. Room existence answers 400 via {@link RoomControl#lockForStayWrite}
      * — which also holds the room row until commit, so a concurrent room
      * delete cannot slip between the check and the confirm. Default device
-     * name: {@code Kiosk <room code>}.
-     *
-     * <p><b>Known residual race</b> (found in review 2026-08-25, accepted as
-     * is): a confirm that passes its {@code expiresAt.isAfter(now)} check
-     * microseconds before the row crosses its TTL can have that row bulk-
-     * deleted underneath it — by the opportunistic
-     * {@link PairingRequestRepository#deleteExpired(java.time.Instant)} on a
-     * concurrent create, or by the daily
-     * {@link #sweepExpiredPairingRequests()} — before the dirty-check UPDATE
-     * commits. The manager then sees a {@code StaleStateException} → 500 where
-     * a second later the same request would have given the deterministic 404.
-     * The window is sub-second, the sweep runs once a day at 02:00, and the
-     * behavior is not new: the create-path delete has had exactly this shape
-     * since REQ-409. Closing it means locking the pairing row for update, and
-     * that cost was judged not worth a race that ends in "retry, you get the
-     * 404 you were going to get anyway".
+     * name: {@code Kiosk <room code>}. Unlike the kiosk's poll, a refusal says
+     * what is wrong with the code: only a logged-in manager gets here.
      */
     @Transactional
-    public void confirmPairing(String code, ConfirmPairingRequest request) {
+    public void confirmPairing(ConfirmPairingRequest request) {
         Instant now = clock.instant();
-        PairingRequest pairing = pairingRequestRepository.byCode(code);
-        if (pairing == null || !pairing.expiresAt.isAfter(now)) {
-            throw ApiErrors.notFound("pairing-not-found", "No such pairing request");
+        PairingRequest pairing = pairingRequestRepository.byCode(PairingCodes.fromTyped(request.getCode()));
+        if (pairing == null) {
+            throw pairingNotFound();
         }
         if (pairing.confirmedAt != null) {
             throw ApiErrors.conflict("pairing-already-confirmed", "The pairing request is already confirmed");
+        }
+        if (!pairing.expiresAt.isAfter(now)) {
+            throw ApiErrors.notFound("pairing-expired", "The pairing request has expired");
         }
         roomControl.lockForStayWrite(request.getRoomId()); // 400 unknown-room + row held until commit
         pairing.roomId = request.getRoomId();
@@ -244,19 +236,25 @@ public class DeviceControl {
     @Transactional
     public List<DeviceDto> listDevices() {
         return deviceRepository.allOrdered().stream()
-                .map(device -> DeviceMapper.toDto(device, deviceRepository.roomCodeOf(device.roomId)))
+                .map(this::toDto)
                 .toList();
     }
 
     @Transactional
-    public DeviceDto renameDevice(Long deviceId, DeviceUpdateRequest request) {
+    public DeviceDto getDevice(Long deviceId) {
+        return toDto(require(deviceId));
+    }
+
+    @Transactional
+    public DeviceDto renameDevice(Long deviceId, DeviceUpdateRequest request, String ifMatch) {
         if (request.getName() == null || request.getName().isBlank()) {
             throw ApiErrors.badRequest("invalid-name", "The device name must not be blank");
         }
-        Device device = require(deviceId);
+        Device device = found(deviceRepository.locked(deviceId), deviceId);
+        ContentTag.requireMatch(ifMatch, toDto(device));
         device.name = request.getName();
         auditControl.record(AuditControl.ACTION_RENAME, AuditControl.ENTITY_DEVICE, String.valueOf(deviceId), null);
-        return DeviceMapper.toDto(device, deviceRepository.roomCodeOf(device.roomId));
+        return toDto(device);
     }
 
     /** Soft revoke (REQ-407/412): idempotent; the token is dead on the very next request. */
@@ -291,7 +289,7 @@ public class DeviceControl {
         Instant now = clock.instant();
         lastSeenWriteByDeviceId.compute(device.id, (id, lastWrite) -> {
             if (lastWrite == null || !lastWrite.plus(LAST_SEEN_INTERVAL).isAfter(now)) {
-                device.lastSeenAt = now; // managed entity — flushed with the transaction
+                deviceRepository.reported(id, now);
                 return now;
             }
             return lastWrite;
@@ -306,8 +304,15 @@ public class DeviceControl {
         lastSeenWriteByDeviceId.clear();
     }
 
+    private DeviceDto toDto(Device device) {
+        return DeviceMapper.toDto(device, deviceRepository.roomCodeOf(device.roomId));
+    }
+
     private Device require(Long deviceId) {
-        Device device = deviceRepository.findById(deviceId);
+        return found(deviceRepository.findById(deviceId), deviceId);
+    }
+
+    private static Device found(Device device, Long deviceId) {
         if (device == null) {
             throw ApiErrors.notFound("unknown-device", "No device " + deviceId);
         }

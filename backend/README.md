@@ -132,13 +132,12 @@ device shows with that of the box:
 
 ## Pairing a kiosk
 
-Pairing is manager-attended and needs no typing on the kiosk:
+Pairing is manager-attended and needs no typing of codes on the kiosk:
 
-1. **Install the instance CA on the kiosk (a human provisioning step).**
-   Fetch it from `GET /api/pairing/ca` (PEM, public material, also over
-   not-yet-trusted HTTPS — accept-once or out-of-band) and install it in the
-   device's OS/browser trust store. A web page cannot do this; a person does
-   it once per device.
+1. **Install the instance CA on the kiosk (a human provisioning step).** Open
+   `https://<GXP_TLS_HOST>/manage/certificate` on it: the page offers the CA
+   and explains how to install it. A web page cannot do that itself; a person
+   does it once per device.
 2. **The kiosk requests a pairing code:** `POST /api/pairing/requests`
    (unauthenticated, **not** rate-limited — owner decision 2026-08-24) → a
    short **display code** the kiosk shows, a **poll secret** it keeps (never
@@ -147,10 +146,11 @@ Pairing is manager-attended and needs no typing on the kiosk:
    by that expiry and the opportunistic cleanup on each create, not by a
    budget; guessing a code is infeasible on entropy and TTL alone (32⁸ ≈
    1.1 × 10¹² combinations, valid 10 minutes).
-3. **The manager confirms the code to a room:**
-   `POST /api/manager/pairings/{code}/confirm` with
-   `{"roomId": …, "deviceName": "…"}` (name optional — defaults to
-   `Kiosk <room code>`).
+3. **The manager confirms the code to a room** in the manager app, "Zimmer &
+   Bildschirme" → "Bildschirm koppeln". It sends `POST /api/manager/pairings`
+   with `{"code": "…", "roomId": …, "deviceName": "…"}`. The device exists only
+   after step 4, so the app then reads the list of devices until the new one has
+   reported, for a minute at most.
 4. **The kiosk polls** `GET /api/pairing/requests/{code}` with the
    `GXP-Pairing-Secret` header: `202` while pending, then **`200` with the
    device token exactly once** (the request is atomically claimed; any later
@@ -162,16 +162,8 @@ never from any request parameter.
 
 ### Device administration & revocation
 
-```bash
-curl -s https://<host>/api/manager/devices -H 'Authorization: Bearer <token>'
-curl -s -X PUT https://<host>/api/manager/devices/<id> \
-  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
-  -d '{"name":"Flur-Tablet"}'
-curl -s -X POST https://<host>/api/manager/devices/<id>/revoke \
-  -H 'Authorization: Bearer <token>'
-```
-
-Revocation is **immediate**: the token is dead on the device's very next
+Screens are renamed and revoked in the manager app, which hides revoked ones
+(`GET /api/manager/devices` still lists them). Revocation is **immediate**: the token is dead on the device's very next
 request (verification reads the row every time — no grace window, no cache).
 Deleting a room with active devices is a `409` naming them; revoke or
 re-pair first. No device operation ever returns token material.

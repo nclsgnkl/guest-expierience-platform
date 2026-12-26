@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Locale;
 
 /**
  * Pairing credential generation (REQ-403/409, pinned parameters). The display
@@ -33,6 +34,11 @@ final class PairingCodes {
             code.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
         }
         return code.toString();
+    }
+
+    /** The code from what somebody typed: the kiosk shows it in two groups, and phones write small letters. */
+    static String fromTyped(String typed) {
+        return typed.replaceAll("[^0-9A-Za-z]", "").toUpperCase(Locale.ROOT);
     }
 
     /** 32 bytes {@link SecureRandom} → base64url, no padding — poll secrets AND device tokens. */
