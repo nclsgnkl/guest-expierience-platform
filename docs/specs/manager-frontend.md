@@ -53,6 +53,6 @@ Rechte je Konto, Übersetzung.
 - Sofort gültig statt Entwurf und Freigabe: Ein Gastgeber arbeitet allein, die Vorschau genügt als Kontrolle.
 - Vorschau ist die echte Gäste-App, kein Nachbau: So kann sie nicht abweichen.
 - Aufenthalte zunächst von Hand; ein Kalender-Abgleich soll sie später ohne Umbau liefern können.
-- Eigene Vorhaben für später: vergangene Aufenthalte 90 Tage nach der Abreise löschen; Smart Home je Zimmer, ein
-  Türcode je Aufenthalt.
+- Vergangene Aufenthalte bleiben samt Gastnamen gespeichert; von selbst gelöscht wird vorerst nichts.
+- Eigene Vorhaben für später: Smart Home je Zimmer, ein Türcode je Aufenthalt.
 - „Hausinfos“ heißt für Gäste „Info“: Das bleibt so, die Seite nennt den Namen aus dem Menü daneben.
