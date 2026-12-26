@@ -31,8 +31,8 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
   `info` fasst höchstens 10 sortierbare Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen
   gelten für die Eingabe; mit ausgefüllten Platzhaltern darf ein Text länger werden.
   Passen die Zeilen nicht auf den Bildschirm, wischt der Gast innerhalb der Liste.
-- Die API-Dokumentation (Swagger UI) ist standardmäßig erreichbar, auch produktiv, und lässt
-  sich vom Betreiber abschalten. Die Aufrufe selbst bleiben geschützt.
+- Die API-Dokumentation (Swagger UI) ist ab Werk aus; der Betreiber kann sie einschalten. Die
+  Aufrufe selbst bleiben geschützt.
 
 ### Gäste-WLAN
 - Gilt für die ganze Unterkunft.
@@ -58,5 +58,5 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 - Module sind keine wiederverwendbaren Bausteine: Braucht ein weiterer Bereich Inhalt, bekommt
   er ein eigenes Modul, auch wenn es einem vorhandenen ähnelt.
 - Inhalt je Modul mit fester, geprüfter Struktur; kein generisches Zeilen-/CMS-Modell.
-- Swagger ist ab Werk aktiv, weil die API bis zu einer Manager-Oberfläche das einzige
-  Pflegewerkzeug ist.
+- Swagger ist ab Werk aus: Gepflegt wird in der Manager-Oberfläche, und jeder Gast im WLAN könnte
+  die Beschreibung lesen.

@@ -443,12 +443,14 @@ leaves an append-only row — the `429` and the code-less via-proxy
 (null for a failed login), attributed address, via-proxy flag, action,
 entity, entity id and field name — **never a value**, by schema. A failed
 login records the account it matched (or nothing), never the submitted text.
+The answer has one entry for each save, with all the fields it changed; the
+manager app shows it under "Protokoll".
 
 ```bash
 # newest first; page ≥ 0, size 1..200, default 50
 curl -s 'https://<host>/api/manager/audit?page=0&size=50' -H 'Authorization: Bearer <token>'
 # → {"entries":[{"id":…,"occurredAt":"…","actor":"admin","address":"127.0.0.1","viaProxy":false,
-#                "action":"update","entity":"property","entityId":"1","field":"name"}, …],
+#                "action":"update","entity":"property","entityId":"1","fields":["name"]}, …],
 #    "page":0,"size":50,"total":…}
 ```
 

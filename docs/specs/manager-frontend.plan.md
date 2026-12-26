@@ -86,8 +86,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 - Doku: `module-system.md` (Auswahl des Zimmers); `module-content.md` (Entscheidung „je Zimmer oder Aufenthalt“)
 
 **10 Protokoll und Abschluss** – Nutzen: nachsehen, wer was wann geändert hat
-- [ ] Protokoll seitenweise in verständlichen Worten, nur Feldnamen, nie Werte
-- [ ] Swagger ab Werk aus; Bedienung per Tastatur und Vorleser
+- [x] Protokoll seitenweise in verständlichen Worten, nur Feldnamen, nie Werte
+- [x] Swagger ab Werk aus; Bedienung per Tastatur und Vorleser
 - Prüfung: eine Unterkunft von der frischen Box bis zum fertigen Bildschirm nur über die Oberfläche
 - Doku: `module-content.md` (beide Swagger-Sätze); `backend/README.md`; danach „Geplant“ und diesen Plan entfernen
 

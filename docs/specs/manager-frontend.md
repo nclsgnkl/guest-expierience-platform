@@ -1,14 +1,12 @@
 # Manager-Oberfläche
 
-**Im Bau**; was schon steht, zeigt der [Plan](manager-frontend.plan.md).
-
 ## Ziel
 Ein Gastgeber mit 1 bis 10 Einheiten richtet seine Unterkunft ohne Technikwissen ein und erledigt den Alltag in wenigen
 Schritten. Zweckmäßig vor schön, trotzdem angenehm.
 
 ## Verhalten
 - Läuft im Browser, ausgeliefert von der Box, ohne Internet. Eingerichtet wird am PC; Aufenthalte und das Koppeln eines
-  Bildschirms gehen ebenso gut am Handy. Oberfläche in Deutsch und Englisch.
+  Bildschirms gehen ebenso gut am Handy. Oberfläche in Deutsch und Englisch, auch mit Tastatur und Vorleser bedienbar.
 - Navigation: Übersicht, Aufenthalte, Zimmer & Bildschirme, Gästebildschirm (Startseite, Menü, Begrüßung & Aussehen),
   Bereiche (WLAN, Hausinfos, Abfahrten, Wetter, Umgebung), Unterkunft, Protokoll. Passwort, Sprache und Abmelden liegen
   im Kontomenü.
@@ -21,6 +19,8 @@ Schritten. Zweckmäßig vor schön, trotzdem angenehm.
 - Nach dem Speichern öffnet „Vorschau“ den echten Gästebildschirm eines Zimmers. Dort lässt sich alles ansehen, aber
   nichts für den Gast ändern. Ein leeres Zimmer zeigt Standby oder einen Beispielgast.
 - Läuft die Sitzung ab, meldet man sich über der offenen Seite neu an und verliert nichts. Vorher wird gewarnt.
+- Das Protokoll sagt in Worten, wer wann was geändert hat, das Neueste zuerst: ein Eintrag je Speichern, mit den Namen
+  der geänderten Felder, nie mit Werten. Gelöschtes heißt dort „inzwischen gelöscht“.
 - Hat niemand mehr ein gültiges Passwort, setzt ein Befehl direkt auf der Box ein neues.
 
 ### Alltag

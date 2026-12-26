@@ -293,7 +293,7 @@ reintroduce exactly the enumeration hole that decision 3 closes.
 | `PUT` | `/api/manager/password` | Own password change; drops every token of that account |
 | `GET`/`POST` | `/api/manager/users`, `…/{id}/deactivate`, `…/{id}/reactivate`, `PUT …/{id}/password`, `DELETE …/{id}/second-factor` | Account administration by an admin — never on yourself (`409`), so the last account cannot lock itself out |
 | `GET`/`POST`/`DELETE` | `/api/manager/users/me/second-factor`, `…/confirm`, `POST …/me/recovery-codes` | Own TOTP enrolment (secret + `otpauth://` URI), confirmation (returns the ten recovery codes once), status, disable, regenerate |
-| `GET` | `/api/manager/audit?page&size` | Append-only audit trail, newest first, default 50 / max 200; no update or delete operation exists |
+| `GET` | `/api/manager/audit?page&size` | Append-only audit trail, one entry per save, newest first, default 50 / max 200; no update or delete operation exists |
 
 Every other manager request carries `Authorization: Bearer <token>`. The token
 is idle-expiring: **10 minutes** by default, and every authenticated request

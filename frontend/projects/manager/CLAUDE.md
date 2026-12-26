@@ -9,7 +9,8 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Modules** are named only in `modules/index.ts`: sections, cards, widgets and their settings come from the
   catalogues of the box. What a module has to edit is `modules/<key>/` with an `<key>.editor.ts` (name, icon, page);
   its route, its entry under "Bereiche" and the links to it follow from that. An editor imports only its folder,
-  `core/modules/module-api.ts`, its own part of the client and libraries (`module-boundary.spec.ts`).
+  `core/modules/module-api.ts`, its own part of the client and libraries (`module-boundary.spec.ts`). Its `contents`
+  name the fields of its content for the log.
 - **Module pages** are an `app-module-page` with a `ModuleEdit`, which reads, checks and saves. Where much can collect
   before somebody saves, give it a `merge`, so that a 412 costs nothing. Searches on the box use
   `ModuleSearch`, what it loads from the internet `LoadProgress`; the texts stand in the module (`moduleTexts`).
@@ -36,6 +37,10 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Texts for guests** are edited with `app-guest-text-field` and one `app-language-switch` for the page
   (`core/guest-texts/`), **images** with `app-image-field`, or `pickImage` where there are several (`core/images/`).
   `[appThumbnail]` shows an image; the box sends it for the token only, so never by a plain address.
+- **Log** (`audit-log/`): `log.model.ts` has the words for every action, entity and field that the backend records;
+  `log.model.spec.ts` reads its sources and fails for one without. Reuse the label that the page has for it.
+- **Keyboard:** `KeptFocus` (`core/page/`) keeps the focus near a control that disappears, and the shell puts it on a new
+  page. Focus something yourself only where another place is better, like the first field with a problem.
 - **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`, or in
   the texts of its module.
 - **Navigation:** an entry in `shell/navigation.ts` comes with its page, never before it. Pages load lazily.
