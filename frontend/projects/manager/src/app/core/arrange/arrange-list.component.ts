@@ -5,12 +5,15 @@ import {
   DragDropModule,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DOCUMENT,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
+  contentChild,
   inject,
   input,
   output,
@@ -30,25 +33,28 @@ export interface ArrangeNote {
 
 export interface ArrangeItem {
   readonly key: string;
-  readonly icon: string;
+  readonly icon?: string;
   readonly name: string;
-  readonly on: boolean;
+  /** Without it there is no switch. */
+  readonly on?: boolean;
   /** The switch cannot be used. */
   readonly fixed?: boolean;
   /** The movable ones stand together: nothing moves beyond them. */
   readonly movable: boolean;
   readonly notes: readonly ArrangeNote[];
   readonly action?: string;
+  readonly removable?: boolean;
 }
 
 /**
- * What guests see in an order, to be switched on and off and sorted: by dragging the handle, or
- * with the arrow keys on it. Only the handle can be dragged, so that the page still scrolls under
+ * What guests see in an order, to be switched on and off or removed, and sorted: by dragging the
+ * handle, or with the arrow keys on it. An `ng-template` inside of it takes the place of the name
+ * and the notes and gets the item. Only the handle can be dragged, so that the page still scrolls under
  * a finger everywhere else.
  */
 @Component({
   selector: 'app-arrange-list',
-  imports: [DragDropModule, NgIcon, RouterLink],
+  imports: [DragDropModule, NgIcon, NgTemplateOutlet, RouterLink],
   templateUrl: './arrange-list.component.html',
   styleUrl: './arrange-list.component.css',
 })
@@ -70,6 +76,8 @@ export class ArrangeListComponent {
   readonly moved = output<string[]>();
   readonly switched = output<{ key: string; on: boolean }>();
   readonly acted = output<string>();
+  readonly removed = output<string>();
+  protected readonly body = contentChild<TemplateRef<{ $implicit: ArrangeItem }>>(TemplateRef);
 
   private readonly keys = computed(() => this.items().map(({ key }) => key));
   /** Where what somebody drags would go. */
@@ -108,6 +116,16 @@ export class ArrangeListComponent {
   protected switch({ key, on }: ArrangeItem): void {
     this.switched.emit({ key, on: !on });
     this.focus(`${this.name()}-${key}-switch`);
+  }
+
+  protected remove(index: number): void {
+    const { key, name } = this.items()[index]!;
+    const next = this.items()[index + 1] ?? this.items()[index - 1];
+    this.removed.emit(key);
+    if (next) {
+      this.focus(`${this.name()}-${next.key}-handle`);
+    }
+    void this.announcer.announce(this.t('arrange.removed', { name }));
   }
 
   private move(from: number, to: number): void {

@@ -10,6 +10,7 @@ export const de = {
   'nav.home': 'Startseite',
   'nav.menu': 'Menü',
   'nav.greeting': 'Begrüßung & Aussehen',
+  'nav.sections': 'Bereiche',
   'nav.property': 'Unterkunft',
   'nav.administration': 'Verwaltung',
   'nav.more': 'Mehr',
@@ -85,6 +86,8 @@ export const de = {
   'overview.withoutScreens': 'Noch ohne Bildschirm: {rooms}.',
   'overview.lookMissing': 'Dem Gästebildschirm fehlt noch: {missing}.',
   'overview.textsIn': 'Texte auf {language}',
+  'overview.emptySection':
+    'Der Bereich {section} ist im Menü, aber noch leer. Gäste sehen dort eine Platzhalterseite.',
   'overview.complete': 'Ergänzen',
   'overview.screenOn': 'Bildschirm an',
   'overview.screenSilent': 'Nicht erreichbar',
@@ -344,6 +347,8 @@ export const de = {
   'guestText.incomplete': 'unvollständig',
   'guestText.insert': 'Einfügen:',
   'guestText.example': 'Auf dem Bildschirm: {text}',
+  'guestText.length': '{count} von {max} Zeichen',
+  'guestText.tooLong': 'Das ist zu lang, höchstens {max} Zeichen passen.',
   'guestText.instead': 'Fehlt. Gäste lesen hier: {text}',
   'guestText.mainMissing': 'Hier darf nichts fehlen: {language} ist die Hauptsprache.',
   'guestText.unknownPlaceholder':
@@ -387,6 +392,8 @@ export const de = {
   'arrange.handle': '{name} verschieben, Platz {position} von {count}',
   'arrange.how': 'Mit den Pfeiltasten nach oben oder unten, oder ziehen.',
   'arrange.moved': '{name}: jetzt Platz {position} von {count}',
+  'arrange.remove': '{name} entfernen',
+  'arrange.removed': '{name} ist entfernt',
 
   'menu.intro': 'Die Leiste hat fünf Plätze. Sind mehr Bereiche an, steht der Rest unter „Mehr“.',
   'menu.sections': 'Bereiche im Menü, in ihrer Reihenfolge',
@@ -413,6 +420,31 @@ export const de = {
   'menu.nameNote': 'Bleibt das Feld leer, steht dort „{name}“.',
   'menu.icon': 'Symbol',
   'menu.reset': 'Ursprünglichen Namen und Symbol nehmen',
+
+  'module.inMenu': 'Steht im Menü der Gäste als „{name}“.',
+  'module.changeMenu': 'Menü ändern',
+  'module.notInMenu':
+    'Dieser Bereich ist nicht im Menü. Gäste sehen ihn erst, wenn du ihn dort einschaltest.',
+  'module.setUp': 'Einrichten',
+  'module.outdated':
+    'Jemand anderes hat diesen Bereich inzwischen geändert. Deine Änderungen sind nicht gespeichert.',
+  'module.refused':
+    'Die Box nimmt das so nicht an. Lade die Seite neu und versuche es noch einmal.',
+  'module.unreadable':
+    'Die Box kann nicht mehr lesen, was hier gespeichert ist. Gäste sehen eine Platzhalterseite.',
+  'module.startOver': 'Neu beginnen',
+  'module.startOverTitle': 'Diesen Bereich neu beginnen?',
+  'module.startOverText':
+    'Du beginnst mit einer leeren Seite. Sobald du speicherst, ersetzt sie, was die Box nicht mehr lesen kann.',
+  'module.search': 'Suchen',
+  'module.searching': 'Wird gesucht …',
+  'module.searchShort': 'Gib mindestens 2 Zeichen ein.',
+  'module.noHits': 'Nichts gefunden.',
+  'module.hit': '1 Treffer',
+  'module.hits': '{count} Treffer',
+  'module.tooLong':
+    'Das dauert länger als üblich. Die Box macht von selbst weiter, auch wenn du die Seite verlässt.',
+  'module.ask': 'Nachsehen',
 
   'home.cards': 'Aktionskarten',
   'home.cardsNote': 'Große Karten unten auf der Startseite, höchstens {max}.',

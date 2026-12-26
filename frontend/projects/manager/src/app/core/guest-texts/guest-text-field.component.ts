@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, inject, input, output, viewChild } fro
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { LanguageCode, PropertyDto } from '@gxp/api-client';
 
-import { TextKey, TextService } from '../i18n/text.service';
+import { TextService } from '../i18n/text.service';
 import { Placeholder, exampleOf, insertionPoint } from './placeholders';
 
 export type LocalizedControls = FormGroup<Record<LanguageCode, FormControl<string>>>;
@@ -18,7 +18,7 @@ export type LocalizedControls = FormGroup<Record<LanguageCode, FormControl<strin
   template: `
     @let id = name() + '.' + language();
     @let control = texts().controls[language()];
-    <label class="field__label" [for]="id">{{ t(label()) }}</label>
+    <label class="field__label" [for]="id">{{ label() }}</label>
     @if (long()) {
       <textarea
         #input
@@ -52,6 +52,11 @@ export type LocalizedControls = FormGroup<Record<LanguageCode, FormControl<strin
         <span class="line">{{ t('guestText.instead', { text }) }}</span>
       } @else if (example(); as text) {
         <span class="line">{{ t('guestText.example', { text }) }}</span>
+      }
+      @if (max(); as max) {
+        <span class="line">{{
+          t('guestText.length', { count: values()[language()].length, max })
+        }}</span>
       }
     </span>
     @if (current()) {
@@ -105,7 +110,7 @@ export type LocalizedControls = FormGroup<Record<LanguageCode, FormControl<strin
 })
 export class GuestTextFieldComponent {
   readonly name = input.required<string>();
-  readonly label = input.required<TextKey>();
+  readonly label = input.required<string>();
   readonly texts = input.required<LocalizedControls>();
   readonly language = input.required<LanguageCode>();
   /** For the example, and for the language that steps in for a missing text. */
@@ -114,6 +119,8 @@ export class GuestTextFieldComponent {
   readonly values = input.required<Record<LanguageCode, string>>();
   readonly placeholders = input.required<readonly Placeholder[]>();
   readonly long = input(false);
+  /** How many characters the box takes. */
+  readonly max = input<number>();
   readonly problem = input<string>();
   /** Whether it is the one that offers its placeholders. */
   readonly current = input(false);

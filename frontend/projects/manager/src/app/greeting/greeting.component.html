@@ -28,7 +28,7 @@
           @for (text of section.texts; track text.field) {
             <app-guest-text-field
               [name]="'greeting-' + text.field"
-              [label]="text.label"
+              [label]="t(text.label)"
               [texts]="form.controls[text.field]"
               [values]="state.values()[text.field]"
               [language]="language()"

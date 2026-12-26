@@ -1,6 +1,10 @@
 /* The one Sass file: Angular Material derives its theme only there. The colours come
    from styles.css, so that Material and our own CSS share them. */
+@use '@angular/cdk';
 @use '@angular/material' as mat;
+
+/* Hides what the LiveAnnouncer says to screen readers: it brings no style of its own. */
+@include cdk.a11y-visually-hidden();
 
 html {
   @include mat.theme(

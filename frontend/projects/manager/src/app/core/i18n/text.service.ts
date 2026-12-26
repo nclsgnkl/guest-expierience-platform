@@ -15,6 +15,12 @@ export const LANGUAGES: readonly { code: Language; name: string }[] = [
   { code: 'en', name: 'English' },
 ];
 
+type TextValues = Record<string, string | number>;
+
+export function filled(text: string, values: TextValues): string {
+  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+}
+
 const STORED = 'gxp.manager.language';
 
 function known(code: string | null): Language | undefined {
@@ -32,8 +38,8 @@ export class TextService {
   readonly language = this.chosen.asReadonly();
 
   /** A property, so that components can hold it on its own. Fills `{name}` with the value of that name. */
-  readonly t = (key: TextKey, values: Record<string, string | number> = {}): string =>
-    TEXTS[this.language()][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+  readonly t = (key: TextKey, values: TextValues = {}): string =>
+    filled(TEXTS[this.language()][key], values);
 
   choose(language: Language): void {
     this.chosen.set(language);

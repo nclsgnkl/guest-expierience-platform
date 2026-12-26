@@ -22,8 +22,8 @@ export type Problems<Field extends string> = Partial<Record<Field, string>>;
 export interface FormOptions<Field extends string> {
   /** The input of a field has the id `{name}-{field}`. */
   readonly name: string;
-  /** In the order of the page, for the first one with a problem. */
-  readonly fields: readonly Field[];
+  /** In the order of the page, for the first one with a problem; a function where that changes. */
+  readonly fields: readonly Field[] | (() => readonly Field[]);
   /** What the box means: a text for the whole form or for its fields; undefined for a general one. */
   readonly explain: (
     error: HttpErrorResponse,
@@ -58,7 +58,7 @@ export class FormState<Values extends object, Field extends string> {
     });
     inject(UnsavedChanges).watch(() => this.changed());
     // what somebody corrects is no problem any more
-    for (const field of options.fields) {
+    for (const field of fieldsOf(options)) {
       form.get(field)!.valueChanges.subscribe(() => this.solved(field));
     }
   }
@@ -94,7 +94,7 @@ export class FormState<Values extends object, Field extends string> {
   /** Names the problems at their fields and goes to the first. */
   show(problems: Problems<Field>): void {
     this.problems.set(problems);
-    const first = this.options.fields.find((field) => problems[field]);
+    const first = fieldsOf(this.options).find((field) => problems[field]);
     afterNextRender(() => this.document.getElementById(`${this.options.name}-${first}`)?.focus(), {
       injector: this.injector,
     });
@@ -119,6 +119,12 @@ export class FormState<Values extends object, Field extends string> {
       this.problem.set(typeof meant === 'string' ? meant : problemOf(error));
     }
   }
+}
+
+export function fieldsOf<Field extends string>({
+  fields,
+}: Pick<FormOptions<Field>, 'fields'>): readonly Field[] {
+  return typeof fields === 'function' ? fields() : fields;
 }
 
 export function detailsOf(error: HttpErrorResponse): ApiErrorDetail[] {

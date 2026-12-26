@@ -12,6 +12,7 @@ export const en: Texts = {
   'nav.home': 'Home screen',
   'nav.menu': 'Menu',
   'nav.greeting': 'Greeting & look',
+  'nav.sections': 'Sections',
   'nav.property': 'Property',
   'nav.administration': 'Administration',
   'nav.more': 'More',
@@ -86,6 +87,8 @@ export const en: Texts = {
   'overview.withoutScreens': 'Still without a screen: {rooms}.',
   'overview.lookMissing': 'Still missing on the guest screen: {missing}.',
   'overview.textsIn': 'texts in {language}',
+  'overview.emptySection':
+    'The section {section} is in the menu but still empty. Guests see a placeholder page there.',
   'overview.complete': 'Complete',
   'overview.screenOn': 'Screen on',
   'overview.screenSilent': 'Not reachable',
@@ -339,6 +342,8 @@ export const en: Texts = {
   'guestText.incomplete': 'incomplete',
   'guestText.insert': 'Insert:',
   'guestText.example': 'On the screen: {text}',
+  'guestText.length': '{count} of {max} characters',
+  'guestText.tooLong': 'This is too long, at most {max} characters fit.',
   'guestText.instead': 'Missing. Guests read here: {text}',
   'guestText.mainMissing': 'Nothing may be missing here: {language} is the main language.',
   'guestText.unknownPlaceholder':
@@ -382,6 +387,8 @@ export const en: Texts = {
   'arrange.handle': 'Move {name}, position {position} of {count}',
   'arrange.how': 'Use the arrow keys up or down, or drag.',
   'arrange.moved': '{name}: now position {position} of {count}',
+  'arrange.remove': 'Remove {name}',
+  'arrange.removed': '{name} is removed',
 
   'menu.intro': 'The bar has five places. With more sections, the others are under “More”.',
   'menu.sections': 'Sections in the menu, in their order',
@@ -407,6 +414,30 @@ export const en: Texts = {
   'menu.nameNote': 'If the field stays empty, it says “{name}”.',
   'menu.icon': 'Icon',
   'menu.reset': 'Use the original name and icon',
+
+  'module.inMenu': 'In the menu of the guests as “{name}”.',
+  'module.changeMenu': 'Change the menu',
+  'module.notInMenu':
+    'This section is not in the menu. Guests only see it once you switch it on there.',
+  'module.setUp': 'Set up',
+  'module.outdated':
+    'Somebody else has changed this section in the meantime. Your changes are not saved.',
+  'module.refused': 'The box does not accept this. Reload the page and try again.',
+  'module.unreadable':
+    'The box can no longer read what is saved here. Guests see a placeholder page.',
+  'module.startOver': 'Start over',
+  'module.startOverTitle': 'Start this section over?',
+  'module.startOverText':
+    'You begin with an empty page. As soon as you save, it replaces what the box can no longer read.',
+  'module.search': 'Search',
+  'module.searching': 'Searching …',
+  'module.searchShort': 'Enter at least 2 characters.',
+  'module.noHits': 'Nothing found.',
+  'module.hit': '1 result',
+  'module.hits': '{count} results',
+  'module.tooLong':
+    'This takes longer than usual. The box carries on by itself, also when you leave the page.',
+  'module.ask': 'Check again',
 
   'home.cards': 'Action cards',
   'home.cardsNote': 'Large cards at the bottom of the home screen, {max} at most.',

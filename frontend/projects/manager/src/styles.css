@@ -211,6 +211,54 @@ strong {
   outline-color: var(--color-on-accent);
 }
 
+/* on or off */
+.toggle {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: var(--size-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+}
+
+.toggle::before,
+.toggle::after {
+  position: absolute;
+  top: 50%;
+  border-radius: 1rem;
+  content: '';
+  translate: 0 -50%;
+}
+
+.toggle::before {
+  inset-inline: 0;
+  height: 1.75rem;
+  background: var(--color-field);
+}
+
+.toggle::after {
+  left: 0.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--color-surface);
+}
+
+.toggle[aria-checked='true']::before {
+  background: var(--color-accent);
+}
+
+.toggle[aria-checked='true']::after {
+  left: 1.5rem;
+}
+
+.toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* what is inside of app-panel */
 .panel__form {
   display: flex;

@@ -16,7 +16,13 @@ import {
 } from '../core/guest-texts/greeting-texts';
 import { GuestTextFieldComponent } from '../core/guest-texts/guest-text-field.component';
 import { LanguageSwitchComponent } from '../core/guest-texts/language-switch.component';
-import { unknownPlaceholder } from '../core/guest-texts/placeholders';
+import {
+  TEXT_LANGUAGES,
+  languageOfProblem,
+  localized,
+  textProblems,
+  written,
+} from '../core/guest-texts/localized';
 import { PropertyEdit } from '../core/house/property-edit';
 import { APPEARANCE_TEXTS, LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
@@ -40,10 +46,9 @@ interface GreetingForm extends Texts, Record<Colour, string> {
 
 type Field = `${GreetingField}.${LanguageCode}` | Exclude<keyof GreetingForm, GreetingField>;
 
-const LANGUAGES: readonly LanguageCode[] = ['de', 'en'];
 const TEXTS: readonly GreetingText[] = [...GREETING_TEXTS, ...STANDBY_TEXTS];
 const FIELDS: readonly Field[] = [
-  ...TEXTS.flatMap(({ field }) => LANGUAGES.map((language): Field => `${field}.${language}`)),
+  ...TEXTS.flatMap(({ field }) => TEXT_LANGUAGES.map((language): Field => `${field}.${language}`)),
   'brandPrimary',
   'brandPrimaryDeep',
   'brandSecondary',
@@ -117,7 +122,7 @@ export class GreetingComponent {
   );
 
   private readonly missing = computed(() =>
-    LANGUAGES.map((code) => ({ code, texts: missingTexts(this.state.values(), code) })),
+    TEXT_LANGUAGES.map((code) => ({ code, texts: missingTexts(this.state.values(), code) })),
   );
   /** The languages guests can choose that lack texts. */
   protected readonly incomplete = computed(() =>
@@ -159,7 +164,7 @@ export class GreetingComponent {
   constructor() {
     let chosen = false;
     effect(() => {
-      const wanted = LANGUAGES.find((code) => code === this.startLanguage());
+      const wanted = TEXT_LANGUAGES.find((code) => code === this.startLanguage());
       const main = this.edit.stored()?.property.mainLanguage;
       if (main && !chosen) {
         chosen = true;
@@ -204,19 +209,10 @@ export class GreetingComponent {
     const values = this.form.getRawValue();
     const problems: Problems<Field> = {};
     for (const { field, placeholders } of TEXTS) {
-      for (const language of LANGUAGES) {
-        const placeholder = unknownPlaceholder(values[field][language], placeholders);
-        if (placeholder) {
-          problems[`${field}.${language}`] = this.t('guestText.unknownPlaceholder', {
-            placeholder,
-          });
-        }
-      }
-      if (!values[field][mainLanguage].trim()) {
-        problems[`${field}.${mainLanguage}`] = this.t('guestText.mainMissing', {
-          language: this.t(LANGUAGE_TEXTS[mainLanguage]),
-        });
-      }
+      Object.assign(
+        problems,
+        textProblems(field, values[field], { mainLanguage, placeholders }, this.t),
+      );
     }
     return problems;
   }
@@ -232,21 +228,14 @@ export class GreetingComponent {
     return problems;
   }
 
-  /** Shows the language of the first problem, unless the one that shows has one, too. */
   private goTo(problems: Problems<Field>): void {
-    const languages = FIELDS.filter((field) => problems[field]).map((field) => field.split('.')[1]);
-    if (languages.length > 0 && !languages.includes(this.language())) {
-      this.language.set(LANGUAGES.find((code) => code === languages[0]) ?? this.language());
-    }
+    this.language.update((language) => languageOfProblem(FIELDS, problems, language));
   }
 }
 
 function valuesOf(property: PropertyDto): GreetingForm {
   const texts = Object.fromEntries(
-    TEXTS.map(({ field }) => [
-      field,
-      { de: property[field]['de'] ?? '', en: property[field]['en'] ?? '' },
-    ]),
+    TEXTS.map(({ field }) => [field, localized(property[field])]),
   ) as unknown as Texts;
   return {
     ...texts,
@@ -257,13 +246,4 @@ function valuesOf(property: PropertyDto): GreetingForm {
     logoAssetId: property.logoAssetId ?? null,
     artworkAssetId: property.artworkAssetId ?? null,
   };
-}
-
-/** The guest screen shows a text as one paragraph; a language without any stays out. */
-function written(texts: Record<LanguageCode, string>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(texts)
-      .map(([language, text]) => [language, text.replace(/\s*\n\s*/g, ' ').trim()])
-      .filter(([, text]) => text),
-  );
 }
