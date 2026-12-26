@@ -328,7 +328,7 @@ describe('StayEditorComponent', () => {
   it('offers to end only a stay that has begun', async () => {
     await open({ ...ANNA, checkIn: '2026-12-25T14:00:00Z' });
 
-    expect(document.querySelector('.actions')?.textContent?.trim()).toBe('Löschen');
+    expect(document.querySelector('.panel__actions')?.textContent?.trim()).toBe('Löschen');
   });
 
   it('deletes only after a question, also what somebody else deleted before', async () => {

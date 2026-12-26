@@ -1,8 +1,10 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { Router } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app.component';
@@ -82,6 +84,27 @@ describe('App', () => {
     expect(page.querySelector('nav [aria-current="page"]')?.textContent?.trim()).toBe('Übersicht');
     expect(page.querySelector('.bar__house')?.textContent).toContain('Haus am See');
     expect(page.querySelector('.entry--account')?.textContent).toContain('lisa · Deutsch');
+  });
+
+  it('has three pages in the bar of the phone and the others under "Mehr"', async () => {
+    const narrow = new BehaviorSubject({ matches: true, breakpoints: {} });
+    vi.spyOn(TestBed.inject(BreakpointObserver), 'observe').mockReturnValue(narrow);
+    await open('/property');
+    await logIn();
+    await box.settled(fixture);
+    const bar = () =>
+      [...page.querySelectorAll('nav .entry')].map((entry) => entry.textContent!.trim());
+
+    expect(bar()).toEqual(['Übersicht', 'Aufenthalte', 'Zimmer']);
+    expect(page.querySelector('.entry--current')?.textContent).toContain('Mehr');
+    const more = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+    await more.open();
+    const items = await more.getItems();
+    expect(await items[0]!.getText()).toBe('Unterkunft');
+
+    narrow.next({ matches: false, breakpoints: {} });
+    await box.settled(fixture);
+    expect(bar()).toEqual(['Übersicht', 'Aufenthalte', 'Zimmer & Bildschirme', 'Unterkunft']);
   });
 
   it('opens the start page at an address it does not know', async () => {

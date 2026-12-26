@@ -20,6 +20,29 @@ export const routes: Routes = [
     })),
   },
   {
+    path: 'rooms',
+    loadComponent: () => import('./rooms/rooms.component').then((file) => file.RoomsComponent),
+    children: [
+      {
+        path: 'pair',
+        canDeactivate: [askBeforeLeaving],
+        loadComponent: () => import('./rooms/pair.component').then((file) => file.PairComponent),
+      },
+      {
+        path: 'screens/:id',
+        canDeactivate: [askBeforeLeaving],
+        loadComponent: () =>
+          import('./rooms/screen-editor.component').then((file) => file.ScreenEditorComponent),
+      },
+      ...['new', ':id'].map((path) => ({
+        path,
+        canDeactivate: [askBeforeLeaving],
+        loadComponent: () =>
+          import('./rooms/room-editor.component').then((file) => file.RoomEditorComponent),
+      })),
+    ],
+  },
+  {
     path: 'property',
     canDeactivate: [askBeforeLeaving],
     loadComponent: () =>

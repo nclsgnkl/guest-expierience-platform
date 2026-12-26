@@ -1,17 +1,25 @@
 @if (overview(); as view) {
   <header class="head">
-    <h1>{{ title(view.now) }}</h1>
-    <p class="head__state">
-      {{ t('overview.asOf', { time: clock(view.now) }) }}
-      <button
-        type="button"
-        class="button button--plain"
-        [disabled]="reading.loading()"
-        (click)="reading.load()"
-      >
-        {{ t('overview.reload') }}
-      </button>
-    </p>
+    <div class="head__title">
+      <h1>{{ title(view.now) }}</h1>
+      <p class="head__state">
+        {{ t('overview.asOf', { time: clock(view.now) }) }}
+        <button
+          type="button"
+          class="button button--plain"
+          [disabled]="reading.loading()"
+          (click)="reading.load()"
+        >
+          {{ t('overview.reload') }}
+        </button>
+      </p>
+    </div>
+    @if (view.rooms.length > 0) {
+      <a class="button head__pair" routerLink="/rooms/pair">
+        <ng-icon name="phosphorMonitor" size="1.125rem" aria-hidden="true" />
+        {{ t('rooms.pair') }}
+      </a>
+    }
     <a class="button button--primary head__new" routerLink="/stays/new">
       <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
       {{ t('stays.new') }}
@@ -29,6 +37,13 @@
       <span
         >{{ silent.before }}<strong>{{ screen.room }}</strong
         >{{ silent.after }}</span
+      >
+      <a
+        class="button button--plain"
+        routerLink="/rooms"
+        [fragment]="'room-' + screen.roomId"
+        [attr.aria-label]="t('overview.toRoom') + ': ' + screen.room"
+        >{{ t('overview.toRoom') }}</a
       >
     </p>
   }
@@ -95,11 +110,25 @@
             </a>
           }
         </li>
-      } @empty {
-        <li class="hint">{{ t('overview.noRooms') }}</li>
       }
     </ul>
   </section>
+
+  @if (view.rooms.length === 0) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('overview.noRooms') }}</span>
+      <a class="button button--plain" routerLink="/rooms/new">{{ t('rooms.new') }}</a>
+    </p>
+  } @else if (withoutScreen(view.rooms); as missing) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ missing.text }}</span>
+      <a class="button button--plain" routerLink="/rooms/pair" [queryParams]="missing.address">{{
+        t('rooms.pair')
+      }}</a>
+    </p>
+  }
 } @else {
   <h1>{{ t('nav.overview') }}</h1>
   @if (reading.problem(); as text) {

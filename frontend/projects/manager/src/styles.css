@@ -164,13 +164,50 @@ strong {
   color: var(--color-warning);
 }
 
+.field__note .problem {
+  display: block;
+  font-weight: 600;
+}
+
 .problem:empty,
-.field__note:empty {
+.field__note:empty,
+.field__note:has(> .problem:empty) {
   display: none;
+}
+
+/* what is inside of app-panel */
+.panel__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel__body {
+  flex: 1;
+  align-content: start;
+  overflow-y: auto;
+  padding: 0.5rem 1.5rem 1.5rem;
+}
+
+.panel__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
 }
 
 .notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   margin: 0 0 1rem;
@@ -183,9 +220,22 @@ strong {
   background: var(--color-warning-surface);
 }
 
+.notice--info {
+  background: var(--color-accent-tint);
+}
+
 .notice > ng-icon {
   flex: none;
   color: var(--color-warning);
+}
+
+.notice--info > ng-icon {
+  color: var(--color-accent);
+}
+
+/* on the phone a button goes below it */
+.notice > span {
+  flex: 1 1 12rem;
 }
 
 .notice > .button {
@@ -238,6 +288,23 @@ strong {
 
   .page {
     padding: 1rem 1.25rem;
+  }
+
+  .panel__body {
+    padding-inline: 1.25rem;
+  }
+
+  .panel__foot {
+    padding: 0.75rem 1.25rem;
+  }
+
+  .panel__foot > .button {
+    flex: 1;
+  }
+
+  /* the arrow at the top does the same */
+  .panel__cancel {
+    display: none;
   }
 
   .form > .button,

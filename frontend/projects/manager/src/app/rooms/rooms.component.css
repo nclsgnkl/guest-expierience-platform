@@ -1,0 +1,138 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.head h1 {
+  margin-inline-end: auto;
+}
+
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room {
+  padding: 1.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.room__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.875rem;
+}
+
+.room__head .button {
+  flex: none;
+}
+
+.room__name {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.screen {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.screen:last-child {
+  padding-bottom: 0;
+}
+
+.screen__icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.screen__more {
+  flex: none;
+  margin-inline-start: -0.25rem;
+  color: var(--color-text-muted);
+}
+
+.screen__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.screen__open {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* the whole row opens the screen */
+.screen__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.screen__open:focus-visible {
+  outline: none;
+}
+
+.screen__open:focus-visible::after {
+  border-radius: 0.5rem;
+  outline: 2px solid var(--color-accent);
+}
+
+.none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-text-muted);
+}
+
+.none .button {
+  flex: none;
+}
+
+@media (min-width: 48rem) {
+  .screen__text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+
+  /* its state then stands beside both lines */
+  .screen__text app-screen-state {
+    display: contents;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .head {
+    margin-bottom: 1rem;
+  }
+
+  .head > * {
+    width: 100%;
+  }
+
+  .room {
+    padding: 1rem;
+  }
+}

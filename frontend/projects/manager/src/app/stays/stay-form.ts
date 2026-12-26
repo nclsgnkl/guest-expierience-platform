@@ -51,7 +51,7 @@ export function stayOf(
 ): { stay: StayDto } | { problems: Partial<Record<StayField, TextKey>> } {
   const problems: Partial<Record<StayField, TextKey>> = {};
   if (form.roomId === null) {
-    problems.roomId = 'stay.roomMissing';
+    problems.roomId = 'field.roomMissing';
   }
   if (!form.guest.trim()) {
     problems.guest = 'stay.guestMissing';

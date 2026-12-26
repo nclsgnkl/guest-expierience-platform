@@ -1,10 +1,8 @@
 import { DeviceDto, RoomDto, StayDto, StayStatus } from '@gxp/api-client';
 
+import { isSilent, lastSeen, pairedOf } from '../core/screens/screen';
 import { Visit, isHere, visitOf } from '../core/stays/visit';
 import type { HouseTime } from '../core/time/house-time';
-
-/** Screens ask the box every 30 seconds, and it notes that once a minute. */
-const SILENT_AFTER_MS = 5 * 60_000;
 
 export interface RoomState {
   readonly id: number;
@@ -24,6 +22,7 @@ export interface TodayEntry {
 
 export interface SilentScreen {
   readonly id: number;
+  readonly roomId: number;
   readonly room: string;
   /** Only where the room has several screens. */
   readonly device: string | undefined;
@@ -48,9 +47,7 @@ export function overviewOf(
     .filter((stay) => stay.status === StayStatus.Booked)
     .map(visitOf)
     .sort((a, b) => a.from.getTime() - b.from.getTime());
-  const active = devices.filter((device) => !device.revokedAt);
-  const isSilent = (device: DeviceDto) =>
-    now.getTime() - lastSeen(device).getTime() > SILENT_AFTER_MS;
+  const active = pairedOf(devices);
   const nameOf = (roomId: number) => rooms.find((room) => room.id === roomId)?.displayName ?? '';
 
   const today = booked.flatMap(({ id, roomId, guest, from, until }): TodayEntry[] => {
@@ -64,15 +61,18 @@ export function overviewOf(
 
   return {
     now,
-    silent: active.filter(isSilent).map((device) => ({
-      id: device.id!,
-      room: nameOf(device.roomId),
-      device:
-        active.filter((other) => other.roomId === device.roomId).length > 1
-          ? device.name
-          : undefined,
-      since: lastSeen(device),
-    })),
+    silent: active
+      .filter((device) => isSilent(device, now))
+      .map((device) => ({
+        id: device.id!,
+        roomId: device.roomId,
+        room: nameOf(device.roomId),
+        device:
+          active.filter((other) => other.roomId === device.roomId).length > 1
+            ? device.name
+            : undefined,
+        since: lastSeen(device),
+      })),
     today: today.sort((a, b) => a.at.getTime() - b.at.getTime() || b.kind.localeCompare(a.kind)),
     rooms: rooms.map((room) => {
       const screens = active.filter((device) => device.roomId === room.id);
@@ -80,15 +80,15 @@ export function overviewOf(
       return {
         id: room.id!,
         name: room.displayName,
-        screen: screens.length === 0 ? 'none' : screens.some(isSilent) ? 'silent' : 'on',
+        screen:
+          screens.length === 0
+            ? 'none'
+            : screens.some((device) => isSilent(device, now))
+              ? 'silent'
+              : 'on',
         current: visits.find((visit) => isHere(visit, now)),
         next: visits.find(({ from }) => from > now),
       };
     }),
   };
-}
-
-/** A screen that never reported counts from when it was paired. */
-function lastSeen(device: DeviceDto): Date {
-  return new Date(device.lastSeenAt ?? device.createdAt);
 }

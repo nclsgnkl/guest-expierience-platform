@@ -2,9 +2,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
+  gap: 0.25rem 0.75rem;
   margin-bottom: 1.25rem;
+}
+
+/* the state goes below the date before the buttons do */
+.head__title {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
 }
 
 .head__state {
@@ -12,10 +20,6 @@
   align-items: center;
   margin: 0;
   color: var(--color-text-muted);
-}
-
-.head__state {
-  margin-inline-start: auto;
 }
 
 section {
@@ -72,6 +76,10 @@ section {
   border: 1px solid var(--color-line);
   border-radius: 0.75rem;
   overflow-wrap: anywhere;
+}
+
+.setup {
+  margin: 1.5rem 0 0;
 }
 
 .room__name {
@@ -143,12 +151,13 @@ section {
     margin-bottom: 0.75rem;
   }
 
-  .head__state {
-    margin-inline-start: 0;
-  }
-
   .head__new {
     width: 100%;
+  }
+
+  /* it is under "Zimmer" */
+  .head__pair {
+    display: none;
   }
 
   .event {

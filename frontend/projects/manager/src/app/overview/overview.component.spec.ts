@@ -100,7 +100,7 @@ describe('OverviewComponent', () => {
     const links = (selector: string) =>
       [...page.querySelectorAll(selector)].map((link) => link.getAttribute('href'));
 
-    expect(links('.head a')).toEqual(['/stays/new']);
+    expect(links('.head a')).toEqual(['/rooms/pair', '/stays/new']);
     expect(links('.event a')).toEqual(['/stays/2', '/stays/1']);
     expect(links('.room a')).toEqual(['/stays/2', '/stays/new?room=2']);
   });
@@ -144,9 +144,10 @@ describe('OverviewComponent', () => {
       rooms,
     );
 
-    expect(texts('.notice')).toEqual([
+    expect(texts('.notice--warning span')).toEqual([
       'Der Bildschirm in Scheune hat sich seit Mi, 23.12., 21:14 nicht gemeldet. Prüfe Strom und WLAN.',
     ]);
+    expect(page.querySelector('.notice--warning a')?.getAttribute('href')).toBe('/rooms#room-2');
     expect(texts('.room__screen')).toEqual([
       'Bildschirm an',
       'Nicht erreichbar',
@@ -154,12 +155,37 @@ describe('OverviewComponent', () => {
     ]);
   });
 
+  it('says what is left to set up and leads there', async () => {
+    const setup = () => [
+      texts('.setup span')[0],
+      page.querySelector('.setup a')?.getAttribute('href'),
+    ];
+    await show([], [], []);
+    expect(setup()).toEqual(['Es ist noch kein Zimmer angelegt.', '/rooms/new']);
+
+    const rooms = [
+      { id: 1, code: '1', displayName: 'Dachstudio' },
+      { id: 2, code: '2', displayName: 'Scheune' },
+    ];
+    await show([], [{ roomId: 1 }, { roomId: 2, revokedAt: NOW }], rooms);
+    expect(setup()).toEqual([
+      'In Scheune ist noch kein Bildschirm gekoppelt.',
+      '/rooms/pair?room=2',
+    ]);
+
+    await show([], [], rooms);
+    expect(setup()).toEqual(['Noch ohne Bildschirm: Dachstudio, Scheune.', '/rooms/pair']);
+
+    await show([], [{ roomId: 1 }, { roomId: 2 }], rooms);
+    expect(page.querySelector('.setup')).toBeNull();
+  });
+
   it('judges the screens by the clock of the box', async () => {
     box.ahead = -60 * 60_000;
     await box.loginAs('lisa');
     await show([], [{ createdAt: '2026-12-01T10:00:00Z', lastSeenAt: '2026-12-25T09:29:00Z' }]);
 
-    expect(texts('.notice')).toEqual([]);
+    expect(texts('.notice--warning')).toEqual([]);
   });
 
   it('offers to try again when the box cannot be reached', async () => {

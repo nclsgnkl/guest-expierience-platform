@@ -78,6 +78,23 @@ export class OverviewComponent {
     return this.t(SCREEN_TEXTS[room.screen]);
   }
 
+  /** What is left to set up; undefined when every room has a screen. */
+  protected withoutScreen(
+    rooms: readonly RoomState[],
+  ): { text: string; address: { room?: number } } | undefined {
+    const missing = rooms.filter(({ screen }) => screen === 'none');
+    if (missing.length === 0) {
+      return undefined;
+    }
+    const names = missing.map(({ name }) => name).join(', ');
+    return missing.length === 1
+      ? {
+          text: this.t('overview.withoutScreen', { room: names }),
+          address: { room: missing[0]!.id },
+        }
+      : { text: this.t('overview.withoutScreens', { rooms: names }), address: {} };
+  }
+
   /** The stay that somebody looks for here: that of who is there, else of who comes next. */
   protected stayOf(room: RoomState): number | undefined {
     return (room.current ?? room.next)?.id;
