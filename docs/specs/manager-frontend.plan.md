@@ -40,8 +40,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 - Doku: `appearance-and-language.md`, `property-configuration.md`; `backend/README.md` (Permanent stays); `specification.md` §5 Stay
 
 **3 Zimmer & Bildschirme** – Nutzen: neues Tablet ohne Kommandozeile
-- [ ] Zimmer anlegen, umbenennen, löschen; Hindernisse (Aufenthalte, Geräte) nennen und verlinken
-- [ ] Koppeln mit Code, Warten bis zur Meldung, Umbenennen, Sperren; gesperrte ausblenden; Zertifikat für das Tablet
+- [x] Zimmer anlegen, umbenennen, löschen; Hindernisse (Aufenthalte, Geräte) nennen und verlinken
+- [x] Koppeln mit Code, Warten bis zur Meldung, Umbenennen, Sperren; gesperrte ausblenden; Zertifikat für das Tablet
 - Prüfung: echtes Tablet vom Handy aus koppeln; falscher, abgelaufener und schon benutzter Code
 - Doku: `backend/README.md` (Pairing a kiosk)
 

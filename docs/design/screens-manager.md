@@ -16,7 +16,8 @@ for the phone. Below is only what they don't say. Behaviour: [../specs/manager-f
 - Every touch target is at least 44 px high, also where an image draws it lower (side bar entries, insert buttons).
 - The font is Inter; its files ship with the build.
 - Light theme only.
-- The images say "Wohnung" in places; the app says "Zimmer" everywhere, in English "room".
+- The images say "Wohnung" in places; the app says "Zimmer" everywhere, in English "room". For a screen "trennen" is
+  "sperren".
 - Buttons and links are missing until the page they lead to exists.
 - The overview says beside its title when it was read, with a button to read it again: it doesn't refresh by itself.
 - Dates, names and rooms in the images are samples.
