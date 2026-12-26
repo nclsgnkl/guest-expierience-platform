@@ -6,8 +6,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
 /**
- * Lets the browser run and load only what the box itself serves. Applies to every
- * answer except {@code /q}: Swagger UI needs inline scripts.
+ * Lets the browser run and load only what the box itself serves, and only the box itself
+ * frame the guest app. For {@code /q} it only forbids framing: Swagger UI needs inline
+ * scripts.
  *
  * <p>Inline styles stay allowed because Angular adds component styles as
  * {@code <style>} elements. For the same reason both apps are built without inlined
@@ -25,7 +26,10 @@ public class ContentSecurityPolicy {
     /** The map's worker starts from a blob. */
     static final String GUEST = COMMON + "worker-src blob:; frame-ancestors 'self'";
 
-    static final String MANAGER = COMMON + "frame-ancestors 'none'";
+    /** It frames the guest app for the preview. */
+    static final String MANAGER = COMMON + "frame-src 'self'; frame-ancestors 'none'";
+
+    static final String API_DOCS = "frame-ancestors 'none'";
 
     /** Before every other filter and route, so that errors carry it too. */
     private static final int FIRST = 1000;
@@ -35,11 +39,14 @@ public class ContentSecurityPolicy {
     }
 
     private static void apply(RoutingContext context) {
-        String path = context.normalizedPath();
-        if (!SpaRoutingHandler.isUnder("/q", path)) {
-            context.response().putHeader(HEADER,
-                    SpaRoutingHandler.isUnder("/manage", path) ? MANAGER : GUEST);
-        }
+        context.response().putHeader(HEADER, policyOf(context.normalizedPath()));
         context.next();
+    }
+
+    private static String policyOf(String path) {
+        if (SpaRoutingHandler.isUnder("/q", path)) {
+            return API_DOCS;
+        }
+        return SpaRoutingHandler.isUnder("/manage", path) ? MANAGER : GUEST;
     }
 }

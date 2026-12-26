@@ -530,8 +530,9 @@ cd .. && docker compose up --build   # 3. unchanged image/compose
   `./mvnw test`/`package` remain Node-free and green and simply serve no app.
 - Reloading a deep link (`/einstellungen`, `/manage/x`) serves the `index.html` of
   its app (`SpaRoutingHandler`).
-- Every answer except `/q` carries a content security policy (`ContentSecurityPolicy`):
-  the browser loads only what the box serves. `ng serve` doesn't send it, so
+- Every answer carries a content security policy (`ContentSecurityPolicy`): the browser
+  loads only what the box serves, and only the box itself may frame the guest app, for the
+  manager's preview. `/q` is merely not to be framed. `ng serve` doesn't send it, so
   check anything it could block with the packaged apps.
 - Static-resource cache headers are disabled
   (`quarkus.http.static-resources.caching-enabled=false`): the default

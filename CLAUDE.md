@@ -13,7 +13,8 @@ signals, plain CSS), Java/Quarkus backend in `backend/`. Stack rules live in
 - **No inbound access from outside.** The box only opens outgoing connections:
   no webhooks, tunnels or port forwarding.
 - **The LAN is untrusted.** Every endpoint is reachable by guests. The room is
-  derived only from the authenticated device token, never from a parameter.
+  derived only from the authenticated device token, never from a parameter. The
+  one exception is the manager's preview, whose own short-lived token names it.
 - **Never log guest-sensitive data** (door, key-box, alarm codes, WiFi
   passwords, tokens), in any profile.
 - **Property content and branding are configuration, never code.**

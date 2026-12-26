@@ -1,6 +1,7 @@
 package de.gxp.guest.control;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -63,9 +65,9 @@ import jakarta.ws.rs.core.Response;
  * Control — the guest read model (REQ-416..426): the ONE place where
  * cross-feature composition is expected, deliberately read-only (spec §4)
  * plus the stay-anchored writes of preference and widget settings. Its Boundary
- * ({@code de.gxp.guest.boundary.GuestResource}) is
- * {@code @RolesAllowed("device")} class-wide, and
- * every method here derives the room EXCLUSIVELY from the authenticated device
+ * ({@code de.gxp.guest.boundary.GuestResource}) lets devices in, and previews
+ * for reading, and
+ * every method here derives the room EXCLUSIVELY from that authenticated
  * identity — no method takes a room, stay, device or property parameter. The
  * stay key in a write only guards it.
  *
@@ -151,11 +153,13 @@ public class GuestControl {
     @Transactional
     public GuestContent content(String ifNoneMatch) {
         long roomId = roomId();
-        StayDto stay = stayControl.activeStayOf(roomId);
+        StayDto stay = stayOf(roomId);
         Map<String, Map<String, List<String>>> widgetSettings = stay == null
                 ? Map.of() : stayControl.widgetSettingsOf(stay.getId());
-        GuestPreference preference = stay == null ? null : stayControl.preferenceOf(stay.getId());
-        EntityTag etag = new EntityTag(contentVersion.stampFor(roomId, stay, preference, widgetSettings));
+        GuestPreference preference = stay == null ? null : preferenceOf(stay);
+        String stayKey = stay == null ? null : stayKeyOf(stay);
+        EntityTag etag = new EntityTag(
+                contentVersion.stampFor(roomId, stay, stayKey, preference, widgetSettings));
         if (ifNoneMatch != null && etag.getValue().equals(ifNoneMatch.replace("\"", ""))) {
             throw new WebApplicationException(Response.notModified(etag).build());
         }
@@ -195,7 +199,7 @@ public class GuestControl {
         if (stay != null) {
             content.guestDisplayName(stay.getDisplayName());
             content.stayEndsAt(stay.getCheckOut());
-            content.stayKey(stayControl.guestKeyOf(stay.getId()));
+            content.stayKey(stayKey);
             content.preference(preference);
             content.home(home(property, room, stay, menu, roomId, languages, widgetSettings));
         }
@@ -367,7 +371,7 @@ public class GuestControl {
     public Map<String, Object> widgetData(String module, String widget) {
         long roomId = roomId();
         ActiveWidget shown = shownWidget(roomId, module, widget);
-        StayDto stay = stayControl.activeStayOf(roomId);
+        StayDto stay = stayOf(roomId);
         return moduleHostControl.widgetData(module, widget, shown.start(),
                 stay == null ? Map.of() : guestSettings(stay, shown))
                 .orElseThrow(GuestControl::noWidget);
@@ -408,7 +412,7 @@ public class GuestControl {
     }
 
     private StayDto requireStay(long roomId) {
-        StayDto stay = stayControl.activeStayOf(roomId);
+        StayDto stay = stayOf(roomId);
         if (stay == null) {
             throw ApiErrors.conflict("room-vacant", "The room has no active stay");
         }
@@ -458,11 +462,30 @@ public class GuestControl {
 
     // ------------------------------------------------------------ internals
 
-    /** The room — EXCLUSIVELY from the device identity (REQ-411), set by the auth flow. */
+    /** The room's active stay, else the example guest that a preview may ask for, else null. */
+    private StayDto stayOf(long roomId) {
+        StayDto stay = stayControl.activeStayOf(roomId);
+        boolean example = stay == null
+                && Boolean.TRUE.equals(identity.getAttribute(AuthControl.EXAMPLE_GUEST_ATTRIBUTE));
+        return example ? ExampleGuest.of(propertyControl.guestView()) : stay;
+    }
+
+    private GuestPreference preferenceOf(StayDto stay) {
+        return ExampleGuest.is(stay) ? new GuestPreference() : stayControl.preferenceOf(stay.getId());
+    }
+
+    /** A preview only needs to tell stays apart, so managers do not get to know the key itself. */
+    private String stayKeyOf(StayDto stay) {
+        String key = ExampleGuest.is(stay) ? "example" : stayControl.guestKeyOf(stay.getId());
+        return identity.hasRole(AuthControl.ROLE_PREVIEW)
+                ? UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString() : key;
+    }
+
+    /** The room — EXCLUSIVELY from the identity, set by the auth flow. */
     private long roomId() {
-        Long roomId = identity.getAttribute(AuthControl.DEVICE_ROOM_ATTRIBUTE);
+        Long roomId = identity.getAttribute(AuthControl.ROOM_ATTRIBUTE);
         if (roomId == null) {
-            // unreachable behind the Boundary's @RolesAllowed("device"); fail closed anyway
+            // unreachable behind the roles of the Boundary; fail closed anyway
             throw ApiErrors.notFound("unknown-room", "No room identity");
         }
         return roomId;

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.PreviewFixtures;
 import de.gxp.user.entity.ManagerUser;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -68,9 +69,12 @@ class ResetPasswordTest {
         String lisa = ManagerFixtures.login(LISA, FORGOTTEN);
         String admin = ManagerFixtures.login();
         property(lisa).statusCode(200);
+        String preview = PreviewFixtures.start(lisa, PreviewFixtures.firstRoom(lisa), false);
+        PreviewFixtures.content(preview).statusCode(200);
 
         assertTrue(reset(LISA));
 
+        PreviewFixtures.content(preview).statusCode(401);
         property(lisa).statusCode(401);
         property(admin).statusCode(200);
         ManagerFixtures.attempt(LISA, FORGOTTEN).then().statusCode(401);

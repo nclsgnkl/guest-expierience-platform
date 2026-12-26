@@ -14,17 +14,19 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * Infrastructure adapter: ONE bearer authentication path, two token kinds
+ * Infrastructure adapter: ONE bearer authentication path, three token kinds
  * (REQ-410 — "one authentication path to review, not two"). A presented
  * token is resolved first against the in-memory manager {@link TokenStore}
- * (a hit slides the idle expiry, REQ-327, role {@code admin}), then against
+ * (a hit slides the idle expiry, role {@code admin}), then against its
+ * previews (role {@code preview}, valid only as long as the manager's session,
+ * which it does not slide), then against
  * the device table by hash via {@link DeviceControl#verifyToken} (role
- * {@code device}, with the device/room identity attached — the ONLY source
- * a guest request's room is ever derived from, REQ-411). A miss on both —
+ * {@code device}). Preview and device identities carry their room, the ONLY
+ * source a guest request's room is ever derived from. A miss on all —
  * unknown, idled-out or revoked — fails authentication into the mechanism's
  * existing 401 + Bearer challenge (REQ-412).
  *
- * <p>Both kinds cost one indexed query per request — deliberate: instant
+ * <p>Every kind costs one indexed query per request — deliberate: instant
  * revocation beats caching a credential check, and a password reset by the
  * command on the box only reaches this process through the database. It runs via
  * {@code context.runBlocking(...)} because authentication may start on the
@@ -67,6 +69,10 @@ class TokenIdentityProvider implements IdentityProvider<TokenAuthenticationReque
         if (session != null) {
             return context.runBlocking(() -> manager(tokenHash, session));
         }
+        TokenStore.Preview preview = tokenStore.preview(tokenHash);
+        if (preview != null) {
+            return context.runBlocking(() -> preview(preview));
+        }
         return context.runBlocking(() -> {
             DeviceControl.DeviceIdentity device = deviceControl.verifyToken(tokenHash);
             if (device == null) {
@@ -76,9 +82,22 @@ class TokenIdentityProvider implements IdentityProvider<TokenAuthenticationReque
                     .setPrincipal((Principal) () -> AuthControl.ROLE_DEVICE)
                     .addRole(AuthControl.ROLE_DEVICE)
                     .addAttribute(AuthControl.DEVICE_ID_ATTRIBUTE, device.deviceId())
-                    .addAttribute(AuthControl.DEVICE_ROOM_ATTRIBUTE, device.roomId())
+                    .addAttribute(AuthControl.ROOM_ATTRIBUTE, device.roomId())
                     .build();
         });
+    }
+
+    private SecurityIdentity preview(TokenStore.Preview preview) {
+        TokenStore.Session session = tokenStore.peek(preview.sessionHash());
+        if (session == null || !userControl.isCurrent(session.username(), session.credential())) {
+            throw new AuthenticationFailedException();
+        }
+        return QuarkusSecurityIdentity.builder()
+                .setPrincipal((Principal) () -> AuthControl.ROLE_PREVIEW)
+                .addRole(AuthControl.ROLE_PREVIEW)
+                .addAttribute(AuthControl.ROOM_ATTRIBUTE, preview.roomId())
+                .addAttribute(AuthControl.EXAMPLE_GUEST_ATTRIBUTE, preview.exampleGuest())
+                .build();
     }
 
     private SecurityIdentity manager(String tokenHash, TokenStore.Session session) {

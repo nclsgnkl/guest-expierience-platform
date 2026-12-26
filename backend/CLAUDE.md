@@ -47,7 +47,7 @@ The Javadoc in `de.gxp.modulespi` is the contract; the kiosk's half is in
 
 ## Security
 - Every Boundary method has exactly one of `@PermitAll` / `@RolesAllowed`
-  (roles `admin`, `device`); never `@PermitAll` at class level. The two
+  (roles `admin`, `device`, and `preview` for reading the guest API only); never `@PermitAll` at class level. The two
   deny-unannotated properties stay on.
 - Errors via `ApiErrors`, not bare `jakarta.ws.rs` exceptions (they send no
   body).

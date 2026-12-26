@@ -45,7 +45,15 @@ class TokenStore {
     record Session(String username, String credential, Instant expiry) {
     }
 
+    /** What a preview token opens, and the session it lives in. */
+    record Preview(String sessionHash, long roomId, boolean exampleGuest, Instant expiry) {
+    }
+
+    /** However busy the manager is meanwhile. */
+    static final Duration PREVIEW_LIFETIME = Duration.ofMinutes(30);
+
     private final ConcurrentHashMap<String, Session> sessionByTokenHash = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Preview> previewByTokenHash = new ConcurrentHashMap<>();
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
     private final Duration idleTimeout;
@@ -76,9 +84,7 @@ class TokenStore {
      * dead as a credential.
      */
     IssuedToken issue(String username, String credential) {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String raw = randomToken();
         Instant expiresAt = clock.instant().plus(idleTimeout);
         sessionByTokenHash.put(sha256Hex(raw), new Session(username, credential, expiresAt));
         return new IssuedToken(raw, expiresAt);
@@ -95,6 +101,27 @@ class TokenStore {
                 (hash, session) -> session.expiry().isAfter(now)
                         ? new Session(session.username(), session.credential(), now.plus(idleTimeout))
                         : null);
+    }
+
+    /** Issues a token for one room; the session's earlier one ends. */
+    String issuePreview(String sessionHash, long roomId, boolean exampleGuest) {
+        String raw = randomToken();
+        previewByTokenHash.values().removeIf(preview -> preview.sessionHash().equals(sessionHash));
+        previewByTokenHash.put(sha256Hex(raw), new Preview(sessionHash, roomId, exampleGuest,
+                clock.instant().plus(PREVIEW_LIFETIME)));
+        return raw;
+    }
+
+    /** The preview of a token, or {@code null} for an unknown one or one past its time. */
+    Preview preview(String tokenSha256Hex) {
+        Preview preview = previewByTokenHash.get(tokenSha256Hex);
+        return preview != null && preview.expiry().isAfter(clock.instant()) ? preview : null;
+    }
+
+    /** A session that has not ended, without extending it: a preview must not keep it alive. */
+    Session peek(String tokenSha256Hex) {
+        Session session = sessionByTokenHash.get(tokenSha256Hex);
+        return session != null && session.expiry().isAfter(clock.instant()) ? session : null;
     }
 
     /** Server-side drop of one token (logout). */
@@ -123,6 +150,19 @@ class TokenStore {
     void purgeExpired() {
         Instant now = clock.instant();
         sessionByTokenHash.values().removeIf(session -> !session.expiry().isAfter(now));
+        previewByTokenHash.values().removeIf(preview -> !preview.expiry().isAfter(now)
+                || !sessionByTokenHash.containsKey(preview.sessionHash()));
+    }
+
+    /** Test probe (same package): how many previews the map currently holds. */
+    int previews() {
+        return previewByTokenHash.size();
+    }
+
+    private String randomToken() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /** Test probe (same package): how many entries the map currently holds. */

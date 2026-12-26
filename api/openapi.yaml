@@ -53,6 +53,8 @@ tags:
       manager edits templates, not resolved text.
   - name: manager-rooms
     description: Rooms of the property, with per-room overrides.
+  - name: manager-preview
+    description: The guest screen of a room, for a manager to look at.
   - name: manager-menu
     description: >-
       Menu catalogue (read-only, Flyway-seeded — deliberately no write
@@ -85,8 +87,9 @@ tags:
       Control) with the pairing tag.
   - name: guest
     description: >-
-      Kiosk-facing guest read model (device bearer token). The room is
-      derived EXCLUSIVELY from the authenticated device identity — no guest
+      Kiosk-facing guest read model (device bearer token; a preview token of
+      startRoomPreview may read, but not write). The room is
+      derived EXCLUSIVELY from the authenticated identity — no guest
       operation accepts any room, stay, device or property identifier, in
       path, query, header or body. Localized fields are language-keyed maps
       over exactly the property's offered languages, so a kiosk language
@@ -853,6 +856,48 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: The room still has stays — they are named, never destroyed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/preview:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    post:
+      tags: [manager-preview]
+      operationId: startRoomPreview
+      summary: A token to look at the guest screen of one room
+      description: >-
+        The token reads what a device of this room reads (every GET under
+        /api/guest) and is refused everywhere else. It ends with the session it
+        was made in, with the next preview of that session, and after 30 minutes
+        at the latest; using it does not extend the session. Nothing is stored,
+        and the room gets no device.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomPreviewRequest"
+      responses:
+        "200":
+          description: The token, and whom the screen greets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomPreview"
+        "400":
+          description: Validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
           content:
             application/json:
               schema:
@@ -3037,6 +3082,25 @@ components:
         name:
           type: string
           minLength: 1
+    RoomPreviewRequest:
+      type: object
+      required: [exampleGuest]
+      properties:
+        exampleGuest:
+          type: boolean
+          description: >-
+            Whether an example guest stands in while the room is vacant; without
+            one it shows the standby screen. A guest who is there always goes first.
+    RoomPreview:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Opaque; keep it in memory only.
+        currentGuest:
+          type: string
+          description: The name of who is there now; missing while the room is vacant.
     OccupancyState:
       type: string
       description: Derived — BOOKED and check-in ≤ now < check-out is OCCUPIED.

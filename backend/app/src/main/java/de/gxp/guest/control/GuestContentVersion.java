@@ -90,15 +90,17 @@ class GuestContentVersion {
      * The stamp for one room's content.
      *
      * @param stay           the active stay or null
+     * @param stayKey        as delivered, null without a stay: a preview gets another one
      * @param preference     what its guest chose, null without a stay
      * @param widgetSettings what its guests set, by widget
      */
-    String stampFor(long roomId, StayDto stay, GuestPreference preference,
+    String stampFor(long roomId, StayDto stay, String stayKey, GuestPreference preference,
             Map<String, Map<String, List<String>>> widgetSettings) {
         String stamp = bootId
                 + '|' + auditControl.latestSequence()
                 + '|' + roomId
                 + '|' + fingerprintOf(stay, preference)
+                + '|' + stayKey
                 + '|' + widgetSettings
                 + '|' + Instant.now().getEpochSecond() / STAMP_REFRESH_SECONDS;
         return sha256Hex(stamp);

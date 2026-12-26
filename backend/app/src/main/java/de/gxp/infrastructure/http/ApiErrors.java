@@ -37,6 +37,10 @@ public final class ApiErrors {
         return withStatus(401, code, message, null);
     }
 
+    public static WebApplicationException forbidden(String code, String message) {
+        return withStatus(403, code, message, null);
+    }
+
     public static WebApplicationException notFound(String code, String message) {
         return withStatus(404, code, message, null);
     }

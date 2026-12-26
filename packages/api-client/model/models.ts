@@ -46,6 +46,8 @@ export * from './passwordResetRequest';
 export * from './propertyDto';
 export * from './recoveryCodesDto';
 export * from './roomDto';
+export * from './roomPreview';
+export * from './roomPreviewRequest';
 export * from './secondFactorCodeRequest';
 export * from './secondFactorEnrollmentDto';
 export * from './secondFactorState';
