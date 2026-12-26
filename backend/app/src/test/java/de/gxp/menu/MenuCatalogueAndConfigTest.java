@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
@@ -78,6 +79,44 @@ class MenuCatalogueAndConfigTest {
                 .body("[4].label.de", equalTo("Services"))
                 // the structurally fixed settings entry is app chrome, not catalogue
                 .body("findAll { it.key == 'einstellungen' }", hasSize(0));
+    }
+
+    @Test
+    void theCatalogueSaysWhatGuestsFindInASectionAndWhatLeadsThere() {
+        String token = token();
+        RequestSpecification manager = given().header("Authorization", "Bearer " + token)
+                .contentType("application/json");
+        int room = given().spec(manager).body(Map.of("code", "use", "displayName", "Suite"))
+                .when().post("/api/manager/rooms").then().statusCode(201).extract().path("id");
+        List<Map<String, String>> checkOut = List.of(Map.of("module", "info", "card", "check-out"));
+        Map<String, Object> rows = Map.of("rows", List.of(Map.of(
+                "label", Map.of("de", "Müll", "en", "Waste"), "value", Map.of("de", "Hof", "en", "Yard"))));
+        String info = "find { it.key == 'info' }";
+        try {
+            given().spec(manager).when().get("/api/manager/menu/catalogue").then().statusCode(200)
+                    .body("findAll { it.mandatory }.key", equalTo(List.of("home")))
+                    .body("find { it.key == 'home' }.content", equalTo("present"))
+                    .body("find { it.key == 'services' }.content", equalTo("placeholder"))
+                    .body(info + ".content", equalTo("missing"))
+                    .body(info + ".usedBy", hasSize(0));
+
+            given().spec(manager).body(rows).when().put("/api/manager/modules/info").then().statusCode(200);
+            given().spec(manager).body(checkOut).when().put("/api/manager/action-cards").then().statusCode(200);
+            given().spec(manager).body(checkOut).when().put("/api/manager/rooms/" + room + "/action-cards")
+                    .then().statusCode(200);
+
+            given().spec(manager).when().get("/api/manager/menu/catalogue").then().statusCode(200)
+                    .body(info + ".content", equalTo("present"))
+                    .body(info + ".usedBy.kind", equalTo(List.of("card", "card")))
+                    .body(info + ".usedBy.name", equalTo(List.of("check-out", "check-out")))
+                    .body(info + ".usedBy[0].roomId", nullValue())
+                    .body(info + ".usedBy[1].roomId", equalTo(room));
+        } finally {
+            given().spec(manager).when().delete("/api/manager/rooms/" + room).then().statusCode(204);
+            given().spec(manager).body(List.of()).when().put("/api/manager/action-cards").then().statusCode(200);
+            QuarkusTransaction.requiringNew().run(() -> entityManager
+                    .createNativeQuery("delete from module_content where menu_item_key = 'info'").executeUpdate());
+        }
     }
 
     @Test

@@ -26,6 +26,7 @@ import de.gxp.property.entity.PropertyMapper;
 import de.gxp.text.control.TemplateControl;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import jakarta.transaction.Transactional.TxType;
 
 /**
  * Control — the single property (REQ-303/304, REQ-317..319). Reads return
@@ -76,6 +77,15 @@ public class PropertyControl {
         auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_PROPERTY, String.valueOf(property.id),
                 AuditControl.changedFields(before, after));
         return after;
+    }
+
+    /**
+     * Held until the transaction ends: for what is replaced as a whole and has no row of its
+     * own to lock, or has to agree with something else that is.
+     */
+    @Transactional(TxType.MANDATORY)
+    public void lockProperty() {
+        repository.theRowLocked();
     }
 
     /**

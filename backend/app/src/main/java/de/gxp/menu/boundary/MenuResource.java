@@ -66,33 +66,34 @@ public class MenuResource implements ManagerMenuApi {
     }
 
     @Override
-    public List<ActionCardDto> updateActionCards(List<ActionCardDto> actionCardDto) {
-        return menuControl.putCards(null, actionCardDto);
+    public List<ActionCardDto> updateActionCards(List<ActionCardDto> actionCardDto, String ifMatch) {
+        return menuControl.putCards(null, actionCardDto, ifMatch);
     }
 
     @Override
-    public List<MenuItemConfigEntryDto> updateMenuConfig(List<MenuItemConfigEntryDto> menuItemConfigEntryDto) {
-        return menuControl.putConfig(null, menuItemConfigEntryDto);
+    public List<MenuItemConfigEntryDto> updateMenuConfig(List<MenuItemConfigEntryDto> menuItemConfigEntryDto,
+            String ifMatch) {
+        return menuControl.putConfig(null, menuItemConfigEntryDto, ifMatch);
     }
 
     @Override
-    public List<ActionCardDto> updateRoomActionCards(Long roomId, List<ActionCardDto> actionCardDto) {
-        return menuControl.putCards(roomId, actionCardDto);
+    public List<ActionCardDto> updateRoomActionCards(Long roomId, List<ActionCardDto> actionCardDto, String ifMatch) {
+        return menuControl.putCards(roomId, actionCardDto, ifMatch);
     }
 
     @Override
     public List<MenuItemConfigEntryDto> updateRoomMenuConfig(Long roomId,
-            List<MenuItemConfigEntryDto> menuItemConfigEntryDto) {
-        return menuControl.putConfig(roomId, menuItemConfigEntryDto);
+            List<MenuItemConfigEntryDto> menuItemConfigEntryDto, String ifMatch) {
+        return menuControl.putConfig(roomId, menuItemConfigEntryDto, ifMatch);
     }
 
     @Override
-    public List<WidgetConfigDto> updateRoomWidgets(Long roomId, List<WidgetConfigDto> widgetConfigDto) {
-        return menuControl.putWidgets(roomId, widgetConfigDto);
+    public List<WidgetConfigDto> updateRoomWidgets(Long roomId, List<WidgetConfigDto> widgetConfigDto, String ifMatch) {
+        return menuControl.putWidgets(roomId, widgetConfigDto, ifMatch);
     }
 
     @Override
-    public List<WidgetConfigDto> updateWidgets(List<WidgetConfigDto> widgetConfigDto) {
-        return menuControl.putWidgets(null, widgetConfigDto);
+    public List<WidgetConfigDto> updateWidgets(List<WidgetConfigDto> widgetConfigDto, String ifMatch) {
+        return menuControl.putWidgets(null, widgetConfigDto, ifMatch);
     }
 }

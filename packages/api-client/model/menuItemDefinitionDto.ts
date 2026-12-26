@@ -7,6 +7,8 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { MenuItemUseDto } from './menuItemUseDto';
+import { SectionContent } from './sectionContent';
 
 
 export interface MenuItemDefinitionDto { 
@@ -22,5 +24,17 @@ export interface MenuItemDefinitionDto {
      */
     label: { [key: string]: string; };
     introducedRelease: string;
+    /**
+     * Always the first one; no scope can disable or re-sort it.
+     */
+    mandatory: boolean;
+    content: SectionContent;
+    /**
+     * Every card and widget of the section that the property or a room has chosen itself. While there is one, the section cannot be disabled for the property.
+     */
+    usedBy: Array<MenuItemUseDto>;
 }
+export namespace MenuItemDefinitionDto {
+}
+
 

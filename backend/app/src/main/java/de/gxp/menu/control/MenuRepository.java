@@ -92,6 +92,13 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
         return query.getResultList();
     }
 
+    /** Of every scope, the property's first. */
+    List<ActionCardConfig> allCards() {
+        return getEntityManager().createQuery(
+                "select c from ActionCardConfig c order by c.roomId nulls first, c.sortIndex", ActionCardConfig.class)
+                .getResultList();
+    }
+
     void deleteCardsOf(Long roomId) {
         var em = getEntityManager();
         if (roomId == null) {
@@ -114,6 +121,13 @@ class MenuRepository implements PanacheRepositoryBase<MenuItemDefinition, String
             query.setParameter("roomId", roomId);
         }
         return query.getResultList();
+    }
+
+    /** Of every scope, the property's first. */
+    List<WidgetConfig> allWidgets() {
+        return getEntityManager().createQuery(
+                "select w from WidgetConfig w order by w.roomId nulls first, w.sortIndex", WidgetConfig.class)
+                .getResultList();
     }
 
     void deleteWidgetsOf(Long roomId) {

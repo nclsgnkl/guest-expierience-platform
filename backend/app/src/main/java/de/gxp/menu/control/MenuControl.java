@@ -1,6 +1,7 @@
 package de.gxp.menu.control;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,12 +11,15 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.GuestMenuItem;
 import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.MenuItemUseDto;
+import de.gxp.api.model.SectionContent;
 import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.menu.entity.MenuItemConfig;
@@ -113,8 +117,22 @@ public class MenuControl {
     @Transactional
     public List<MenuItemDefinitionDto> getCatalogue() {
         List<MenuItemDefinitionTranslation> translations = repository.definitionTranslations();
+        Set<String> withModule = moduleHostControl.keys();
+        Set<String> withContent = moduleHostControl.keysWithContent();
+        Map<String, List<MenuItemUseDto>> uses = new HashMap<>();
+        repository.allCards().forEach(card -> uses.computeIfAbsent(card.moduleKey, key -> new ArrayList<>())
+                .add(MenuMapper.toUse(card)));
+        repository.allWidgets().forEach(widget -> uses.computeIfAbsent(widget.moduleKey, key -> new ArrayList<>())
+                .add(MenuMapper.toUse(widget)));
         return repository.catalogue().stream()
-                .map(definition -> MenuMapper.toDto(definition, translations))
+                .map(definition -> {
+                    boolean mandatory = MANDATORY_KEYS.contains(definition.key);
+                    SectionContent content = mandatory || withContent.contains(definition.key)
+                            ? SectionContent.PRESENT
+                            : withModule.contains(definition.key) ? SectionContent.MISSING : SectionContent.PLACEHOLDER;
+                    return MenuMapper.toDto(definition, translations, mandatory, content,
+                            uses.getOrDefault(definition.key, List.of()));
+                })
                 .toList();
     }
 
@@ -145,10 +163,13 @@ public class MenuControl {
      * any stranded card or widget rolls the whole change back.
      */
     @Transactional
-    public List<MenuItemConfigEntryDto> putConfig(Long roomId, List<MenuItemConfigEntryDto> entries) {
+    public List<MenuItemConfigEntryDto> putConfig(Long roomId, List<MenuItemConfigEntryDto> entries,
+            String ifMatch) {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        propertyControl.lockProperty();
+        ContentTag.requireMatch(ifMatch, configDtos(roomId));
         validateConfigEntries(roomId, entries);
         repository.deleteConfigsOf(roomId);
         for (MenuItemConfigEntryDto entry : entries) {
@@ -217,10 +238,12 @@ public class MenuControl {
     }
 
     @Transactional
-    public List<ActionCardDto> putCards(Long roomId, List<ActionCardDto> cards) {
+    public List<ActionCardDto> putCards(Long roomId, List<ActionCardDto> cards, String ifMatch) {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        propertyControl.lockProperty();
+        ContentTag.requireMatch(ifMatch, cardDtos(roomId));
         requireNoNull(cards);
         validateCards(roomId, cards);
         repository.deleteCardsOf(roomId);
@@ -244,15 +267,18 @@ public class MenuControl {
     }
 
     @Transactional
-    public List<WidgetConfigDto> putWidgets(Long roomId, List<WidgetConfigDto> widgets) {
+    public List<WidgetConfigDto> putWidgets(Long roomId, List<WidgetConfigDto> widgets, String ifMatch) {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        propertyControl.lockProperty();
+        List<WidgetConfigDto> stored = widgetDtos(roomId);
+        ContentTag.requireMatch(ifMatch, stored);
         requireNoNull(widgets);
         validateChoice(roomId, WIDGET,
                 widgets.stream().map(dto -> new Chosen(WIDGET, null, dto.getModule(), dto.getWidget())).toList(),
                 names(moduleHostControl.homeWidgets(), HomeWidget::key));
-        validateStartValues(widgets);
+        validateStartValues(widgets, stored);
         repository.deleteWidgetsOf(roomId);
         for (int i = 0; i < widgets.size(); i++) {
             repository.persistWidget(MenuMapper.toEntity(widgets.get(i), roomId, i));
@@ -456,10 +482,15 @@ public class MenuControl {
                 names(moduleHostControl.homeCards(), HomeCard::key));
     }
 
-    private void validateStartValues(List<WidgetConfigDto> widgets) {
+    /**
+     * What is stored already passes: something chosen that is not offered any more, or not known
+     * right now, must not keep anybody from changing the rest.
+     */
+    private void validateStartValues(List<WidgetConfigDto> widgets, List<WidgetConfigDto> stored) {
         for (WidgetConfigDto widget : widgets) {
-            if (widget.getSettings() != null && !widget.getSettings().isEmpty() && !moduleHostControl
-                    .requireValidSettings(widget.getModule(), widget.getWidget(), widget.getSettings())) {
+            if (widget.getSettings() != null && !widget.getSettings().isEmpty() && !stored.contains(widget)
+                    && !moduleHostControl.requireValidSettings(widget.getModule(), widget.getWidget(),
+                            widget.getSettings())) {
                 throw ApiErrors.badRequest("value-not-offered", "The module '" + widget.getModule()
                         + "' has no content yet, so nothing can be set in its widget");
             }

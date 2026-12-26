@@ -66,6 +66,7 @@ model/loginRequest.ts
 model/loginResponse.ts
 model/menuItemConfigEntryDto.ts
 model/menuItemDefinitionDto.ts
+model/menuItemUseDto.ts
 model/models.ts
 model/occupancyState.ts
 model/pairingCompleted.ts
@@ -82,6 +83,7 @@ model/secondFactorCodeRequest.ts
 model/secondFactorEnrollmentDto.ts
 model/secondFactorState.ts
 model/secondFactorStatusDto.ts
+model/sectionContent.ts
 model/stayDto.ts
 model/stayStatus.ts
 model/systemHealth.ts

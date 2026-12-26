@@ -83,7 +83,7 @@ class AuditCoverageTest {
             // the login verification — its outcome is audited by AuthControl#login
             "verifyLogin",
             // reads; thumbnail may keep the small copy it made of a stored image
-            "isCurrent", "offered", "thumbnail",
+            "isCurrent", "offered", "thumbnail", "lockProperty", "keysWithContent",
             // the audit feature's own writers and the retention job
             "record", "recordLoginSuccess", "recordLoginFailure", "pruneOlderThan");
 

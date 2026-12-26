@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,15 +21,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.infrastructure.testsupport.MenuFixtures;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 
 /** Saving with {@code If-Match}, on everything that supports it, and the field an error is about. */
 @QuarkusTest
 class ContentTagTest {
 
     private static final String PROPERTY = "/api/manager/property";
+
+    @Inject
+    EntityManager entityManager;
 
     private String token;
     private String room;
@@ -95,6 +102,50 @@ class ContentTagTest {
                 assertEquals(1, saved, target.path);
             }
         }
+    }
+
+    /** Of what is chosen for the menu and the home screen, for the property and for a room. */
+    @Test
+    void listsAreSavedAsAWholeAndHaveAVersionToo() throws Exception {
+        List<Map<String, Object>> off = List.of(Map.of("menuItemKey", "services", "enabled", false));
+        List<Map<String, Object>> cards = List.of(Map.of("module", "info", "card", "check-out"));
+        List<Map<String, Object>> widgets = List.of(Map.of("module", "transit", "widget", "departures"));
+        MenuFixtures.enableTransit(entityManager);
+        try {
+            for (String scope : List.of("/api/manager", room)) {
+                Map<String, List<Map<String, Object>>> contents = Map.of("/menu-config", off, "/action-cards", cards,
+                        "/widgets", widgets);
+                for (var entry : contents.entrySet()) {
+                    String path = scope + entry.getKey();
+                    if (entry.getValue() == off) {
+                        saveList(path, List.of(), null).then().statusCode(200);
+                    }
+                    String empty = tagOf(path);
+                    List<Callable<Integer>> attempts = IntStream.range(0, 6)
+                            .<Callable<Integer>>mapToObj(i -> () -> saveList(path, entry.getValue(), empty).statusCode())
+                            .toList();
+                    List<Integer> answers = new ArrayList<>();
+                    try (ExecutorService threads = Executors.newFixedThreadPool(attempts.size())) {
+                        for (Future<Integer> answer : threads.invokeAll(attempts)) {
+                            answers.add(answer.get());
+                        }
+                    }
+                    answers.sort(null);
+                    assertEquals(List.of(200, 412, 412, 412, 412, 412), answers, path);
+                    String filled = tagOf(path);
+                    assertNotEquals(empty, filled, path);
+                    assertEquals(empty, saveList(path, List.of(), filled).then().statusCode(200)
+                            .extract().header("ETag"), path);
+                }
+            }
+        } finally {
+            MenuFixtures.resetPropertyConfig(entityManager);
+        }
+    }
+
+    private Response saveList(String path, List<?> content, String tag) {
+        RequestSpecification request = manager().body(content);
+        return (tag == null ? request : request.header("If-Match", tag)).when().put(path);
     }
 
     @Test

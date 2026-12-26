@@ -15,6 +15,9 @@ public interface SectionModule<C> {
     /** Version of the stored shape; content written with another one is not read. */
     int schemaVersion();
 
-    /** What the guest's kiosk receives, or {@code null} when there is nothing to show. */
+    /**
+     * What the guest's kiosk receives, or {@code null} when there is nothing to show. Whether
+     * there is depends on the content alone, not on the room or stay.
+     */
     Object guestView(C content, ModuleContext context);
 }

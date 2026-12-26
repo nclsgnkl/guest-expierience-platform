@@ -10,6 +10,8 @@ import de.gxp.api.model.HomeCardDto;
 import de.gxp.api.model.HomeWidgetDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.MenuItemUseDto;
+import de.gxp.api.model.SectionContent;
 import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.api.model.WidgetFieldDto;
 import de.gxp.infrastructure.json.FieldValues;
@@ -27,7 +29,8 @@ public final class MenuMapper {
     }
 
     public static MenuItemDefinitionDto toDto(MenuItemDefinition definition,
-            List<MenuItemDefinitionTranslation> translations) {
+            List<MenuItemDefinitionTranslation> translations, boolean mandatory, SectionContent content,
+            List<MenuItemUseDto> usedBy) {
         Map<String, String> label = new LinkedHashMap<>();
         for (MenuItemDefinitionTranslation translation : translations) {
             if (translation.key.equals(definition.key)) {
@@ -40,7 +43,10 @@ public final class MenuMapper {
                 .defaultIcon(definition.defaultIcon)
                 .defaultSortIndex(definition.defaultSortIndex)
                 .label(label)
-                .introducedRelease(definition.introducedRelease);
+                .introducedRelease(definition.introducedRelease)
+                .mandatory(mandatory)
+                .content(content)
+                .usedBy(usedBy);
     }
 
     public static MenuItemConfigEntryDto toDto(MenuItemConfig config, List<MenuItemConfigTranslation> translations) {
@@ -83,6 +89,15 @@ public final class MenuMapper {
 
     public static ActionCardDto toDto(ActionCardConfig card) {
         return new ActionCardDto().module(card.moduleKey).card(card.cardKey);
+    }
+
+    public static MenuItemUseDto toUse(ActionCardConfig card) {
+        return new MenuItemUseDto().kind(MenuItemUseDto.KindEnum.CARD).name(card.cardKey).roomId(card.roomId);
+    }
+
+    public static MenuItemUseDto toUse(WidgetConfig widget) {
+        return new MenuItemUseDto().kind(MenuItemUseDto.KindEnum.WIDGET).name(widget.widgetKey)
+                .roomId(widget.roomId);
     }
 
     public static ActionCardConfig toEntity(ActionCardDto dto, Long roomId, int sortIndex) {

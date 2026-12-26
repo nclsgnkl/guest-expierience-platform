@@ -158,7 +158,7 @@ export class ManagerMenuService extends BaseService {
 
     /**
      * Read the release menu catalogue (read-only)
-     * Seeded by Flyway, writable through no API. Covers exactly the real kiosk sections of this release.
+     * Seeded by Flyway, writable through no API. Covers exactly the real kiosk sections of this release. With each stands what guests find behind it right now and what on the home screens leads there.
      * @endpoint get /api/manager/menu/catalogue
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -505,19 +505,23 @@ export class ManagerMenuService extends BaseService {
      * Replace the property-scope card set wholesale
      * @endpoint put /api/manager/action-cards
      * @param actionCardDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateActionCards(actionCardDto: Array<ActionCardDto>, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<ActionCardDto>>;
-    public updateActionCards(actionCardDto: Array<ActionCardDto>, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<ActionCardDto>>>;
-    public updateActionCards(actionCardDto: Array<ActionCardDto>, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<ActionCardDto>>>;
-    public updateActionCards(actionCardDto: Array<ActionCardDto>, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateActionCards(actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<ActionCardDto>>;
+    public updateActionCards(actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<ActionCardDto>>>;
+    public updateActionCards(actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<ActionCardDto>>>;
+    public updateActionCards(actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (actionCardDto === null || actionCardDto === undefined) {
             throw new Error('Required parameter actionCardDto was null or undefined when calling updateActionCards.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
@@ -574,19 +578,23 @@ export class ManagerMenuService extends BaseService {
      * Replace the property-scope menu override entries atomically
      * @endpoint put /api/manager/menu-config
      * @param menuItemConfigEntryDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<MenuItemConfigEntryDto>>;
-    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<MenuItemConfigEntryDto>>>;
-    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<MenuItemConfigEntryDto>>>;
-    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<MenuItemConfigEntryDto>>;
+    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<MenuItemConfigEntryDto>>>;
+    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<MenuItemConfigEntryDto>>>;
+    public updateMenuConfig(menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (menuItemConfigEntryDto === null || menuItemConfigEntryDto === undefined) {
             throw new Error('Required parameter menuItemConfigEntryDto was null or undefined when calling updateMenuConfig.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
@@ -644,14 +652,15 @@ export class ManagerMenuService extends BaseService {
      * @endpoint put /api/manager/rooms/{roomId}/action-cards
      * @param roomId 
      * @param actionCardDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<ActionCardDto>>;
-    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<ActionCardDto>>>;
-    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<ActionCardDto>>>;
-    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<ActionCardDto>>;
+    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<ActionCardDto>>>;
+    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<ActionCardDto>>>;
+    public updateRoomActionCards(roomId: number, actionCardDto: Array<ActionCardDto>, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (roomId === null || roomId === undefined) {
             throw new Error('Required parameter roomId was null or undefined when calling updateRoomActionCards.');
         }
@@ -660,6 +669,9 @@ export class ManagerMenuService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
@@ -717,14 +729,15 @@ export class ManagerMenuService extends BaseService {
      * @endpoint put /api/manager/rooms/{roomId}/menu-config
      * @param roomId 
      * @param menuItemConfigEntryDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<MenuItemConfigEntryDto>>;
-    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<MenuItemConfigEntryDto>>>;
-    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<MenuItemConfigEntryDto>>>;
-    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<MenuItemConfigEntryDto>>;
+    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<MenuItemConfigEntryDto>>>;
+    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<MenuItemConfigEntryDto>>>;
+    public updateRoomMenuConfig(roomId: number, menuItemConfigEntryDto: Array<MenuItemConfigEntryDto>, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (roomId === null || roomId === undefined) {
             throw new Error('Required parameter roomId was null or undefined when calling updateRoomMenuConfig.');
         }
@@ -733,6 +746,9 @@ export class ManagerMenuService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
@@ -790,14 +806,15 @@ export class ManagerMenuService extends BaseService {
      * @endpoint put /api/manager/rooms/{roomId}/widgets
      * @param roomId 
      * @param widgetConfigDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<WidgetConfigDto>>;
-    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<WidgetConfigDto>>>;
-    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<WidgetConfigDto>>>;
-    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<WidgetConfigDto>>;
+    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<WidgetConfigDto>>>;
+    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<WidgetConfigDto>>>;
+    public updateRoomWidgets(roomId: number, widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (roomId === null || roomId === undefined) {
             throw new Error('Required parameter roomId was null or undefined when calling updateRoomWidgets.');
         }
@@ -806,6 +823,9 @@ export class ManagerMenuService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
@@ -862,19 +882,23 @@ export class ManagerMenuService extends BaseService {
      * Replace the property-scope widget set wholesale
      * @endpoint put /api/manager/widgets
      * @param widgetConfigDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<WidgetConfigDto>>;
-    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<WidgetConfigDto>>>;
-    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<WidgetConfigDto>>>;
-    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<WidgetConfigDto>>;
+    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<WidgetConfigDto>>>;
+    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<WidgetConfigDto>>>;
+    public updateWidgets(widgetConfigDto: Array<WidgetConfigDto>, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (widgetConfigDto === null || widgetConfigDto === undefined) {
             throw new Error('Required parameter widgetConfigDto was null or undefined when calling updateWidgets.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

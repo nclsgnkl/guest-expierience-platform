@@ -290,6 +290,19 @@ class TransitWidgetSettingsTest {
     }
 
     @Test
+    void theManagerKeepsStartValuesThatAreNotOfferedAnyMore() {
+        stops(MARKT, APART);
+        chooseWidget(values(APART, "7")).statusCode(200);
+        stops(MARKT);
+
+        // as for a change of something else on the home screen
+        chooseWidget(values(APART, "7")).statusCode(200)
+                .body("[0].settings", equalTo(values(APART, "7")));
+        // choosing it anew is refused
+        chooseWidget(values(APART)).statusCode(400).body("code", equalTo("value-not-offered"));
+    }
+
+    @Test
     void ofASingleStopTheLinesCanBeSet() {
         stops(MARKT);
         chooseWidget(Map.of()).statusCode(200);

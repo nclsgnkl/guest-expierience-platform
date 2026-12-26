@@ -910,7 +910,8 @@ paths:
       summary: Read the release menu catalogue (read-only)
       description: >-
         Seeded by Flyway, writable through no API. Covers exactly the real
-        kiosk sections of this release.
+        kiosk sections of this release. With each stands what guests find
+        behind it right now and what on the home screens leads there.
       security:
         - bearerAuth: []
       responses:
@@ -952,6 +953,9 @@ paths:
       responses:
         "200":
           description: The property scope's override entries (absent fields inherit).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -966,6 +970,8 @@ paths:
       summary: Replace the property-scope menu override entries atomically
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -977,6 +983,9 @@ paths:
       responses:
         "200":
           description: The stored override entries.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1003,6 +1012,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/rooms/{roomId}/menu-config:
     parameters:
       - $ref: "#/components/parameters/RoomId"
@@ -1015,6 +1032,9 @@ paths:
       responses:
         "200":
           description: The room scope's override entries (absent fields inherit).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1035,6 +1055,8 @@ paths:
       summary: Replace a room scope's menu override entries atomically
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1046,6 +1068,9 @@ paths:
       responses:
         "200":
           description: The stored override entries.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1077,6 +1102,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/action-cards:
     get:
       tags: [manager-menu]
@@ -1087,6 +1120,9 @@ paths:
       responses:
         "200":
           description: The property scope's cards (0–4, sorted).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1102,6 +1138,8 @@ paths:
       summary: Replace the property-scope card set wholesale
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1114,6 +1152,9 @@ paths:
       responses:
         "200":
           description: The stored card set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1139,6 +1180,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/rooms/{roomId}/action-cards:
     parameters:
       - $ref: "#/components/parameters/RoomId"
@@ -1154,6 +1203,9 @@ paths:
       responses:
         "200":
           description: The room scope's own cards (0–4, sorted).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1175,6 +1227,8 @@ paths:
       summary: Replace a room scope's card set wholesale
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1187,6 +1241,9 @@ paths:
       responses:
         "200":
           description: The stored card set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1218,6 +1275,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/widgets:
     get:
       tags: [manager-menu]
@@ -1228,6 +1293,9 @@ paths:
       responses:
         "200":
           description: The property scope's widgets, in order.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1242,6 +1310,8 @@ paths:
       summary: Replace the property-scope widget set wholesale
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1253,6 +1323,9 @@ paths:
       responses:
         "200":
           description: The stored widgets.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1264,6 +1337,7 @@ paths:
             A widget no module offers (unknown-widget), the same widget twice
             (duplicate-widget), a start value that is not offered
             (value-not-offered) or does not fit its field (validation-failed).
+            Start values the scope already has are taken as they are.
           content:
             application/json:
               schema:
@@ -1274,6 +1348,14 @@ paths:
           description: >-
             A widget's section is disabled in this scope or in a room that inherits the set
             (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -1293,6 +1375,9 @@ paths:
       responses:
         "200":
           description: The room scope's own widgets, in order.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1313,6 +1398,8 @@ paths:
       summary: Replace a room scope's widget set wholesale
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1324,6 +1411,9 @@ paths:
       responses:
         "200":
           description: The stored widgets.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1335,6 +1425,7 @@ paths:
             A widget no module offers (unknown-widget), the same widget twice
             (duplicate-widget), a start value that is not offered
             (value-not-offered) or does not fit its field (validation-failed).
+            Start values the scope already has are taken as they are.
           content:
             application/json:
               schema:
@@ -1351,6 +1442,14 @@ paths:
           description: >-
             A widget's section is disabled in this room, or with an empty set
             that of one it then inherits (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -2805,7 +2904,7 @@ components:
           $ref: "#/components/schemas/LocalizedText"
     MenuItemDefinitionDto:
       type: object
-      required: [key, route, defaultIcon, defaultSortIndex, label, introducedRelease]
+      required: [key, route, defaultIcon, defaultSortIndex, label, introducedRelease, mandatory, content, usedBy]
       properties:
         key:
           type: string
@@ -2820,6 +2919,40 @@ components:
           $ref: "#/components/schemas/LocalizedText"
         introducedRelease:
           type: string
+        mandatory:
+          type: boolean
+          description: Always the first one; no scope can disable or re-sort it.
+        content:
+          $ref: "#/components/schemas/SectionContent"
+        usedBy:
+          type: array
+          description: >-
+            Every card and widget of the section that the property or a room has
+            chosen itself. While there is one, the section cannot be disabled
+            for the property.
+          items:
+            $ref: "#/components/schemas/MenuItemUseDto"
+    SectionContent:
+      type: string
+      enum: [placeholder, missing, present]
+      description: >-
+        What guests find in the section: a placeholder page because this release
+        has nothing for it, the same because nothing is set up yet (missing), or
+        its content.
+    MenuItemUseDto:
+      type: object
+      required: [kind, name]
+      properties:
+        kind:
+          type: string
+          enum: [card, widget]
+        name:
+          type: string
+          description: The `card` or `widget` of the home catalogue.
+        roomId:
+          type: integer
+          format: int64
+          description: The room that chose it for itself; absent for the property's choice.
     MenuItemConfigEntryDto:
       type: object
       description: >-
