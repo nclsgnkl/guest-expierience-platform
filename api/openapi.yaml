@@ -41,7 +41,8 @@ tags:
       mutation, every login outcome and every account / second-factor
       action is recorded with who, when, the attributed client address,
       whether it came through the trusted proxy, the action, the entity,
-      the entity id and — for updates — the NAME of each changed field.
+      the entity id and — where the box compares them — the NAMES of the
+      changed fields, all in one entry for one save.
       Never a value: the table has no value column at all. Read only —
       there is no update or delete operation; retention (365 days) is the
       only deletion. One Boundary (AuditResource) over the de.gxp.audit
@@ -602,8 +603,8 @@ paths:
       operationId: listAuditEntries
       summary: Page through the audit trail, newest first
       description: >-
-        Entries ordered by occurredAt descending (then id descending), with
-        the total count. Page size 1–200, default 50.
+        One entry per save, ordered by occurredAt descending (then id
+        descending), with the total count. Page size 1–200, default 50.
       security:
         - bearerAuth: []
       parameters:
@@ -3387,8 +3388,9 @@ components:
     AuditEntryDto:
       type: object
       description: >-
-        One audit row. Carries the NAME of a changed field, never a value.
-      required: [id, occurredAt, address, viaProxy, action, entity]
+        One save, login or other action. Carries the NAMES of the changed
+        fields, never a value.
+      required: [id, occurredAt, address, viaProxy, action, entity, fields]
       properties:
         id:
           type: integer
@@ -3398,7 +3400,7 @@ components:
           format: date-time
         actor:
           type: string
-          description: Principal username; absent when nobody was authenticated (a failed login).
+          description: Principal username; absent when nobody was authenticated (a failed login, the reset command on the box).
         address:
           type: string
           description: Attributed client address (socket peer, or the trusted proxy's forwarded address); `console` for the reset command on the box.
@@ -3407,7 +3409,7 @@ components:
         action:
           type: string
           description: >-
-            login-success, login-failure, second-factor-required, create,
+            login-success, login-failure, create,
             update, delete, replace, confirm, rename, revoke, user-create,
             user-deactivate, user-reactivate, password-reset,
             password-change, second-factor-reset, second-factor-enroll,
@@ -3415,13 +3417,26 @@ components:
             recovery-codes-regenerate.
         entity:
           type: string
-          description: user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content.
+          description: >-
+            user, property, room, stay, asset, menu-config, action-cards,
+            widgets, device, module-content. `confirm` names the room that a
+            screen was paired with. A client also has to cope with others:
+            entries of an earlier or later version stay in the trail.
         entityId:
           type: string
-          description: The entity's id, the username, or "property" for a property-scope menu/card/widget replace.
-        field:
-          type: string
-          description: Name of the changed field (update rows only).
+          description: >-
+            The entity's id, the username, the key of the module, or "property"
+            for a property-scope menu/card/widget replace. Absent for a login
+            under a name that no account has.
+        fields:
+          type: array
+          description: >-
+            Names of the changed fields, sorted; those of a module are the
+            properties of its content. Empty where nothing is compared: after
+            create and delete, for lists and for content saved for the first
+            time.
+          items:
+            type: string
     AuditPageDto:
       type: object
       required: [entries, page, size, total]

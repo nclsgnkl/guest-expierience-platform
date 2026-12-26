@@ -254,6 +254,18 @@ class WlanModuleTest {
     }
 
     @Test
+    void theAuditLogNamesWhatChangedInAReplacedContent() {
+        put(wpa("Gast", SECRET)).statusCode(200);
+        put(wpa("Gast-neu", SECRET + "2")).statusCode(200);
+
+        String entry = admin().when().get("/api/manager/audit?size=1").then().statusCode(200)
+                .body("entries[0].entityId", equalTo("wlan"))
+                .body("entries[0].fields", equalTo(List.of("password", "ssid")))
+                .extract().asString();
+        assertFalse(entry.contains(SECRET) || entry.contains("Gast"));
+    }
+
+    @Test
     void thePasswordNeverReachesTheLog() {
         LogSweep logs = new LogSweep();
         logs.start();

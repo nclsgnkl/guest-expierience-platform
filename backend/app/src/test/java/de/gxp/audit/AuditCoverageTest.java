@@ -253,6 +253,10 @@ class AuditCoverageTest {
             assertEquals(2, rows.size(), "two changed fields → two rows");
             List<String> fields = rows.stream().map(row -> (String) row[6]).sorted().toList();
             assertEquals(List.of("brandSecondary", "name"), fields);
+            given().header("Authorization", "Bearer " + token)
+                    .when().get("/api/manager/audit?size=1").then().statusCode(200)
+                    .body("entries[0].entity", equalTo("property"))
+                    .body("entries[0].fields", equalTo(List.of("brandSecondary", "name")));
             for (Object[] row : rows) {
                 assertEquals("admin", row[0]);
                 assertEquals("127.0.0.1", row[1]);
@@ -380,7 +384,7 @@ class AuditCoverageTest {
                     .when().post("/api/manager/devices/" + deviceId + "/revoke").then().statusCode(204);
             List<String> shapes = shapes();
             assertEquals(4, shapes.size());
-            assertTrue(shapes.get(1).startsWith("confirm device "), shapes.get(1));
+            assertEquals("confirm room " + roomId, shapes.get(1));
             assertEquals(List.of("rename device " + deviceId, "revoke device " + deviceId), shapes.subList(2, 4));
             // the pairing CODE (a secret shown on the kiosk) is never in a row
             for (Object[] row : newRows()) {

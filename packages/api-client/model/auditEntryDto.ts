@@ -10,13 +10,13 @@
 
 
 /**
- * One audit row. Carries the NAME of a changed field, never a value.
+ * One save, login or other action. Carries the NAMES of the changed fields, never a value.
  */
 export interface AuditEntryDto { 
     id: number;
     occurredAt: string;
     /**
-     * Principal username; absent when nobody was authenticated (a failed login).
+     * Principal username; absent when nobody was authenticated (a failed login, the reset command on the box).
      */
     actor?: string;
     /**
@@ -25,20 +25,20 @@ export interface AuditEntryDto {
     address: string;
     viaProxy: boolean;
     /**
-     * login-success, login-failure, second-factor-required, create, update, delete, replace, confirm, rename, revoke, user-create, user-deactivate, user-reactivate, password-reset, password-change, second-factor-reset, second-factor-enroll, second-factor-confirm, second-factor-disable, recovery-codes-regenerate.
+     * login-success, login-failure, create, update, delete, replace, confirm, rename, revoke, user-create, user-deactivate, user-reactivate, password-reset, password-change, second-factor-reset, second-factor-enroll, second-factor-confirm, second-factor-disable, recovery-codes-regenerate.
      */
     action: string;
     /**
-     * user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content.
+     * user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content. `confirm` names the room that a screen was paired with. A client also has to cope with others: entries of an earlier or later version stay in the trail.
      */
     entity: string;
     /**
-     * The entity\'s id, the username, or \"property\" for a property-scope menu/card/widget replace.
+     * The entity\'s id, the username, the key of the module, or \"property\" for a property-scope menu/card/widget replace. Absent for a login under a name that no account has.
      */
     entityId?: string;
     /**
-     * Name of the changed field (update rows only).
+     * Names of the changed fields, sorted; those of a module are the properties of its content. Empty where nothing is compared: after create and delete, for lists and for content saved for the first time.
      */
-    field?: string;
+    fields: Array<string>;
 }
 

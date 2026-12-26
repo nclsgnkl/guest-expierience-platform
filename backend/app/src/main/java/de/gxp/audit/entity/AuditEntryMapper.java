@@ -1,6 +1,8 @@
 package de.gxp.audit.entity;
 
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.stream.Stream;
 
 import de.gxp.api.model.AuditEntryDto;
 
@@ -14,16 +16,16 @@ public final class AuditEntryMapper {
     private AuditEntryMapper() {
     }
 
-    public static AuditEntryDto toDto(AuditEntry entry) {
+    public static AuditEntryDto toDto(AuditSave save) {
         return new AuditEntryDto()
-                .id(entry.id)
-                .occurredAt(entry.occurredAt.atOffset(ZoneOffset.UTC))
-                .actor(entry.actor)
-                .address(entry.address)
-                .viaProxy(entry.viaProxy)
-                .action(entry.action)
-                .entity(entry.entity)
-                .entityId(entry.entityId)
-                .field(entry.field);
+                .id(save.id())
+                .occurredAt(save.occurredAt().atOffset(ZoneOffset.UTC))
+                .actor(save.actor())
+                .address(save.address())
+                .viaProxy(save.viaProxy())
+                .action(save.action())
+                .entity(save.entity())
+                .entityId(save.entityId())
+                .fields(save.fields() == null ? List.of() : Stream.of(save.fields().split(",")).sorted().toList());
     }
 }

@@ -227,8 +227,8 @@ public class DeviceControl {
                 ? "Kiosk " + deviceRepository.roomCodeOf(request.getRoomId())
                 : request.getDeviceName();
         pairing.confirmedAt = now;
-        // the device row does not exist until the kiosk polls — the pairing request id is the reference
-        auditControl.record(AuditControl.ACTION_CONFIRM, AuditControl.ENTITY_DEVICE, String.valueOf(pairing.id), null);
+        // the room, because the device does not exist until the kiosk polls
+        auditControl.record(AuditControl.ACTION_CONFIRM, AuditControl.ENTITY_ROOM, String.valueOf(pairing.roomId), null);
     }
 
     // ------------------------------------------------------------ devices (manager)

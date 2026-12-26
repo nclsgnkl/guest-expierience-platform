@@ -39,7 +39,7 @@ export class ManagerAuditService extends BaseService {
 
     /**
      * Page through the audit trail, newest first
-     * Entries ordered by occurredAt descending (then id descending), with the total count. Page size 1–200, default 50.
+     * One entry per save, ordered by occurredAt descending (then id descending), with the total count. Page size 1–200, default 50.
      * @endpoint get /api/manager/audit
      * @param page Zero-based page index.
      * @param size 
