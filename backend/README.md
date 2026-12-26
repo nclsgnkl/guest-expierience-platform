@@ -118,15 +118,18 @@ in the JVM image — no extra dependency):
 
 Both live on the `gxp-tls` volume (PKCS12 keystores + a generated
 passphrase file, mode 0600). The entrypoint checks the **server certificate**
-at every start and once a day, and issues a new one under the unchanged CA when
+at every start and every hour, and issues a new one under the unchanged CA when
 less than a year is left, when it is valid for more than 825 days (Apple devices
 are understood to refuse that) or when `GXP_TLS_HOST` has changed; Quarkus reads
-the file again every 24 hours. Paired kiosks keep trusting without any
-re-install or re-pairing. If a renewal fails or `ca.p12` is missing, the box
-goes on with the certificate it has: look for `gxp-tls: WARNING` in
+the file again every hour. A server certificate issued while the clock was wrong
+is replaced within about two hours after the clock is right. Paired kiosks keep
+trusting without any re-install or re-pairing. If a renewal fails or `ca.p12` is
+missing, the box goes on with the certificate it has: look for `gxp-tls: WARNING` in
 `docker compose logs app`. Private keys never leave the volume and never appear
 in a log. Only the CA is replaced by hand: remove the `gxp-tls` volume, restart,
-re-install the CA on every kiosk at the next visit.
+re-install the CA on every kiosk at the next visit. The box never does that by
+itself: if the passphrase file is lost while the keystores are there, it refuses to
+start (`FATAL` in the log) and changes nothing; restore the volume from its backup.
 
 The host's own PC and phone warn about the certificate too, until the CA is
 installed there; `https://<GXP_TLS_HOST>/manage/certificate` explains how. Since the
