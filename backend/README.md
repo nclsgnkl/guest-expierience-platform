@@ -91,7 +91,7 @@ names the variable and the ≥ 8 rule.
   this instance; the server certificate is issued for exactly it (SAN).
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
-- `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
+- `GXP_API_DOCS_ENABLED` — optional, default `false`; see "API documentation".
 - `GXP_TRANSIT_STATIC_URL`, `GXP_TRANSIT_REALTIME_URL` — optional; see
   "Departures".
 - `GXP_WEATHER_STATIONS_URL`, `GXP_WEATHER_FORECAST_URL` — optional; see
@@ -263,14 +263,12 @@ places are loaded, the choice of places. The menu entry is enabled from the star
 
 ## API documentation
 
-Swagger UI is at `https://<GXP_TLS_HOST>/q/swagger-ui`, the contract it shows at
-`/q/openapi`. Both are on by default, production included, and are served from
-the box itself. To try the operations of a manager, run `managerLogin`, paste the
+Off by default: everything is set up in the manager app, and anyone on the LAN could
+read the document. `GXP_API_DOCS_ENABLED=true` in `.env` (then `docker compose up -d`)
+turns on Swagger UI at `https://<GXP_TLS_HOST>/q/swagger-ui` and the contract it shows
+at `/q/openapi`, both served from the box itself; the operations stay protected. In dev
+mode both are on. To try the operations of a manager, run `managerLogin`, paste the
 returned `token` into **Authorize** (scheme `bearerAuth`, the token alone), then call them.
-
-The document is readable by anyone on the LAN; the operations stay protected.
-`GXP_API_DOCS_ENABLED=false` in `.env` (then `docker compose up -d`) turns both
-off.
 
 ## Manager auth workflow
 

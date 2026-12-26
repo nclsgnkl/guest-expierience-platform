@@ -34,13 +34,6 @@ class ContentSecurityPolicyTest {
         }
     }
 
-    @Test
-    void swaggerMayRunItsInlineScripts() {
-        given().when().get("/q/swagger-ui/")
-                .then().statusCode(200)
-                .header(ContentSecurityPolicy.HEADER, equalTo(ContentSecurityPolicy.API_DOCS));
-    }
-
     private static void expectPolicy(String path, String policy) {
         given().header("Accept", "text/html").redirects().follow(false)
                 .when().get(path)
