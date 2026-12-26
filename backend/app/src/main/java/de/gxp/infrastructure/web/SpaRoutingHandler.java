@@ -17,8 +17,8 @@ import jakarta.enterprise.event.Observes;
  * claimed, and {@code /manage} never by the guest app.
  *
  * <p>An app that is not packaged gets no route: its reroute would find nothing and
- * loop. The routes run after every real handler (REST, static resources) and before
- * the final 404.
+ * loop. The routes run after the static resources but before REST, which they leave its
+ * paths.
  *
  * <p>Caching of static resources is off in {@code application.properties}, because its
  * default would pin a stale app for a day; the rerouted answer says {@code no-cache}.
