@@ -53,7 +53,11 @@ import { EDITORS } from './module-editor';
       }
     </div>
 
-    <app-form-alerts [state]="page.state" outdated="module.outdated" (reload)="page.load()" />
+    <app-form-alerts
+      [state]="page.state"
+      [outdated]="page.merges ? 'module.outdatedMerges' : 'module.outdated'"
+      (reload)="page.load()"
+    />
 
     @if (page.unreadable()) {
       <p class="notice notice--warning" role="alert">
@@ -105,6 +109,7 @@ import { EDITORS } from './module-editor';
     .place {
       display: flex;
       flex-wrap: wrap;
+      align-items: baseline;
       column-gap: 0.75rem;
       margin-bottom: 0.75rem;
       overflow-wrap: anywhere;

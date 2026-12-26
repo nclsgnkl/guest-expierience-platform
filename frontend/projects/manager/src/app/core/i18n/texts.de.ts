@@ -428,6 +428,8 @@ export const de = {
   'module.setUp': 'Einrichten',
   'module.outdated':
     'Jemand anderes hat diesen Bereich inzwischen geändert. Deine Änderungen sind nicht gespeichert.',
+  'module.outdatedMerges':
+    'Jemand anderes hat diesen Bereich inzwischen geändert. Deine Änderungen sind nicht gespeichert. Lade den neuen Stand: Deine Änderungen bleiben dabei, und du kannst sie danach speichern.',
   'module.refused':
     'Die Box nimmt das so nicht an. Lade die Seite neu und versuche es noch einmal.',
   'module.unreadable':

@@ -9,7 +9,8 @@ import { SessionService } from '../session/session.service';
 import { Day, addDays, dayFrom, daysInMonth, formatDay, partsOf } from './days';
 import { dayTyped } from './typed';
 
-const INVALID = '';
+/** Not empty: Material takes that for no date at all and reports no mistake. */
+const INVALID = 'invalid';
 
 /**
  * Lets Material's date picker work with a {@link Day}. A `Date` would be a point in time in the

@@ -175,6 +175,38 @@ strong {
   display: none;
 }
 
+/* a date with its calendar */
+.date {
+  position: relative;
+}
+
+.date .field__input {
+  padding-inline-end: var(--size-target);
+}
+
+.date__open {
+  position: absolute;
+  inset: 0 0 auto auto;
+  --mat-icon-button-state-layer-size: var(--size-target);
+  --mat-icon-button-touch-target-size: var(--size-target);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: fit-content;
+  min-height: var(--size-target);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
 /* one of few choices */
 .switch {
   display: flex;

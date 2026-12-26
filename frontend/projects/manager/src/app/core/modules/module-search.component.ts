@@ -6,28 +6,32 @@ import type { ModuleSearch } from './module-search';
 
 /**
  * A search field with what the box finds. An `ng-template` inside of it draws a hit, which it
- * gets; its texts and its button stand side by side.
+ * gets; its texts and its button stand side by side. Another field to search by, with the class
+ * `field`, can stand inside as well.
  */
 @Component({
   selector: 'app-module-search',
   imports: [NgTemplateOutlet],
   template: `
     @let now = search();
-    <label class="field__label" [for]="name()">{{ label() }}</label>
     <div class="ask">
-      <!-- Enter would save the page -->
-      <input
-        #query
-        class="field__input"
-        type="search"
-        enterkeyhint="search"
-        autocomplete="off"
-        maxlength="100"
-        [id]="name()"
-        [attr.aria-describedby]="name() + '-note'"
-        [attr.aria-invalid]="!!now.problem()"
-        (keydown.enter)="$event.preventDefault(); now.run(query.value)"
-      />
+      <div class="field text">
+        <label class="field__label" [for]="name()">{{ label() }}</label>
+        <!-- Enter would save the page -->
+        <input
+          #query
+          class="field__input"
+          type="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          maxlength="100"
+          [id]="name()"
+          [attr.aria-describedby]="name() + '-note'"
+          [attr.aria-invalid]="!!now.problem()"
+          (keydown.enter)="$event.preventDefault(); now.run(query.value)"
+        />
+      </div>
+      <ng-content select=".field" />
       <button type="button" class="button" [disabled]="now.busy()" (click)="now.run(query.value)">
         {{ t('module.search') }}
       </button>
@@ -71,11 +75,13 @@ import type { ModuleSearch } from './module-search';
 
     .ask {
       display: flex;
+      flex-wrap: wrap;
+      align-items: end;
       gap: 0.75rem;
     }
 
-    .ask .field__input {
-      flex: 1;
+    .text {
+      flex: 1 1 11rem;
       min-width: 0;
     }
 
@@ -109,6 +115,12 @@ export class ModuleSearchComponent {
   readonly note = input('');
   /** While it takes longer than usual. */
   readonly waiting = input<string>();
-  protected readonly body = contentChild.required<TemplateRef<{ $implicit: unknown }>>(TemplateRef);
+  protected readonly body = contentChild.required<TemplateRef<{ $implicit: unknown }>>(
+    TemplateRef,
+    {
+      // an `@for` in the other field is a template as well
+      descendants: false,
+    },
+  );
   protected readonly t = inject(TextService).t;
 }

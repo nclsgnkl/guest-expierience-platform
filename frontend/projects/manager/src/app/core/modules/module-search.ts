@@ -18,8 +18,14 @@ export class ModuleSearch<Hit> {
   readonly problem = signal<string | undefined>(undefined);
   private closed = false;
 
-  /** @param find throws a `SearchProblem` when it has something to say */
-  constructor(private readonly find: (query: string) => Promise<readonly Hit[]>) {
+  /**
+   * @param find throws a `SearchProblem` when it has something to say
+   * @param mayBeEmpty whether something else than the text already says what to look for
+   */
+  constructor(
+    private readonly find: (query: string) => Promise<readonly Hit[]>,
+    private readonly mayBeEmpty: () => boolean = () => false,
+  ) {
     inject(DestroyRef).onDestroy(() => (this.closed = true));
   }
 
@@ -30,7 +36,7 @@ export class ModuleSearch<Hit> {
     this.hits.set(undefined);
     this.problem.set(undefined);
     const query = text.trim();
-    if (query.length < MIN_LENGTH) {
+    if (query.length < MIN_LENGTH && (query || !this.mayBeEmpty())) {
       this.problem.set(this.t('module.searchShort'));
       return;
     }

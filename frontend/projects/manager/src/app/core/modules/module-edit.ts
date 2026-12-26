@@ -12,6 +12,7 @@ import { confirmed } from '../page/confirm.component';
 import { FormState, Problems, fieldsOf } from '../page/form-state';
 import { errorCode } from '../session/attempt';
 import { SessionService } from '../session/session.service';
+import type { Day } from '../time/days';
 
 export interface ModuleEditOptions<Content, Values extends object, Field extends string> {
   /** The section in the catalogue of the box. The input of a field has the id `{key}-{field}`. */
@@ -32,12 +33,20 @@ export interface ModuleEditOptions<Content, Values extends object, Field extends
   readonly check?: (values: Values, property: PropertyDto) => Problems<Field>;
   /** The content was read or saved. */
   readonly stored?: (content: Content) => void;
+  /** What a refusal is about, when `check` cannot know. */
+  readonly explain?: (error: HttpErrorResponse) => Problems<Field> | undefined;
+  /**
+   * For a page where much work can collect: puts what was entered here on top of what somebody else
+   * saved meanwhile. `before` is what both began with. Without it the state of the box replaces
+   * what was entered.
+   */
+  readonly merge?: (before: Values, mine: Values, theirs: Values) => Values;
 }
 
 /** What `app-module-page` needs of it, whatever the content is. */
 export type EditedModule = Pick<
   ModuleEdit<unknown, object, never>,
-  'key' | 'unreadable' | 'saved' | 'load' | 'startOver' | 'undo' | 'save'
+  'key' | 'unreadable' | 'saved' | 'load' | 'startOver' | 'undo' | 'save' | 'merges'
 > & {
   readonly state: Pick<FormState<object, never>, 'outdated' | 'problem' | 'busy' | 'changed'>;
   readonly stored: Signal<unknown>;
@@ -51,6 +60,8 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
   private readonly t = inject(TextService).t;
 
   readonly key: string;
+  /** Whether `load` keeps what was entered here. */
+  readonly merges: boolean;
   readonly state: FormState<Values, Field>;
   /** As the box has it; without a version there is nothing yet that anybody could read. */
   readonly stored = signal<{ content: Content; version: string | undefined } | undefined>(
@@ -66,6 +77,7 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
 
   constructor(private readonly options: ModuleEditOptions<Content, Values, Field>) {
     this.key = options.key;
+    this.merges = !!options.merge;
     this.state = new FormState<Values, Field>(options.form, {
       name: options.key,
       fields: options.fields,
@@ -77,7 +89,7 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
     });
   }
 
-  /** Also takes the current state after somebody else saved, in place of what was entered here. */
+  /** Also takes the current state after somebody else saved, in place of or below what was entered here. */
   load(): Promise<void> {
     return this.state.run(async () => {
       const [answer] = await Promise.all([this.read(), this.house.current() ?? this.house.load()]);
@@ -86,7 +98,14 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
       if (answer === 'unreadable') {
         this.stored.set(undefined);
       } else {
-        this.show(answer === 'missing' ? this.options.empty : answer.body!, versionOf(answer));
+        const { merge, valuesOf, empty } = this.options;
+        const before = this.stored()?.content;
+        const mine = this.state.values();
+        const content = answer === 'missing' ? empty : answer.body!;
+        this.show(content, versionOf(answer));
+        if (merge && before) {
+          this.options.form.setValue(merge(valuesOf(before), mine, valuesOf(content)));
+        }
       }
     });
   }
@@ -141,6 +160,22 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
     return this.house.time()!.dateTime(new Date(at), this.session.now());
   }
 
+  /** The same of a day; `today` is one, too. */
+  whenDay(day: Day): string {
+    const time = this.house.time()!;
+    return time.date(time.at(day, '12:00'), this.session.now());
+  }
+
+  /** At the property, by the clock of the box. */
+  today(): Day {
+    return this.house.time()!.day(this.session.now());
+  }
+
+  /** The point in time so much later, by the clock of the box. */
+  in(seconds: number): Date {
+    return new Date(this.session.now().getTime() + seconds * 1000);
+  }
+
   /** By the clock of the box. */
   isPast(at: Date): boolean {
     return at < this.session.now();
@@ -189,6 +224,10 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
   private async explain(error: HttpErrorResponse): Promise<Problems<Field> | TextKey | undefined> {
     if (error.status !== 400) {
       return undefined;
+    }
+    const meant = this.options.explain?.(error);
+    if (meant) {
+      return meant;
     }
     await this.house.load();
     const problems = this.check();

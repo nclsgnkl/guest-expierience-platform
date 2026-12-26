@@ -10,7 +10,8 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
   catalogues of the box. What a module has to edit is `modules/<key>/` with an `<key>.editor.ts` (name, icon, page);
   its route, its entry under "Bereiche" and the links to it follow from that. An editor imports only its folder,
   `core/modules/module-api.ts`, its own part of the client and libraries (`module-boundary.spec.ts`).
-- **Module pages** are an `app-module-page` with a `ModuleEdit`, which reads, checks and saves. Searches on the box use
+- **Module pages** are an `app-module-page` with a `ModuleEdit`, which reads, checks and saves. Where much can collect
+  before somebody saves, give it a `merge`, so that a 412 costs nothing. Searches on the box use
   `ModuleSearch`, what it loads from the internet `LoadProgress`; the texts stand in the module (`moduleTexts`).
 - **Look:** `docs/design/screens-manager.md` and the mockups beside it. Colours are the variables in
   `src/styles.css`; `src/theme.scss` hands them to Angular Material and is the only Sass file.

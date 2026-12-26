@@ -16,8 +16,13 @@ export { ModuleSearchComponent } from './module-search.component';
 
 export type { LanguageCode, PropertyDto } from '@gxp/api-client';
 export { TextService } from '../i18n/text.service';
-export { errorCode } from '../session/attempt';
-export type { Problems } from '../page/form-state';
+export { LOCALES, type Language } from '../i18n/language';
+export { errorCode, problemOf } from '../session/attempt';
+export { FormState, detailsOf, type Problems } from '../page/form-state';
+export { PanelComponent } from '../page/panel.component';
+export { confirmed } from '../page/confirm.component';
+export type { Day } from '../time/days';
+export { HOUSE_DATES } from '../time/house-date-adapter';
 export {
   ArrangeListComponent,
   type ArrangeItem,

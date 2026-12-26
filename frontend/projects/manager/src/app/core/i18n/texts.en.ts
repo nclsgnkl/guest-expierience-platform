@@ -422,6 +422,8 @@ export const en: Texts = {
   'module.setUp': 'Set up',
   'module.outdated':
     'Somebody else has changed this section in the meantime. Your changes are not saved.',
+  'module.outdatedMerges':
+    'Somebody else has changed this section meanwhile. Your changes are not saved. Load the current state: your changes stay, and you can save them afterwards.',
   'module.refused': 'The box does not accept this. Reload the page and try again.',
   'module.unreadable':
     'The box can no longer read what is saved here. Guests see a placeholder page.',
