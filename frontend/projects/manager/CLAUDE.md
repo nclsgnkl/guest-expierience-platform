@@ -6,14 +6,20 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Boundaries:** nothing is imported from the guest app (`frontend/src`) and nothing there from here.
   Shared is only `@gxp/api-client`. What this app has to know about the guest app (its icons, where "Mehr" begins)
   stands in `core/guest-app/`; the spec there compares it with the real one and is the only file that imports it.
-- **Modules** are named nowhere: sections, cards, widgets and their settings come from the catalogues of the box.
+- **Modules** are named only in `modules/index.ts`: sections, cards, widgets and their settings come from the
+  catalogues of the box. What a module has to edit is `modules/<key>/` with an `<key>.editor.ts` (name, icon, page);
+  its route, its entry under "Bereiche" and the links to it follow from that. An editor imports only its folder,
+  `core/modules/module-api.ts`, its own part of the client and libraries (`module-boundary.spec.ts`).
+- **Module pages** are an `app-module-page` with a `ModuleEdit`, which reads, checks and saves. Searches on the box use
+  `ModuleSearch`, what it loads from the internet `LoadProgress`; the texts stand in the module (`moduleTexts`).
 - **Look:** `docs/design/screens-manager.md` and the mockups beside it. Colours are the variables in
   `src/styles.css`; `src/theme.scss` hands them to Angular Material and is the only Sass file.
 - **Angular Material** for what needs behaviour (menus, dialogs, selects, dates). Import the module of the
   component, no icon font: icons are `@ng-icons`.
 - **Session:** `core/session/` alone knows the token; requests go through the generated client. They wait by
   themselves when the session has ended and are sent again after the login, so a page only keeps its form. No
-  polling: every request extends the session. Pairing asks for a minute at most.
+  polling: every request extends the session. Pairing asks for a minute at most, `LoadProgress` only while the
+  box is loading and for a limited time.
 - **Times** of stays and screens are written and read with `HouseStore.time()` (`core/time/house-time.ts`), in the
   time zone of the property; "now" is `SessionService.now()`, the clock of the box. A date without a time is a `Day`
   (text, `core/time/days.ts`), never a `Date`; date pickers need `HOUSE_DATES`.
@@ -27,7 +33,8 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Texts for guests** are edited with `app-guest-text-field` and one `app-language-switch` for the page
   (`core/guest-texts/`), **images** with `app-image-field`, or `pickImage` where there are several (`core/images/`).
   `[appThumbnail]` shows an image; the box sends it for the token only, so never by a plain address.
-- **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`.
+- **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`, or in
+  the texts of its module.
 - **Navigation:** an entry in `shell/navigation.ts` comes with its page, never before it. Pages load lazily.
 - **Sizes:** PC first, phone below 48rem; pages may scroll. Touch targets are at least `--size-target`.
 - **Content security policy:** no inline scripts and nothing from another origin (`ContentSecurityPolicy.java`).

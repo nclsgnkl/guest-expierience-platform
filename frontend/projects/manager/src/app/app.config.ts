@@ -10,7 +10,9 @@ import { provideIcons } from '@ng-icons/core';
 
 import { ICONS } from './app.icons';
 import { routes } from './app.routes';
+import { EDITORS } from './core/modules/module-editor';
 import { sessionInterceptor } from './core/session/session.interceptor';
+import { MODULE_EDITORS } from './modules';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -26,5 +28,6 @@ export const appConfig: ApplicationConfig = {
     // the box that served the app
     { provide: Configuration, useValue: new Configuration({ basePath: '' }) },
     provideIcons(ICONS),
+    { provide: EDITORS, useValue: MODULE_EDITORS },
   ],
 };

@@ -16,6 +16,7 @@ import { Section, roomLink, sectionsOf, textIn } from '../core/guest-app/section
 import { exampleOf } from '../core/guest-texts/placeholders';
 import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
+import { EDITORS, editorLinks } from '../core/modules/module-editor';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { Reading } from '../core/page/reading';
 import { SaveBarComponent } from '../core/page/save-bar.component';
@@ -62,6 +63,7 @@ export class HomeComponent {
   private readonly menu = inject(ManagerMenuService);
   private readonly house = inject(HouseStore);
   private readonly dialogs = inject(MatDialog);
+  private readonly editors = inject(EDITORS);
   private readonly texts = inject(TextService);
   protected readonly t = this.texts.t;
   protected readonly max = MAX_CARDS;
@@ -262,7 +264,12 @@ export class HomeComponent {
       { text: settings || this.t('home.leadsTo', { section: section.name }) },
       ...(section.content === 'present'
         ? []
-        : [{ text: this.t('home.missing', { section: section.name }) }]),
+        : [
+            {
+              text: this.t('home.missing', { section: section.name }),
+              links: editorLinks(this.editors, section.key, this.t('module.setUp')),
+            },
+          ]),
       ...(isOn && widget && !areKnown(widget.fields ?? [])
         ? [{ text: this.t('home.unknownChoices') }]
         : []),

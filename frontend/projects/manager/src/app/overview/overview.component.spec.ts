@@ -1,9 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DeviceDto, RoomDto, StayDto } from '@gxp/api-client';
+import {
+  DeviceDto,
+  MenuItemConfigEntryDto,
+  MenuItemDefinitionDto,
+  RoomDto,
+  StayDto,
+} from '@gxp/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TextService } from '../core/i18n/text.service';
 import { Box, PROPERTY, provideApp } from '../testing/box';
+import { section } from '../testing/guest-screen';
 import { OverviewComponent } from './overview.component';
 
 /** 25 December, 11:30 in Berlin. */
@@ -13,8 +20,11 @@ describe('OverviewComponent', () => {
   let fixture: ComponentFixture<OverviewComponent>;
   let page: HTMLElement;
   let box: Box;
+  let sections: MenuItemDefinitionDto[] = [];
+  let menu: MenuItemConfigEntryDto[] = [];
 
   beforeEach(async () => {
+    [sections, menu] = [[], []];
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
     TestBed.configureTestingModule({
       providers: provideApp(),
@@ -54,6 +64,8 @@ describe('OverviewComponent', () => {
       await box.request('GET', '/api/manager/devices'),
       devices.map((device, id) => ({ id, roomId: 1, name: 'Tablet', createdAt: NOW, ...device })),
     );
+    box.answer(await box.request('GET', '/api/manager/menu/catalogue'), sections);
+    box.answer(await box.request('GET', '/api/manager/menu-config'), menu);
     box.answer(await box.request('GET', '/api/manager/property'), { ...property, timezone });
     box.answer(await box.request('GET', '/api/manager/rooms'), rooms);
     await shown();
@@ -199,7 +211,7 @@ describe('OverviewComponent', () => {
     expect(texts('[role=alert]')[0]).toContain('Die Box ist nicht erreichbar.');
 
     // the others of the first attempt
-    for (const url of ['devices', 'property', 'rooms']) {
+    for (const url of ['devices', 'menu/catalogue', 'menu-config', 'property', 'rooms']) {
       (await box.request('GET', `/api/manager/${url}`)).error(new ProgressEvent('error'));
     }
     await shown();
@@ -208,6 +220,27 @@ describe('OverviewComponent', () => {
 
     expect(texts('[role=alert]')).toEqual([]);
     expect(texts('.room__guest')).toEqual(['Jonas Weber']);
+  });
+
+  it('names the sections that guests have in their menu and find empty', async () => {
+    sections = [
+      section('home', 'Home', 0),
+      section('info', 'Info', 1, 'missing'),
+      section('wlan', 'WLAN', 2, 'missing'),
+      section('transit', 'Abfahrten', 3, 'missing'),
+      section('weather', 'Wetter', 4),
+      section('smart-home', 'Smart Home', 5, 'placeholder'),
+    ];
+    menu = [{ menuItemKey: 'transit', enabled: false }];
+    const setup = () => [...page.querySelectorAll('.setup a')].map((a) => a.getAttribute('href'));
+
+    await show([], [{ lastSeenAt: NOW }]);
+    expect(setup()).toEqual(['/sections/wlan', '/sections/info']);
+    expect(texts('.setup > span')[1]).toContain('Hausinfos ist im Menü, aber noch leer');
+
+    // a room comes first
+    await show([], [], []);
+    expect(setup()).toEqual(['/rooms/new']);
   });
 
   describe('what is missing on the guest screen', () => {

@@ -130,7 +130,7 @@ describe('HomeComponent', () => {
     expect(row('cards-wifi/join').querySelector('a')!.getAttribute('href')).toBe('/menu');
     expect(notes('widgets-weather/today')).toEqual([
       'Führt zu Wetter',
-      'In Wetter ist noch nichts eingerichtet.',
+      'In Wetter ist noch nichts eingerichtet. Einrichten',
     ]);
     expect(widgets.field('weather/today-switch').disabled).toBe(false);
   });

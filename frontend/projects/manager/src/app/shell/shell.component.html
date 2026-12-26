@@ -15,7 +15,7 @@
   <nav class="bar__entries" [attr.aria-label]="t('nav.label')">
     @for (entry of inBar(); track entry.path) {
       @if (entry.group; as group) {
-        <p class="bar__group">{{ t(group) }}</p>
+        <p class="bar__group">{{ group }}</p>
       }
       <a
         class="entry"
@@ -24,8 +24,8 @@
         [routerLinkActiveOptions]="{ exact: entry.path === '/' }"
         ariaCurrentWhenActive="page"
       >
-        <ng-icon [name]="entry.icon" size="1.25rem" aria-hidden="true" />
-        <span>{{ t((narrow() && entry.short) || entry.label) }}</span>
+        <ng-icon [svg]="entry.icon" size="1.25rem" aria-hidden="true" />
+        <span>{{ narrow() ? entry.short : entry.label }}</span>
       </a>
     }
   </nav>
@@ -49,7 +49,7 @@
 
 <mat-menu #account="matMenu" [aria-label]="t('account.label', { user: session.user() ?? '' })">
   @for (entry of underMore(); track entry.path) {
-    <a mat-menu-item [routerLink]="entry.path">{{ t(entry.label) }}</a>
+    <a mat-menu-item [routerLink]="entry.path">{{ entry.label }}</a>
   }
   @if (underMore().length > 0) {
     <mat-divider />

@@ -97,20 +97,23 @@ describe('App', () => {
     const more = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await more.open();
     const items = await more.getItems();
-    const texts = await Promise.all(items.slice(0, 4).map((item) => item.getText()));
-    expect(texts).toEqual(['Startseite', 'Menü', 'Begrüßung & Aussehen', 'Unterkunft']);
-
-    narrow.next({ matches: false, breakpoints: {} });
-    await box.settled(fixture);
-    expect(bar()).toEqual([
-      'Übersicht',
-      'Aufenthalte',
-      'Zimmer & Bildschirme',
+    const texts = await Promise.all(items.slice(0, 8).map((item) => item.getText()));
+    const others = [
       'Startseite',
       'Menü',
       'Begrüßung & Aussehen',
+      'WLAN',
+      'Hausinfos',
+      'Abfahrten',
+      'Wetter',
       'Unterkunft',
-    ]);
+    ];
+    expect(texts).toEqual(others);
+
+    narrow.next({ matches: false, breakpoints: {} });
+    await box.settled(fixture);
+    expect(bar()).toEqual(['Übersicht', 'Aufenthalte', 'Zimmer & Bildschirme', ...others]);
+    expect(page.querySelector('nav')!.textContent).toContain('Bereiche');
   });
 
   it('opens the start page at an address it does not know', async () => {

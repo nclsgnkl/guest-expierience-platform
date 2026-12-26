@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { askBeforeLeaving } from './core/page/unsaved-changes';
+import { MODULE_EDITORS } from './modules';
 
 export const routes: Routes = [
   {
@@ -64,6 +65,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./property/property.component').then((file) => file.PropertyComponent),
   },
+  ...MODULE_EDITORS.map(({ key, load }) => ({
+    path: `sections/${key}`,
+    canDeactivate: [askBeforeLeaving],
+    loadComponent: load,
+  })),
   {
     path: 'certificate',
     data: { withoutLogin: true },

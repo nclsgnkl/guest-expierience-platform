@@ -5,8 +5,8 @@ import type { Box } from './box';
 /** For specs: an editor as somebody uses it. Its inputs have the id `{name}-{field}`. */
 export class Panel {
   constructor(
-    private readonly harness: RouterTestingHarness,
-    private readonly box: Box,
+    protected readonly harness: RouterTestingHarness,
+    readonly box: Box,
     private readonly name: string,
   ) {}
 

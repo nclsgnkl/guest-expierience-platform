@@ -1,13 +1,15 @@
 import { Component, computed, inject } from '@angular/core';
-import { ManagerDevicesService, ManagerStaysService } from '@gxp/api-client';
+import { ManagerDevicesService, ManagerMenuService, ManagerStaysService } from '@gxp/api-client';
 import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { firstValueFrom } from 'rxjs';
 
+import { sectionsOf } from '../core/guest-app/sections';
 import { missingTexts } from '../core/guest-texts/greeting-texts';
 import { HouseStore } from '../core/house/house.store';
 import { LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
+import { EDITORS, editorPath } from '../core/modules/module-editor';
 import { Reading } from '../core/page/reading';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { RoomState, SilentScreen, TodayEntry, overviewOf } from './overview.model';
@@ -29,16 +31,21 @@ export class OverviewComponent {
   private readonly house = inject(HouseStore);
   private readonly stays = inject(ManagerStaysService);
   private readonly devices = inject(ManagerDevicesService);
-  protected readonly t = inject(TextService).t;
+  private readonly menu = inject(ManagerMenuService);
+  private readonly editors = inject(EDITORS);
+  private readonly texts = inject(TextService);
+  protected readonly t = this.texts.t;
   private readonly time = this.house.time;
 
   protected readonly reading = new Reading(async () => {
-    const [stays, devices] = await Promise.all([
+    const [stays, devices, sections, menu] = await Promise.all([
       firstValueFrom(this.stays.listStays()),
       firstValueFrom(this.devices.listDevices()),
+      firstValueFrom(this.menu.getMenuCatalogue()),
+      firstValueFrom(this.menu.getMenuConfig()),
       this.house.load(),
     ]);
-    return { stays, devices };
+    return { stays, devices, sections, menu };
   });
   protected readonly overview = computed(() => {
     const house = this.house.current();
@@ -75,6 +82,19 @@ export class OverviewComponent {
     return rooms.length > 0 && names.length > 0
       ? { names: names.join(', '), address: { language: languages[0] } }
       : undefined;
+  });
+
+  /** What guests have in their menu and find empty, as far as it is set up in this app. */
+  protected readonly emptySections = computed(() => {
+    const { rooms } = this.house.current()!;
+    const { sections, menu } = this.reading.current()!.value;
+    const states = sectionsOf(sections, menu, this.texts.language());
+    return this.editors
+      .filter(({ key }) => {
+        const section = states.get(key);
+        return rooms.length > 0 && section?.on && section.content === 'missing';
+      })
+      .map(({ key, name }) => ({ path: editorPath(key), name: name[this.texts.language()] }));
   });
 
   protected title(now: Date): string {

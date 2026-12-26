@@ -144,6 +144,18 @@
       }}</a>
     </p>
   }
+  @for (section of emptySections(); track section.path) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('overview.emptySection', { section: section.name }) }}</span>
+      <a
+        class="button button--plain"
+        [routerLink]="section.path"
+        [attr.aria-label]="t('module.setUp') + ': ' + section.name"
+        >{{ t('module.setUp') }}</a
+      >
+    </p>
+  }
 } @else {
   <h1>{{ t('nav.overview') }}</h1>
   @if (reading.problem(); as text) {

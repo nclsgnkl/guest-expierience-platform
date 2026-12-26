@@ -13,8 +13,10 @@ import { provideIcons } from '@ng-icons/core';
 
 import { ICONS } from '../app.icons';
 import { routes } from '../app.routes';
+import { EDITORS } from '../core/modules/module-editor';
 import { sessionInterceptor } from '../core/session/session.interceptor';
 import { SessionService } from '../core/session/session.service';
+import { MODULE_EDITORS } from '../modules';
 
 /** For specs: the app's own way to the box, answered by hand. */
 export function provideBox(): (Provider | EnvironmentProviders)[] {
@@ -29,7 +31,12 @@ export function provideBox(): (Provider | EnvironmentProviders)[] {
 
 /** With all pages, to open them at their address. */
 export function provideApp(): (Provider | EnvironmentProviders)[] {
-  return [...provideBox(), provideRouter(routes, withComponentInputBinding()), provideIcons(ICONS)];
+  return [
+    ...provideBox(),
+    provideRouter(routes, withComponentInputBinding()),
+    provideIcons(ICONS),
+    { provide: EDITORS, useValue: MODULE_EDITORS },
+  ];
 }
 
 /** As the box answers it, and what a page may send back only in full. */

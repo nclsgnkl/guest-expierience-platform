@@ -10,10 +10,11 @@ import { map } from 'rxjs';
 
 import { HouseStore } from '../core/house/house.store';
 import { LANGUAGES, TextService } from '../core/i18n/text.service';
+import { EDITORS } from '../core/modules/module-editor';
 import { UnsavedChanges } from '../core/page/unsaved-changes';
 import { SessionService } from '../core/session/session.service';
 import { ChangePasswordComponent } from '../session/change-password.component';
-import { IN_BOTTOM_BAR, NAVIGATION } from './navigation';
+import { IN_BOTTOM_BAR, navigationOf } from './navigation';
 
 /** The frame around every page: a side bar on the PC, the same as a bottom bar on the phone. */
 @Component({
@@ -25,6 +26,7 @@ import { IN_BOTTOM_BAR, NAVIGATION } from './navigation';
 export class ShellComponent {
   private readonly dialogs = inject(MatDialog);
   private readonly unsaved = inject(UnsavedChanges);
+  private readonly editors = inject(EDITORS);
   protected readonly session = inject(SessionService);
   protected readonly house = inject(HouseStore);
   protected readonly texts = inject(TextService);
@@ -36,16 +38,19 @@ export class ShellComponent {
       .pipe(map(({ matches }) => matches)),
     { requireSync: true },
   );
+  private readonly entries = computed(() =>
+    navigationOf(this.editors, this.texts.language(), this.t),
+  );
   protected readonly inBar = computed(() =>
-    this.narrow() ? NAVIGATION.slice(0, IN_BOTTOM_BAR) : NAVIGATION,
+    this.narrow() ? this.entries().slice(0, IN_BOTTOM_BAR) : this.entries(),
   );
   /** Entries that have no place in the bar of the phone. */
   protected readonly underMore = computed(() =>
-    this.narrow() ? NAVIGATION.slice(IN_BOTTOM_BAR) : [],
+    this.narrow() ? this.entries().slice(IN_BOTTOM_BAR) : [],
   );
-  private readonly active = NAVIGATION.slice(IN_BOTTOM_BAR).map(({ path }) =>
-    isActive(path, inject(Router)),
-  );
+  private readonly active = this.entries()
+    .slice(IN_BOTTOM_BAR)
+    .map(({ path }) => isActive(path, inject(Router)));
   protected readonly isUnderMore = computed(
     () => this.narrow() && this.active.some((isHere) => isHere()),
   );

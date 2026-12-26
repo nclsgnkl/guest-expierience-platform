@@ -20,6 +20,7 @@ import { GUEST_ICONS, guestIcon } from '../core/guest-app/guest-icons';
 import { nameOf, roomLink, roomsIn, textIn, usesOf } from '../core/guest-app/sections';
 import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
+import { EDITORS, editorLinks } from '../core/modules/module-editor';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { FormState, detailsOf } from '../core/page/form-state';
 import { SaveBarComponent } from '../core/page/save-bar.component';
@@ -41,6 +42,7 @@ export class MenuComponent {
   private readonly menu = inject(ManagerMenuService);
   private readonly house = inject(HouseStore);
   private readonly dialogs = inject(MatDialog);
+  private readonly editors = inject(EDITORS);
   private readonly texts = inject(TextService);
   protected readonly t = this.texts.t;
 
@@ -175,7 +177,10 @@ export class MenuComponent {
       notes.push({ text: this.t('menu.always') });
     }
     if (definition.content !== 'present') {
-      notes.push({ text: this.t(`menu.${definition.content}${draft.on ? 'On' : 'Off'}`) });
+      notes.push({
+        text: this.t(`menu.${definition.content}${draft.on ? 'On' : 'Off'}`),
+        links: editorLinks(this.editors, draft.key, this.t('module.setUp')),
+      });
     }
     if (definition.usedBy.length > 0) {
       const uses = usesOf(definition, this.catalogues()!.home, rooms, language, this.t);
