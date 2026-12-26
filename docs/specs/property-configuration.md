@@ -13,6 +13,3 @@ Eine neue Unterkunft wird nur durch Konfiguration eingerichtet, ohne Codeänderu
 - Bilder sind JPEG oder PNG bis 10 MB. Ein größeres JPEG verkleinert die Manager-Oberfläche vor dem Hochladen; für ein HEIC-Foto sagt sie, was zu tun ist.
 - Zu jedem Bild gehören Dateiname, Datum, ein kleines Vorschaubild und wo es verwendet wird: Logo, Hausbild, Zimmer oder ein Bereich. Löschen lässt sich nur, was nirgends verwendet wird.
 - Eine frische Installation ist ohne manuelle Datenbankarbeit nutzbar.
-
-## Nicht enthalten
-- Die Manager-Oberfläche ist im Bau ([manager-frontend.md](manager-frontend.md)).

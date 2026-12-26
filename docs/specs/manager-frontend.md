@@ -13,7 +13,8 @@ Schritten. Zweckmäßig vor schön, trotzdem angenehm.
 - Die Übersicht zeigt, wer da ist, wer als Nächstes kommt oder geht, welche Bildschirme sich nicht melden und was noch
   einzurichten ist, jeweils mit dem Weg dorthin.
 - Jede Seite hat einen Speichern-Knopf. Gespeichertes gilt sofort; der Bildschirm zeigt es meist binnen 30 Sekunden.
-  Wer ungespeichert geht, wird gefragt. Fehler stehen verständlich am Feld, die Eingabe bleibt.
+  Wer ungespeichert geht, wird gefragt. Fehler stehen verständlich am Feld, die Eingabe bleibt. Auch was jemand während
+  des Speicherns eingibt, bleibt stehen, als noch nicht gespeichert.
 - Hat inzwischen jemand anderes dasselbe gespeichert, wird nichts überschrieben: Die Seite sagt es und bietet an, den
   neuen Stand zu laden. In der Umgebung bleiben die eigenen Änderungen dabei erhalten (`surroundings.md`).
 - Nach dem Speichern öffnet „Vorschau“ den echten Gästebildschirm eines Zimmers. Dort lässt sich alles ansehen, aber
@@ -45,9 +46,13 @@ Schritten. Zweckmäßig vor schön, trotzdem angenehm.
 
 ## Nicht enthalten
 Einrichtungsassistent, Kontenverwaltung und zweiter Faktor, Entwürfe, Zugriff von außen, Kalender-Abgleich (Airbnb,
-Booking), Inhalte der Bereiche je Zimmer oder Aufenthalt, eigene Bereiche oder Karten, Rechte je Konto, Übersetzung.
+Booking) und mit ihm das Stornieren, Inhalte der Bereiche je Zimmer oder Aufenthalt, eigene Bereiche oder Karten,
+Rechte je Konto, Übersetzung.
 
 ## Entscheidungen
 - Sofort gültig statt Entwurf und Freigabe: Ein Gastgeber arbeitet allein, die Vorschau genügt als Kontrolle.
 - Vorschau ist die echte Gäste-App, kein Nachbau: So kann sie nicht abweichen.
 - Aufenthalte zunächst von Hand; ein Kalender-Abgleich soll sie später ohne Umbau liefern können.
+- Eigene Vorhaben für später: vergangene Aufenthalte 90 Tage nach der Abreise löschen; Smart Home je Zimmer, ein
+  Türcode je Aufenthalt.
+- „Hausinfos“ heißt für Gäste „Info“: Das bleibt so, die Seite nennt den Namen aus dem Menü daneben.
