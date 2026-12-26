@@ -223,7 +223,7 @@ describe('PropertyComponent', () => {
         { place: 'ROOM_ARTWORK', roomId: 2, roomName: 'Scheune' },
       ]),
       image(3, '', [
-        { place: 'MODULE', module: 'x', moduleLabel: { de: 'Umgebung', en: 'Nearby' } },
+        { place: 'MODULE', module: 'umgebung', moduleLabel: { de: 'Umgebung', en: 'Nearby' } },
       ]),
     ];
     const items = () =>
@@ -244,7 +244,11 @@ describe('PropertyComponent', () => {
         ['Ohne Namen', 'Umgebung'],
       ]);
       const links = [...page.querySelectorAll('app-image-list a')];
-      expect(links.map((link) => link.getAttribute('href'))).toEqual(['/greeting', '/rooms/2']);
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/greeting',
+        '/rooms/2',
+        '/sections/umgebung',
+      ]);
 
       await press('Löschen');
       await press('Löschen');

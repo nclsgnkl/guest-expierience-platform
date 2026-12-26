@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { HouseStore } from '../house/house.store';
 import { TextKey, TextService } from '../i18n/text.service';
+import { EDITORS, editorPath } from '../modules/module-editor';
 import { confirmed } from '../page/confirm.component';
 import { Reading } from '../page/reading';
 import { problemOf } from '../session/attempt';
@@ -161,6 +162,7 @@ export class ImageListComponent {
   private readonly session = inject(SessionService);
   private readonly dialogs = inject(MatDialog);
   private readonly texts = inject(TextService);
+  private readonly editors = inject(EDITORS);
   protected readonly t = this.texts.t;
 
   protected readonly page = PAGE;
@@ -222,7 +224,7 @@ export class ImageListComponent {
     return uploadedAt && this.house.time()?.date(new Date(uploadedAt), this.session.now());
   }
 
-  private useOf(use: AssetUseDto): { text: string; link?: (string | number)[] } {
+  private useOf(use: AssetUseDto): { text: string; link?: string | (string | number)[] } {
     switch (use.place) {
       case AssetUsePlace.PropertyLogo:
         return { text: this.t('image.logo'), link: ['/greeting'] };
@@ -234,7 +236,12 @@ export class ImageListComponent {
           link: ['/rooms', use.roomId!],
         };
       case AssetUsePlace.Module:
-        return { text: use.moduleLabel?.[this.texts.language()] ?? use.module ?? '' };
+        return {
+          text: use.moduleLabel?.[this.texts.language()] ?? use.module ?? '',
+          link: this.editors
+            .filter(({ key }) => key === use.module)
+            .map(({ key }) => editorPath(key))[0],
+        };
     }
   }
 }
