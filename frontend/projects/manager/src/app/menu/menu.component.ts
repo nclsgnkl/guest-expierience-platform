@@ -118,7 +118,6 @@ export class MenuComponent {
           this.form.getRawValue().items,
           this.catalogues()!.sections,
           this.config.current()!.list,
-          this.house.current()!.property.mainLanguage,
         ),
       );
       this.undo();

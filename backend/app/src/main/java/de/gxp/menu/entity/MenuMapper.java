@@ -74,10 +74,14 @@ public final class MenuMapper {
         return config;
     }
 
+    /** An empty name counts as none, like one that is left out. */
     public static List<MenuItemConfigTranslation> toTranslations(MenuItemConfigEntryDto dto) {
         List<MenuItemConfigTranslation> rows = new ArrayList<>();
         if (dto.getLabel() != null) {
             for (Map.Entry<String, String> entry : dto.getLabel().entrySet()) {
+                if (entry.getValue() == null || entry.getValue().isBlank()) {
+                    continue;
+                }
                 MenuItemConfigTranslation row = new MenuItemConfigTranslation();
                 row.language = entry.getKey();
                 row.label = entry.getValue();

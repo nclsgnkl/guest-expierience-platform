@@ -9,10 +9,12 @@ import de.gxp.api.model.AssetKind;
 import de.gxp.asset.control.AssetControl;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.modulehost.entity.ModuleContent;
 import de.gxp.modulespi.ImageModule;
 import de.gxp.modulespi.ModuleContentStore;
 import de.gxp.modulespi.SectionModule;
+import de.gxp.property.control.PropertyControl;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -22,13 +24,15 @@ public class ModuleContentControl implements ModuleContentStore {
 
     private final ModuleContentRepository repository;
     private final ModuleContentCodec codec;
+    private final PropertyControl propertyControl;
     private final AssetControl assetControl;
     private final AuditControl auditControl;
 
-    ModuleContentControl(ModuleContentRepository repository, ModuleContentCodec codec, AssetControl assetControl,
-            AuditControl auditControl) {
+    ModuleContentControl(ModuleContentRepository repository, ModuleContentCodec codec,
+            PropertyControl propertyControl, AssetControl assetControl, AuditControl auditControl) {
         this.repository = repository;
         this.codec = codec;
+        this.propertyControl = propertyControl;
         this.assetControl = assetControl;
         this.auditControl = auditControl;
     }
@@ -40,22 +44,32 @@ public class ModuleContentControl implements ModuleContentStore {
         if (row == null) {
             return Optional.empty();
         }
-        try {
-            return Optional.of(codec.parse(module, row));
-        } catch (JsonProcessingException | ModuleContentCodec.SchemaVersionMismatch e) {
-            throw ApiErrors.conflict("module-content-unreadable",
-                    "The stored content of '" + module.key() + "' cannot be read — replace it");
-        }
+        return Optional.of(parsed(module, row).orElseThrow(() -> ApiErrors.conflict("module-content-unreadable",
+                "The stored content of '" + module.key() + "' cannot be read — replace it")));
     }
 
     /** The audit row names the module only, never content. */
     @Override
     @Transactional
-    public <C> void write(SectionModule<C> module, C content) {
+    public <C> void write(SectionModule<C> module, C content, String ifMatch) {
+        propertyControl.lockProperty();
+        ModuleContent stored = repository.findById(module.key());
+        if (stored != null) {
+            ContentTag.requireMatch(ifMatch, parsed(module, stored).orElse(null));
+        }
         Set<Long> images = module instanceof ImageModule<C> withImages ? withImages.images(content) : Set.of();
         assetControl.requireKind(images, AssetKind.PLACE);
         repository.upsert(module.key(), module.schemaVersion(), codec.write(content));
         repository.replaceImages(module.key(), images);
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_MODULE_CONTENT, module.key(), null);
+    }
+
+    /** Empty when it cannot be read. */
+    private <C> Optional<C> parsed(SectionModule<C> module, ModuleContent row) {
+        try {
+            return Optional.of(codec.parse(module, row));
+        } catch (JsonProcessingException | ModuleContentCodec.SchemaVersionMismatch e) {
+            return Optional.empty();
+        }
     }
 }

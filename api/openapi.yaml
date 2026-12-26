@@ -994,9 +994,8 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, a label without the main
-            language (missing-main-language), or an entry that disables or
-            re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, or an entry that disables
+            or re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -1079,9 +1078,8 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, a label without the main
-            language (missing-main-language), or an entry that disables or
-            re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, or an entry that disables
+            or re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -2958,7 +2956,8 @@ components:
       description: >-
         One scope's override entry for a catalogue item. Every field except
         menuItemKey is optional — an absent field inherits per-field
-        (room → property → catalogue default).
+        (room → property → catalogue default), and so does each language of
+        the label.
       required: [menuItemKey]
       properties:
         menuItemKey:

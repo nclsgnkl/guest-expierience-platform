@@ -93,16 +93,14 @@ public class MenuControl {
     private final MenuRepository repository;
     private final RoomControl roomControl;
     private final PropertyControl propertyControl;
-    private final TemplateControl templateControl;
     private final ModuleHostControl moduleHostControl;
     private final AuditControl auditControl;
 
     MenuControl(MenuRepository repository, RoomControl roomControl, PropertyControl propertyControl,
-            TemplateControl templateControl, ModuleHostControl moduleHostControl, AuditControl auditControl) {
+            ModuleHostControl moduleHostControl, AuditControl auditControl) {
         this.repository = repository;
         this.roomControl = roomControl;
         this.propertyControl = propertyControl;
-        this.templateControl = templateControl;
         this.moduleHostControl = moduleHostControl;
         this.auditControl = auditControl;
     }
@@ -430,7 +428,6 @@ public class MenuControl {
 
     private void validateConfigEntries(Long roomId, List<MenuItemConfigEntryDto> entries) {
         Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
-        String mainLanguage = mainLanguage();
         List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> aboveCeiling = new ArrayList<>();
@@ -453,7 +450,6 @@ public class MenuControl {
             }
             if (entry.getLabel() != null && !entry.getLabel().isEmpty()) {
                 requireSupportedLanguageKeys(entry.getLabel().keySet(), "label");
-                templateControl.requireMainLanguage("label", entry.getLabel(), mainLanguage);
             }
             // ceiling amendment rule 2: a room cannot enable what the
             // property has disabled — the hotel doesn't offer it
@@ -547,10 +543,6 @@ public class MenuControl {
                         field + " uses unsupported language key '" + key + "' (v1: de, en)");
             }
         }
-    }
-
-    private String mainLanguage() {
-        return propertyControl.guestView().getMainLanguage().toString();
     }
 
     private List<String> catalogueKeys() {

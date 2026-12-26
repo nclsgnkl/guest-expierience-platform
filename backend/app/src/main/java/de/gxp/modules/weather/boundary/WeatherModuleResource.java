@@ -25,8 +25,9 @@ public class WeatherModuleResource implements ManagerModuleWeatherApi {
     }
 
     @Override
-    public WeatherModuleContentDto updateWeatherModuleContent(WeatherModuleContentDto weatherModuleContentDto) {
-        return weatherModuleControl.replace(weatherModuleContentDto);
+    public WeatherModuleContentDto updateWeatherModuleContent(WeatherModuleContentDto weatherModuleContentDto,
+            String ifMatch) {
+        return weatherModuleControl.replace(weatherModuleContentDto, ifMatch);
     }
 
     @Override

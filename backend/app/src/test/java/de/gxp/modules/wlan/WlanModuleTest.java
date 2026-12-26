@@ -263,6 +263,8 @@ class WlanModuleTest {
             guest();
             put(with("note", Map.of("de", "a\nb"))).statusCode(400);
             put(with("security", "OPEN")).statusCode(400);
+            admin().contentType("application/json").header("If-Match", "\"stale\"").body(wpa("Gast", SECRET))
+                    .when().put(PATH).then().statusCode(412);
             // unreadable content: the module is left out and reported
             QuarkusTransaction.requiringNew().run(() -> entityManager
                     .createNativeQuery("update module_content set content = cast(:content as jsonb)")

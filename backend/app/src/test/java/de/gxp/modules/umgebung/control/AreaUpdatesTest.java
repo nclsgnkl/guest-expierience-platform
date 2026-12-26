@@ -381,7 +381,7 @@ class AreaUpdatesTest {
         }
 
         @Override
-        public <C> void write(SectionModule<C> module, C replaced) {
+        public <C> void write(SectionModule<C> module, C replaced, String ifMatch) {
             throw new UnsupportedOperationException();
         }
     }

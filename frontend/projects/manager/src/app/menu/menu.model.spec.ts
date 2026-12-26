@@ -23,7 +23,7 @@ describe('the menu as it is stored', () => {
     edit: (drafts: MenuDraft[]) => MenuDraft[],
     catalogue = CATALOGUE,
   ) {
-    return entriesOf(edit(draftsOf(catalogue, stored)), catalogue, stored, 'de');
+    return entriesOf(edit(draftsOf(catalogue, stored)), catalogue, stored);
   }
   const change = (key: string, by: Partial<MenuDraft>) => (drafts: MenuDraft[]) =>
     drafts.map((draft) => (draft.key === key ? { ...draft, ...by } : draft));
@@ -75,9 +75,9 @@ describe('the menu as it is stored', () => {
     ]);
   });
 
-  it('sends the main language with another one, and still counts it as the original name', () => {
+  it('holds a name in one language only', () => {
     const stored = saved([], change('wifi', { names: { de: '', en: 'Internet' } }));
-    expect(stored).toEqual([{ menuItemKey: 'wifi', label: { de: 'wifi', en: 'Internet' } }]);
+    expect(stored).toEqual([{ menuItemKey: 'wifi', label: { en: 'Internet' } }]);
     expect(draftsOf(CATALOGUE, stored).find(({ key }) => key === 'wifi')!.names).toEqual({
       de: '',
       en: 'Internet',

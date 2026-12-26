@@ -36,7 +36,6 @@ export function entriesOf(
   drafts: readonly MenuDraft[],
   catalogue: Catalogue,
   stored: Config,
-  mainLanguage: LanguageCode,
 ): MenuItemConfigEntryDto[] {
   const places = placesOf(
     drafts.map(({ key }) => key),
@@ -45,7 +44,6 @@ export function entriesOf(
   );
   return drafts
     .map(({ key, on, icon, names }) => {
-      const definition = catalogue.find((item) => item.key === key)!;
       const label = Object.fromEntries(Object.entries(names).filter(([, name]) => name.trim()));
       const sortIndex = places.get(key);
       return {
@@ -53,10 +51,7 @@ export function entriesOf(
         ...(on ? {} : { enabled: false }),
         ...(sortIndex === undefined ? {} : { sortIndex }),
         ...(icon ? { iconOverride: icon } : {}),
-        // the box wants the main language with any other
-        ...(Object.keys(label).length > 0
-          ? { label: { [mainLanguage]: definition.label[mainLanguage]!, ...label } }
-          : {}),
+        ...(Object.keys(label).length > 0 ? { label } : {}),
       };
     })
     .filter((entry) => Object.keys(entry).length > 1);

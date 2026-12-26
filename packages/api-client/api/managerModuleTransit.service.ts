@@ -210,17 +210,18 @@ export class ManagerModuleTransitService extends BaseService {
 
     /**
      * Search stops by name
-     * Searches the stops of the loaded timetable; every word of the query must be in the name. Hits near the stored region rank first. At most 10 results. Without a loaded timetable the box starts loading one.
+     * Searches the stops of the loaded timetable; every word of the query must be in the name. Hits near the region rank first. At most 10 results. Without a loaded timetable the box starts loading one.
      * @endpoint get /api/manager/modules/transit/stops
      * @param query 
+     * @param region Place name; without one the stored region counts.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public searchTransitStops(query: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<TransitStopDto>>;
-    public searchTransitStops(query: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<TransitStopDto>>>;
-    public searchTransitStops(query: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<TransitStopDto>>>;
-    public searchTransitStops(query: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public searchTransitStops(query: string, region?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<TransitStopDto>>;
+    public searchTransitStops(query: string, region?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<TransitStopDto>>>;
+    public searchTransitStops(query: string, region?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<TransitStopDto>>>;
+    public searchTransitStops(query: string, region?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (query === null || query === undefined) {
             throw new Error('Required parameter query was null or undefined when calling searchTransitStops.');
         }
@@ -231,6 +232,15 @@ export class ManagerModuleTransitService extends BaseService {
             localVarQueryParameters,
             'query',
             <any>query,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'region',
+            <any>region,
             QueryParamStyle.Form,
             true,
         );
@@ -282,22 +292,26 @@ export class ManagerModuleTransitService extends BaseService {
 
     /**
      * Replace the departure settings
-     * The region (a place name) only ranks the stop search. The stops are search results, sent back as received, in the order to show them; the first is the default. Two entries with the same name within 500 m are refused. A changed set of stops starts loading their timetable, a new order does not. Without stops the guest screen shows the placeholder. To search within a region, save it first.
+     * The region (a place name) only ranks the stop search. The stops are search results, sent back as received, in the order to show them; the first is the default. Two entries with the same name within 500 m are refused. A changed set of stops starts loading their timetable, a new order does not. Without stops the guest screen shows the placeholder.
      * @endpoint put /api/manager/modules/transit
      * @param transitModuleContentDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<TransitModuleContentDto>;
-    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TransitModuleContentDto>>;
-    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TransitModuleContentDto>>;
-    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<TransitModuleContentDto>;
+    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TransitModuleContentDto>>;
+    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TransitModuleContentDto>>;
+    public updateTransitModuleContent(transitModuleContentDto: TransitModuleContentDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (transitModuleContentDto === null || transitModuleContentDto === undefined) {
             throw new Error('Required parameter transitModuleContentDto was null or undefined when calling updateTransitModuleContent.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

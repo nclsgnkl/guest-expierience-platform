@@ -12,6 +12,9 @@ endpoint:
     responses:
       "200":
         description: The stored content.
+        headers:
+          ETag:
+            $ref: "../openapi.yaml#/components/headers/ContentTag"
         content:
           application/json:
             schema:
@@ -35,6 +38,8 @@ endpoint:
       address or hours: those always come from the map data.
     security:
       - bearerAuth: []
+    parameters:
+      - $ref: "../openapi.yaml#/components/parameters/IfMatch"
     requestBody:
       required: true
       content:
@@ -44,6 +49,9 @@ endpoint:
     responses:
       "200":
         description: The stored content, with the ids of new own places.
+        headers:
+          ETag:
+            $ref: "../openapi.yaml#/components/headers/ContentTag"
         content:
           application/json:
             schema:
@@ -55,6 +63,10 @@ endpoint:
           unknown-asset or asset-kind-mismatch.
       "401":
         description: Missing, unknown or expired token.
+      "412":
+        description: >-
+          ApiError: somebody else saved in the meantime (changed-meanwhile);
+          nothing was written. Read again to get the current state.
 
 placesEndpoint:
   get:

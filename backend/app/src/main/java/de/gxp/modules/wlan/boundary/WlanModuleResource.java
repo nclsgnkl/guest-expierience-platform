@@ -21,7 +21,7 @@ public class WlanModuleResource implements ManagerModuleWlanApi {
     }
 
     @Override
-    public WlanModuleContentDto updateWlanModuleContent(WlanModuleContentDto wlanModuleContentDto) {
-        return wlanModuleControl.replace(wlanModuleContentDto);
+    public WlanModuleContentDto updateWlanModuleContent(WlanModuleContentDto wlanModuleContentDto, String ifMatch) {
+        return wlanModuleControl.replace(wlanModuleContentDto, ifMatch);
     }
 }

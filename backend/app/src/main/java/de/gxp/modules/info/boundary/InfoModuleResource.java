@@ -21,7 +21,7 @@ public class InfoModuleResource implements ManagerModuleInfoApi {
     }
 
     @Override
-    public InfoModuleContentDto updateInfoModuleContent(InfoModuleContentDto infoModuleContentDto) {
-        return infoModuleControl.replace(infoModuleContentDto);
+    public InfoModuleContentDto updateInfoModuleContent(InfoModuleContentDto infoModuleContentDto, String ifMatch) {
+        return infoModuleControl.replace(infoModuleContentDto, ifMatch);
     }
 }

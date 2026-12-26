@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -12,6 +13,8 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import de.gxp.api.model.GuestMenuItem;
+import de.gxp.menu.control.MenuControl;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.specification.RequestSpecification;
@@ -33,6 +36,9 @@ class MenuCatalogueAndConfigTest {
 
     @Inject
     EntityManager entityManager;
+
+    @Inject
+    MenuControl menuControl;
 
     private static String token() {
         return ManagerFixtures.login();
@@ -189,14 +195,23 @@ class MenuCatalogueAndConfigTest {
     }
 
     @Test
-    void aLabelWithoutTheMainLanguageIs400() {
-        for (Map<String, String> label : List.of(Map.of("de", ""), Map.of("en", "Nearby"))) {
-            given().header("Authorization", "Bearer " + token())
-                    .contentType("application/json")
-                    .body(List.of(Map.of("menuItemKey", "umgebung", "label", label)))
-                    .when().put("/api/manager/menu-config")
-                    .then().statusCode(400)
-                    .body("code", equalTo("missing-main-language"));
+    void aNameInOneLanguageOnlyLeavesTheOtherAsInTheCatalogue() {
+        try {
+            for (String empty : List.of("", " ")) {
+                given().header("Authorization", "Bearer " + token())
+                        .contentType("application/json")
+                        .body(List.of(Map.of("menuItemKey", "umgebung", "label", Map.of("de", empty, "en", "Nearby"))))
+                        .when().put("/api/manager/menu-config")
+                        .then().statusCode(200)
+                        .body("[0].label", equalTo(Map.of("en", "Nearby")));
+            }
+            long room = ((Number) entityManager.createNativeQuery("select id from room where code = '1'")
+                    .getSingleResult()).longValue();
+            GuestMenuItem item = menuControl.guestResolvedMenu(room, List.of("de", "en")).stream()
+                    .filter(resolved -> resolved.getKey().equals("umgebung")).findFirst().orElseThrow();
+            assertEquals(Map.of("de", "Umgebung", "en", "Nearby"), item.getLabel());
+        } finally {
+            MenuFixtures.resetPropertyConfig(entityManager);
         }
     }
 
