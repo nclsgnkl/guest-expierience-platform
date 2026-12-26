@@ -61,8 +61,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 - Doku: `property-configuration.md`
 
 **6 Menü & Startseite** – vor den Bereichen, weil WLAN, Abfahrten und Wetter ab Werk aus sind
-- [ ] Menü: an/aus, Reihenfolge, Name, Symbol; Hinweis, wo Gäste nur einen Platzhalter sehen (Smart Home, Services)
-- [ ] Karten (höchstens 4) und Widgets mit Startwerten; Hindernisse beim Abschalten nennen und verlinken
+- [x] Menü: an/aus, Reihenfolge, Name, Symbol; Hinweis, wo Gäste nur einen Platzhalter sehen (Smart Home, Services)
+- [x] Karten (höchstens 4) und Widgets mit Startwerten; Hindernisse beim Abschalten nennen und verlinken
 - Prüfung: Bereich mit Karte im Zimmer abschalten; Widget ohne eingerichteten Bereich
 - Doku: keine, das Verhalten ändert sich nicht
 

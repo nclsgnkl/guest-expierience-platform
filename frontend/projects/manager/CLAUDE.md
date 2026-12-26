@@ -4,7 +4,9 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 "Icons" and "Tests" apply here.
 
 - **Boundaries:** nothing is imported from the guest app (`frontend/src`) and nothing there from here.
-  Shared is only `@gxp/api-client`.
+  Shared is only `@gxp/api-client`. What this app has to know about the guest app (its icons, where "Mehr" begins)
+  stands in `core/guest-app/`; the spec there compares it with the real one and is the only file that imports it.
+- **Modules** are named nowhere: sections, cards, widgets and their settings come from the catalogues of the box.
 - **Look:** `docs/design/screens-manager.md` and the mockups beside it. Colours are the variables in
   `src/styles.css`; `src/theme.scss` hands them to Angular Material and is the only Sass file.
 - **Angular Material** for what needs behaviour (menus, dialogs, selects, dates). Import the module of the
@@ -18,6 +20,8 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Pages:** what a page shows is read with `Reading`. A page with a form saves with `If-Match`, tells `UnsavedChanges`
   when something is not saved and has `askBeforeLeaving` on its route (`core/page/`). An editor over a list is an
   `app-panel` with a `FormState`, which does that telling.
+- **Lists for guests** that are switched on and off and sorted use `app-arrange-list` (`core/arrange/`); what the box
+  stores only as a whole list is read and saved with `StoredList` (`core/page/`).
 - **Property:** several pages edit parts of the one record, each with a `PropertyEdit` (`core/house/`), which sends the
   rest back as it was read.
 - **Texts for guests** are edited with `app-guest-text-field` and one `app-language-switch` for the page
