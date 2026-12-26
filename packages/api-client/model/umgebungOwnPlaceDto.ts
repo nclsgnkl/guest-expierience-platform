@@ -12,7 +12,7 @@ import { UmgebungExtrasDto } from './umgebungExtrasDto';
 
 export interface UmgebungOwnPlaceDto { 
     /**
-     * Given by the box to a place sent without one; send it back as received.
+     * Stays the same for good. A new place either brings `own/` and a random UUID, so that the same content can be sent twice, or gets its id from the box.
      */
     id?: string | null;
     /**

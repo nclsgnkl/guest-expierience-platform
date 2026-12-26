@@ -14,6 +14,7 @@ api/managerModuleTransit.service.ts
 api/managerModuleUmgebung.service.ts
 api/managerModuleWeather.service.ts
 api/managerModuleWlan.service.ts
+api/managerPreview.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
 api/managerStays.service.ts
@@ -31,6 +32,8 @@ model/appearanceMode.ts
 model/appearanceOptionDto.ts
 model/assetKind.ts
 model/assetMetadataDto.ts
+model/assetUseDto.ts
+model/assetUsePlace.ts
 model/auditEntryDto.ts
 model/auditPageDto.ts
 model/confirmPairingRequest.ts
@@ -63,6 +66,7 @@ model/loginRequest.ts
 model/loginResponse.ts
 model/menuItemConfigEntryDto.ts
 model/menuItemDefinitionDto.ts
+model/menuItemUseDto.ts
 model/models.ts
 model/occupancyState.ts
 model/pairingCompleted.ts
@@ -72,11 +76,17 @@ model/passwordConfirmationRequest.ts
 model/passwordResetRequest.ts
 model/propertyDto.ts
 model/recoveryCodesDto.ts
+model/roomCardsDto.ts
 model/roomDto.ts
+model/roomOverridesDto.ts
+model/roomPreview.ts
+model/roomPreviewRequest.ts
+model/roomWidgetsDto.ts
 model/secondFactorCodeRequest.ts
 model/secondFactorEnrollmentDto.ts
 model/secondFactorState.ts
 model/secondFactorStatusDto.ts
+model/sectionContent.ts
 model/stayDto.ts
 model/stayStatus.ts
 model/systemHealth.ts

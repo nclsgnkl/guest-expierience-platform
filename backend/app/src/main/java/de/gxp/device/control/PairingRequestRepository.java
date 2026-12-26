@@ -30,8 +30,8 @@ class PairingRequestRepository implements PanacheRepository<PairingRequest> {
      * forever. Neither is a security control: an expired row is rejected by
      * the poll and confirm checks whether or not it has been deleted yet.
      */
-    long deleteExpired(Instant now) {
-        return delete("expiresAt <= ?1", now);
+    long deleteExpired(Instant until) {
+        return delete("expiresAt <= ?1", until);
     }
 
     /**

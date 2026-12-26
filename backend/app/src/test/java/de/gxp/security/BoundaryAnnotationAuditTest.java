@@ -61,6 +61,7 @@ class BoundaryAnnotationAuditTest {
             "de.gxp.device.boundary.DeviceAdminResource",
             "de.gxp.device.boundary.PairingResource",
             "de.gxp.guest.boundary.GuestResource",
+            "de.gxp.guest.boundary.PreviewResource",
             "de.gxp.menu.boundary.MenuResource",
             "de.gxp.modules.info.boundary.InfoModuleResource",
             "de.gxp.modules.transit.boundary.TransitModuleResource",

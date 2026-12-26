@@ -2,6 +2,7 @@ package de.gxp.infrastructure.web;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
 
 import org.junit.jupiter.api.Test;
@@ -9,17 +10,14 @@ import org.junit.jupiter.api.Test;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * REQ-526 — the SPA fallback's rewrite half, against the test-classpath
- * {@code META-INF/resources/index.html} fixture (marker:
- * {@code gxp-spa-test-fixture}). The pinned rules of 02-design §11: rewrite
- * dot-less, html-accepting GETs only, and never {@code /api}, {@code /q}
- * or the reserved {@code /manage} — in their exact form as much as under a
- * trailing slash (review finding 🟠-1).
+ * Deep links of the two bundled apps, against the fixtures
+ * {@code META-INF/resources/index.html} and {@code META-INF/resources/manage/index.html}.
  */
 @QuarkusTest
 class SpaRoutingHandlerTest {
 
     private static final String MARKER = "gxp-spa-test-fixture";
+    private static final String MANAGER_MARKER = "gxp-manager-test-fixture";
 
     @Test
     void guestDeepLinkServesIndexHtml() {
@@ -73,24 +71,44 @@ class SpaRoutingHandlerTest {
     }
 
     @Test
-    void reservedManagerPathIsNeverClaimedByTheGuestApp() {
-        given().header("Accept", "text/html")
-                .when().get("/manage/rooms")
-                .then().statusCode(404)
-                .body(not(containsString(MARKER)));
+    void managerStartAndDeepLinksServeTheManagerApp() {
+        for (String path : new String[] {"/manage/", "/manage/rooms", "/manage/some/future/route"}) {
+            given().header("Accept", "text/html")
+                    .when().get(path)
+                    .then().statusCode(200)
+                    .body(containsString(MANAGER_MARKER));
+        }
     }
 
-    /**
-     * Review finding 🟠-1: the prefix-only guard let the exact, trailing-slash
-     * -less forms fall through to the rewrite, so {@code GET /manage} answered
-     * a human typing the manager URL with the guest kiosk app.
-     */
     @Test
-    void exactReservedManagerPathIsNeverClaimedByTheGuestApp() {
+    void managerDeepLinkIsNotCached() {
         given().header("Accept", "text/html")
+                .when().get("/manage/rooms")
+                .then().header("Cache-Control", containsString("no-cache"));
+    }
+
+    @Test
+    void managerWithoutTrailingSlashRedirects() {
+        given().header("Accept", "text/html").redirects().follow(false)
                 .when().get("/manage")
+                .then().statusCode(302)
+                .header("Location", endsWith("/manage/"));
+    }
+
+    @Test
+    void aMissingManagerFileStaysNotFound() {
+        given().header("Accept", "text/html")
+                .when().get("/manage/main-OLD.js")
                 .then().statusCode(404)
-                .body(not(containsString(MARKER)));
+                .body(not(containsString(MANAGER_MARKER)));
+    }
+
+    @Test
+    void aPathThatOnlyStartsLikeTheManagerIsTheGuestApp() {
+        given().header("Accept", "text/html")
+                .when().get("/management")
+                .then().statusCode(200)
+                .body(containsString(MARKER));
     }
 
     @Test

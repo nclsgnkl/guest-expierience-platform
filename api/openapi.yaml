@@ -41,7 +41,8 @@ tags:
       mutation, every login outcome and every account / second-factor
       action is recorded with who, when, the attributed client address,
       whether it came through the trusted proxy, the action, the entity,
-      the entity id and — for updates — the NAME of each changed field.
+      the entity id and — where the box compares them — the NAMES of the
+      changed fields, all in one entry for one save.
       Never a value: the table has no value column at all. Read only —
       there is no update or delete operation; retention (365 days) is the
       only deletion. One Boundary (AuditResource) over the de.gxp.audit
@@ -53,6 +54,8 @@ tags:
       manager edits templates, not resolved text.
   - name: manager-rooms
     description: Rooms of the property, with per-room overrides.
+  - name: manager-preview
+    description: The guest screen of a room, for a manager to look at.
   - name: manager-menu
     description: >-
       Menu catalogue (read-only, Flyway-seeded — deliberately no write
@@ -65,8 +68,9 @@ tags:
     description: Stays; "active" is derived from the clock, never stored.
   - name: manager-assets
     description: >-
-      Binary assets (PNG/JPEG only, content-verified, 10 MiB cap, server-side
-      downscaled to 2560 px longest edge, PLACE to 1600 px, turned upright, without metadata), stored in PostgreSQL.
+      Images (PNG/JPEG only, content-verified, 10 MiB cap, server-side
+      downscaled to 2560 px longest edge, PLACE to 1600 px, turned upright, without metadata), stored in PostgreSQL
+      with a thumbnail. The list says where each is used; only an unused one can be deleted.
   - name: pairing
     description: >-
       Kiosk-facing pairing surface — unauthenticated by design. A kiosk
@@ -85,8 +89,9 @@ tags:
       Control) with the pairing tag.
   - name: guest
     description: >-
-      Kiosk-facing guest read model (device bearer token). The room is
-      derived EXCLUSIVELY from the authenticated device identity — no guest
+      Kiosk-facing guest read model (device bearer token; a preview token of
+      startRoomPreview may read, but not write). The room is
+      derived EXCLUSIVELY from the authenticated identity — no guest
       operation accepts any room, stay, device or property identifier, in
       path, query, header or body. Localized fields are language-keyed maps
       over exactly the property's offered languages, so a kiosk language
@@ -598,8 +603,8 @@ paths:
       operationId: listAuditEntries
       summary: Page through the audit trail, newest first
       description: >-
-        Entries ordered by occurredAt descending (then id descending), with
-        the total count. Page size 1–200, default 50.
+        One entry per save, ordered by occurredAt descending (then id
+        descending), with the total count. Page size 1–200, default 50.
       security:
         - bearerAuth: []
       parameters:
@@ -646,6 +651,9 @@ paths:
       responses:
         "200":
           description: The property.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -664,6 +672,8 @@ paths:
         empty falls back to it.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -673,6 +683,9 @@ paths:
       responses:
         "200":
           description: The stored property.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -685,6 +698,14 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "401":
           description: Missing, unknown or expired token.
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/rooms:
     get:
       tags: [manager-rooms]
@@ -718,6 +739,9 @@ paths:
       responses:
         "201":
           description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -748,6 +772,9 @@ paths:
       responses:
         "200":
           description: The room.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -766,6 +793,8 @@ paths:
       summary: Replace one room
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -775,6 +804,9 @@ paths:
       responses:
         "200":
           description: The stored room.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -795,6 +827,14 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: Room code already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -822,6 +862,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/preview:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    post:
+      tags: [manager-preview]
+      operationId: startRoomPreview
+      summary: A token to look at the guest screen of one room
+      description: >-
+        The token reads what a device of this room reads (every GET under
+        /api/guest) and is refused everywhere else. It ends with the session it
+        was made in, with the next preview of that session, and after 30 minutes
+        at the latest; using it does not extend the session. Nothing is stored,
+        and the room gets no device.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomPreviewRequest"
+      responses:
+        "200":
+          description: The token, and whom the screen greets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomPreview"
+        "400":
+          description: Validation failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/menu/catalogue:
     get:
       tags: [manager-menu]
@@ -829,7 +911,8 @@ paths:
       summary: Read the release menu catalogue (read-only)
       description: >-
         Seeded by Flyway, writable through no API. Covers exactly the real
-        kiosk sections of this release.
+        kiosk sections of this release. With each stands what guests find
+        behind it right now and what on the home screens leads there.
       security:
         - bearerAuth: []
       responses:
@@ -871,6 +954,9 @@ paths:
       responses:
         "200":
           description: The property scope's override entries (absent fields inherit).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -885,6 +971,8 @@ paths:
       summary: Replace the property-scope menu override entries atomically
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -896,6 +984,9 @@ paths:
       responses:
         "200":
           description: The stored override entries.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -904,9 +995,8 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, a label without the main
-            language (missing-main-language), or an entry that disables or
-            re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, or an entry that disables
+            or re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -918,6 +1008,14 @@ paths:
             Disabling would strand action cards or widgets, chosen or
             inherited (menu-item-on-home-screen) — every one of them and its
             scope is listed in details; nothing is silently dropped.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -934,6 +1032,9 @@ paths:
       responses:
         "200":
           description: The room scope's override entries (absent fields inherit).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -954,6 +1055,8 @@ paths:
       summary: Replace a room scope's menu override entries atomically
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -965,6 +1068,9 @@ paths:
       responses:
         "200":
           description: The stored override entries.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -973,9 +1079,8 @@ paths:
                   $ref: "#/components/schemas/MenuItemConfigEntryDto"
         "400":
           description: >-
-            Unknown menu item key, duplicate entry, a label without the main
-            language (missing-main-language), or an entry that disables or
-            re-sorts a mandatory item (menu-item-mandatory).
+            Unknown menu item key, duplicate entry, or an entry that disables
+            or re-sorts a mandatory item (menu-item-mandatory).
           content:
             application/json:
               schema:
@@ -996,6 +1101,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/action-cards:
     get:
       tags: [manager-menu]
@@ -1006,6 +1119,9 @@ paths:
       responses:
         "200":
           description: The property scope's cards (0–4, sorted).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1021,6 +1137,8 @@ paths:
       summary: Replace the property-scope card set wholesale
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1033,6 +1151,9 @@ paths:
       responses:
         "200":
           description: The stored card set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1058,6 +1179,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/rooms/{roomId}/action-cards:
     parameters:
       - $ref: "#/components/parameters/RoomId"
@@ -1067,12 +1196,17 @@ paths:
       summary: Read a room scope's own action cards
       description: >-
         Returns the room's OWN card rows (possibly empty). A room with at
-        least one card replaces the property set wholesale on the kiosk.
+        least one card replaces the property set wholesale on the kiosk. An
+        empty list doesn't tell whether the room shows the property's cards or
+        none at all; `own-cards` does.
       security:
         - bearerAuth: []
       responses:
         "200":
           description: The room scope's own cards (0–4, sorted).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1092,8 +1226,11 @@ paths:
       tags: [manager-menu]
       operationId: updateRoomActionCards
       summary: Replace a room scope's card set wholesale
+      description: With an empty list the room shows the property's cards.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1106,6 +1243,9 @@ paths:
       responses:
         "200":
           description: The stored card set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1137,6 +1277,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/widgets:
     get:
       tags: [manager-menu]
@@ -1147,6 +1295,9 @@ paths:
       responses:
         "200":
           description: The property scope's widgets, in order.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1161,6 +1312,8 @@ paths:
       summary: Replace the property-scope widget set wholesale
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1172,6 +1325,9 @@ paths:
       responses:
         "200":
           description: The stored widgets.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1183,6 +1339,7 @@ paths:
             A widget no module offers (unknown-widget), the same widget twice
             (duplicate-widget), a start value that is not offered
             (value-not-offered) or does not fit its field (validation-failed).
+            Start values the scope already has are taken as they are.
           content:
             application/json:
               schema:
@@ -1197,6 +1354,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/rooms/{roomId}/widgets:
     parameters:
       - $ref: "#/components/parameters/RoomId"
@@ -1206,12 +1371,17 @@ paths:
       summary: Read a room scope's own widgets
       description: >-
         Returns the room's OWN choice (possibly empty). A room with at least
-        one widget replaces the property set wholesale on the kiosk.
+        one widget replaces the property set wholesale on the kiosk. An empty
+        list doesn't tell whether the room shows the property's widgets or none
+        at all; `own-widgets` does.
       security:
         - bearerAuth: []
       responses:
         "200":
           description: The room scope's own widgets, in order.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1230,8 +1400,11 @@ paths:
       tags: [manager-menu]
       operationId: updateRoomWidgets
       summary: Replace a room scope's widget set wholesale
+      description: With an empty list the room shows the property's widgets.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1243,6 +1416,9 @@ paths:
       responses:
         "200":
           description: The stored widgets.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1254,6 +1430,7 @@ paths:
             A widget no module offers (unknown-widget), the same widget twice
             (duplicate-widget), a start value that is not offered
             (value-not-offered) or does not fit its field (validation-failed).
+            Start values the scope already has are taken as they are.
           content:
             application/json:
               schema:
@@ -1274,6 +1451,197 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/own-cards:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      tags: [manager-menu]
+      operationId: getRoomOwnCards
+      summary: Read whether a room shows cards of its own, none, or the property's
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room's own choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomCardsDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags: [manager-menu]
+      operationId: updateRoomOwnCards
+      summary: Choose cards for a room, none, or the property's again
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomCardsDto"
+      responses:
+        "200":
+          description: The stored choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomCardsDto"
+        "400":
+          description: As for the property's cards (too-many-cards, unknown-card, duplicate-card).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            The section of a card is disabled in this room, also of one of the
+            property's that the room would show again (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/own-widgets:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      tags: [manager-menu]
+      operationId: getRoomOwnWidgets
+      summary: Read whether a room shows widgets of its own, none, or the property's
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room's own choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomWidgetsDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags: [manager-menu]
+      operationId: updateRoomOwnWidgets
+      summary: Choose widgets for a room, none, or the property's again
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomWidgetsDto"
+      responses:
+        "200":
+          description: The stored choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomWidgetsDto"
+        "400":
+          description: As for the property's widgets (unknown-widget, duplicate-widget, value-not-offered, validation-failed).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            The section of a widget is disabled in this room, also of one of the
+            property's that the room would show again (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/room-overrides:
+    get:
+      tags: [manager-menu]
+      operationId: listRoomOverrides
+      summary: What rooms have set for themselves in menu, cards and widgets
+      description: >-
+        One entry for each room that has something of its own there, by room id.
+        A room's own artwork, language and appearance are in the room itself.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The rooms that differ from the property.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoomOverridesDto"
+        "401":
+          description: Missing, unknown or expired token.
   /api/manager/stays:
     get:
       tags: [manager-stays]
@@ -1314,6 +1682,9 @@ paths:
       responses:
         "201":
           description: Created.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1329,7 +1700,11 @@ paths:
         "401":
           description: Missing, unknown or expired token.
         "409":
-          description: Overlaps a non-cancelled stay of the room — named.
+          description: >-
+            Overlaps non-cancelled stays of the room (code `stay-overlap`): one
+            detail for each, by check-in, with its id as `reference` and as
+            `field` where this stay runs into it: `checkOut` when the other one
+            begins later, else `checkIn`.
           content:
             application/json:
               schema:
@@ -1351,6 +1726,9 @@ paths:
       responses:
         "200":
           description: The stay.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1369,6 +1747,8 @@ paths:
       summary: Replace one stay
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1378,6 +1758,9 @@ paths:
       responses:
         "200":
           description: The stored stay.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1397,7 +1780,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Overlaps a non-cancelled stay of the room — named.
+          description: >-
+            Overlaps non-cancelled stays of the room (code `stay-overlap`): one
+            detail for each, by check-in, with its id as `reference` and as
+            `field` where this stay runs into it: `checkOut` when the other one
+            begins later, else `checkIn`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -1423,7 +1818,7 @@ paths:
     get:
       tags: [manager-assets]
       operationId: listAssets
-      summary: List asset metadata (payload-free)
+      summary: List all images with where they are used, newest first
       security:
         - bearerAuth: []
       responses:
@@ -1455,6 +1850,13 @@ paths:
           required: true
           schema:
             $ref: "#/components/schemas/AssetKind"
+        - name: name
+          in: query
+          required: false
+          description: Name of the file, by which a person finds the image again.
+          schema:
+            type: string
+            maxLength: 200
       requestBody:
         required: true
         content:
@@ -1557,6 +1959,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/manager/assets/{assetId}/thumbnail:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [manager-assets]
+      operationId: getAssetThumbnail
+      summary: Read a small version of the image (320 px longest edge, strong ETag, 304 on If-None-Match)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The image, in the format of the stored one.
+          headers:
+            ETag:
+              description: Strong ETag of the thumbnail.
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: If-None-Match matched.
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such asset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/pairing/requests:
     post:
       tags: [pairing]
@@ -1641,7 +2090,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /api/manager/pairings/{code}/confirm:
+  /api/manager/pairings:
     post:
       tags: [manager-devices]
       operationId: confirmPairing
@@ -1649,15 +2098,9 @@ paths:
       description: >-
         Assigns the pending request to an existing room, with an optional
         device name (default derived from the room code). The kiosk's next
-        poll then claims the token.
+        poll then claims the token; only from then on is there a device.
       security:
         - bearerAuth: []
-      parameters:
-        - name: code
-          in: path
-          required: true
-          schema:
-            type: string
       requestBody:
         required: true
         content:
@@ -1676,13 +2119,15 @@ paths:
         "401":
           description: Missing, unknown or expired token.
         "404":
-          description: Unknown or expired pairing code.
+          description: >-
+            No such code (`pairing-not-found`), or one that ran out within the
+            last half hour (`pairing-expired`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Already confirmed.
+          description: Already confirmed (`pairing-already-confirmed`).
           content:
             application/json:
               schema:
@@ -1706,6 +2151,37 @@ paths:
         "401":
           description: Missing, unknown or expired token.
   /api/manager/devices/{deviceId}:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [manager-devices]
+      operationId: getDevice
+      summary: Read one device
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The device.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
     put:
       tags: [manager-devices]
       operationId: renameDevice
@@ -1713,12 +2189,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: deviceId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1728,6 +2199,9 @@ paths:
       responses:
         "200":
           description: The renamed device.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
           content:
             application/json:
               schema:
@@ -1742,6 +2216,14 @@ paths:
           description: Missing, unknown or expired token.
         "404":
           description: No such device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
           content:
             application/json:
               schema:
@@ -2232,7 +2714,21 @@ components:
       schema:
         type: integer
         format: int64
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: >-
+        The ETag of the state the change is based on. If that is no longer
+        the stored one, the answer is 412 and nothing is written. Without the
+        header the change replaces whatever is stored.
+      schema:
+        type: string
   headers:
+    ContentTag:
+      description: Changes with the content; compared, never parsed. Send it back as If-Match.
+      schema:
+        type: string
     RetryAfter:
       description: Seconds until the address is admitted again (whole number).
       schema:
@@ -2464,6 +2960,18 @@ components:
           type: integer
           format: int64
           description: Optional house default; must be kind ARTWORK.
+        defaultCheckInTime:
+          description: >-
+            Local time that new stays start with in the manager app. Always
+            answered; absent when saving keeps the stored one.
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "15:00"
+        defaultCheckOutTime:
+          description: Like `defaultCheckInTime`, for the end of a stay.
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "11:00"
         languages:
           type: array
           description: Offered languages, in display order; must contain mainLanguage.
@@ -2512,9 +3020,12 @@ components:
         checkOut:
           type: string
           format: date-time
+          description: From the year 9999 on it means "without departure".
         language:
+          description: What the stay starts with; the guest's own choice is not part of this.
           $ref: "#/components/schemas/LanguageCode"
         appearance:
+          description: Like `language`.
           $ref: "#/components/schemas/AppearanceMode"
         status:
           $ref: "#/components/schemas/StayStatus"
@@ -2524,12 +3035,19 @@ components:
       enum: [LOGO, ARTWORK, PLACE]
     AssetMetadataDto:
       type: object
-      required: [id, mimeType, byteSize, width, height, sha256, kind]
+      required: [id, name, mimeType, byteSize, width, height, sha256, kind, uses]
       properties:
         id:
           type: integer
           format: int64
           readOnly: true
+        name:
+          type: string
+          description: Name of the uploaded file; empty when it was not sent.
+        uploadedAt:
+          type: string
+          format: date-time
+          description: Absent for images from before the box kept it.
         mimeType:
           type: string
           enum: [image/png, image/jpeg]
@@ -2544,9 +3062,37 @@ components:
           description: Hex SHA-256 of the stored bytes — doubles as the strong ETag.
         kind:
           $ref: "#/components/schemas/AssetKind"
+        uses:
+          type: array
+          description: Everything that shows the image; empty when it can be deleted.
+          items:
+            $ref: "#/components/schemas/AssetUseDto"
+    AssetUsePlace:
+      type: string
+      enum: [PROPERTY_LOGO, PROPERTY_ARTWORK, ROOM_ARTWORK, MODULE]
+    AssetUseDto:
+      type: object
+      description: One place that shows an image.
+      required: [place]
+      properties:
+        place:
+          $ref: "#/components/schemas/AssetUsePlace"
+        roomId:
+          type: integer
+          format: int64
+          description: For ROOM_ARTWORK.
+        roomName:
+          type: string
+          description: For ROOM_ARTWORK.
+        module:
+          type: string
+          description: For MODULE, its key.
+        moduleLabel:
+          description: For MODULE, what its section is called as shipped.
+          $ref: "#/components/schemas/LocalizedText"
     MenuItemDefinitionDto:
       type: object
-      required: [key, route, defaultIcon, defaultSortIndex, label, introducedRelease]
+      required: [key, route, defaultIcon, defaultSortIndex, label, introducedRelease, mandatory, content, usedBy]
       properties:
         key:
           type: string
@@ -2561,12 +3107,47 @@ components:
           $ref: "#/components/schemas/LocalizedText"
         introducedRelease:
           type: string
+        mandatory:
+          type: boolean
+          description: Always the first one; no scope can disable or re-sort it.
+        content:
+          $ref: "#/components/schemas/SectionContent"
+        usedBy:
+          type: array
+          description: >-
+            Every card and widget of the section that the property or a room has
+            chosen itself. While there is one, the section cannot be disabled
+            for the property.
+          items:
+            $ref: "#/components/schemas/MenuItemUseDto"
+    SectionContent:
+      type: string
+      enum: [placeholder, missing, present]
+      description: >-
+        What guests find in the section: a placeholder page because this release
+        has nothing for it, the same because nothing is set up yet (missing), or
+        its content.
+    MenuItemUseDto:
+      type: object
+      required: [kind, name]
+      properties:
+        kind:
+          type: string
+          enum: [card, widget]
+        name:
+          type: string
+          description: The `card` or `widget` of the home catalogue.
+        roomId:
+          type: integer
+          format: int64
+          description: The room that chose it for itself; absent for the property's choice.
     MenuItemConfigEntryDto:
       type: object
       description: >-
         One scope's override entry for a catalogue item. Every field except
         menuItemKey is optional — an absent field inherits per-field
-        (room → property → catalogue default).
+        (room → property → catalogue default), and so does each language of
+        the label.
       required: [menuItemKey]
       properties:
         menuItemKey:
@@ -2611,6 +3192,49 @@ components:
             A guest's own values go first. May be left out; always
             answered, empty without any.
           $ref: "#/components/schemas/WidgetValues"
+    RoomCardsDto:
+      type: object
+      properties:
+        own:
+          type: [array, "null"]
+          description: >-
+            The cards of this room alone, in their order, at most 4. Empty: the
+            room shows none, whatever the property has. Absent or null: it shows
+            the property's.
+          items:
+            $ref: "#/components/schemas/ActionCardDto"
+    RoomWidgetsDto:
+      type: object
+      properties:
+        own:
+          type: [array, "null"]
+          description: >-
+            The widgets of this room alone, in their order. Empty: the room
+            shows none, whatever the property has. Absent or null: it shows the
+            property's.
+          items:
+            $ref: "#/components/schemas/WidgetConfigDto"
+    RoomOverridesDto:
+      type: object
+      required: [roomId, menu]
+      properties:
+        roomId:
+          type: integer
+          format: int64
+        menu:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItemConfigEntryDto"
+        cards:
+          type: [array, "null"]
+          description: As `own` in RoomCardsDto.
+          items:
+            $ref: "#/components/schemas/ActionCardDto"
+        widgets:
+          type: [array, "null"]
+          description: As `own` in RoomWidgetsDto.
+          items:
+            $ref: "#/components/schemas/WidgetConfigDto"
     WidgetValues:
       type: object
       description: >-
@@ -2764,8 +3388,9 @@ components:
     AuditEntryDto:
       type: object
       description: >-
-        One audit row. Carries the NAME of a changed field, never a value.
-      required: [id, occurredAt, address, viaProxy, action, entity]
+        One save, login or other action. Carries the NAMES of the changed
+        fields, never a value.
+      required: [id, occurredAt, address, viaProxy, action, entity, fields]
       properties:
         id:
           type: integer
@@ -2775,16 +3400,16 @@ components:
           format: date-time
         actor:
           type: string
-          description: Principal username; absent when nobody was authenticated (a failed login).
+          description: Principal username; absent when nobody was authenticated (a failed login, the reset command on the box).
         address:
           type: string
-          description: Attributed client address (socket peer, or the trusted proxy's forwarded address).
+          description: Attributed client address (socket peer, or the trusted proxy's forwarded address); `console` for the reset command on the box.
         viaProxy:
           type: boolean
         action:
           type: string
           description: >-
-            login-success, login-failure, second-factor-required, create,
+            login-success, login-failure, create,
             update, delete, replace, confirm, rename, revoke, user-create,
             user-deactivate, user-reactivate, password-reset,
             password-change, second-factor-reset, second-factor-enroll,
@@ -2792,13 +3417,26 @@ components:
             recovery-codes-regenerate.
         entity:
           type: string
-          description: user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content.
+          description: >-
+            user, property, room, stay, asset, menu-config, action-cards,
+            widgets, device, module-content. `confirm` names the room that a
+            screen was paired with. A client also has to cope with others:
+            entries of an earlier or later version stay in the trail.
         entityId:
           type: string
-          description: The entity's id, the username, or "property" for a property-scope menu/card/widget replace.
-        field:
-          type: string
-          description: Name of the changed field (update rows only).
+          description: >-
+            The entity's id, the username, the key of the module, or "property"
+            for a property-scope menu/card/widget replace. Absent for a login
+            under a name that no account has.
+        fields:
+          type: array
+          description: >-
+            Names of the changed fields, sorted; those of a module are the
+            properties of its content. Empty where nothing is compared: after
+            create and delete, for lists and for content saved for the first
+            time.
+          items:
+            type: string
     AuditPageDto:
       type: object
       required: [entries, page, size, total]
@@ -2867,8 +3505,12 @@ components:
           type: string
     ConfirmPairingRequest:
       type: object
-      required: [roomId]
+      required: [code, roomId]
       properties:
+        code:
+          type: string
+          minLength: 1
+          description: As the kiosk shows it; case, spaces and hyphens don't matter.
         roomId:
           type: integer
           format: int64
@@ -2909,6 +3551,25 @@ components:
         name:
           type: string
           minLength: 1
+    RoomPreviewRequest:
+      type: object
+      required: [exampleGuest]
+      properties:
+        exampleGuest:
+          type: boolean
+          description: >-
+            Whether an example guest stands in while the room is vacant; without
+            one it shows the standby screen. A guest who is there always goes first.
+    RoomPreview:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Opaque; keep it in memory only.
+        currentGuest:
+          type: string
+          description: The name of who is there now; missing while the room is vacant.
     OccupancyState:
       type: string
       description: Derived — BOOKED and check-in ≤ now < check-out is OCCUPIED.
@@ -2945,7 +3606,9 @@ components:
           type: string
     GuestSettings:
       type: object
-      description: The kiosk's settingsConfig plus resolved defaults (room override, else property).
+      description: >-
+        The kiosk's settingsConfig plus resolved defaults (start value of the
+        active stay, else room override, else property), always offered ones.
       required: [languages, appearances, defaultLanguage, defaultAppearance]
       properties:
         languages:
@@ -3193,3 +3856,8 @@ components:
         reference:
           type: string
           description: Machine-usable reference (module/card, key, stay id, …).
+        field:
+          type: string
+          description: >-
+            The field of the request body at fault, as a path such as
+            `timezone` or `headline.de`; absent when it is not about one field.

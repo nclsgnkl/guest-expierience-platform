@@ -3,12 +3,15 @@ package de.gxp.asset;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.imageio.ImageIO;
 
@@ -18,9 +21,9 @@ import io.quarkus.test.junit.QuarkusTest;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 
 /**
- * Asset delete guard (T-16, REQ-324): deleting an asset referenced by the
- * property (logo/artwork) or by a room is a 409 NAMING the referrer; an
- * unreferenced asset deletes fine. All references are removed again — tests
+ * Asset delete guard: deleting an asset referenced by the
+ * property (logo/artwork) or by a room is a 409 NAMING the referrer, as does the
+ * list; an unreferenced asset deletes fine. All references are removed again — tests
  * share one database.
  */
 @QuarkusTest
@@ -43,6 +46,14 @@ class AssetDeleteGuardTest {
         }
     }
 
+    private static List<Map<String, Object>> uses(String token, int assetId) {
+        List<Map<String, Object>> uses = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/assets")
+                .then().statusCode(200).extract().jsonPath().getList("find { it.id == " + assetId + " }.uses");
+        uses.forEach(use -> use.values().removeIf(Objects::isNull));
+        return uses;
+    }
+
     @Test
     void assetReferencedAsPropertyLogoIs409NamingTheProperty() {
         String token = token();
@@ -62,6 +73,7 @@ class AssetDeleteGuardTest {
                     .then().statusCode(409)
                     .body("code", equalTo("asset-in-use"))
                     .body("details[0].reference", containsString("property (logo)"));
+            assertEquals(List.of(Map.of("place", "PROPERTY_LOGO")), uses(token, assetId));
         } finally {
             property.put("logoAssetId", null);
             given().header("Authorization", "Bearer " + token)
@@ -90,6 +102,8 @@ class AssetDeleteGuardTest {
                 .then().statusCode(409)
                 .body("code", equalTo("asset-in-use"))
                 .body("details[0].reference", containsString("room T16-ref"));
+        assertEquals(List.of(Map.of("place", "ROOM_ARTWORK", "roomId", roomId, "roomName", "Referenz")),
+                uses(token, assetId));
 
         given().header("Authorization", "Bearer " + token)
                 .when().delete("/api/manager/rooms/" + roomId)

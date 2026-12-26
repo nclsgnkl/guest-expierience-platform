@@ -35,9 +35,14 @@ public class AuthControl {
 
     /** The device role (REQ-410) — same bearer path, second token kind. */
     public static final String ROLE_DEVICE = "device";
-    /** Device identity attributes — set by the auth flow, read by the guest read model (REQ-411). */
+    /** A manager looking at the guest screen of one room; see {@code PreviewReadsOnly}. */
+    public static final String ROLE_PREVIEW = "preview";
+    /** Set by the auth flow, read by the guest read model. */
     public static final String DEVICE_ID_ATTRIBUTE = "gxp.device.id";
-    public static final String DEVICE_ROOM_ATTRIBUTE = "gxp.device.room-id";
+    /** The room of a device or preview. */
+    public static final String ROOM_ATTRIBUTE = "gxp.room-id";
+    /** Whether a preview shows an example guest while the room is vacant. */
+    public static final String EXAMPLE_GUEST_ATTRIBUTE = "gxp.preview.example-guest";
 
     private final UserControl userControl;
     private final AuditControl auditControl;
@@ -117,7 +122,7 @@ public class AuthControl {
         }
         throttle.recordSuccess(address);
         auditControl.recordLoginSuccess(verdict.username(), attribution);
-        TokenStore.IssuedToken issued = tokenStore.issue(verdict.username());
+        TokenStore.IssuedToken issued = tokenStore.issue(verdict.username(), verdict.credential());
         return new LoginResponse()
                 .token(issued.rawToken())
                 .username(verdict.username())
@@ -127,6 +132,12 @@ public class AuthControl {
 
     public void logout() {
         tokenStore.remove(identity.getAttribute(TokenIdentityProvider.ATTRIBUTE_TOKEN_HASH));
+    }
+
+    /** A token to look at one room, bound to the caller's session; ends the one before. */
+    public String startPreview(long roomId, boolean exampleGuest) {
+        return tokenStore.issuePreview(identity.getAttribute(TokenIdentityProvider.ATTRIBUTE_TOKEN_HASH),
+                roomId, exampleGuest);
     }
 
     /**

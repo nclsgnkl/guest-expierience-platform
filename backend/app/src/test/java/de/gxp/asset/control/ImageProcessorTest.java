@@ -53,6 +53,28 @@ class ImageProcessorTest {
         assertUpright(ImageProcessor.process(photo, "jpeg", 200), 200, 150);
     }
 
+    /** 48 megapixels, which the box does not decode in full. */
+    @Test
+    void thePhotoOfAPhoneBecomesAnImageAndAThumbnailOfItsProportions() throws IOException {
+        byte[] photo = withSegment(encode(corners(8064, 6048, "GWRB"), "jpeg"), 0xE1,
+                exif("Exif\0\0", exif(6, ByteOrder.BIG_ENDIAN)));
+        ProcessedImage stored = ImageProcessor.process(photo, "jpeg", 2560);
+        assertUpright(stored, 1920, 2560);
+        BufferedImage thumbnail = ImageIO.read(new ByteArrayInputStream(stored.thumbnail()));
+        assertEquals(240, thumbnail.getWidth());
+        assertEquals(320, thumbnail.getHeight());
+    }
+
+    @Test
+    void theThumbnailOfALogoStaysTransparentHoweverNarrowItIs() throws IOException {
+        byte[] logo = encode(new BufferedImage(2000, 3, BufferedImage.TYPE_INT_ARGB), "png");
+        BufferedImage thumbnail = ImageIO.read(new ByteArrayInputStream(
+                ImageProcessor.process(logo, "png", 2560).thumbnail()));
+        assertEquals(320, thumbnail.getWidth());
+        assertEquals(1, thumbnail.getHeight());
+        assertEquals(0, thumbnail.getRGB(160, 0));
+    }
+
     @Test
     void aJpegLosesItsMetadataButNoQuality() throws IOException {
         byte[] plain = encode(corners(80, 40, "RGBW"), "jpeg");
@@ -131,12 +153,19 @@ class ImageProcessorTest {
         assertEquals(height, image.getHeight());
         assertEquals(width, stored.width());
         assertEquals(height, stored.height());
+        assertCorners(image);
+        assertCorners(ImageIO.read(new ByteArrayInputStream(stored.thumbnail())));
+        String file = new String(stored.bytes(), StandardCharsets.ISO_8859_1);
+        assertFalse(file.contains("Exif") || file.contains("eXIf"));
+    }
+
+    private static void assertCorners(BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
         assertColour(Color.RED, image.getRGB(1, 1));
         assertColour(Color.GREEN, image.getRGB(width - 2, 1));
         assertColour(Color.BLUE, image.getRGB(1, height - 2));
         assertColour(Color.WHITE, image.getRGB(width - 2, height - 2));
-        String file = new String(stored.bytes(), StandardCharsets.ISO_8859_1);
-        assertFalse(file.contains("Exif") || file.contains("eXIf"));
     }
 
     private static void assertColour(Color expected, int actual) {

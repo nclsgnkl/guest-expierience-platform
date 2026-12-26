@@ -7,6 +7,9 @@ import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.RoomCardsDto;
+import de.gxp.api.model.RoomOverridesDto;
+import de.gxp.api.model.RoomWidgetsDto;
 import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.menu.control.MenuControl;
 import jakarta.annotation.security.RolesAllowed;
@@ -56,6 +59,16 @@ public class MenuResource implements ManagerMenuApi {
     }
 
     @Override
+    public RoomCardsDto getRoomOwnCards(Long roomId) {
+        return menuControl.getOwnCards(roomId);
+    }
+
+    @Override
+    public RoomWidgetsDto getRoomOwnWidgets(Long roomId) {
+        return menuControl.getOwnWidgets(roomId);
+    }
+
+    @Override
     public List<WidgetConfigDto> getRoomWidgets(Long roomId) {
         return menuControl.getWidgets(roomId);
     }
@@ -66,33 +79,49 @@ public class MenuResource implements ManagerMenuApi {
     }
 
     @Override
-    public List<ActionCardDto> updateActionCards(List<ActionCardDto> actionCardDto) {
-        return menuControl.putCards(null, actionCardDto);
+    public List<RoomOverridesDto> listRoomOverrides() {
+        return menuControl.getRoomOverrides();
     }
 
     @Override
-    public List<MenuItemConfigEntryDto> updateMenuConfig(List<MenuItemConfigEntryDto> menuItemConfigEntryDto) {
-        return menuControl.putConfig(null, menuItemConfigEntryDto);
+    public List<ActionCardDto> updateActionCards(List<ActionCardDto> actionCardDto, String ifMatch) {
+        return menuControl.putCards(null, actionCardDto, ifMatch);
     }
 
     @Override
-    public List<ActionCardDto> updateRoomActionCards(Long roomId, List<ActionCardDto> actionCardDto) {
-        return menuControl.putCards(roomId, actionCardDto);
+    public List<MenuItemConfigEntryDto> updateMenuConfig(List<MenuItemConfigEntryDto> menuItemConfigEntryDto,
+            String ifMatch) {
+        return menuControl.putConfig(null, menuItemConfigEntryDto, ifMatch);
+    }
+
+    @Override
+    public List<ActionCardDto> updateRoomActionCards(Long roomId, List<ActionCardDto> actionCardDto, String ifMatch) {
+        return menuControl.putCards(roomId, actionCardDto, ifMatch);
     }
 
     @Override
     public List<MenuItemConfigEntryDto> updateRoomMenuConfig(Long roomId,
-            List<MenuItemConfigEntryDto> menuItemConfigEntryDto) {
-        return menuControl.putConfig(roomId, menuItemConfigEntryDto);
+            List<MenuItemConfigEntryDto> menuItemConfigEntryDto, String ifMatch) {
+        return menuControl.putConfig(roomId, menuItemConfigEntryDto, ifMatch);
     }
 
     @Override
-    public List<WidgetConfigDto> updateRoomWidgets(Long roomId, List<WidgetConfigDto> widgetConfigDto) {
-        return menuControl.putWidgets(roomId, widgetConfigDto);
+    public RoomCardsDto updateRoomOwnCards(Long roomId, RoomCardsDto roomCardsDto, String ifMatch) {
+        return menuControl.putOwnCards(roomId, roomCardsDto, ifMatch);
     }
 
     @Override
-    public List<WidgetConfigDto> updateWidgets(List<WidgetConfigDto> widgetConfigDto) {
-        return menuControl.putWidgets(null, widgetConfigDto);
+    public RoomWidgetsDto updateRoomOwnWidgets(Long roomId, RoomWidgetsDto roomWidgetsDto, String ifMatch) {
+        return menuControl.putOwnWidgets(roomId, roomWidgetsDto, ifMatch);
+    }
+
+    @Override
+    public List<WidgetConfigDto> updateRoomWidgets(Long roomId, List<WidgetConfigDto> widgetConfigDto, String ifMatch) {
+        return menuControl.putWidgets(roomId, widgetConfigDto, ifMatch);
+    }
+
+    @Override
+    public List<WidgetConfigDto> updateWidgets(List<WidgetConfigDto> widgetConfigDto, String ifMatch) {
+        return menuControl.putWidgets(null, widgetConfigDto, ifMatch);
     }
 }

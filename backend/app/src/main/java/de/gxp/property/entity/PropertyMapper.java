@@ -1,5 +1,6 @@
 package de.gxp.property.entity;
 
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +34,8 @@ public final class PropertyMapper {
                 .brandPrimaryDeep(property.brandPrimaryDeep)
                 .brandSecondary(property.brandSecondary)
                 .defaultAppearance(AppearanceMode.fromValue(property.defaultAppearance))
+                .defaultCheckInTime(property.defaultCheckInTime.toString())
+                .defaultCheckOutTime(property.defaultCheckOutTime.toString())
                 .logoAssetId(property.logoAssetId)
                 .artworkAssetId(property.artworkAssetId)
                 .languages(languages.stream().map(PropertyMapper::toDto).toList())
@@ -76,6 +79,13 @@ public final class PropertyMapper {
         property.brandPrimaryDeep = dto.getBrandPrimaryDeep();
         property.brandSecondary = dto.getBrandSecondary();
         property.defaultAppearance = dto.getDefaultAppearance().toString();
+        // a client from before these fields leaves them out and must not reset them
+        if (dto.getDefaultCheckInTime() != null) {
+            property.defaultCheckInTime = LocalTime.parse(dto.getDefaultCheckInTime());
+        }
+        if (dto.getDefaultCheckOutTime() != null) {
+            property.defaultCheckOutTime = LocalTime.parse(dto.getDefaultCheckOutTime());
+        }
         property.logoAssetId = dto.getLogoAssetId();
         property.artworkAssetId = dto.getArtworkAssetId();
     }

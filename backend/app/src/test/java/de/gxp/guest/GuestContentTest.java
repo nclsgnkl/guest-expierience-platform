@@ -160,8 +160,9 @@ class GuestContentTest {
         content()
                 .body("occupancy", equalTo("OCCUPIED"))
                 .body("guestDisplayName", equalTo("Anna Schmidt"))
-                // the RAW override — only what the stay carries (language here)
-                .body("preference.language", equalTo("en"))
+                // what the manager set is where the stay starts, not a choice of the guest
+                .body("settings.defaultLanguage", equalTo("en"))
+                .body("preference.language", nullValue())
                 .body("preference.appearance", nullValue())
                 .body("home", notNullValue())
                 .body("home.headline.de", equalTo("Willkommen, Anna Schmidt!"));

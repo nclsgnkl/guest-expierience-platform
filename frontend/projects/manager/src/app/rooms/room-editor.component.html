@@ -1,0 +1,107 @@
+<app-panel [name]="id() || stored() ? t('room.title') : t('rooms.new')" (closed)="close()">
+  <form
+    class="panel__form"
+    novalidate
+    [formGroup]="form"
+    (submit)="$event.preventDefault(); save()"
+  >
+    <div class="panel__body form">
+      <app-form-alerts
+        [state]="state"
+        outdated="room.outdated"
+        enteredSince="panel.enteredSince"
+        (reload)="load()"
+      />
+
+      @if (state.ready()) {
+        <div class="field">
+          <label class="field__label" for="room-name">{{ t('room.name') }}</label>
+          <input
+            id="room-name"
+            class="field__input"
+            formControlName="name"
+            autocomplete="off"
+            aria-describedby="room-name-note"
+            [attr.aria-invalid]="!!state.problems().name"
+          />
+          <span id="room-name-note" class="field__note">
+            @if (state.problems().name; as text) {
+              <span class="problem">{{ text }}</span>
+            } @else {
+              {{ t('room.nameNote') }}
+            }
+          </span>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="room-code">{{ t('room.code') }}</label>
+          <input
+            id="room-code"
+            class="field__input"
+            formControlName="code"
+            autocomplete="off"
+            aria-describedby="room-code-note"
+            [attr.aria-invalid]="!!state.problems().code"
+          />
+          <span id="room-code-note" class="field__note">
+            @if (state.problems().code; as text) {
+              <span class="problem">{{ text }}</span>
+            } @else {
+              {{ t('room.codeNote') }}
+            }
+          </span>
+        </div>
+
+        @if (stored()) {
+          <div class="panel__actions">
+            <button type="button" class="button" [disabled]="state.busy()" (click)="remove()">
+              {{ t('page.delete') }}
+            </button>
+          </div>
+        }
+        @if (blockers(); as blockers) {
+          <section class="blocked" tabindex="-1" aria-labelledby="room-blocked" #blocked>
+            <h3 id="room-blocked">{{ t('room.blocked') }}</h3>
+            @if (blockers.stays.length > 0) {
+              <p>{{ t('room.blockedByStays') }}</p>
+              <ul>
+                @for (stay of blockers.stays; track stay.id) {
+                  <li>
+                    <a class="link" [routerLink]="['/stays', stay.id]">{{ stayText(stay) }}</a>
+                  </li>
+                }
+              </ul>
+            }
+            @if (blockers.screens.length > 0) {
+              <p>{{ t('room.blockedByScreens') }}</p>
+              <ul>
+                @for (screen of blockers.screens; track screen.id) {
+                  <li>
+                    <a class="link" [routerLink]="['/rooms/screens', screen.id]">{{
+                      screen.name
+                    }}</a>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      } @else if (state.busy()) {
+        <p class="hint" role="status">{{ t('overview.loading') }}</p>
+      }
+    </div>
+
+    <footer class="panel__foot">
+      <button type="button" class="button button--plain panel__cancel" (click)="close()">
+        {{ t('page.cancel') }}
+      </button>
+      <button
+        type="submit"
+        class="button button--primary"
+        [disabled]="state.busy() || !state.ready()"
+      >
+        {{ id() || stored() ? t('page.save') : t('page.create') }}
+      </button>
+    </footer>
+  </form>
+</app-panel>

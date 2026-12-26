@@ -236,10 +236,10 @@ public class UmgebungModuleControl implements LiveDataModule<UmgebungModuleConte
         return contents.read(this).orElseGet(() -> ContentRules.complete(new UmgebungModuleContentDto()));
     }
 
-    public UmgebungModuleContentDto replace(UmgebungModuleContentDto content) {
+    public UmgebungModuleContentDto replace(UmgebungModuleContentDto content, String ifMatch) {
         ContentRules.complete(content);
         ContentRules.validate(content, texts);
-        contents.write(this, content);
+        contents.write(this, content, ifMatch);
         updates.check(this::wish);
         return content;
     }

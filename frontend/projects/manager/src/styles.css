@@ -1,0 +1,472 @@
+/* docs/design/screens-manager.md */
+:root {
+  color-scheme: light;
+
+  --color-accent: #33287a;
+  --color-on-accent: #ffffff;
+  --color-accent-tint: #e9e6f7;
+  --color-text: #1d1b26;
+  --color-text-muted: #5d5a69;
+  --color-warning: #8a4100;
+  --color-warning-surface: #fff0dc;
+  --color-ok: #1f6b4a;
+  --color-ok-surface: #e0f3ea;
+  --color-neutral-surface: #eae8ee;
+  --color-surface: #ffffff;
+  --color-side-bar: #f4f3f6;
+  --color-line: #dcdae2;
+  --color-field: #7d7a8a;
+
+  --size-target: 2.75rem;
+}
+
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF,
+    U+20A0-20AB, U+20AD-20C0;
+}
+
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font:
+    400 0.9375rem / 1.4 Inter,
+    system-ui,
+    sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+strong {
+  font-weight: 600;
+}
+
+.page {
+  padding: 1.75rem 2rem;
+}
+
+/* what gets the focus is not left behind the save bar */
+.page :is(a, button, input, select, textarea, summary) {
+  scroll-margin-bottom: 6rem;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--size-target);
+  padding: 0 1rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.5rem;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.button--plain {
+  border-color: transparent;
+  background: none;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.field__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field__input {
+  width: 100%;
+  min-height: var(--size-target);
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-field);
+  border-radius: 0.5rem;
+  color: inherit;
+  background: var(--color-surface);
+  /* below 1rem phones zoom in on the field */
+  font: inherit;
+  font-size: 1rem;
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--color-warning);
+}
+
+.field__note {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-warning);
+}
+
+.field__note .problem {
+  display: block;
+  font-weight: 600;
+}
+
+.problem:empty,
+.field__note:empty,
+.field__note:has(> .problem:empty) {
+  display: none;
+}
+
+/* a date with its calendar */
+.date {
+  position: relative;
+}
+
+.date .field__input {
+  padding-inline-end: var(--size-target);
+}
+
+.date__open {
+  position: absolute;
+  inset: 0 0 auto auto;
+  --mat-icon-button-state-layer-size: var(--size-target);
+  --mat-icon-button-touch-target-size: var(--size-target);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: fit-content;
+  min-height: var(--size-target);
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+/* one of few choices */
+.switch {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.5rem;
+}
+
+.switch__choice {
+  min-height: var(--size-target);
+  padding: 0 0.875rem;
+  border: 0;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch__choice:disabled {
+  cursor: default;
+}
+
+.switch__choice[aria-pressed='true'] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.switch__choice:focus-visible {
+  outline-offset: -4px;
+}
+
+.switch__choice[aria-pressed='true']:focus-visible {
+  outline-color: var(--color-on-accent);
+}
+
+/* on or off */
+.toggle {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: var(--size-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+}
+
+.toggle::before,
+.toggle::after {
+  position: absolute;
+  top: 50%;
+  border-radius: 1rem;
+  content: '';
+  translate: 0 -50%;
+}
+
+.toggle::before {
+  inset-inline: 0;
+  height: 1.75rem;
+  background: var(--color-field);
+}
+
+.toggle::after {
+  left: 0.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--color-surface);
+}
+
+.toggle[aria-checked='true']::before {
+  background: var(--color-accent);
+}
+
+.toggle[aria-checked='true']::after {
+  left: 1.5rem;
+}
+
+.toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* what is inside of app-panel */
+.panel__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel__body {
+  flex: 1;
+  align-content: start;
+  overflow-y: auto;
+  padding: 0.5rem 1.5rem 1.5rem;
+}
+
+.panel__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.notice--warning {
+  background: var(--color-warning-surface);
+}
+
+.notice--info {
+  background: var(--color-accent-tint);
+}
+
+.notice > ng-icon {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.notice--info > ng-icon {
+  color: var(--color-accent);
+}
+
+/* on the phone a button goes below it */
+.notice > span {
+  flex: 1 1 12rem;
+}
+
+.notice > .button {
+  flex: none;
+  margin: -0.25rem -0.5rem -0.25rem auto;
+}
+
+/* logos are often white or transparent */
+.picture-ground {
+  object-fit: contain;
+  background: repeating-conic-gradient(#b8b5c4 0 25%, #cfcdd8 0 50%) 0 0 / 1rem 1rem;
+}
+
+.mat-datepicker-content {
+  --mat-datepicker-calendar-container-elevation-shadow: 0 0.25rem 1.5rem rgb(29 27 38 / 0.3);
+}
+
+/* a dialog at the side, over the full height */
+.side.mat-mdc-dialog-panel {
+  width: max(50rem, 62.5vw) !important;
+  --mat-dialog-container-shape: 0;
+}
+
+.dialog {
+  width: 26rem;
+  max-width: 100%;
+  padding: 1.25rem;
+  letter-spacing: normal;
+  --mat-dialog-subhead-size: 1.375rem;
+  --mat-dialog-subhead-weight: 600;
+  --mat-dialog-subhead-tracking: normal;
+}
+
+/* two classes: Material styles its title after this sheet */
+.dialog .dialog__title {
+  padding: 0;
+}
+
+.dialog .dialog__title::before {
+  display: none;
+}
+
+.dialog__text {
+  margin: 0.75rem 0 1rem;
+}
+
+.dialog__title + .form {
+  margin-top: 1rem;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+@media (max-width: 47.99rem) {
+  h1 {
+    font-size: 1.375rem;
+  }
+
+  .page {
+    padding: 1rem 1.25rem;
+  }
+
+  /* and the bar with the pages below that */
+  .page :is(a, button, input, select, textarea, summary) {
+    scroll-margin-bottom: 10rem;
+  }
+
+  .panel__body {
+    padding-inline: 1.25rem;
+  }
+
+  .panel__foot {
+    padding: 0.75rem 1.25rem;
+  }
+
+  .panel__foot > .button {
+    flex: 1;
+  }
+
+  /* the arrow at the top does the same */
+  .panel__cancel {
+    display: none;
+  }
+
+  .form > .button,
+  .dialog__actions > .button {
+    width: 100%;
+  }
+
+  /* dialogs rise from the bottom edge; important, because the position is set on the element */
+  .cdk-global-overlay-wrapper:has(> .sheet) {
+    align-items: flex-end !important;
+  }
+
+  .sheet.mat-mdc-dialog-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    --mat-dialog-container-shape: 1.25rem 1.25rem 0 0;
+  }
+
+  .sheet .dialog {
+    width: 100%;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,36 @@
+/* The one Sass file: Angular Material derives its theme only there. The colours come
+   from styles.css, so that Material and our own CSS share them. */
+@use '@angular/cdk';
+@use '@angular/material' as mat;
+
+/* Hides what the LiveAnnouncer says to screen readers: it brings no style of its own. */
+@include cdk.a11y-visually-hidden();
+
+html {
+  @include mat.theme(
+    (
+      color: mat.$violet-palette,
+      typography: Inter,
+      density: 0,
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: var(--color-accent),
+      on-primary: var(--color-on-accent),
+      primary-container: var(--color-accent-tint),
+      on-primary-container: var(--color-accent),
+      secondary-container: var(--color-accent-tint),
+      on-secondary-container: var(--color-accent),
+      error: var(--color-warning),
+      error-container: var(--color-warning-surface),
+      on-error-container: var(--color-warning),
+      surface: var(--color-surface),
+      surface-container: var(--color-surface),
+      surface-container-high: var(--color-surface),
+      on-surface: var(--color-text),
+      on-surface-variant: var(--color-text-muted),
+      outline-variant: var(--color-line),
+    )
+  );
+}

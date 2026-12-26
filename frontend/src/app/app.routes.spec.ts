@@ -11,6 +11,7 @@ import { routes } from './app.routes';
 import { DeviceTokenStore } from './core/api/device-token.store';
 import type { PropertyConfig } from './core/content/property.model';
 import { GuestDataService } from './core/guest/guest-data.service';
+import { GuestStateRoutingService } from './core/guest/guest-state-routing.service';
 import { HOME_RETURN_MS } from './core/home-return/home-return.service';
 import { REGISTERED_ICONS } from './core/icons/registered-icons';
 import { GUEST_MODULES } from './core/modules/module-api';
@@ -235,6 +236,26 @@ describe('app.routes', () => {
     await harness.navigateByUrl('/connection');
 
     expect(TestBed.inject(Router).url).toBe('/standby');
+  });
+
+  it.each([
+    ['standby', 'VACANT', '/standby'],
+    ['the app', 'OCCUPIED', '/einstellungen'],
+  ] as const)('a screen revoked in %s goes to /pairing without rendering what is gone', async (...given) => {
+    const [, state, path] = given;
+    setup({ occupancy: state });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(path);
+    TestBed.inject(GuestStateRoutingService);
+
+    token.set(null);
+    config.set(null);
+    occupancy.set(null);
+    expect(() => TestBed.tick()).not.toThrow();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/pairing');
+    expect(harness.fixture.nativeElement.textContent).not.toContain('Testhaus');
   });
 
   describe('after 3 minutes without a touch', () => {

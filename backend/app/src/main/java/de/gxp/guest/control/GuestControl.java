@@ -1,6 +1,7 @@
 package de.gxp.guest.control;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,11 +11,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.api.model.ActionCardDto;
+import de.gxp.api.model.AppearanceOptionDto;
 import de.gxp.api.model.GuestActionCard;
 import de.gxp.api.model.GuestBrand;
 import de.gxp.api.model.GuestContent;
@@ -31,6 +34,7 @@ import de.gxp.api.model.GuestStandby;
 import de.gxp.api.model.GuestWidget;
 import de.gxp.api.model.GuestWidgetSettings;
 import de.gxp.api.model.GuestWidgetSettingsUpdate;
+import de.gxp.api.model.LanguageOptionDto;
 import de.gxp.api.model.OccupancyState;
 import de.gxp.api.model.PropertyDto;
 import de.gxp.api.model.RoomDto;
@@ -61,9 +65,9 @@ import jakarta.ws.rs.core.Response;
  * Control — the guest read model (REQ-416..426): the ONE place where
  * cross-feature composition is expected, deliberately read-only (spec §4)
  * plus the stay-anchored writes of preference and widget settings. Its Boundary
- * ({@code de.gxp.guest.boundary.GuestResource}) is
- * {@code @RolesAllowed("device")} class-wide, and
- * every method here derives the room EXCLUSIVELY from the authenticated device
+ * ({@code de.gxp.guest.boundary.GuestResource}) lets devices in, and previews
+ * for reading, and
+ * every method here derives the room EXCLUSIVELY from that authenticated
  * identity — no method takes a room, stay, device or property parameter. The
  * stay key in a write only guards it.
  *
@@ -123,7 +127,7 @@ public class GuestControl {
      * Everything the device's room renders from, in ONE document
      * (REQ-941/942/944/946/948) — property, room, occupancy, settings,
      * resolved menu, standby texts, and for an occupied room the stay-derived
-     * half: display name, raw preference override and {@code home}.
+     * half: display name, the guest's own preference and {@code home}.
      *
      * <p><b>Always throws the built 200/304 Response</b>, the same shape
      * {@code AssetControl.binary} ships: an entity-carrying
@@ -149,10 +153,13 @@ public class GuestControl {
     @Transactional
     public GuestContent content(String ifNoneMatch) {
         long roomId = roomId();
-        StayDto stay = stayControl.activeStayOf(roomId);
+        StayDto stay = stayOf(roomId);
         Map<String, Map<String, List<String>>> widgetSettings = stay == null
                 ? Map.of() : stayControl.widgetSettingsOf(stay.getId());
-        EntityTag etag = new EntityTag(contentVersion.stampFor(roomId, stay, widgetSettings));
+        GuestPreference preference = stay == null ? null : preferenceOf(stay);
+        String stayKey = stay == null ? null : stayKeyOf(stay);
+        EntityTag etag = new EntityTag(
+                contentVersion.stampFor(roomId, stay, stayKey, preference, widgetSettings));
         if (ifNoneMatch != null && etag.getValue().equals(ifNoneMatch.replace("\"", ""))) {
             throw new WebApplicationException(Response.notModified(etag).build());
         }
@@ -175,11 +182,14 @@ public class GuestControl {
                 .settings(new GuestSettings()
                         .languages(property.getLanguages())
                         .appearances(property.getAppearances())
-                        // resolved defaults: room override, else property default
-                        .defaultLanguage(room.getDefaultLanguage() != null
-                                ? room.getDefaultLanguage() : property.getMainLanguage())
-                        .defaultAppearance(room.getDefaultAppearance() != null
-                                ? room.getDefaultAppearance() : property.getDefaultAppearance()))
+                        .defaultLanguage(firstOffered(
+                                property.getLanguages().stream().map(LanguageOptionDto::getCode).toList(),
+                                stay == null ? null : stay.getLanguage(), room.getDefaultLanguage(),
+                                property.getMainLanguage()))
+                        .defaultAppearance(firstOffered(
+                                property.getAppearances().stream().map(AppearanceOptionDto::getMode).toList(),
+                                stay == null ? null : stay.getAppearance(), room.getDefaultAppearance(),
+                                property.getDefaultAppearance())))
                 .menu(new GuestMenu()
                         .items(menu)
                         .settingsEntry(settingsEntry(languages)))
@@ -189,10 +199,8 @@ public class GuestControl {
         if (stay != null) {
             content.guestDisplayName(stay.getDisplayName());
             content.stayEndsAt(stay.getCheckOut());
-            content.stayKey(stayControl.guestKeyOf(stay.getId()));
-            content.preference(new GuestPreference()
-                    .language(stay.getLanguage() == null ? null : stay.getLanguage().toString())
-                    .appearance(stay.getAppearance() == null ? null : stay.getAppearance().toString()));
+            content.stayKey(stayKey);
+            content.preference(preference);
             content.home(home(property, room, stay, menu, roomId, languages, widgetSettings));
         }
 
@@ -363,7 +371,7 @@ public class GuestControl {
     public Map<String, Object> widgetData(String module, String widget) {
         long roomId = roomId();
         ActiveWidget shown = shownWidget(roomId, module, widget);
-        StayDto stay = stayControl.activeStayOf(roomId);
+        StayDto stay = stayOf(roomId);
         return moduleHostControl.widgetData(module, widget, shown.start(),
                 stay == null ? Map.of() : guestSettings(stay, shown))
                 .orElseThrow(GuestControl::noWidget);
@@ -404,7 +412,7 @@ public class GuestControl {
     }
 
     private StayDto requireStay(long roomId) {
-        StayDto stay = stayControl.activeStayOf(roomId);
+        StayDto stay = stayOf(roomId);
         if (stay == null) {
             throw ApiErrors.conflict("room-vacant", "The room has no active stay");
         }
@@ -454,14 +462,43 @@ public class GuestControl {
 
     // ------------------------------------------------------------ internals
 
-    /** The room — EXCLUSIVELY from the device identity (REQ-411), set by the auth flow. */
+    /** The room's active stay, else the example guest that a preview may ask for, else null. */
+    private StayDto stayOf(long roomId) {
+        StayDto stay = stayControl.activeStayOf(roomId);
+        boolean example = stay == null
+                && Boolean.TRUE.equals(identity.getAttribute(AuthControl.EXAMPLE_GUEST_ATTRIBUTE));
+        return example ? ExampleGuest.of(propertyControl.guestView()) : stay;
+    }
+
+    private GuestPreference preferenceOf(StayDto stay) {
+        return ExampleGuest.is(stay) ? new GuestPreference() : stayControl.preferenceOf(stay.getId());
+    }
+
+    /** A preview only needs to tell stays apart, so managers do not get to know the key itself. */
+    private String stayKeyOf(StayDto stay) {
+        String key = ExampleGuest.is(stay) ? "example" : stayControl.guestKeyOf(stay.getId());
+        return identity.hasRole(AuthControl.ROLE_PREVIEW)
+                ? UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString() : key;
+    }
+
+    /** The room — EXCLUSIVELY from the identity, set by the auth flow. */
     private long roomId() {
-        Long roomId = identity.getAttribute(AuthControl.DEVICE_ROOM_ATTRIBUTE);
+        Long roomId = identity.getAttribute(AuthControl.ROOM_ATTRIBUTE);
         if (roomId == null) {
-            // unreachable behind the Boundary's @RolesAllowed("device"); fail closed anyway
+            // unreachable behind the roles of the Boundary; fail closed anyway
             throw ApiErrors.notFound("unknown-room", "No room identity");
         }
         return roomId;
+    }
+
+    /**
+     * The nearest start value that the property still offers: a kiosk refuses content whose
+     * default is not among the options. The property's own always is.
+     */
+    @SafeVarargs
+    private static <T> T firstOffered(List<T> offered, T... startValues) {
+        return Stream.of(startValues).filter(value -> value != null && offered.contains(value))
+                .findFirst().orElseThrow();
     }
 
     /** Offered language codes, in display order (REQ-426: localized maps carry exactly these). */

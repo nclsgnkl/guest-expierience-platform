@@ -1,0 +1,171 @@
+<app-panel [name]="t('rooms.pair')" (closed)="close()">
+  @if (step() === 'form') {
+    <form
+      class="panel__form"
+      novalidate
+      [formGroup]="form"
+      (submit)="$event.preventDefault(); pair()"
+    >
+      <div class="panel__body form">
+        <app-form-alerts [state]="state" />
+
+        @if (state.ready() && !hasRooms()) {
+          <p class="hint">{{ t('rooms.none') }}</p>
+          <a class="button button--primary" routerLink="/rooms/new">{{ t('rooms.new') }}</a>
+        } @else if (state.ready()) {
+          <p class="intro">{{ t('pair.intro') }}</p>
+          <details>
+            <summary>{{ t('pair.newTablet') }}</summary>
+            <ol>
+              <li>
+                {{ t('pair.certificate') }}
+                <a class="address" routerLink="/certificate" target="_blank">{{
+                  certificateAddress
+                }}</a>
+              </li>
+              <li>
+                {{ t('pair.open') }} <strong class="address">{{ guestAddress }}</strong>
+              </li>
+            </ol>
+          </details>
+
+          <div class="field">
+            <label class="field__label" for="pair-code">{{ t('pair.code') }}</label>
+            <input
+              id="pair-code"
+              class="field__input code"
+              formControlName="code"
+              autocomplete="off"
+              autocapitalize="characters"
+              autocorrect="off"
+              spellcheck="false"
+              aria-describedby="pair-code-note"
+              [attr.aria-invalid]="!!state.problems().code"
+            />
+            <span id="pair-code-note" class="field__note"
+              ><span class="problem">{{ state.problems().code }}</span></span
+            >
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pair-roomId">{{ t('pair.room') }}</label>
+            <select
+              id="pair-roomId"
+              class="field__input"
+              formControlName="roomId"
+              aria-describedby="pair-roomId-note"
+              [attr.aria-invalid]="!!state.problems().roomId"
+            >
+              @if (form.controls.roomId.value === null) {
+                <option [ngValue]="null">{{ t('field.chooseRoom') }}</option>
+              }
+              @for (room of house.current()!.rooms; track room.id) {
+                <option [ngValue]="room.id">{{ room.displayName }}</option>
+              }
+            </select>
+            <span id="pair-roomId-note" class="field__note"
+              ><span class="problem">{{ state.problems().roomId }}</span></span
+            >
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="pair-name">{{ t('screen.name') }}</label>
+            <input
+              id="pair-name"
+              class="field__input"
+              formControlName="name"
+              autocomplete="off"
+              aria-describedby="pair-name-note"
+              [attr.aria-invalid]="!!state.problems().name"
+            />
+            <span id="pair-name-note" class="field__note">
+              @if (state.problems().name; as text) {
+                <span class="problem">{{ text }}</span>
+              } @else {
+                {{ t('screen.nameNote') }}
+              }
+            </span>
+          </div>
+
+          @if (alreadyThere(); as text) {
+            <p class="notice notice--info">
+              <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+              <span>{{ text }}</span>
+            </p>
+          }
+        } @else if (state.busy()) {
+          <p class="hint" role="status">{{ t('overview.loading') }}</p>
+        } @else {
+          <button type="button" class="button" (click)="begin()">{{ t('overview.retry') }}</button>
+        }
+      </div>
+
+      <footer class="panel__foot">
+        <button type="button" class="button button--plain panel__cancel" (click)="close()">
+          {{ t('page.cancel') }}
+        </button>
+        @if (hasRooms()) {
+          <button
+            type="submit"
+            class="button button--primary"
+            [disabled]="state.busy() || !state.ready()"
+          >
+            {{ t('pair.submit') }}
+          </button>
+        }
+      </footer>
+    </form>
+  } @else {
+    <div class="panel__body">
+      <div id="pair-step" class="step" tabindex="-1" role="status">
+        @switch (step()) {
+          @case ('waiting') {
+            <p class="step__title">{{ t('pair.waiting') }}</p>
+            <mat-progress-bar mode="indeterminate" [attr.aria-label]="t('pair.waiting')" />
+            <p class="hint">{{ t('pair.waitingNote') }}</p>
+          }
+          @case ('paired') {
+            <p class="step__title step__title--ok">
+              <ng-icon name="phosphorCheckCircle" size="1.75rem" aria-hidden="true" />
+              {{ t('pair.done', { screen: wanted().name, room: wanted().room }) }}
+            </p>
+          }
+          @case ('silent') {
+            <p class="notice notice--warning">
+              <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+              <span>{{ t(checkProblem() ?? 'pair.silent') }}</span>
+            </p>
+            @if (!checkProblem()) {
+              <p>{{ t('pair.silentCheck') }}</p>
+              <p>{{ t('pair.silentSame') }}</p>
+              <p>{{ t('pair.silentOther') }}</p>
+            }
+          }
+        }
+      </div>
+    </div>
+    <footer class="panel__foot">
+      @switch (step()) {
+        @case ('waiting') {
+          <button type="button" class="button" (click)="close()">{{ t('page.close') }}</button>
+        }
+        @case ('paired') {
+          <button type="button" class="button button--plain" (click)="begin()">
+            {{ t('pair.another') }}
+          </button>
+          <button type="button" class="button button--primary" (click)="close()">
+            {{ t('pair.finish') }}
+          </button>
+        }
+        @case ('silent') {
+          <button type="button" class="button" (click)="enterNewCode()">
+            {{ t('pair.newCode') }}
+          </button>
+          <button type="button" class="button button--primary" (click)="wait()">
+            {{ t('pair.waitOn') }}
+          </button>
+        }
+      }
+    </footer>
+  }
+</app-panel>

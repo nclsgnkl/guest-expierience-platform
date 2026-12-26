@@ -1,5 +1,7 @@
 package de.gxp.property.entity;
 
+import java.time.LocalTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -11,8 +13,8 @@ import jakarta.persistence.Table;
  * {@code AssetControl} (cross-feature Controls only, spec §4).
  *
  * <p>The TYPE is {@code public} only because Java has no sub-package
- * visibility and {@code de.gxp.property.control} names it (spec §4,
- * constitution v1.6.0); it still never leaves {@code de.gxp.property}, which
+ * visibility and {@code de.gxp.property.control} names it (spec §4);
+ * it still never leaves {@code de.gxp.property}, which
  * the architecture guards enforce instead of the compiler.
  *
  * <p>Fields are widened per field: only {@code id} is read across the
@@ -47,6 +49,12 @@ public class Property {
 
     @Column(name = "default_appearance", nullable = false)
     String defaultAppearance;
+
+    @Column(name = "default_check_in_time", nullable = false)
+    LocalTime defaultCheckInTime;
+
+    @Column(name = "default_check_out_time", nullable = false)
+    LocalTime defaultCheckOutTime;
 
     @Column(name = "logo_asset_id")
     Long logoAssetId;

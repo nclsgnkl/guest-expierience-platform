@@ -23,5 +23,9 @@ export interface ApiErrorDetail {
      * Machine-usable reference (module/card, key, stay id, …).
      */
     reference?: string;
+    /**
+     * The field of the request body at fault, as a path such as `timezone` or `headline.de`; absent when it is not about one field.
+     */
+    field?: string;
 }
 

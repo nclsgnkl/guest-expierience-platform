@@ -1,5 +1,11 @@
 # Frontend
 
+Two apps in one workspace: the guest app (`frontend`, in `src/`) and the manager app
+(`manager`, in `projects/manager/`). `ng serve` and `ng build` mean the guest app unless the
+project is named; `ng test` runs both. The manager app is at `http://localhost:4201/manage/`
+after `ng serve manager`. Its preview of the guest screen needs the bundled app
+(`http://localhost:8080/manage/`), not `ng serve manager`.
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.4.
 
 Working conventions live in `CLAUDE.md` (binding); design specs under
@@ -30,8 +36,7 @@ the public dev-only token `gxp-dev-device-token`
 Useful dev states:
 - **Pairing screen:** revoke the seeded device via the manager API (or set an
   invalid `gxp.device-token` in localStorage) — the next poll's 401 wipes the
-  kiosk to `/pairing`; confirm the shown code via
-  `POST /api/manager/pairings/{code}/confirm`.
+  kiosk to `/pairing`; pair it again in the manager app (`/manage/rooms/pair`).
 - **Standby:** delete the active stay via `DELETE /api/manager/stays/{id}`.
 - **Staleness pill / connection screen:** stop the backend; with a cache the
   kiosk renders stale, without one it shows the connection screen — both heal

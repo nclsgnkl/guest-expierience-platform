@@ -1,0 +1,169 @@
+@if (overview(); as view) {
+  <header class="head">
+    <div class="head__title">
+      <h1>{{ title(view.now) }}</h1>
+      <p class="head__state">
+        {{ t('overview.asOf', { time: clock(view.now) }) }}
+        <button
+          type="button"
+          class="button button--plain"
+          [disabled]="reading.loading()"
+          (click)="reading.load()"
+        >
+          {{ t('overview.reload') }}
+        </button>
+      </p>
+    </div>
+    @if (view.rooms.length > 0) {
+      <a class="button head__pair" routerLink="/rooms/pair">
+        <ng-icon name="phosphorMonitor" size="1.125rem" aria-hidden="true" />
+        {{ t('rooms.pair') }}
+      </a>
+    }
+    <a class="button button--primary head__new" routerLink="/stays/new">
+      <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+      {{ t('stays.new') }}
+    </a>
+  </header>
+
+  @if (reading.problem(); as text) {
+    <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+  }
+
+  @for (screen of view.silent; track screen.id) {
+    @let silent = silentText(screen, view.now);
+    <p class="notice notice--warning">
+      <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+      <span
+        >{{ silent.before }}<strong>{{ screen.room }}</strong
+        >{{ silent.after }}</span
+      >
+      <a
+        class="button button--plain"
+        routerLink="/rooms"
+        [fragment]="'room-' + screen.roomId"
+        [attr.aria-label]="t('overview.toRoom') + ': ' + screen.room"
+        >{{ t('overview.toRoom') }}</a
+      >
+    </p>
+  }
+
+  <section>
+    <h2>{{ t('overview.today') }}</h2>
+    @for (entry of view.today; track $index) {
+      <p class="event">
+        <span class="event__time">{{ clock(entry.at) }}</span>
+        <span class="event__text">
+          <strong>{{ kindText(entry) }}</strong
+          >&ngsp;
+          <span class="event__guest">{{ entry.guest }}</span>
+          <span class="event__room">{{ entry.room }}</span>
+        </span>
+        <a
+          class="button button--plain event__open"
+          [routerLink]="['/stays', entry.stayId]"
+          [attr.aria-label]="t('overview.openStay', { guest: entry.guest })"
+          >{{ t('overview.open') }}</a
+        >
+      </p>
+    } @empty {
+      <p class="hint">{{ t('overview.nobodyToday') }}</p>
+    }
+  </section>
+
+  <section>
+    <h2>{{ t('overview.rooms') }}</h2>
+    <ul class="rooms">
+      @for (room of view.rooms; track room.id) {
+        <li class="room">
+          <h3 class="room__name">{{ room.name }}</h3>
+          <p class="room__screen" [class]="'room__screen--' + room.screen">
+            <span class="room__screen-text">{{ screenText(room) }}</span>
+          </p>
+          <p class="room__stay">
+            <span class="room__guest" [class.room__guest--none]="!room.current">{{
+              room.current?.guest ?? t('overview.vacant')
+            }}</span>
+            <span class="room__until">{{ untilText(room, view.now) }}</span>
+          </p>
+          @if (nextText(room, view.now); as next) {
+            <p class="room__next">{{ next }}</p>
+          }
+          <div class="room__actions">
+            @if (stayOf(room); as stay) {
+              <a
+                class="button room__open"
+                [routerLink]="['/stays', stay]"
+                [attr.aria-label]="t('overview.stayIn', { room: room.name })"
+              >
+                <span class="room__open-text">{{ t('overview.stay') }}</span>
+                <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+              </a>
+            } @else {
+              <a
+                class="button room__open"
+                routerLink="/stays/new"
+                [queryParams]="{ room: room.id }"
+                [attr.aria-label]="t('overview.newStayIn', { room: room.name })"
+              >
+                <span class="room__open-text">{{ t('stays.new') }}</span>
+                <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+              </a>
+            }
+            <app-preview-button
+              class="room__preview"
+              [room]="{ id: room.id, displayName: room.name }"
+            />
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (view.rooms.length === 0) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('overview.noRooms') }}</span>
+      <a class="button button--plain" routerLink="/rooms/new">{{ t('rooms.new') }}</a>
+    </p>
+  } @else if (withoutScreen(view.rooms); as missing) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ missing.text }}</span>
+      <a class="button button--plain" routerLink="/rooms/pair" [queryParams]="missing.address">{{
+        t('rooms.pair')
+      }}</a>
+    </p>
+  }
+  @if (setup(); as missing) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('overview.lookMissing', { missing: missing.names }) }}</span>
+      <a class="button button--plain" routerLink="/greeting" [queryParams]="missing.address">{{
+        t('overview.complete')
+      }}</a>
+    </p>
+  }
+  @for (section of emptySections(); track section.path) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('overview.emptySection', { section: section.name }) }}</span>
+      <a
+        class="button button--plain"
+        [routerLink]="section.path"
+        [attr.aria-label]="t('module.setUp') + ': ' + section.name"
+        >{{ t('module.setUp') }}</a
+      >
+    </p>
+  }
+} @else {
+  <h1>{{ t('nav.overview') }}</h1>
+  @if (reading.problem(); as text) {
+    <p class="notice notice--warning" role="alert">{{ t(text) }}</p>
+    <button type="button" class="button" [disabled]="reading.loading()" (click)="reading.load()">
+      {{ t('overview.retry') }}
+    </button>
+  } @else {
+    <p class="hint" role="status">{{ t('overview.loading') }}</p>
+  }
+}

@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.logging.LogRecord;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -221,6 +222,14 @@ class UmgebungModuleTest {
 
         put(content("ownPlaces", List.of(own("Neu"), own("Museum", "id", id)))).statusCode(200)
                 .body("ownPlaces[1].id", equalTo(id)).body("ownPlaces[0].id", not(equalTo(id)));
+    }
+
+    @Test
+    void theSameContentSentTwiceIsNoOtherVersionWhenNewOwnPlacesBringTheirIds() {
+        Map<String, Object> content = content("ownPlaces", List.of(own("Museum", "id", "own/" + UUID.randomUUID())));
+        String version = put(content).statusCode(200).extract().header("ETag");
+
+        put(content).statusCode(200).header("ETag", equalTo(version));
     }
 
     static Stream<Arguments> foreignProperties() {

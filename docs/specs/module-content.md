@@ -20,17 +20,19 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
   unbelegte Zimmer übertragen werden. Sie erscheinen nie in Logs oder im Änderungsprotokoll.
 
 ### Inhalte pflegen
-- Der Betreiber pflegt Modul-Inhalte über die Manager-API, nur mit Administrator-Anmeldung.
+- Der Betreiber pflegt Modul-Inhalte in der Manager-Oberfläche.
   Jede Änderung wird protokolliert und erreicht den Kiosk ohne Neuladen.
+- Hat inzwischen jemand anderes gespeichert, wird nichts überschrieben. Kann die Box einen Inhalt nicht
+  mehr lesen, beginnt der Betreiber nach einer Rückfrage neu; ersetzt wird der alte erst beim Speichern.
 - Inhalte können hochgeladene Bilder nennen. Gäste erhalten nur die, die der Bereich zeigt; ein
   genanntes Bild lässt sich nicht löschen.
 - Jeder übersetzte Text braucht beim Speichern eine Fassung in der Hauptsprache; andere Sprachen
   fallen darauf zurück. Wird die Hauptsprache später geändert, erscheint die vorhandene Fassung.
-  `info` fasst höchstens 10 Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen
+  `info` fasst höchstens 10 sortierbare Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen
   gelten für die Eingabe; mit ausgefüllten Platzhaltern darf ein Text länger werden.
   Passen die Zeilen nicht auf den Bildschirm, wischt der Gast innerhalb der Liste.
-- Die API-Dokumentation (Swagger UI) ist standardmäßig erreichbar, auch produktiv, und lässt
-  sich vom Betreiber abschalten. Die Aufrufe selbst bleiben geschützt.
+- Die API-Dokumentation (Swagger UI) ist ab Werk aus; der Betreiber kann sie einschalten. Die
+  Aufrufe selbst bleiben geschützt.
 
 ### Gäste-WLAN
 - Gilt für die ganze Unterkunft.
@@ -42,20 +44,19 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
   Passworts, dass keines nötig ist; bei verstecktem Netz, wie man es von Hand hinzufügt.
 - Der QR-Code entsteht auf dem Kiosk, ohne Internet, und ist hell wie dunkel scanbar.
 - Netzwerkname und Passwort werden nicht übersetzt und genau so übernommen wie eingegeben,
-  Leerzeichen eingeschlossen.
+  Leerzeichen eingeschlossen. Das Passwort ist beim Pflegen verdeckt, bis man es zeigt.
 
 ## Nicht enthalten
-- Keine Manager-Oberfläche.
 - Keine abweichenden Modul-Inhalte je Zimmer oder Aufenthalt.
 - Die Plattform richtet das WLAN nicht ein und prüft die Zugangsdaten nicht.
 - Kein Nachladen von Modulen zur Laufzeit; Module werden mit der App ausgeliefert.
 
 ## Entscheidungen
-- Module dürfen künftig je Zimmer oder Aufenthalt variieren. Der Vorrang (Aufenthalt, dann
-  Zimmer, dann Unterkunft) wird allein vom Kern bestimmt und erst mit dem ersten Modul gebaut,
-  das ihn braucht.
+- Inhalte gelten für das ganze Haus: Ein Zimmer weicht nur ab, wo sich Zimmer wirklich
+  unterscheiden (Bild, Startsprache, Startdarstellung, Menü, Karten, Widgets), ein Aufenthalt
+  enthält nur Angaben zum Besuch.
 - Module sind keine wiederverwendbaren Bausteine: Braucht ein weiterer Bereich Inhalt, bekommt
   er ein eigenes Modul, auch wenn es einem vorhandenen ähnelt.
 - Inhalt je Modul mit fester, geprüfter Struktur; kein generisches Zeilen-/CMS-Modell.
-- Swagger ist ab Werk aktiv, weil die API bis zu einer Manager-Oberfläche das einzige
-  Pflegewerkzeug ist.
+- Swagger ist ab Werk aus: Gepflegt wird in der Manager-Oberfläche, und jeder Gast im WLAN könnte
+  die Beschreibung lesen.

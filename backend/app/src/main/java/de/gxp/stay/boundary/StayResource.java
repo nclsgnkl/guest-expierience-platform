@@ -44,7 +44,7 @@ public class StayResource implements ManagerStaysApi {
     }
 
     @Override
-    public StayDto updateStay(Long stayId, StayDto stayDto) {
-        return stayControl.update(stayId, stayDto);
+    public StayDto updateStay(Long stayId, StayDto stayDto, String ifMatch) {
+        return stayControl.update(stayId, stayDto, ifMatch);
     }
 }

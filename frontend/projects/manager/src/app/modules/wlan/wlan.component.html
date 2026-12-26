@@ -1,0 +1,116 @@
+<app-module-page [edit]="edit" [intro]="t('intro')">
+  <ng-template>
+    @let values = edit.state.values();
+    <div class="field">
+      <label class="field__label" for="wlan-ssid">{{ t('ssid') }}</label>
+      <!-- spellcheck: some browsers send what they check to their maker -->
+      <input
+        id="wlan-ssid"
+        class="field__input"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [formControl]="form.controls.ssid"
+        aria-describedby="wlan-ssid-note"
+        [attr.aria-invalid]="!!edit.problem('ssid')"
+      />
+      <span id="wlan-ssid-note" class="field__note" role="status">
+        @if (edit.problem('ssid'); as text) {
+          <span class="problem">{{ text }}</span>
+        }
+        {{ hasOuterSpace(values.ssid) ? t('spaces') : t('ssidNote') }}
+      </span>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="wlan-security">{{ t('security') }}</label>
+      <select
+        id="wlan-security"
+        class="field__input"
+        [formControl]="form.controls.security"
+        aria-describedby="wlan-security-note"
+      >
+        <option value="WPA">{{ t('wpa') }}</option>
+        <option value="OPEN">{{ t('open') }}</option>
+      </select>
+      <span id="wlan-security-note" class="field__note" role="status">{{
+        values.security === 'OPEN' ? t('openNote') : ''
+      }}</span>
+    </div>
+
+    @if (values.security === 'WPA') {
+      <div class="field">
+        <label class="field__label" for="wlan-password">{{ t('password') }}</label>
+        <div class="secret">
+          <input
+            id="wlan-password"
+            class="field__input"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            [type]="shown() || canMask ? 'text' : 'password'"
+            [class.masked]="!shown()"
+            [formControl]="form.controls.password"
+            aria-describedby="wlan-password-note"
+            [attr.aria-invalid]="!!edit.problem('password')"
+          />
+          <button
+            type="button"
+            class="button"
+            aria-controls="wlan-password"
+            (click)="shown.set(!shown())"
+          >
+            <ng-icon
+              [name]="shown() ? 'phosphorEyeSlash' : 'phosphorEye'"
+              size="1.125rem"
+              aria-hidden="true"
+            />
+            {{ shown() ? t('hide') : t('show') }}
+          </button>
+        </div>
+        <span id="wlan-password-note" class="field__note" role="status">
+          @if (edit.problem('password'); as text) {
+            <span class="problem">{{ text }}</span>
+          }
+          {{ hasOuterSpace(values.password) ? t('spaces') : t('passwordNote') }}
+        </span>
+      </div>
+    }
+
+    <div class="switched">
+      <button
+        type="button"
+        class="toggle"
+        role="switch"
+        id="wlan-hidden"
+        [attr.aria-checked]="values.hidden"
+        aria-labelledby="wlan-hidden-label"
+        aria-describedby="wlan-hidden-note"
+        (click)="form.controls.hidden.setValue(!values.hidden)"
+      ></button>
+      <label for="wlan-hidden">
+        <span id="wlan-hidden-label" class="switched__name">{{ t('hidden') }}</span>
+        <span id="wlan-hidden-note" class="switched__note">{{ t('hiddenNote') }}</span>
+      </label>
+    </div>
+
+    <section class="note">
+      <div class="note__head">
+        <h2>{{ t('note') }}</h2>
+        <app-language-switch [(language)]="edit.language" />
+      </div>
+      <app-guest-text-field
+        name="wlan-note"
+        [label]="noteLabel()"
+        [texts]="form.controls.note"
+        [values]="values.note"
+        [language]="edit.language()"
+        [property]="edit.property()"
+        [placeholders]="placeholders"
+        [max]="maxNote"
+        [problem]="edit.textProblem('note')"
+        [current]="true"
+      />
+    </section>
+  </ng-template>
+</app-module-page>

@@ -38,21 +38,23 @@ Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
   „Zurück“ aus „Abfahrten“ öffnet wieder die Haltestelle oder den Linienweg mit den Filtern von vorher.
 
 ### Orte des Betreibers
-- Gäste sehen nur Orte, die der Betreiber ausgewählt hat, zusammen höchstens 100: Über die Manager-API übernimmt er Orte
-  aus OpenStreetMap oder legt eigene mit Name, Kategorie, Koordinaten und wahlweise Adresse und Telefon an.
+- Gäste sehen nur Orte, die der Betreiber ausgewählt hat, zusammen höchstens 100: In der Manager-Oberfläche übernimmt er
+  Orte aus OpenStreetMap oder legt eigene mit Name, Kategorie, Lage und wahlweise Adresse und Telefon an.
 - Zum Übernehmen sucht er nach Namen, Kategorie oder beidem und erhält die 20 nächsten mit Adresse, Telefon, Zeiten und
   dem Hinweis, ob er sie schon übernommen hat. Name, Kategorie, Lage, Adresse, Telefon und Zeiten bleiben die aus
   OpenStreetMap und mit jedem Laden aktuell.
 - Führt OpenStreetMap einen Ort doppelt (gleiche Kategorie, gleicher Name, höchstens 50 m entfernt), erscheint er in der
   Suche einmal. Was der Betreiber selbst doppelt wählt, steht doppelt da.
 - Je Ort sind möglich, aber nicht nötig: eine Notiz (500 Zeichen), bis zu 5 Bilder, „Empfehlung“, „Partner der
-  Unterkunft“, ein eigener Link und ein Vorteil aus Angebot („10 % Rabatt“), Einlösung („Zimmerkarte zeigen“) und
-  optionalem letzten Tag, nach dem er verschwindet; einmal für alle Notizen eine Unterschrift. Texte in Deutsch und
+  Unterkunft“, ein eigener Link (nur `https`) und ein Vorteil aus Angebot („10 % Rabatt“), Einlösung („Zimmerkarte zeigen“) und
+  optionalem letzten Tag, nach dem er bei Gästen verschwindet und beim Betreiber als abgelaufen dasteht; einmal für alle Notizen eine Unterschrift. Texte in Deutsch und
   Englisch wie in `module-content.md`.
 - Eigene Orte dürfen beliebig weit weg liegen. Bis 250 km steht der Pin zwischen größeren Orten und Fernstraßen,
   dahinter auf leerem Grund. Entfernung und QR-Code gibt es immer.
 - Fehlt ein übernommener Ort in neuen Kartendaten, bleibt er mit den letzten Angaben stehen, und der Betreiber sieht einen
-  Hinweis.
+  Hinweis und was Gäste davon sehen.
+- Was der Betreiber ändert, sammelt sich auf der Seite, bis er alles zusammen speichert. Hat inzwischen jemand anderes
+  gespeichert, bleiben seine Änderungen und kommen Ort für Ort auf den neuen Stand; was beide geändert haben, wird genannt.
 
 ### Haltestellen
 - „Bus & Bahn“ zeigt die in „Abfahrten“ gespeicherten Haltestellen, egal wie weit entfernt, solange dieser Bereich im
@@ -81,6 +83,11 @@ Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
   Ohne Box sind die Linien gesperrt, ein offener Weg bleibt stehen.
 
 ### Kartendaten
+- Die Lage kommt aus eingefügten Koordinaten oder einem Link von Google Maps, Apple Karten oder OpenStreetMap; gelesen
+  wird er nur auf der Seite. Sie zeigt, wie weit und in welcher Richtung das von der nächsten größeren Stadt liegt, und
+  bietet an, vertauschte Zahlen zu tauschen. Kurze Links nennen keine Stelle: Dann steht da, wie es stattdessen geht.
+- Ändert sich die Lage, sagt die Seite vor dem Speichern, ob Karte und Orte neu zu laden sind. Die ausgewählten Orte
+  bleiben.
 - Karte und Orte liegen auf der Box: bis 25 km in vollem Detail, bis 50 km gröber, bis 250 km als Übersicht. Die
   Suche kennt daraus Orte mit Namen bis mindestens 25 km; weiter entfernte legt der Betreiber selbst an.
 - Die Box lädt sie selbst, sobald die Lage feststeht, und erneuert sie wöchentlich nachts, jede Box zu anderer Zeit und
@@ -95,7 +102,7 @@ Vorteil haben. Für die breite Suche nutzen sie Google Maps oder TripAdvisor.
 ## Nicht enthalten
 Wanderrouten, Wegbeschreibung und Gehzeit, Suche für Gäste, Bewertungen, Fotos fremder Anbieter, Satellitenbild,
 weitere Haltestellen, genauer Fahrweg, Abfahrtszeiten am Linienweg, Notiz, Vorteil und Empfehlung an Haltestellen,
-Buchung, Aktionskarte und Widget, Zugriffszahlen, Manager-Oberfläche.
+Buchung, Aktionskarte und Widget, Zugriffszahlen.
 
 ## Entscheidungen
 - OpenStreetMap statt Google: Google verlangt eine Verbindung vom Bildschirm zu Google, erlaubt kein Speichern

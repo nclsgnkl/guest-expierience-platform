@@ -1,0 +1,223 @@
+<app-module-page class="wide" [edit]="edit" [intro]="t('intro')">
+  <ng-template>
+    @if (clashNames(); as names) {
+      <p class="notice notice--warning" role="alert">
+        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+        <span>{{ t('clashes', { names }) }}</span>
+      </p>
+    }
+
+    <details class="base" [open]="isBaseOpen()">
+      <summary (click)="$event.preventDefault(); isBaseOpen.set(!isBaseOpen())">
+        <h2>{{ t('base') }}</h2>
+        @if (baseSummary(); as text) {
+          <span class="hint">{{ text }}</span>
+        }
+      </summary>
+      <div class="base__body">
+        <div>
+          <app-position-field
+            name="umgebung-position"
+            [label]="t('position')"
+            [control]="form.controls.position"
+            [value]="values().position"
+            [problem]="edit.problem('position')"
+          />
+          <div role="status">
+            @for (text of consequences(); track text) {
+              <p class="consequence">{{ text }}</p>
+            }
+          </div>
+        </div>
+        <div>
+          <label class="check">
+            <input
+              type="checkbox"
+              id="umgebung-automatic"
+              aria-describedby="umgebung-automatic-note"
+              [formControl]="form.controls.automatic"
+            />
+            {{ t('automatic') }}
+          </label>
+          <span id="umgebung-automatic-note" class="field__note">{{ t('automaticNote') }}</span>
+        </div>
+        @if (storedPosition()) {
+          <app-map-data
+            [progress]="progress"
+            [when]="when"
+            [from]="from"
+            [automatic]="storedAutomatic()"
+            [stored]="hasStoredPosition()"
+          />
+        }
+      </div>
+    </details>
+
+    <section class="part">
+      <div class="head">
+        <h2>{{ t('add') }}</h2>
+        <button type="button" class="button" [disabled]="isFull()" (click)="openNew()">
+          <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+          {{ t('ownPlace') }}
+        </button>
+      </div>
+      @if (searchBlock(); as text) {
+        <p class="hint" role="status">{{ text }}</p>
+      } @else {
+        <app-module-search
+          name="umgebung-search"
+          [search]="search"
+          [label]="t('search')"
+          [note]="t('searchNote')"
+        >
+          <div class="field category">
+            <label class="field__label" for="umgebung-search-category">{{ t('category') }}</label>
+            <select
+              #category
+              id="umgebung-search-category"
+              class="field__input"
+              (change)="chooseCategory(category.value)"
+            >
+              <option value="">{{ t('allCategories') }}</option>
+              @for (choice of categories; track choice) {
+                <option [value]="choice">{{ t(choice) }}</option>
+              }
+            </select>
+          </div>
+          <ng-template let-hit>
+            <span>
+              <strong>{{ hit.name }}</strong>
+              <span class="hint">{{ lineOf(hit) }}</span>
+            </span>
+            @if (addedAs(hit); as added) {
+              <span class="is-added" [class.is-added--unsaved]="added === 'addedUnsaved'">
+                <ng-icon name="phosphorCheck" size="1.125rem" aria-hidden="true" />
+                {{ t(added) }}
+              </span>
+            } @else {
+              <button
+                type="button"
+                class="button"
+                [attr.aria-label]="t('adoptPlace', { place: hit.name })"
+                [disabled]="isFull()"
+                (click)="adopt(hit)"
+              >
+                <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+                {{ t('adopt') }}
+              </button>
+            }
+          </ng-template>
+        </app-module-search>
+      }
+      @if (isFull()) {
+        <p class="hint" role="status">{{ t('full', { max: maxPlaces }) }}</p>
+      }
+    </section>
+
+    <section class="part">
+      <h2 id="umgebung-places" class="yours" tabindex="-1">
+        {{ t('yours') }}
+        <span class="hint count">{{ t('count', { count: rows().length, max: maxPlaces }) }}</span>
+      </h2>
+      @if (edit.problem('places'); as text) {
+        <p class="problem" role="alert">{{ text }}</p>
+      }
+      @if (factsMissing()) {
+        <p class="notice notice--warning" role="alert">
+          <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+          <span>{{ t('factsMissing') }}</span>
+          <button type="button" class="button button--plain" (click)="loadFacts()">
+            {{ t('again') }}
+          </button>
+        </p>
+      }
+      @if (rows().length > 0) {
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ t('place') }}</th>
+              <th scope="col">{{ t('category') }}</th>
+              <th scope="col">{{ t('distance') }}</th>
+              <th scope="col">{{ t('hints') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.key) {
+              <tr class="row">
+                <td class="row__name">{{ row.name }}</td>
+                <td class="row__category">{{ row.category }}</td>
+                <td class="row__distance">{{ row.distance }}</td>
+                <td class="row__hints">
+                  @for (badge of row.badges; track badge.text) {
+                    <span
+                      class="badge"
+                      [class.badge--accent]="badge.kind === 'accent'"
+                      [class.badge--warning]="badge.kind === 'warning'"
+                      >{{ badge.text }}</span
+                    >
+                  }
+                  @if (row.gone) {
+                    <span class="field__note gone">{{ row.gone }}</span>
+                  }
+                </td>
+                <td class="row__edit">
+                  <button
+                    type="button"
+                    class="button button--plain"
+                    [attr.aria-label]="t('editPlace', { place: row.name })"
+                    (click)="open(row.key)"
+                  >
+                    {{ t('edit') }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="hint">{{ t('none') }}</p>
+      }
+      <p class="hint removed" role="status">
+        @if (removedNames(); as places) {
+          {{ t('removed', { places }) }}
+        }
+      </p>
+    </section>
+
+    <section class="part">
+      <div class="head">
+        <h2>{{ t('signature') }}</h2>
+        <app-language-switch [(language)]="edit.language" [incomplete]="incomplete()" />
+      </div>
+      <p class="hint">{{ t('signatureNote') }}</p>
+      <app-guest-text-field
+        name="umgebung-signature"
+        [label]="t('signatureText')"
+        [texts]="form.controls.signature"
+        [values]="values().signature"
+        [language]="edit.language()"
+        [property]="edit.property()"
+        [placeholders]="placeholders"
+        [max]="maxSignature"
+        [problem]="edit.textProblem('signature')"
+      />
+    </section>
+  </ng-template>
+</app-module-page>
+
+<!-- outside of the page's form -->
+@if (editing(); as place) {
+  <app-place-editor
+    [place]="place"
+    [facts]="editingFacts()"
+    [isNew]="isNew()"
+    [property]="edit.property()"
+    [base]="position() ?? storedPosition()"
+    [today]="edit.today()"
+    [(language)]="edit.language"
+    (taken)="take($event)"
+    (removed)="remove()"
+    (closed)="editing.set(undefined)"
+  />
+}

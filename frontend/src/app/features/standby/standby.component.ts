@@ -29,6 +29,7 @@ export class StandbyComponent {
   private readonly content = inject(PropertyContentService);
   private readonly assets = inject(GuestAssetService);
 
+  protected readonly loaded = this.content.loaded;
   protected readonly property = this.content.property;
 
   protected readonly logoUrl = computed(() => {

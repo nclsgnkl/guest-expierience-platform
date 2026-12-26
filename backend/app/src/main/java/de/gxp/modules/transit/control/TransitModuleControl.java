@@ -159,7 +159,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         return contents.read(this).orElseGet(TransitModuleContentDto::new);
     }
 
-    public TransitModuleContentDto replace(TransitModuleContentDto content) {
+    public TransitModuleContentDto replace(TransitModuleContentDto content, String ifMatch) {
         if (content.getRegion() != null && content.getRegion().isBlank()) {
             content.setRegion(null);
         }
@@ -167,7 +167,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         List<TransitStopDto> stops = stops(content);
         validate(stops);
         content.setStops(stops);
-        contents.write(this, content);
+        contents.write(this, content, ifMatch);
         if (stops.isEmpty()) {
             // first: a run that ends in between is then removed as well
             loader.stopsChanged(this::storedStops, () -> false);
@@ -178,7 +178,8 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
         return content;
     }
 
-    public List<TransitStopDto> search(String query) {
+    /** @param region prefers what is near it, {@code null} for the stored one */
+    public List<TransitStopDto> search(String query, String region) {
         String text = query.strip();
         if (text.length() < MIN_QUERY_LENGTH) {
             throw ApiErrors.badRequest("validation-failed",
@@ -193,7 +194,7 @@ public class TransitModuleControl implements LiveDataModule<TransitModuleContent
             throw ApiErrors.serviceUnavailable("transit-timetable-loading",
                     "The timetable is being loaded; search again in a few minutes");
         }
-        return GtfsStops.search(timetables, text, get().getRegion()).stream()
+        return GtfsStops.search(timetables, text, region == null ? get().getRegion() : region).stream()
                 .map(hit -> new TransitStopDto()
                         .name(hit.name())
                         .lat(hit.lat())

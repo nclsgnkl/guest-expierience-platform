@@ -28,8 +28,17 @@ public final class ApiErrors {
         return withStatus(400, code, message, details);
     }
 
+    /** @param field the path of the field at fault in the request body, such as {@code headline.de} */
+    public static WebApplicationException badField(String field, String code, String message) {
+        return withStatus(400, code, message, List.of(new ApiErrorDetail(message).field(field)));
+    }
+
     public static WebApplicationException unauthorized(String code, String message) {
         return withStatus(401, code, message, null);
+    }
+
+    public static WebApplicationException forbidden(String code, String message) {
+        return withStatus(403, code, message, null);
     }
 
     public static WebApplicationException notFound(String code, String message) {
@@ -42,6 +51,10 @@ public final class ApiErrors {
 
     public static WebApplicationException conflict(String code, String message, List<ApiErrorDetail> details) {
         return withStatus(409, code, message, details);
+    }
+
+    public static WebApplicationException preconditionFailed(String code, String message) {
+        return withStatus(412, code, message, null);
     }
 
     public static WebApplicationException payloadTooLarge(String code, String message) {

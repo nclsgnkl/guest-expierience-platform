@@ -1,6 +1,7 @@
 package de.gxp.menu.control;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,12 +11,18 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.GuestMenuItem;
 import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.MenuItemUseDto;
+import de.gxp.api.model.RoomCardsDto;
+import de.gxp.api.model.RoomOverridesDto;
+import de.gxp.api.model.RoomWidgetsDto;
+import de.gxp.api.model.SectionContent;
 import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.audit.control.AuditControl;
 import de.gxp.menu.entity.MenuItemConfig;
@@ -42,7 +49,8 @@ import jakarta.transaction.Transactional;
  * Menu resolution is the CEILING rule (design amendment 2026-08-19): the
  * property is the global ceiling — a room can only offer what the property
  * offers; room overrides are pure opt-outs. Cards and widgets resolve
- * WHOLESALE (a room with ≥1 rows replaces the property set).
+ * WHOLESALE: a room with ≥1 rows replaces the property set, and so does one that
+ * is said to show none ({@link #follows}).
  */
 @ApplicationScoped
 public class MenuControl {
@@ -89,16 +97,14 @@ public class MenuControl {
     private final MenuRepository repository;
     private final RoomControl roomControl;
     private final PropertyControl propertyControl;
-    private final TemplateControl templateControl;
     private final ModuleHostControl moduleHostControl;
     private final AuditControl auditControl;
 
     MenuControl(MenuRepository repository, RoomControl roomControl, PropertyControl propertyControl,
-            TemplateControl templateControl, ModuleHostControl moduleHostControl, AuditControl auditControl) {
+            ModuleHostControl moduleHostControl, AuditControl auditControl) {
         this.repository = repository;
         this.roomControl = roomControl;
         this.propertyControl = propertyControl;
-        this.templateControl = templateControl;
         this.moduleHostControl = moduleHostControl;
         this.auditControl = auditControl;
     }
@@ -113,8 +119,22 @@ public class MenuControl {
     @Transactional
     public List<MenuItemDefinitionDto> getCatalogue() {
         List<MenuItemDefinitionTranslation> translations = repository.definitionTranslations();
+        Set<String> withModule = moduleHostControl.keys();
+        Set<String> withContent = moduleHostControl.keysWithContent();
+        Map<String, List<MenuItemUseDto>> uses = new HashMap<>();
+        repository.allCards().forEach(card -> uses.computeIfAbsent(card.moduleKey, key -> new ArrayList<>())
+                .add(MenuMapper.toUse(card)));
+        repository.allWidgets().forEach(widget -> uses.computeIfAbsent(widget.moduleKey, key -> new ArrayList<>())
+                .add(MenuMapper.toUse(widget)));
         return repository.catalogue().stream()
-                .map(definition -> MenuMapper.toDto(definition, translations))
+                .map(definition -> {
+                    boolean mandatory = MANDATORY_KEYS.contains(definition.key);
+                    SectionContent content = mandatory || withContent.contains(definition.key)
+                            ? SectionContent.PRESENT
+                            : withModule.contains(definition.key) ? SectionContent.MISSING : SectionContent.PLACEHOLDER;
+                    return MenuMapper.toDto(definition, translations, mandatory, content,
+                            uses.getOrDefault(definition.key, List.of()));
+                })
                 .toList();
     }
 
@@ -145,10 +165,13 @@ public class MenuControl {
      * any stranded card or widget rolls the whole change back.
      */
     @Transactional
-    public List<MenuItemConfigEntryDto> putConfig(Long roomId, List<MenuItemConfigEntryDto> entries) {
+    public List<MenuItemConfigEntryDto> putConfig(Long roomId, List<MenuItemConfigEntryDto> entries,
+            String ifMatch) {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        propertyControl.lockProperty();
+        ContentTag.requireMatch(ifMatch, configDtos(roomId));
         validateConfigEntries(roomId, entries);
         repository.deleteConfigsOf(roomId);
         for (MenuItemConfigEntryDto entry : entries) {
@@ -170,8 +193,8 @@ public class MenuControl {
         List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         for (Long scope : affectedScopes) {
             List<MenuItemConfig> roomConfigs = roomConfigs(scope);
-            collectStranded(scope, this::cards, propertyConfigs, roomConfigs, offenders, reported);
-            collectStranded(scope, this::widgets, propertyConfigs, roomConfigs, offenders, reported);
+            collectStranded(scope, CARD, this::cards, propertyConfigs, roomConfigs, offenders, reported);
+            collectStranded(scope, WIDGET, this::widgets, propertyConfigs, roomConfigs, offenders, reported);
         }
         if (!offenders.isEmpty()) {
             throw ApiErrors.conflict("menu-item-on-home-screen",
@@ -217,19 +240,39 @@ public class MenuControl {
     }
 
     @Transactional
-    public List<ActionCardDto> putCards(Long roomId, List<ActionCardDto> cards) {
+    public List<ActionCardDto> putCards(Long roomId, List<ActionCardDto> cards, String ifMatch) {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        propertyControl.lockProperty();
+        ContentTag.requireMatch(ifMatch, cardDtos(roomId));
         requireNoNull(cards);
         validateCards(roomId, cards);
-        repository.deleteCardsOf(roomId);
-        for (int i = 0; i < cards.size(); i++) {
-            repository.persistCard(MenuMapper.toEntity(cards.get(i), roomId, i));
-        }
+        storeCards(roomId, cards, false);
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_ACTION_CARDS, scopeId(roomId), null);
         requireActiveWhereInherited(roomId, CARD, this::cards);
         return cardDtos(roomId);
+    }
+
+    @Transactional
+    public RoomCardsDto getOwnCards(Long roomId) {
+        roomControl.requireExists(roomId);
+        return ownCards(roomId);
+    }
+
+    /** Unlike {@link #putCards} it tells apart a room without cards and one that shows the property's. */
+    @Transactional
+    public RoomCardsDto putOwnCards(Long roomId, RoomCardsDto choice, String ifMatch) {
+        roomControl.requireExists(roomId);
+        propertyControl.lockProperty();
+        ContentTag.requireMatch(ifMatch, ownCards(roomId));
+        List<ActionCardDto> cards = choice.getOwn() == null ? List.of() : choice.getOwn();
+        requireNoNull(cards);
+        validateCards(roomId, cards);
+        storeCards(roomId, cards, choice.getOwn() != null && cards.isEmpty());
+        auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_ACTION_CARDS, scopeId(roomId), null);
+        requireActiveWhereInherited(roomId, CARD, this::cards);
+        return ownCards(roomId);
     }
 
     // -------------------------------------------------------------- widgets
@@ -244,22 +287,50 @@ public class MenuControl {
     }
 
     @Transactional
-    public List<WidgetConfigDto> putWidgets(Long roomId, List<WidgetConfigDto> widgets) {
+    public List<WidgetConfigDto> putWidgets(Long roomId, List<WidgetConfigDto> widgets, String ifMatch) {
         if (roomId != null) {
             roomControl.requireExists(roomId);
         }
+        propertyControl.lockProperty();
+        List<WidgetConfigDto> stored = widgetDtos(roomId);
+        ContentTag.requireMatch(ifMatch, stored);
         requireNoNull(widgets);
-        validateChoice(roomId, WIDGET,
-                widgets.stream().map(dto -> new Chosen(WIDGET, null, dto.getModule(), dto.getWidget())).toList(),
-                names(moduleHostControl.homeWidgets(), HomeWidget::key));
-        validateStartValues(widgets);
-        repository.deleteWidgetsOf(roomId);
-        for (int i = 0; i < widgets.size(); i++) {
-            repository.persistWidget(MenuMapper.toEntity(widgets.get(i), roomId, i));
-        }
+        validateWidgets(roomId, widgets, stored);
+        storeWidgets(roomId, widgets, false);
         auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_WIDGETS, scopeId(roomId), null);
         requireActiveWhereInherited(roomId, WIDGET, this::widgets);
         return widgetDtos(roomId);
+    }
+
+    @Transactional
+    public RoomWidgetsDto getOwnWidgets(Long roomId) {
+        roomControl.requireExists(roomId);
+        return ownWidgets(roomId);
+    }
+
+    /** Unlike {@link #putWidgets} it tells apart a room without widgets and one that shows the property's. */
+    @Transactional
+    public RoomWidgetsDto putOwnWidgets(Long roomId, RoomWidgetsDto choice, String ifMatch) {
+        roomControl.requireExists(roomId);
+        propertyControl.lockProperty();
+        ContentTag.requireMatch(ifMatch, ownWidgets(roomId));
+        List<WidgetConfigDto> widgets = choice.getOwn() == null ? List.of() : choice.getOwn();
+        requireNoNull(widgets);
+        validateWidgets(roomId, widgets, widgetDtos(roomId));
+        storeWidgets(roomId, widgets, choice.getOwn() != null && widgets.isEmpty());
+        auditControl.record(AuditControl.ACTION_REPLACE, AuditControl.ENTITY_WIDGETS, scopeId(roomId), null);
+        requireActiveWhereInherited(roomId, WIDGET, this::widgets);
+        return ownWidgets(roomId);
+    }
+
+    /** One entry for each room that has set something for itself. */
+    @Transactional
+    public List<RoomOverridesDto> getRoomOverrides() {
+        return roomControl.allRoomIds().stream()
+                .map(roomId -> new RoomOverridesDto().roomId(roomId).menu(configDtos(roomId))
+                        .cards(ownCards(roomId).getOwn()).widgets(ownWidgets(roomId).getOwn()))
+                .filter(room -> !room.getMenu().isEmpty() || room.getCards() != null || room.getWidgets() != null)
+                .toList();
     }
 
     // ------------------------------------------------------------ guest reads
@@ -329,21 +400,21 @@ public class MenuControl {
     }
 
     /**
-     * Guest-read: the card set the room RESOLVES to — its own rows WHOLESALE,
+     * Guest-read: the card set the room RESOLVES to — its own, possibly none,
      * else the property's. {@code GuestControl} adds what the modules say about
      * them. Not HTTP-mapped.
      */
     @Transactional
     public List<ActionCardDto> guestResolvedCards(long roomId) {
-        List<ActionCardDto> own = cardDtos(roomId);
-        return own.isEmpty() ? cardDtos(null) : own;
+        List<ActionCardDto> own = ownCards(roomId).getOwn();
+        return own == null ? cardDtos(null) : own;
     }
 
     /** The same for the widgets. */
     @Transactional
     public List<WidgetConfigDto> guestResolvedWidgets(long roomId) {
-        List<WidgetConfigDto> own = widgetDtos(roomId);
-        return own.isEmpty() ? widgetDtos(null) : own;
+        List<WidgetConfigDto> own = ownWidgets(roomId).getOwn();
+        return own == null ? widgetDtos(null) : own;
     }
 
     private static MenuItemConfig configOf(List<MenuItemConfig> configs, String menuItemKey) {
@@ -387,6 +458,41 @@ public class MenuControl {
         return repository.widgetsOf(roomId).stream().map(MenuMapper::toDto).toList();
     }
 
+    private RoomCardsDto ownCards(Long roomId) {
+        List<ActionCardDto> cards = cardDtos(roomId);
+        return new RoomCardsDto().own(follows(roomId, CARD, cards) ? null : cards);
+    }
+
+    private RoomWidgetsDto ownWidgets(Long roomId) {
+        List<WidgetConfigDto> widgets = widgetDtos(roomId);
+        return new RoomWidgetsDto().own(follows(roomId, WIDGET, widgets) ? null : widgets);
+    }
+
+    /** Whether a room shows the property's cards or widgets, given its own ones. */
+    private boolean follows(Long roomId, String kind, List<?> own) {
+        return own.isEmpty() && !repository.showsNone(roomId, kind);
+    }
+
+    private void storeCards(Long roomId, List<ActionCardDto> cards, boolean showsNone) {
+        repository.deleteCardsOf(roomId);
+        for (int i = 0; i < cards.size(); i++) {
+            repository.persistCard(MenuMapper.toEntity(cards.get(i), roomId, i));
+        }
+        if (roomId != null) {
+            repository.setShowsNone(roomId, CARD, showsNone);
+        }
+    }
+
+    private void storeWidgets(Long roomId, List<WidgetConfigDto> widgets, boolean showsNone) {
+        repository.deleteWidgetsOf(roomId);
+        for (int i = 0; i < widgets.size(); i++) {
+            repository.persistWidget(MenuMapper.toEntity(widgets.get(i), roomId, i));
+        }
+        if (roomId != null) {
+            repository.setShowsNone(roomId, WIDGET, showsNone);
+        }
+    }
+
     private List<Chosen> cards(Long roomId) {
         return repository.cardsOf(roomId).stream()
                 .map(card -> new Chosen(CARD, card.id, card.moduleKey, card.cardKey)).toList();
@@ -404,7 +510,6 @@ public class MenuControl {
 
     private void validateConfigEntries(Long roomId, List<MenuItemConfigEntryDto> entries) {
         Set<String> catalogueKeys = new HashSet<>(catalogueKeys());
-        String mainLanguage = mainLanguage();
         List<MenuItemConfig> propertyConfigs = repository.configsOf(null);
         Set<String> seen = new HashSet<>();
         List<ApiErrorDetail> aboveCeiling = new ArrayList<>();
@@ -427,7 +532,6 @@ public class MenuControl {
             }
             if (entry.getLabel() != null && !entry.getLabel().isEmpty()) {
                 requireSupportedLanguageKeys(entry.getLabel().keySet(), "label");
-                templateControl.requireMainLanguage("label", entry.getLabel(), mainLanguage);
             }
             // ceiling amendment rule 2: a room cannot enable what the
             // property has disabled — the hotel doesn't offer it
@@ -456,10 +560,26 @@ public class MenuControl {
                 names(moduleHostControl.homeCards(), HomeCard::key));
     }
 
-    private void validateStartValues(List<WidgetConfigDto> widgets) {
+    private void validateWidgets(Long roomId, List<WidgetConfigDto> widgets, List<WidgetConfigDto> stored) {
+        validateChoice(roomId, WIDGET,
+                widgets.stream().map(dto -> new Chosen(WIDGET, null, dto.getModule(), dto.getWidget())).toList(),
+                names(moduleHostControl.homeWidgets(), HomeWidget::key));
+        List<WidgetConfigDto> known = new ArrayList<>(stored);
+        if (roomId != null) {
+            known.addAll(widgetDtos(null)); // a room's own choice begins with the property's
+        }
+        validateStartValues(widgets, known);
+    }
+
+    /**
+     * What is stored already passes: something chosen that is not offered any more, or not known
+     * right now, must not keep anybody from changing the rest.
+     */
+    private void validateStartValues(List<WidgetConfigDto> widgets, List<WidgetConfigDto> stored) {
         for (WidgetConfigDto widget : widgets) {
-            if (widget.getSettings() != null && !widget.getSettings().isEmpty() && !moduleHostControl
-                    .requireValidSettings(widget.getModule(), widget.getWidget(), widget.getSettings())) {
+            if (widget.getSettings() != null && !widget.getSettings().isEmpty() && !stored.contains(widget)
+                    && !moduleHostControl.requireValidSettings(widget.getModule(), widget.getWidget(),
+                            widget.getSettings())) {
                 throw ApiErrors.badRequest("value-not-offered", "The module '" + widget.getModule()
                         + "' has no content yet, so nothing can be set in its widget");
             }
@@ -518,10 +638,6 @@ public class MenuControl {
         }
     }
 
-    private String mainLanguage() {
-        return propertyControl.guestView().getMainLanguage().toString();
-    }
-
     private List<String> catalogueKeys() {
         return repository.catalogue().stream().map(definition -> definition.key).toList();
     }
@@ -536,8 +652,8 @@ public class MenuControl {
         List<ApiErrorDetail> stranded = new ArrayList<>();
         Set<Chosen> reported = new HashSet<>();
         for (Long room : roomId == null ? roomControl.allRoomIds() : List.of(roomId)) {
-            if (chosenIn.apply(room).isEmpty()) {
-                collectStranded(room, chosenIn, propertyConfigs, roomConfigs(room), stranded, reported);
+            if (follows(room, kind, chosenIn.apply(room))) {
+                collectStranded(room, kind, chosenIn, propertyConfigs, roomConfigs(room), stranded, reported);
             }
         }
         if (!stranded.isEmpty()) {
@@ -550,16 +666,16 @@ public class MenuControl {
 
     /**
      * Invariant 3 evidence for one scope: everything the scope RESOLVES to (its
-     * own rows, else the inherited property set) whose section is disabled in
+     * own set, else the inherited property set) whose section is disabled in
      * that scope's resolved menu. Each is reported ONCE, in the first affected
      * scope that strands it: a property-level card inherited by several rooms is
      * one offender, not one per room.
      */
-    private static void collectStranded(Long scopeRoomId, Function<Long, List<Chosen>> chosenIn,
+    private void collectStranded(Long scopeRoomId, String kind, Function<Long, List<Chosen>> chosenIn,
             List<MenuItemConfig> propertyConfigs, List<MenuItemConfig> roomConfigs, List<ApiErrorDetail> offenders,
             Set<Chosen> reported) {
         List<Chosen> resolved = chosenIn.apply(scopeRoomId);
-        if (scopeRoomId != null && resolved.isEmpty()) {
+        if (scopeRoomId != null && follows(scopeRoomId, kind, resolved)) {
             resolved = chosenIn.apply(null); // wholesale inheritance
         }
         for (Chosen chosen : resolved) {

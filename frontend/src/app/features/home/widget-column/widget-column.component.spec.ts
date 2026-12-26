@@ -665,6 +665,18 @@ describe('WidgetColumnComponent', () => {
       expect(column.notice()).toBe('Nicht gespeichert');
     });
 
+    it('can only be looked at in the preview of the manager', async () => {
+      vi.spyOn(window, 'parent', 'get').mockReturnValue({} as Window);
+      const column = await openSettings();
+      expect(column.button('Halt b').disabled).toBe(true);
+      await column.tap('Halt b');
+
+      await column.tap('Fertig');
+      http.expectNone({ url: SETTINGS_URL, method: 'PUT' });
+      expect(column.side()).toBeNull();
+      expect(column.notice()).toBeNull();
+    });
+
     it('are gone with the guest, and with the widget', async () => {
       const column = await openSettings();
       admit('ben');

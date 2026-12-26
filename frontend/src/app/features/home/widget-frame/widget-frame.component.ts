@@ -28,6 +28,7 @@ import {
   type WidgetDefinition,
 } from '../../../core/modules/module-api';
 import { flip } from '../../../core/modules/motion';
+import { inPreview } from '../../../core/preview/preview';
 import { ModuleViewComponent } from '../../module-view/module-view.component';
 import { WidgetSettingsComponent } from '../widget-settings/widget-settings.component';
 
@@ -83,6 +84,8 @@ export class WidgetFrameComponent {
   private readonly router = inject(Router);
   protected readonly t = inject(TranslationService).t;
   protected readonly offline = this.liveService.offline;
+  /** In the manager's preview the settings can be seen, but they are the guest's. */
+  protected readonly locked = computed(() => this.offline() || inPreview());
 
   protected readonly low = computed(() => this.definition().height < LOW_REM);
 

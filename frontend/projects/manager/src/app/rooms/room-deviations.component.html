@@ -1,0 +1,67 @@
+@if (isShown()) {
+  <div
+    class="deviations"
+    role="group"
+    tabindex="-1"
+    [attr.aria-labelledby]="'deviations-' + roomId()"
+    #frame
+  >
+    @if (deviations().length > 0) {
+      <h3 class="title" [id]="'deviations-' + roomId()">
+        {{ t('deviation.title') }} <span class="count">{{ deviations().length }}</span>
+      </h3>
+      <ul class="list">
+        @for (deviation of deviations(); track deviation.key) {
+          <li class="entry">
+            <a
+              class="link text"
+              [id]="'deviation-' + roomId() + '-' + deviation.key"
+              [routerLink]="path(deviation.page)"
+              >{{ deviation.text }}</a
+            >
+            <button
+              type="button"
+              class="button button--plain back"
+              [disabled]="busy()"
+              [attr.aria-describedby]="'deviation-' + roomId() + '-' + deviation.key"
+              (click)="reset(deviation)"
+            >
+              {{ t('deviation.reset') }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    <div role="alert">
+      @if (problem(); as problem) {
+        <p class="problem">
+          {{ problem.text }}
+          @if (problem.toMenu) {
+            <a class="link" [routerLink]="path('menu')">{{ t('home.toMenu') }}</a>
+          }
+        </p>
+      }
+    </div>
+    <div class="foot">
+      <p class="hint result" [id]="deviations().length > 0 ? null : 'deviations-' + roomId()">
+        <span role="status">{{ done() ? t(done()!) : '' }}</span>
+        {{ deviations().length > 0 || done() ? '' : t('deviation.none') }}
+      </p>
+      @if (mayAdd()) {
+        <button
+          type="button"
+          class="button button--plain add"
+          [attr.aria-label]="t('deviation.addFor', { room: name() })"
+          [matMenuTriggerFor]="pageMenu"
+        >
+          {{ t('deviation.add') }}
+        </button>
+        <mat-menu #pageMenu="matMenu">
+          @for (entry of pages; track entry.page) {
+            <a mat-menu-item [routerLink]="path(entry.page)">{{ t(entry.label) }}</a>
+          }
+        </mat-menu>
+      }
+    </div>
+  </div>
+}

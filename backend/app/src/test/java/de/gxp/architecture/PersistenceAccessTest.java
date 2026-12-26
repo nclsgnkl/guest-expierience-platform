@@ -53,7 +53,7 @@ import org.junit.jupiter.api.Test;
  * so that a Control cannot qualify by living in the right package, and the
  * PACKAGE, so that a {@code *Repository} parked in {@code .boundary} does not
  * qualify by being named well.</li>
- * <li>{@link #FILES_THAT_MAY_USE_PERSISTENCE_DIRECTLY} — one named file,
+ * <li>{@link #FILES_THAT_MAY_USE_PERSISTENCE_DIRECTLY} — the named files,
  * checked for staleness below.</li>
  * </ol>
  *
@@ -111,7 +111,10 @@ class PersistenceAccessTest {
             "io.quarkus.hibernate.orm.panache.");
 
     /**
-     * The named exemption, and the only one. {@code DevDataSeeder} writes the
+     * The named exemptions. {@code ResetPassword} is a program of its own that runs
+     * without Quarkus, so there is no repository it could use.
+     *
+     * <p>{@code DevDataSeeder} writes the
      * developer fixture with native SQL against tables owned by six different
      * features, on {@code %dev} only. It has no Repository and should not get
      * one: a Repository is a feature's production access path, and this seeder
@@ -124,7 +127,8 @@ class PersistenceAccessTest {
      * exemption whose file has moved is a hole nobody is watching.
      */
     private static final List<String> FILES_THAT_MAY_USE_PERSISTENCE_DIRECTLY =
-            List.of("src/main/java/de/gxp/infrastructure/devseed/DevDataSeeder.java");
+            List.of("src/main/java/de/gxp/infrastructure/devseed/DevDataSeeder.java",
+                    "src/main/java/de/gxp/user/control/ResetPassword.java");
 
     /**
      * Non-vacuity floor: a scan pointed at the wrong directory finds no files

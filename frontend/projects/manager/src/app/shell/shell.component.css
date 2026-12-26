@@ -1,0 +1,203 @@
+:host {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
+  background: var(--color-side-bar);
+  border-right: 1px solid var(--color-line);
+}
+
+.bar__house {
+  min-height: 3.5rem;
+  padding: 0 0.75rem 1rem;
+}
+
+.bar__name,
+.bar__rooms {
+  margin: 0;
+}
+
+.bar__rooms {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.bar__name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bar__entries {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 0.125rem;
+}
+
+.bar__entries > .entry {
+  /* not left behind the account when it gets the focus */
+  scroll-margin-bottom: 4.5rem;
+}
+
+.bar__group {
+  margin: 0.75rem 0 0.25rem;
+  padding: 0 0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.entry,
+.entry__wide {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.entry {
+  min-height: var(--size-target);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--color-text);
+  background: none;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.entry--current {
+  color: var(--color-accent);
+  background: var(--color-accent-tint);
+  font-weight: 600;
+}
+
+.entry--account {
+  /* always in sight, however many sections there are above it */
+  position: sticky;
+  bottom: -1rem;
+  flex: none;
+  min-height: 3.75rem;
+  margin-bottom: -1rem;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  color: var(--color-text-muted);
+  background: var(--color-side-bar);
+}
+
+.entry__user {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry__narrow {
+  display: none;
+}
+
+.chosen {
+  margin-inline-start: 0.5rem;
+  color: var(--color-accent);
+  vertical-align: middle;
+}
+
+/* only there for the keyboard */
+.skip {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 3;
+}
+
+.skip:not(:focus) {
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.ending {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 1;
+}
+
+@media (max-width: 47.99rem) {
+  :host {
+    display: block;
+    /* the height of the bar */
+    padding-bottom: 4.5rem;
+  }
+
+  .page {
+    /* down to the bar, so that a save bar lies on it */
+    min-height: calc(100dvh - 4.5rem);
+  }
+
+  .bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+    flex-direction: row;
+    height: 4.5rem;
+    padding: 0;
+    border-top: 1px solid var(--color-line);
+    border-right: 0;
+  }
+
+  .bar__house,
+  .bar__group,
+  .entry__wide {
+    display: none;
+  }
+
+  .bar__entries {
+    display: contents;
+  }
+
+  .entry,
+  .entry__narrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  .entry {
+    flex: 1;
+    padding: 0;
+    border-radius: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .entry--account {
+    position: static;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    background: none;
+  }
+
+  .entry--current {
+    color: var(--color-accent);
+    background: none;
+  }
+}

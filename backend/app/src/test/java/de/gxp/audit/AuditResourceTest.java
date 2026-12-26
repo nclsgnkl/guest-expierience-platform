@@ -71,7 +71,8 @@ class AuditResourceTest {
         String token = ManagerFixtures.login();
         // counted AFTER the login: its own row is older than the seeded ones and part of the total
         long expectedTotal = ((Number) entityManager
-                .createNativeQuery("select count(*) from audit_entry").getSingleResult()).longValue();
+                .createNativeQuery("select count(*) from (select distinct occurred_at, actor, address, action, entity,"
+                        + " entity_id from audit_entry) saves").getSingleResult()).longValue();
 
         JsonPath first = given().header("Authorization", "Bearer " + token)
                 .when().get("/api/manager/audit?page=0&size=50")
@@ -95,6 +96,41 @@ class AuditResourceTest {
                 .body("entries[0].actor", equalTo("admin"))
                 .body("entries[0].address", equalTo("127.0.0.1"))
                 .body("entries[0].viaProxy", equalTo(false));
+    }
+
+    @Test
+    void theRowsOfOneSaveAreOneEntryAndNeverSplitBetweenPages() {
+        QuarkusTransaction.requiringNew().run(() -> {
+            // two saves of the same room, the newer one of three fields
+            seed(100, "code");
+            seed(200, "displayName");
+            seed(200, "defaultLanguage");
+            seed(200, "code");
+        });
+        String token = ManagerFixtures.login();
+        long rows = ((Number) entityManager
+                .createNativeQuery("select count(*) from audit_entry").getSingleResult()).longValue();
+
+        JsonPath newest = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/audit?page=0&size=1").then().statusCode(200).extract().jsonPath();
+        assertEquals(List.of("code", "defaultLanguage", "displayName"), newest.getList("entries[0].fields"));
+        assertTrue(newest.getLong("total") <= rows - 2, "three rows count as one entry");
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/audit?page=1&size=1").then().statusCode(200)
+                .body("entries", hasSize(1))
+                .body("entries[0].fields", equalTo(List.of("code")));
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/audit?page=2147483647&size=200").then().statusCode(200)
+                .body("entries", hasSize(0));
+    }
+
+    private void seed(int minutesAhead, String field) {
+        entityManager.createNativeQuery("insert into audit_entry"
+                + " (occurred_at, actor, address, via_proxy, action, entity, entity_id, field)"
+                + " values (now() + make_interval(mins => :offset), 'admin', '127.0.0.1', false,"
+                + " :action, 'room', '1', :field)")
+                .setParameter("offset", minutesAhead).setParameter("action", MARKER)
+                .setParameter("field", field).executeUpdate();
     }
 
     @Test

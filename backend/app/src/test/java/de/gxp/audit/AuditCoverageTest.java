@@ -74,14 +74,16 @@ class AuditCoverageTest {
      */
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
-            "list", "get", "getConfig", "getCards", "getWidgets", "getCatalogue", "guestView", "guestResolvedMenu",
-            "guestActiveKeys", "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
+            "list", "get", "getConfig", "getCards", "getWidgets", "getOwnCards", "getOwnWidgets", "getRoomOverrides", "getCatalogue", "guestView", "guestResolvedMenu",
+            "guestActiveKeys", "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "preferenceOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
-            "asset", "moduleFile", "ready", "info", "listDevices", "verifyToken",
+            "asset", "moduleFile", "ready", "info", "listDevices", "getDevice", "verifyToken",
             // kiosk / guest side writes (not manager mutations)
             "writePreference", "writePreferences", "writeWidgetSettings", "createPairingRequest", "poll", "sweepExpiredPairingRequests",
             // the login verification — its outcome is audited by AuthControl#login
             "verifyLogin",
+            // reads; thumbnail may keep the small copy it made of a stored image
+            "isCurrent", "offered", "thumbnail", "lockProperty", "keysWithContent",
             // the audit feature's own writers and the retention job
             "record", "recordLoginSuccess", "recordLoginFailure", "pruneOlderThan");
 
@@ -145,7 +147,8 @@ class AuditCoverageTest {
         // updateSettings, applyUpdate and the checkNow explicit entry above).
         // 25 -> 26: ModuleContentControl#write, the one write path of every module
         // 26 -> 27: MenuControl#putWidgets
-        assertEquals(27, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 27 -> 29: MenuControl#putOwnCards and #putOwnWidgets
+        assertEquals(29, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
                 + " call (no interceptor, every call site greppable); either add the call"
@@ -250,6 +253,10 @@ class AuditCoverageTest {
             assertEquals(2, rows.size(), "two changed fields → two rows");
             List<String> fields = rows.stream().map(row -> (String) row[6]).sorted().toList();
             assertEquals(List.of("brandSecondary", "name"), fields);
+            given().header("Authorization", "Bearer " + token)
+                    .when().get("/api/manager/audit?size=1").then().statusCode(200)
+                    .body("entries[0].entity", equalTo("property"))
+                    .body("entries[0].fields", equalTo(List.of("brandSecondary", "name")));
             for (Object[] row : rows) {
                 assertEquals("admin", row[0]);
                 assertEquals("127.0.0.1", row[1]);
@@ -368,8 +375,8 @@ class AuditCoverageTest {
             Response created = given().when().post("/api/pairing/requests").then().statusCode(201).extract().response();
             String code = created.path("code");
             given().header("Authorization", "Bearer " + token).contentType("application/json")
-                    .body(Map.of("roomId", roomId))
-                    .when().post("/api/manager/pairings/" + code + "/confirm").then().statusCode(204);
+                    .body(Map.of("code", code, "roomId", roomId))
+                    .when().post("/api/manager/pairings").then().statusCode(204);
             given().header("Authorization", "Bearer " + token).contentType("application/json")
                     .body(Map.of("name", "Flur"))
                     .when().put("/api/manager/devices/" + deviceId).then().statusCode(200);
@@ -377,7 +384,7 @@ class AuditCoverageTest {
                     .when().post("/api/manager/devices/" + deviceId + "/revoke").then().statusCode(204);
             List<String> shapes = shapes();
             assertEquals(4, shapes.size());
-            assertTrue(shapes.get(1).startsWith("confirm device "), shapes.get(1));
+            assertEquals("confirm room " + roomId, shapes.get(1));
             assertEquals(List.of("rename device " + deviceId, "revoke device " + deviceId), shapes.subList(2, 4));
             // the pairing CODE (a secret shown on the kiosk) is never in a row
             for (Object[] row : newRows()) {

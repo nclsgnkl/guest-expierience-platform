@@ -91,7 +91,7 @@ names the variable and the ≥ 8 rule.
   this instance; the server certificate is issued for exactly it (SAN).
   Required in `%prod` — the boot refuses without it (same posture as the
   admin password).
-- `GXP_API_DOCS_ENABLED` — optional, default `true`; see "API documentation".
+- `GXP_API_DOCS_ENABLED` — optional, default `false`; see "API documentation".
 - `GXP_TRANSIT_STATIC_URL`, `GXP_TRANSIT_REALTIME_URL` — optional; see
   "Departures".
 - `GXP_WEATHER_STATIONS_URL`, `GXP_WEATHER_FORECAST_URL` — optional; see
@@ -124,15 +124,20 @@ never leave the volume and never appear in a log. Rotation before expiry is
 a documented manual path: remove the `gxp-tls` volume, restart (new CA),
 re-install the CA on every kiosk at the next visit.
 
+The host's own PC and phone warn about the certificate too, until the CA is
+installed there; `https://<GXP_TLS_HOST>/manage/certificate` explains how. Since the
+download comes over the still untrusted connection, compare the fingerprint the
+device shows with that of the box:
+`docker compose exec app keytool -printcert -file /tls/ca.pem`.
+
 ## Pairing a kiosk
 
-Pairing is manager-attended and needs no typing on the kiosk:
+Pairing is manager-attended and needs no typing of codes on the kiosk:
 
-1. **Install the instance CA on the kiosk (a human provisioning step).**
-   Fetch it from `GET /api/pairing/ca` (PEM, public material, also over
-   not-yet-trusted HTTPS — accept-once or out-of-band) and install it in the
-   device's OS/browser trust store. A web page cannot do this; a person does
-   it once per device.
+1. **Install the instance CA on the kiosk (a human provisioning step).** Open
+   `https://<GXP_TLS_HOST>/manage/certificate` on it: the page offers the CA
+   and explains how to install it. A web page cannot do that itself; a person
+   does it once per device.
 2. **The kiosk requests a pairing code:** `POST /api/pairing/requests`
    (unauthenticated, **not** rate-limited — owner decision 2026-08-24) → a
    short **display code** the kiosk shows, a **poll secret** it keeps (never
@@ -141,10 +146,11 @@ Pairing is manager-attended and needs no typing on the kiosk:
    by that expiry and the opportunistic cleanup on each create, not by a
    budget; guessing a code is infeasible on entropy and TTL alone (32⁸ ≈
    1.1 × 10¹² combinations, valid 10 minutes).
-3. **The manager confirms the code to a room:**
-   `POST /api/manager/pairings/{code}/confirm` with
-   `{"roomId": …, "deviceName": "…"}` (name optional — defaults to
-   `Kiosk <room code>`).
+3. **The manager confirms the code to a room** in the manager app, "Zimmer &
+   Bildschirme" → "Bildschirm koppeln". It sends `POST /api/manager/pairings`
+   with `{"code": "…", "roomId": …, "deviceName": "…"}`. The device exists only
+   after step 4, so the app then reads the list of devices until the new one has
+   reported, for a minute at most.
 4. **The kiosk polls** `GET /api/pairing/requests/{code}` with the
    `GXP-Pairing-Secret` header: `202` while pending, then **`200` with the
    device token exactly once** (the request is atomically claimed; any later
@@ -156,16 +162,8 @@ never from any request parameter.
 
 ### Device administration & revocation
 
-```bash
-curl -s https://<host>/api/manager/devices -H 'Authorization: Bearer <token>'
-curl -s -X PUT https://<host>/api/manager/devices/<id> \
-  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
-  -d '{"name":"Flur-Tablet"}'
-curl -s -X POST https://<host>/api/manager/devices/<id>/revoke \
-  -H 'Authorization: Bearer <token>'
-```
-
-Revocation is **immediate**: the token is dead on the device's very next
+Screens are renamed and revoked in the manager app, which hides revoked ones
+(`GET /api/manager/devices` still lists them). Revocation is **immediate**: the token is dead on the device's very next
 request (verification reads the row every time — no grace window, no cache).
 Deleting a room with active devices is a `409` naming them; revoke or
 re-pair first. No device operation ever returns token material.
@@ -205,22 +203,11 @@ with the source.
   together. Eight stops in a big city's centre come to half of that, in Berlin to
   four fifths; eight of the busiest all over Berlin are too many.
 
-To set it up, as a manager:
-
-1. `PUT /api/manager/modules/transit` with `{"region":"Regensburg"}` (optional,
-   ranks nearby hits first).
-2. `GET /api/manager/modules/transit/stops?query=…`. The first time this answers
-   `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
-   load has ended, or why it failed. Send up to 8 chosen hits back unchanged,
-   the default stop first: `PUT` with `{"region":"…","stops":[{…},{…}]}`. That
-   loads the timetable once more. About half of the railway stations are a stop of
-   their own, apart from the bus stop in front of them (`Regensburg-Prüfening` and
-   `Prüfening, Bahnhof`): store both.
-3. When `GET …/transit/timetable` shows `builtAt`, check
-   `GET /api/manager/modules/transit/preview`. `stopsWithoutData` names the
-   stops the timetable has nothing for.
-4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
-   the `transit` entry and `PUT` the whole list back (it replaces all entries).
+It is set up in the manager app, "Bereiche" → "Abfahrten", and switched on under "Menü". Storing
+stops loads the timetable once more after the search has loaded it. About half of the railway
+stations are a stop of their own, apart from the bus stop in front of them
+(`Regensburg-Prüfening` and `Prüfening, Bahnhof`): store both.
+`GET /api/manager/modules/transit/preview` answers what guests would see.
 
 ## Weather (`weather`)
 
@@ -244,14 +231,7 @@ the source.
 - `compose.yaml` hands variables to the container one by one: these two only
   arrive when they are listed there.
 
-To set it up, as a manager:
-
-1. `GET /api/manager/modules/weather/stations?query=…` or `?lat=…&lon=…`. The
-   nearest station may lie on a mountain: compare the elevation.
-2. `PUT /api/manager/modules/weather` with
-   `{"station":{…},"place":"…"}`: the `station` of a hit unchanged, and the name
-   guests read. `GET …/weather/forecast` shows whether the forecast is there.
-3. Enable the screen as in "Departures", on the `weather` entry.
+It is set up in the manager app, "Bereiche" → "Wetter", and switched on under "Menü".
 
 ## Surroundings (`umgebung`)
 
@@ -278,28 +258,17 @@ screen names the source: change that line with the source.
 - The box loads when a position is stored, when asked to, and after a week at
   night. What has not changed at the source is not loaded again.
 
-To set it up, as a manager:
-
-1. `PUT /api/manager/modules/umgebung` with `{"position":{"lat":…,"lon":…}}`. The
-   menu entry is enabled already. `GET …/umgebung/state` shows how the loading stands.
-2. Guests see only the places chosen here. Search the map data with
-   `GET …/umgebung/places?query=…&category=…` (one of the two is enough) and adopt a
-   result with `{"place":"node/…"}` in `adoptedPlaces`, or add places of your own to
-   `ownPlaces`; then `PUT` the whole content back (it replaces everything). Images are
-   uploaded first, as assets of the kind `PLACE`. `GET …/umgebung/places/adopted` shows
-   what the map data say now.
+It is set up in the manager app, "Bereiche" → "Umgebung": first the position, then, once the
+places are loaded, the choice of places. The menu entry is enabled from the start.
 
 ## API documentation
 
-Swagger UI is at `https://<GXP_TLS_HOST>/q/swagger-ui`, the contract it shows at
-`/q/openapi`. Both are on by default, production included, and are served from
-the box itself. Until there is a manager UI this is the way to maintain content:
-run `managerLogin`, paste the returned `token` into **Authorize** (scheme
-`bearerAuth`, the token alone), then call the operations.
-
-The document is readable by anyone on the LAN; the operations stay protected.
-`GXP_API_DOCS_ENABLED=false` in `.env` (then `docker compose up -d`) turns both
-off.
+Off by default: everything is set up in the manager app, and anyone on the LAN could
+read the document. `GXP_API_DOCS_ENABLED=true` in `.env` (then `docker compose up -d`)
+turns on Swagger UI at `https://<GXP_TLS_HOST>/q/swagger-ui` and the contract it shows
+at `/q/openapi`, both served from the box itself; the operations stay protected. In dev
+mode both are on. To try the operations of a manager, run `managerLogin`, paste the
+returned `token` into **Authorize** (scheme `bearerAuth`, the token alone), then call them.
 
 ## Manager auth workflow
 
@@ -370,8 +339,26 @@ Deactivating an account, resetting its password or resetting its second
 factor drops **that account's** tokens on the next request; you cannot
 deactivate, password-reset or factor-reset **yourself** (`409`) — another
 admin does it, so the last working account can never lock itself out. A
-locked-out user recovers through another admin, never through the
-environment variables.
+locked-out user recovers through another admin or, if there is none, with the
+command below, never through the environment variables.
+
+### Forgotten password
+
+On the box, in the folder of `compose.yaml`, while the app is running:
+
+```bash
+docker compose exec app java -cp '/deployments/app/*:/deployments/lib/main/*' \
+  de.gxp.user.control.ResetPassword
+```
+
+It names the active accounts and asks for the new password in the terminal, where it
+stays invisible; it takes no arguments, so that no password ends up in the shell's
+history or the list of processes. The account's open sessions end at once, and the audit log
+records it with `console` as the address. The second factor stays as it is.
+
+Whoever can run this has Docker access and with it the database; there is no
+endpoint for it. After many failed attempts the login may still ask to wait
+up to 15 minutes; `docker compose restart app` ends that as well.
 
 ### Second factor (TOTP + recovery codes) — required through the proxy only
 
@@ -456,12 +443,14 @@ leaves an append-only row — the `429` and the code-less via-proxy
 (null for a failed login), attributed address, via-proxy flag, action,
 entity, entity id and field name — **never a value**, by schema. A failed
 login records the account it matched (or nothing), never the submitted text.
+The answer has one entry for each save, with all the fields it changed; the
+manager app shows it under "Protokoll".
 
 ```bash
 # newest first; page ≥ 0, size 1..200, default 50
 curl -s 'https://<host>/api/manager/audit?page=0&size=50' -H 'Authorization: Bearer <token>'
 # → {"entries":[{"id":…,"occurredAt":"…","actor":"admin","address":"127.0.0.1","viaProxy":false,
-#                "action":"update","entity":"property","entityId":"1","field":"name"}, …],
+#                "action":"update","entity":"property","entityId":"1","fields":["name"]}, …],
 #    "page":0,"size":50,"total":…}
 ```
 
@@ -494,35 +483,35 @@ no multipart) and are strictly checked server-side:
 No manual database setup, ever: Flyway migrations under
 `app/src/main/resources/db/migration/` run at startup.
 
-## Serving the guest app (production)
+## Serving the apps (production)
 
-The Angular kiosk app ships **inside the backend jar** (guest-frontend-
-integration D7, decided 2026-08-20): the `bundle-guest-app` Maven profile —
-auto-activated by the existence of `frontend/dist/frontend/browser/index.html`
-— copies the **prebuilt** production bundle into `META-INF/resources`, so
-kiosks load the app at `/` on the same HTTPS origin as `/api`. The
-shippable-artifact workflow is therefore:
+Both Angular apps ship **inside the backend jar**, on the same HTTPS origin as
+`/api`: the guest app at `/`, the manager app under `/manage/`. The Maven profiles
+`bundle-guest-app` and `bundle-manager-app` copy the **prebuilt** bundles into
+`META-INF/resources`; each is active when its build exists in `frontend/dist/`.
 
 ```bash
-cd frontend && npx ng build          # 1. Angular production build
-cd ../backend/app && ./mvnw clean package   # 2. picks the bundle up automatically
+cd frontend && npx ng build frontend && npx ng build manager   # 1. Angular production builds
+cd ../backend/app && ./mvnw clean package   # 2. picks the bundles up automatically
 cd .. && docker compose up --build   # 3. unchanged image/compose
 ```
 
-- **`clean` matters** when toggling the bundle: `process-resources` copies
+- **`clean` matters** when toggling a bundle: `process-resources` copies
   into `target/classes`, and a previously copied app survives an unclean
   rebuild.
-- Without a frontend build the profile stays inactive: backend-only
+- Without a frontend build the profiles stay inactive: backend-only
   `./mvnw test`/`package` remain Node-free and green and simply serve no app.
-- A guest deep link (e.g. a reload on `/einstellungen`) is served
-  `index.html` by `de.gxp.web.SpaRoutingHandler` — which **never** rewrites
-  `/api/**`, `/q/**` or the reserved future manager path `/manage/**`, and is
-  inert when no bundle is packaged.
+- Reloading a deep link (`/einstellungen`, `/manage/x`) serves the `index.html` of
+  its app (`SpaRoutingHandler`).
+- Every answer carries a content security policy (`ContentSecurityPolicy`): the browser
+  loads only what the box serves, and only the box itself may frame the guest app, for the
+  manager's preview. `/q` is merely not to be framed. `ng serve` doesn't send it, so
+  check anything it could block with the packaged apps.
 - Static-resource cache headers are disabled
   (`quarkus.http.static-resources.caching-enabled=false`): the default
   `immutable, max-age=86400` would pin a stale `index.html` for a day after
-  an update; on a LAN appliance re-downloading ~100 KB on a (rare) kiosk
-  reload is the better trade.
+  an update; on a LAN appliance the larger download on a (rare) reload is the
+  better trade.
 
 ## Development
 
@@ -657,7 +646,9 @@ room read as occupied — so the home screen renders at all, instead of
 standby — is a stay per room that runs for all practical purposes forever,
 rather than re-booking each room every week by hand.
 
-For each room, create one stay with this exact shape:
+In the manager app that is a stay with "Ohne Abreise" ticked: it is saved with
+the `checkOut` below, and every stay from the year 9999 on is shown that way.
+Through the API, create one stay for each room with this exact shape:
 
 ```bash
 curl -sk https://<host>/api/manager/stays \
@@ -701,14 +692,14 @@ five-digit year that still formats but is not what this convention intends.
 
 - **The permanent stay blocks every other non-cancelled stay of that room.**
   Invariant 5 (no overlapping stays per room) applies to it like any other
-  stay: to put a real, shorter-term guest in a room later, first **shorten
-  or cancel** (`status: CANCELLED`) the permanent stay — a cancelled stay
-  conflicts with nothing. Attempting to create an overlapping stay without
-  doing so answers `409 stay-overlap`, naming the permanent stay by its
-  `displayName`.
-- **The guest's language/appearance preference is never reset.** That
-  override lives on the stay row, and under normal operation a new stay
-  starts clean by construction. A permanent stay removes that reset — a
+  stay: to put a real, shorter-term guest in a room later, first end it
+  ("Jetzt beenden" in the manager app) or **shorten or cancel** it
+  (`status: CANCELLED`) — a cancelled stay conflicts with nothing. Attempting
+  to create an overlapping stay without doing so answers `409 stay-overlap`,
+  naming the permanent stay by its `displayName`.
+- **The guest's language/appearance choice is never reset.** It lives on
+  the stay row and goes before the start values a manager sets there; under
+  normal operation a new stay starts clean by construction. A permanent stay removes that reset — a
   kiosk's language/appearance choice persists indefinitely, which is
   probably what a single, stable household wants anyway.
 - **What guests set in a widget is never reset either**, and goes before start

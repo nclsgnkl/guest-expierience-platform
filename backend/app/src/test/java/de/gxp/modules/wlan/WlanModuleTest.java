@@ -254,6 +254,18 @@ class WlanModuleTest {
     }
 
     @Test
+    void theAuditLogNamesWhatChangedInAReplacedContent() {
+        put(wpa("Gast", SECRET)).statusCode(200);
+        put(wpa("Gast-neu", SECRET + "2")).statusCode(200);
+
+        String entry = admin().when().get("/api/manager/audit?size=1").then().statusCode(200)
+                .body("entries[0].entityId", equalTo("wlan"))
+                .body("entries[0].fields", equalTo(List.of("password", "ssid")))
+                .extract().asString();
+        assertFalse(entry.contains(SECRET) || entry.contains("Gast"));
+    }
+
+    @Test
     void thePasswordNeverReachesTheLog() {
         LogSweep logs = new LogSweep();
         logs.start();
@@ -263,6 +275,8 @@ class WlanModuleTest {
             guest();
             put(with("note", Map.of("de", "a\nb"))).statusCode(400);
             put(with("security", "OPEN")).statusCode(400);
+            admin().contentType("application/json").header("If-Match", "\"stale\"").body(wpa("Gast", SECRET))
+                    .when().put(PATH).then().statusCode(412);
             // unreadable content: the module is left out and reported
             QuarkusTransaction.requiringNew().run(() -> entityManager
                     .createNativeQuery("update module_content set content = cast(:content as jsonb)")

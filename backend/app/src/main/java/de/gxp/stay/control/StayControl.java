@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.infrastructure.json.FieldValues;
 import de.gxp.api.model.ApiErrorDetail;
+import de.gxp.api.model.GuestPreference;
 import de.gxp.api.model.StayDto;
 import de.gxp.audit.control.AuditControl;
+import de.gxp.infrastructure.http.ApiErrors;
+import de.gxp.infrastructure.http.ContentTag;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.room.control.RoomControl;
 import de.gxp.stay.entity.GuestWidgetSettings;
@@ -19,7 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 /**
- * Control — stays (REQ-309, REQ-315, REQ-323). Invariant 5 runs under the
+ * Control — stays. Invariant 5 runs under the
  * per-room row lock ({@link RoomControl#lockForStayWrite}): two concurrent
  * overlapping writes serialize, the second sees the first — race-free at any
  * isolation level. Adjacent stays pass by strict inequalities; CANCELLED
@@ -44,7 +46,8 @@ public class StayControl {
     @Transactional
     public List<StayDto> list(Long roomId) {
         List<Stay> stays = roomId == null ? repository.allOrdered() : repository.byRoom(roomId);
-        return stays.stream().map(StayMapper::toDto).toList();
+        PropertyControl.Offered offered = propertyControl.offered();
+        return stays.stream().map(stay -> toDto(stay, offered)).toList();
     }
 
     @Transactional
@@ -56,23 +59,25 @@ public class StayControl {
         StayMapper.apply(dto, stay);
         repository.persist(stay);
         auditControl.record(AuditControl.ACTION_CREATE, AuditControl.ENTITY_STAY, String.valueOf(stay.id), null);
-        return StayMapper.toDto(stay);
+        return toDto(stay);
     }
 
     @Transactional
     public StayDto get(Long stayId) {
-        return StayMapper.toDto(require(stayId));
+        return toDto(require(stayId));
     }
 
     @Transactional
-    public StayDto update(Long stayId, StayDto dto) {
-        Stay stay = require(stayId);
+    public StayDto update(Long stayId, StayDto dto, String ifMatch) {
+        // the stay before the room: whoever needs both rows takes them in this order
+        Stay stay = found(repository.locked(stayId), stayId);
+        StayDto before = toDto(stay);
+        ContentTag.requireMatch(ifMatch, before);
         validate(dto);
         roomControl.lockForStayWrite(dto.getRoomId());
         requireNoOverlap(dto, stay.id);
-        StayDto before = StayMapper.toDto(stay);
         StayMapper.apply(dto, stay);
-        StayDto after = StayMapper.toDto(stay);
+        StayDto after = toDto(stay);
         auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_STAY, String.valueOf(stay.id),
                 AuditControl.changedFields(before, after));
         return after;
@@ -85,7 +90,7 @@ public class StayControl {
     }
 
     /**
-     * Guest-read (REQ-419): the room's ACTIVE stay — or {@code null} when
+     * Guest-read: the room's ACTIVE stay — or {@code null} when
      * vacant. The occupancy
      * derivation lives HERE (with the repository's range query), never
      * re-implemented; not HTTP-mapped, {@code GuestControl} composes it.
@@ -93,7 +98,7 @@ public class StayControl {
     @Transactional
     public StayDto activeStayOf(long roomId) {
         Stay stay = repository.activeOf(roomId, Instant.now());
-        return stay == null ? null : StayMapper.toDto(stay);
+        return stay == null ? null : toDto(stay);
     }
 
     /**
@@ -105,8 +110,14 @@ public class StayControl {
     @Transactional
     public void writePreference(long roomId, String stayKey, String language, String appearance) {
         Stay stay = lockActive(roomId, stayKey);
-        stay.language = language;
-        stay.appearance = appearance;
+        stay.guestLanguage = language;
+        stay.guestAppearance = appearance;
+    }
+
+    /** What the guest chose, both fields nullable; the manager's start values are in the {@link StayDto}. */
+    @Transactional
+    public GuestPreference preferenceOf(long stayId) {
+        return StayMapper.toPreference(require(stayId));
     }
 
     /** The random key the kiosk recognises the stay by and sends with a guest's choice; managers never see it. */
@@ -166,8 +177,20 @@ public class StayControl {
         return stay;
     }
 
+    private StayDto toDto(Stay stay) {
+        return toDto(stay, propertyControl.offered());
+    }
+
+    private static StayDto toDto(Stay stay, PropertyControl.Offered offered) {
+        StayDto dto = StayMapper.toDto(stay);
+        return dto.language(offered.orNone(dto.getLanguage())).appearance(offered.orNone(dto.getAppearance()));
+    }
+
     private Stay require(Long stayId) {
-        Stay stay = repository.findById(stayId);
+        return found(repository.findById(stayId), stayId);
+    }
+
+    private static Stay found(Stay stay, Long stayId) {
         if (stay == null) {
             throw ApiErrors.notFound("unknown-stay", "No stay " + stayId);
         }
@@ -176,9 +199,9 @@ public class StayControl {
 
     private void validate(StayDto dto) {
         if (!dto.getCheckIn().toInstant().isBefore(dto.getCheckOut().toInstant())) {
-            throw ApiErrors.badRequest("invalid-stay-range", "checkIn must be before checkOut");
+            throw ApiErrors.badField("checkOut", "invalid-stay-range", "checkIn must be before checkOut");
         }
-        propertyControl.requireOffered(dto.getLanguage(), dto.getAppearance());
+        propertyControl.requireOffered("language", dto.getLanguage(), "appearance", dto.getAppearance());
     }
 
     private void requireNoOverlap(StayDto dto, Long selfId) {
@@ -193,7 +216,8 @@ public class StayControl {
                     conflicts.stream().map(conflict -> new ApiErrorDetail(
                             "Overlaps stay '" + conflict.displayName + "' (id " + conflict.id + ", "
                                     + conflict.checkIn + " – " + conflict.checkOut + ")")
-                            .reference(String.valueOf(conflict.id)))
+                            .reference(String.valueOf(conflict.id))
+                            .field(conflict.checkIn.isAfter(dto.getCheckIn().toInstant()) ? "checkOut" : "checkIn"))
                             .toList());
         }
     }

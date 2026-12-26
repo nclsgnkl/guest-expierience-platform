@@ -245,19 +245,23 @@ export class ManagerModuleWeatherService extends BaseService {
      * The station is the &#x60;station&#x60; of a search result, sent back as received; the place is the name guests read. Both or neither: without them the guest screen shows the placeholder. Another station drops the forecast of the last one and starts loading its own.
      * @endpoint put /api/manager/modules/weather
      * @param weatherModuleContentDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<WeatherModuleContentDto>;
-    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<WeatherModuleContentDto>>;
-    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<WeatherModuleContentDto>>;
-    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<WeatherModuleContentDto>;
+    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<WeatherModuleContentDto>>;
+    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<WeatherModuleContentDto>>;
+    public updateWeatherModuleContent(weatherModuleContentDto: WeatherModuleContentDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (weatherModuleContentDto === null || weatherModuleContentDto === undefined) {
             throw new Error('Required parameter weatherModuleContentDto was null or undefined when calling updateWeatherModuleContent.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

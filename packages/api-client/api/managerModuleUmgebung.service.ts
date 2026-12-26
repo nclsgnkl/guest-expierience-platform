@@ -347,19 +347,23 @@ export class ManagerModuleUmgebungService extends BaseService {
      * Without a position the guest screen shows the placeholder. With &#x60;automaticUpdates&#x60; a position whose surroundings the box does not have yet starts loading them; the sources learn it only rounded to 0.1 degrees. Guests see the adopted and the own places and no other, at most 100 together. An adopted place refuses every other property, such as a name, an address or hours: those always come from the map data.
      * @endpoint put /api/manager/modules/umgebung
      * @param umgebungModuleContentDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<UmgebungModuleContentDto>;
-    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<UmgebungModuleContentDto>>;
-    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<UmgebungModuleContentDto>>;
-    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<UmgebungModuleContentDto>;
+    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<UmgebungModuleContentDto>>;
+    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<UmgebungModuleContentDto>>;
+    public updateUmgebungModuleContent(umgebungModuleContentDto: UmgebungModuleContentDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (umgebungModuleContentDto === null || umgebungModuleContentDto === undefined) {
             throw new Error('Required parameter umgebungModuleContentDto was null or undefined when calling updateUmgebungModuleContent.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
 
         // authentication (bearerAuth) required
         localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');

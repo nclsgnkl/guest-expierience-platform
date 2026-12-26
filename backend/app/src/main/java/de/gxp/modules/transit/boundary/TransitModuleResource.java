@@ -26,13 +26,14 @@ public class TransitModuleResource implements ManagerModuleTransitApi {
     }
 
     @Override
-    public TransitModuleContentDto updateTransitModuleContent(TransitModuleContentDto transitModuleContentDto) {
-        return transitModuleControl.replace(transitModuleContentDto);
+    public TransitModuleContentDto updateTransitModuleContent(TransitModuleContentDto transitModuleContentDto,
+            String ifMatch) {
+        return transitModuleControl.replace(transitModuleContentDto, ifMatch);
     }
 
     @Override
-    public List<TransitStopDto> searchTransitStops(String query) {
-        return transitModuleControl.search(query);
+    public List<TransitStopDto> searchTransitStops(String query, String region) {
+        return transitModuleControl.search(query, region);
     }
 
     @Override

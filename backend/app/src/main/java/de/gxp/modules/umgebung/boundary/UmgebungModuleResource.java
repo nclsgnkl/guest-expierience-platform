@@ -27,8 +27,9 @@ public class UmgebungModuleResource implements ManagerModuleUmgebungApi {
     }
 
     @Override
-    public UmgebungModuleContentDto updateUmgebungModuleContent(UmgebungModuleContentDto umgebungModuleContentDto) {
-        return umgebungModuleControl.replace(umgebungModuleContentDto);
+    public UmgebungModuleContentDto updateUmgebungModuleContent(UmgebungModuleContentDto umgebungModuleContentDto,
+            String ifMatch) {
+        return umgebungModuleControl.replace(umgebungModuleContentDto, ifMatch);
     }
 
     @Override

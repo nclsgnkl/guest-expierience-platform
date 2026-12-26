@@ -1,0 +1,112 @@
+@if (roomId === undefined) {
+  <header class="head">
+    <h1>{{ t('nav.home') }}</h1>
+    <app-preview-button />
+  </header>
+} @else {
+  <app-room-head page="nav.home" [roomId]="roomId" />
+}
+
+@if (ready()) {
+  <form novalidate (submit)="$event.preventDefault(); save()">
+    <div class="columns">
+      <div class="lists">
+        <section>
+          <h2 id="cards-title">{{ t('home.cards') }}</h2>
+          <p class="hint">{{ t('home.cardsNote', { max }) }}</p>
+          @if (roomId === undefined) {
+            <app-deviating-rooms what="cards" />
+          }
+          <app-form-alerts
+            [state]="cards.state"
+            outdated="home.cardsOutdated"
+            (reload)="cards.load()"
+          />
+          @if (roomId !== undefined) {
+            <ng-container
+              [ngTemplateOutlet]="sourceChoice"
+              [ngTemplateOutletContext]="{ $implicit: cards }"
+            />
+          }
+          @if (cards.source() !== 'none') {
+            <app-arrange-list
+              name="cards"
+              [label]="t('home.cards')"
+              [items]="cardItems()"
+              (moved)="arrange(cards, $event)"
+              (switched)="switch(cards, $event)"
+            />
+          }
+        </section>
+        <section>
+          <h2 id="widgets-title">{{ t('home.widgets') }}</h2>
+          <p class="hint">{{ t('home.widgetsNote') }}</p>
+          @if (roomId === undefined) {
+            <app-deviating-rooms what="widgets" />
+          }
+          <app-form-alerts
+            [state]="widgets.state"
+            outdated="home.widgetsOutdated"
+            (reload)="widgets.load()"
+          />
+          @if (roomId !== undefined) {
+            <ng-container
+              [ngTemplateOutlet]="sourceChoice"
+              [ngTemplateOutletContext]="{ $implicit: widgets }"
+            />
+          }
+          @if (widgets.source() !== 'none') {
+            <app-arrange-list
+              name="widgets"
+              [label]="t('home.widgets')"
+              [items]="widgetItems()"
+              (moved)="arrange(widgets, $event)"
+              (switched)="switch(widgets, $event)"
+              (acted)="set($event)"
+            />
+          }
+        </section>
+      </div>
+      @if (!narrow()) {
+        <app-preview-pane
+          [room]="room()"
+          [language]="room()?.defaultLanguage ?? property().mainLanguage"
+          [version]="version()"
+        />
+      }
+    </div>
+    <app-save-bar [changed]="changed()" [saved]="saved()" [busy]="busy()" (undo)="undo()" />
+  </form>
+} @else if (reading.loading() || busy()) {
+  <p class="hint" role="status">{{ t('overview.loading') }}</p>
+} @else {
+  <p class="notice notice--warning" role="alert">
+    {{
+      t(
+        reading.problem() ??
+          cards.state.problem() ??
+          widgets.state.problem() ??
+          'problem.unexpected'
+      )
+    }}
+  </p>
+  <button type="button" class="button retry" (click)="retry()">{{ t('overview.retry') }}</button>
+}
+
+<ng-template #sourceChoice let-part>
+  <fieldset class="source" [attr.aria-labelledby]="part.name + '-title'">
+    @for (choice of sourcesOf(part); track choice.source) {
+      <label class="check">
+        <input
+          type="radio"
+          [name]="part.name + '-source'"
+          [id]="part.name + '-source-' + choice.source"
+          [checked]="part.source() === choice.source"
+          (change)="take(part, choice.source)"
+        />
+        {{ t(choice.label) }}
+      </label>
+    }
+  </fieldset>
+  <p class="hint" role="status">{{ sourceNote(part) }}</p>
+</ng-template>

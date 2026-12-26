@@ -10,7 +10,7 @@
 
 
 /**
- * One scope\'s override entry for a catalogue item. Every field except menuItemKey is optional — an absent field inherits per-field (room → property → catalogue default).
+ * One scope\'s override entry for a catalogue item. Every field except menuItemKey is optional — an absent field inherits per-field (room → property → catalogue default), and so does each language of the label.
  */
 export interface MenuItemConfigEntryDto { 
     menuItemKey: string;

@@ -5,10 +5,10 @@ Gäste sehen auf einen Blick, wie das Wetter an der Unterkunft gerade ist und wa
 Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
 
 ## Verhalten
-- Menüeintrag „Wetter“, ab Werk deaktiviert. Über die Manager-API sucht der Betreiber eine
+- Menüeintrag „Wetter“, ab Werk deaktiviert. In der Manager-Oberfläche sucht der Betreiber eine
   Vorhersagestation nach Name oder Koordinaten (dann die nächsten zuerst, mit Entfernung und Höhe)
   und speichert sie mit dem Ortsnamen, den der Gast liest. Er sieht Stand, letzten Abruf und Fehler.
-  Ohne Station steht der Platzhalter da.
+  Ohne Station steht der Platzhalter da. Suchen geht nur mit Internet, Gespeichertes ändern auch ohne.
 - „Jetzt“ ist die Vorhersage für die laufende Stunde, keine Messung: Temperatur, Wetterlage, Wind
   (Böen ab 40 km/h), Höchst- und Tiefstwert und Niederschlagsrisiko von heute, nächster Sonnenauf-
   oder -untergang. Nachts gelten Mondsymbole und „Klar“ statt „Sonnig“.
@@ -45,7 +45,7 @@ Stunden und Tagen erwartet, etwa ob sie einen Schirm brauchen.
 
 ## Nicht enthalten
 Amtliche Warnungen, Regenradar, Messwerte, gefühlte Temperatur, Pollen, UV, mehrere Orte, Fahrenheit,
-Aktionskarte, Widget-Einstellungen, Manager-Oberfläche.
+Aktionskarte, Widget-Einstellungen.
 
 ## Entscheidungen
 - Deutscher Wetterdienst direkt: gewerblich nutzbar, ohne Schlüssel und Vertrag. Kostenlose Dienste
