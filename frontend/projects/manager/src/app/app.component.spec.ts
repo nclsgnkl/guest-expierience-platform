@@ -131,6 +131,22 @@ describe('App', () => {
     expect(document.title).toBe('Browserwarnung abstellen · Verwaltung');
   });
 
+  it.each([
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1', 5, 'iPhone und iPad'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', 5, 'iPhone und iPad'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', 0, 'Mac'],
+  ])('opens the certificate steps of the device in hand (%s, %i)', async (agent, touch, name) => {
+    vi.stubGlobal('navigator', { userAgent: agent, maxTouchPoints: touch, language: 'de' });
+    try {
+      await open('/certificate');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const opened = [...page.querySelectorAll('details[open] summary')];
+    expect(opened.map((summary) => summary.textContent)).toEqual([name]);
+  });
+
   it('switches all texts, the title and the language of the document', async () => {
     await open('/');
     await logIn();

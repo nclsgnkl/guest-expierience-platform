@@ -114,14 +114,18 @@ in the JVM image — no extra dependency):
 | What | Parameters |
 |---|---|
 | Instance CA | EC P-256, self-signed, `CA:true`, valid **20 years** |
-| Server certificate | EC P-256, signed by the CA, SAN = `GXP_TLS_HOST`, valid **10 years** |
+| Server certificate | EC P-256, signed by the CA, SAN = `GXP_TLS_HOST`, valid **800 days** |
 
 Both live on the `gxp-tls` volume (PKCS12 keystores + a generated
-passphrase file, mode 0600); restarts reuse them. **Changing `GXP_TLS_HOST`**
-re-issues the **server certificate only**, under the unchanged CA — paired
-kiosks keep trusting without any re-install or re-pairing. Private keys
-never leave the volume and never appear in a log. Rotation before expiry is
-a documented manual path: remove the `gxp-tls` volume, restart (new CA),
+passphrase file, mode 0600). The entrypoint checks the **server certificate**
+at every start and once a day, and issues a new one under the unchanged CA when
+less than a year is left, when it is valid for more than 825 days (Apple devices
+are understood to refuse that) or when `GXP_TLS_HOST` has changed; Quarkus reads
+the file again every 24 hours. Paired kiosks keep trusting without any
+re-install or re-pairing. If a renewal fails or `ca.p12` is missing, the box
+goes on with the certificate it has: look for `gxp-tls: WARNING` in
+`docker compose logs app`. Private keys never leave the volume and never appear
+in a log. Only the CA is replaced by hand: remove the `gxp-tls` volume, restart,
 re-install the CA on every kiosk at the next visit.
 
 The host's own PC and phone warn about the certificate too, until the CA is

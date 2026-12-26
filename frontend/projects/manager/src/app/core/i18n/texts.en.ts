@@ -642,18 +642,28 @@ export const en: Texts = {
   'certificate.windows3':
     'Choose “Place all certificates in the following store”, then “Browse” and “Trusted Root Certification Authorities”.',
   'certificate.windows4': 'Finish and answer the question with “Yes”.',
-  'certificate.mac': 'Mac with Chrome, Edge or Firefox',
-  'certificate.mac1': 'Open the downloaded file. Keychain Access takes it in.',
+  'certificate.apple': 'iPhone and iPad',
+  'certificate.apple1':
+    'Open this page in Safari, download the certificate and allow it if Safari asks.',
+  'certificate.apple2':
+    'If the device does not say by itself that a profile was downloaded, open the app “Files” and tap “gxp-box.crt” under “Downloads”.',
+  'certificate.apple3':
+    'Open the settings and tap “Profile Downloaded” at the top, or “GXP Instance CA” under “General” and “VPN & Device Management”. Then tap “Install” and confirm with your passcode.',
+  'certificate.apple4':
+    'In the settings open “General”, “About” and, at the very bottom, “Certificate Trust Settings”.',
+  'certificate.apple5':
+    'Switch on “GXP Instance CA” there under “Enable full trust for root certificates” and confirm. Without this step the warning stays.',
+  'certificate.mac': 'Mac',
+  'certificate.mac1':
+    'Open the downloaded file. If Keychain Access asks for the keychain, choose “login”.',
   'certificate.mac2': 'Double-click “GXP Instance CA” there.',
-  'certificate.mac3': 'Under “Trust” choose “Always Trust” and confirm with your password.',
+  'certificate.mac3':
+    'Expand “Trust” and choose “Always Trust” for “When using this certificate”. Close the window and confirm with your password.',
   'certificate.android': 'Android',
   'certificate.android1': 'Open the settings and search them for “CA certificate”.',
   'certificate.android2':
     'Tap “CA certificate” and confirm the notice with “Install anyway”. Android warns here about every certificate.',
   'certificate.android3': 'Choose the downloaded file.',
-  'certificate.apple': 'iPhone, iPad and Safari on the Mac',
-  'certificate.apple1':
-    'The warning stays here for now: Apple refuses certificates that are valid for as long as the one of the box. Go on confirming it while you are in the WiFi of the property.',
   'certificate.after':
     'Then close the browser completely and open the page again, at the address that was set when the box was set up. At any other address it goes on warning.',
   'certificate.toLogin': 'To the login',

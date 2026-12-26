@@ -23,19 +23,25 @@ const DEVICES: readonly Device[] = [
     pattern: /Windows/,
   },
   {
+    name: 'certificate.apple',
+    steps: [
+      'certificate.apple1',
+      'certificate.apple2',
+      'certificate.apple3',
+      'certificate.apple4',
+      'certificate.apple5',
+    ],
+    pattern: /iPhone|iPad/,
+  },
+  {
     name: 'certificate.mac',
     steps: ['certificate.mac1', 'certificate.mac2', 'certificate.mac3'],
-    pattern: /Macintosh.*(Chrome|Firefox)/,
+    pattern: /Macintosh/,
   },
   {
     name: 'certificate.android',
     steps: ['certificate.android1', 'certificate.android2', 'certificate.android3'],
     pattern: /Android/,
-  },
-  {
-    name: 'certificate.apple',
-    steps: ['certificate.apple1'],
-    pattern: /iPhone|iPad|Macintosh(?!.*(Chrome|Firefox))/,
   },
 ];
 
@@ -54,15 +60,11 @@ const DEVICES: readonly Device[] = [
       @for (device of devices; track device.name) {
         <details [open]="device.pattern.test(browser)">
           <summary>{{ t(device.name) }}</summary>
-          @if (device.steps.length > 1) {
-            <ol>
-              @for (step of device.steps; track step) {
-                <li>{{ t(step) }}</li>
-              }
-            </ol>
-          } @else {
-            <p>{{ t(device.steps[0]!) }}</p>
-          }
+          <ol>
+            @for (step of device.steps; track step) {
+              <li>{{ t(step) }}</li>
+            }
+          </ol>
         </details>
       }
       <p>{{ t('certificate.after') }}</p>
@@ -102,5 +104,9 @@ export class CertificateComponent {
   protected readonly t = inject(TextService).t;
   protected readonly session = inject(SessionService);
   protected readonly devices = DEVICES;
-  protected readonly browser = navigator.userAgent;
+  /** Safari on the iPad calls itself one on a Mac; only the iPad has a touch screen. */
+  protected readonly browser =
+    navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1
+      ? 'iPad'
+      : navigator.userAgent;
 }

@@ -651,20 +651,28 @@ export const de = {
   'certificate.windows3':
     'Wähle „Alle Zertifikate in folgendem Speicher speichern“, dann „Durchsuchen“ und „Vertrauenswürdige Stammzertifizierungsstellen“.',
   'certificate.windows4': 'Schließe den Vorgang ab und bestätige die Rückfrage mit „Ja“.',
-  'certificate.mac': 'Mac mit Chrome, Edge oder Firefox',
+  'certificate.apple': 'iPhone und iPad',
+  'certificate.apple1':
+    'Öffne diese Seite in Safari, lade das Zertifikat herunter und erlaube es, wenn Safari nachfragt.',
+  'certificate.apple2':
+    'Meldet das Gerät nicht von selbst, dass ein Profil geladen wurde, tippe in der App „Dateien“ unter „Downloads“ auf „gxp-box.crt“.',
+  'certificate.apple3':
+    'Öffne die Einstellungen und tippe oben auf „Profil geladen“, oder unter „Allgemein“ und „VPN und Geräteverwaltung“ auf „GXP Instance CA“. Tippe dann auf „Installieren“ und bestätige mit deinem Code.',
+  'certificate.apple4':
+    'Öffne in den Einstellungen „Allgemein“, „Info“ und ganz unten „Zertifikatsvertrauenseinstellungen“.',
+  'certificate.apple5':
+    'Schalte dort unter „Volles Vertrauen für Root-Zertifikate aktivieren“ das Zertifikat „GXP Instance CA“ ein und bestätige. Ohne diesen Schritt bleibt die Warnung.',
+  'certificate.mac': 'Mac',
   'certificate.mac1':
-    'Öffne die heruntergeladene Datei. Die Schlüsselbundverwaltung nimmt sie auf.',
+    'Öffne die heruntergeladene Datei. Fragt die Schlüsselbundverwaltung nach dem Schlüsselbund, wähle „Anmeldung“.',
   'certificate.mac2': 'Öffne dort „GXP Instance CA“ mit einem Doppelklick.',
   'certificate.mac3':
-    'Wähle unter „Vertrauen“ die Einstellung „Immer vertrauen“ und bestätige mit deinem Passwort.',
+    'Klappe „Vertrauen“ auf und wähle bei „Bei Verwendung dieses Zertifikats“ die Einstellung „Immer vertrauen“. Schließe das Fenster und bestätige mit deinem Passwort.',
   'certificate.android': 'Android',
   'certificate.android1': 'Öffne die Einstellungen und suche dort nach „CA-Zertifikat“.',
   'certificate.android2':
     'Tippe auf „CA-Zertifikat“ und bestätige den Hinweis mit „Trotzdem installieren“. Android warnt hier bei jedem Zertifikat.',
   'certificate.android3': 'Wähle die heruntergeladene Datei aus.',
-  'certificate.apple': 'iPhone, iPad und Safari auf dem Mac',
-  'certificate.apple1':
-    'Hier bleibt die Warnung vorerst: Apple lehnt Zertifikate ab, die so lange gelten wie das der Box. Bestätige sie weiter, wenn du im WLAN der Unterkunft bist.',
   'certificate.after':
     'Schließe danach den Browser ganz und öffne die Seite wieder, und zwar unter der Adresse, die beim Einrichten der Box festgelegt wurde. Unter einer anderen warnt er weiter.',
   'certificate.toLogin': 'Zur Anmeldung',
