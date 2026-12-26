@@ -21,7 +21,8 @@ td {
   height: 3.8125rem;
   padding: 0.5rem 1rem 0.5rem 0;
   border-bottom: 1px solid var(--color-line);
-  overflow-wrap: anywhere;
+  /* unlike `anywhere` this keeps the columns as wide as their longest word */
+  overflow-wrap: break-word;
 }
 
 .stay__open {
@@ -118,6 +119,7 @@ td {
 
   .stay__until::before {
     content: '–';
-    padding-inline: 0.375rem;
+    /* a space of the text follows */
+    padding-inline: 0.375rem 0.125rem;
   }
 }

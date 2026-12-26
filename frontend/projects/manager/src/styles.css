@@ -193,6 +193,10 @@ strong {
   margin: -0.25rem -0.5rem -0.25rem auto;
 }
 
+.mat-datepicker-content {
+  --mat-datepicker-calendar-container-elevation-shadow: 0 0.25rem 1.5rem rgb(29 27 38 / 0.3);
+}
+
 .dialog {
   width: 26rem;
   max-width: 100%;

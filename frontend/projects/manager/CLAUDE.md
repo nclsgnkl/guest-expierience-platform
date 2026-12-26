@@ -12,8 +12,11 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
 - **Session:** `core/session/` alone knows the token; requests go through the generated client. They wait by
   themselves when the session has ended and are sent again after the login, so a page only keeps its form. No
   polling: every request extends the session.
-- **Times** of stays and screens are written with `core/time/house-time.ts`, in the time zone of the property;
-  "now" is `SessionService.now()`, the clock of the box.
+- **Times** of stays and screens are written and read with `HouseStore.time()` (`core/time/house-time.ts`), in the
+  time zone of the property; "now" is `SessionService.now()`, the clock of the box. A date without a time is a `Day`
+  (text, `core/time/days.ts`), never a `Date`; date pickers need `HOUSE_DATES`.
+- **Pages:** what a page shows is read with `Reading`. A page with a form saves with `If-Match`, tells `UnsavedChanges`
+  when something is not saved and has `askBeforeLeaving` on its route (`core/page/`).
 - **Texts:** every visible string, `aria-label` included, is a key in `core/i18n/texts.de.ts` and `texts.en.ts`.
 - **Navigation:** an entry in `shell/navigation.ts` comes with its page, never before it. Pages load lazily.
 - **Sizes:** PC first, phone below 48rem; pages may scroll. Touch targets are at least `--size-target`.

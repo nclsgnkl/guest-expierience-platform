@@ -2,7 +2,10 @@ import { Component, inject, input, output } from '@angular/core';
 
 import { TextService } from '../i18n/text.service';
 
-/** The lower edge of every page with a form; belongs into the form. */
+/**
+ * The lower edge of every page with a form. It belongs at the end of the form, and the form fills
+ * the page.
+ */
 @Component({
   selector: 'app-save-bar',
   template: `
@@ -27,7 +30,8 @@ import { TextService } from '../i18n/text.service';
       align-items: center;
       justify-content: flex-end;
       gap: 0.5rem 0.75rem;
-      margin: 0 -2rem;
+      /* out of the padding of the page */
+      margin: auto -2rem -1.75rem;
       padding: 0.75rem 2rem;
       border-top: 1px solid var(--color-line);
       background: var(--color-surface);
@@ -42,8 +46,14 @@ import { TextService } from '../i18n/text.service';
       :host {
         /* above the bar with the pages */
         bottom: 4.5rem;
-        margin: 0 -1.25rem;
+        margin: auto -1.25rem -1rem;
         padding: 0.75rem 1.25rem;
+      }
+
+      .state {
+        flex: 1;
+        min-width: 0;
+        font-size: 0.8125rem;
       }
     }
   `,

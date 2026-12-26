@@ -143,6 +143,10 @@ section {
     margin-bottom: 0.75rem;
   }
 
+  .head__state {
+    margin-inline-start: 0;
+  }
+
   .head__new {
     width: 100%;
   }

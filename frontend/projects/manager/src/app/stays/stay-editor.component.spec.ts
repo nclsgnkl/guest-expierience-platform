@@ -367,6 +367,13 @@ describe('StayEditorComponent', () => {
     expect(reload.defaultPrevented).toBe(true);
 
     await press('Weiter bearbeiten');
+    // the key must not also answer the question that it brings up
+    field('guest').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await settled();
+    expect(question()).toBe('Änderungen verwerfen?');
+    await press('Weiter bearbeiten');
     expect(field('guest').value).toBe('Familie Novak');
     expect(TestBed.inject(Router).url).toBe('/stays/new?room=1');
 

@@ -1,4 +1,5 @@
 <div class="backdrop" (click)="close()"></div>
+<!-- without stopPropagation the question about unsaved changes would close with the same key -->
 <section
   class="panel"
   role="dialog"
@@ -6,7 +7,7 @@
   aria-labelledby="stay-title"
   cdkTrapFocus
   [cdkTrapFocusAutoCapture]="true"
-  (keydown.escape)="close()"
+  (keydown.escape)="$event.stopPropagation(); close()"
 >
   <header class="panel__head">
     <h2 id="stay-title" class="panel__title" tabindex="-1" cdkFocusInitial>
@@ -147,7 +148,10 @@
                     [attr.aria-invalid]="!!problems().departure"
                   />
                   <mat-datepicker-toggle class="date__open" [for]="departure" />
-                  <mat-datepicker #departure [startAt]="form.controls.arrival.value" />
+                  <mat-datepicker
+                    #departure
+                    [startAt]="form.controls.departure.value ?? form.controls.arrival.value"
+                  />
                 </div>
                 <span id="stay-departure-note" class="field__note"
                   ><span class="problem">{{ problems().departure }}</span></span
@@ -181,15 +185,15 @@
             />
             {{ t('stay.withoutDeparture') }}
           </label>
-          <span id="stay-endless-note" class="field__note">
-            @if (withoutDeparture()) {
+          @if (withoutDeparture()) {
+            <span id="stay-endless-note" class="field__note">
               @if (problems().departure; as text) {
                 <span class="problem">{{ text }}</span>
               } @else {
                 {{ t('stay.withoutDepartureNote') }}
               }
-            }
-          </span>
+            </span>
+          }
         </div>
 
         @for (choice of choices(); track choice.name) {
@@ -211,7 +215,7 @@
             >
           </div>
         }
-        <p class="field__note">{{ t('stay.guestChoice') }}</p>
+        <p class="field__note hint">{{ t('stay.guestChoice') }}</p>
 
         @if (storedStay()) {
           <div class="actions">

@@ -96,6 +96,11 @@
   vertical-align: middle;
 }
 
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
 .ending {
   position: sticky;
   top: 0.5rem;
@@ -107,6 +112,11 @@
     display: block;
     /* the height of the bar */
     padding-bottom: 4.5rem;
+  }
+
+  .page {
+    /* down to the bar, so that a save bar lies on it */
+    min-height: calc(100dvh - 4.5rem);
   }
 
   .bar {
