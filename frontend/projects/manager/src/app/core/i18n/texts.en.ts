@@ -273,6 +273,26 @@ export const en: Texts = {
   'property.outdated':
     'Somebody else has changed the property meanwhile. Your changes are not saved.',
 
+  'preview.open': 'Preview',
+  'preview.openFor': 'Preview of {room}',
+  'preview.title': 'Preview: what the guest sees',
+  'preview.unsaved': 'You have changes that are not saved yet. The preview shows what is saved.',
+  'preview.room': 'Room',
+  'preview.guest': 'Guest',
+  'preview.here': '{guest} (here now)',
+  'preview.nobody': 'Nobody (standby)',
+  'preview.example': 'Example guest',
+  'preview.language': 'Language of the screen',
+  'preview.theme': 'Appearance of the screen',
+  'preview.screen': 'Guest screen',
+  'preview.larger': 'Enlarge',
+  'preview.whole': 'Show all of it',
+  'preview.note': 'Works like the tablet. Whatever you tap here changes nothing for the guest.',
+  'preview.ended': 'The preview has ended.',
+  'preview.endedNote': 'It runs for 30 minutes at most and ends with your login.',
+  'preview.goOn': 'Continue the preview',
+  'preview.gone': 'This room no longer exists.',
+
   'certificate.title': 'Stop the browser warning',
   'certificate.why':
     'The box encrypts the connection with a certificate of its own, which your device does not know yet. That is why the browser warns before it opens this page. Install the certificate once per device and it stops.',

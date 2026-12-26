@@ -277,6 +277,27 @@ export const de = {
   'property.outdated':
     'Jemand anderes hat die Unterkunft inzwischen geändert. Deine Änderungen sind nicht gespeichert.',
 
+  'preview.open': 'Vorschau',
+  'preview.openFor': 'Vorschau von {room}',
+  'preview.title': 'Vorschau: was der Gast sieht',
+  'preview.unsaved':
+    'Du hast Änderungen noch nicht gespeichert. Die Vorschau zeigt, was gespeichert ist.',
+  'preview.room': 'Zimmer',
+  'preview.guest': 'Gast',
+  'preview.here': '{guest} (jetzt da)',
+  'preview.nobody': 'Niemand (Standby)',
+  'preview.example': 'Beispielgast',
+  'preview.language': 'Sprache des Bildschirms',
+  'preview.theme': 'Darstellung des Bildschirms',
+  'preview.screen': 'Gästebildschirm',
+  'preview.larger': 'Vergrößern',
+  'preview.whole': 'Ganz zeigen',
+  'preview.note': 'Bedienbar wie das Tablet. Was du hier antippst, ändert für den Gast nichts.',
+  'preview.ended': 'Die Vorschau ist beendet.',
+  'preview.endedNote': 'Sie läuft höchstens 30 Minuten und endet mit deiner Anmeldung.',
+  'preview.goOn': 'Vorschau fortsetzen',
+  'preview.gone': 'Dieses Zimmer gibt es nicht mehr.',
+
   'certificate.title': 'Browserwarnung abstellen',
   'certificate.why':
     'Die Box verschlüsselt die Verbindung mit einem eigenen Zertifikat, das dein Gerät noch nicht kennt. Deshalb warnt der Browser, bevor er diese Seite öffnet. Installierst du das Zertifikat einmal je Gerät, hört das auf.',

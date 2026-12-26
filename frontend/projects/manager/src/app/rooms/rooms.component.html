@@ -25,6 +25,7 @@
       <li class="room" tabindex="-1" [id]="'room-' + room.id">
         <div class="room__head">
           <h2 class="room__name">{{ room.name }}</h2>
+          <app-preview-button [room]="{ id: room.id, displayName: room.name }" />
           <a
             class="button"
             [routerLink]="['/rooms', room.id]"

@@ -8,8 +8,11 @@ export interface StartValues {
   readonly appearance: AppearanceMode;
 }
 
-const LANGUAGE_TEXTS: Record<LanguageCode, TextKey> = { de: 'language.de', en: 'language.en' };
-const APPEARANCE_TEXTS: Record<AppearanceMode, TextKey> = {
+export const LANGUAGE_TEXTS: Record<LanguageCode, TextKey> = {
+  de: 'language.de',
+  en: 'language.en',
+};
+export const APPEARANCE_TEXTS: Record<AppearanceMode, TextKey> = {
   light: 'appearance.light',
   dark: 'appearance.dark',
   system: 'appearance.system',

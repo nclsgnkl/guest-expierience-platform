@@ -15,6 +15,8 @@ import { REGISTERED_ICONS } from './core/icons/registered-icons';
 import { GUEST_MODULES } from './core/modules/module-api';
 import { PREFERENCE_GATEWAY } from './core/preferences/preference-gateway';
 import { HttpPreferenceGateway } from './core/preferences/http-preference-gateway';
+import { inPreview } from './core/preview/preview';
+import { PreviewService } from './core/preview/preview.service';
 import { MODULES } from './modules';
 
 export const appConfig: ApplicationConfig = {
@@ -35,7 +37,9 @@ export const appConfig: ApplicationConfig = {
        the first paint — no light→dark flash, no de→en flip, structurally.
        Branches (no token → pairing; no data → cache/connection) resolve
        immediately and the route guards own where the router lands. */
-    provideAppInitializer(() => inject(GuestBootstrapService).run()),
+    provideAppInitializer(() =>
+      inPreview() ? inject(PreviewService).run() : inject(GuestBootstrapService).run(),
+    ),
     /* Every Phosphor glyph in the bundle — registration map and wire-name
        validation set in one place (core/icons/registered-icons.ts). */
     provideIcons(REGISTERED_ICONS),

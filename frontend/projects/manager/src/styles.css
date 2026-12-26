@@ -175,6 +175,42 @@ strong {
   display: none;
 }
 
+/* one of few choices */
+.switch {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.5rem;
+}
+
+.switch__choice {
+  min-height: var(--size-target);
+  padding: 0 0.875rem;
+  border: 0;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch__choice:disabled {
+  cursor: default;
+}
+
+.switch__choice[aria-pressed='true'] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.switch__choice:focus-visible {
+  outline-offset: -4px;
+}
+
+.switch__choice[aria-pressed='true']:focus-visible {
+  outline-color: var(--color-on-accent);
+}
+
 /* what is inside of app-panel */
 .panel__form {
   display: flex;
@@ -245,6 +281,12 @@ strong {
 
 .mat-datepicker-content {
   --mat-datepicker-calendar-container-elevation-shadow: 0 0.25rem 1.5rem rgb(29 27 38 / 0.3);
+}
+
+/* a dialog at the side, over the full height */
+.side.mat-mdc-dialog-panel {
+  width: max(50rem, 62.5vw) !important;
+  --mat-dialog-container-shape: 0;
 }
 
 .dialog {

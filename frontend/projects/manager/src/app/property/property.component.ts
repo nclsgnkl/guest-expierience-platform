@@ -10,6 +10,7 @@ import { HouseStore } from '../core/house/house.store';
 import { TextKey, TextService } from '../core/i18n/text.service';
 import { SaveBarComponent } from '../core/page/save-bar.component';
 import { UnsavedChanges } from '../core/page/unsaved-changes';
+import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { problemOf } from '../core/session/attempt';
 import { clockTyped } from '../core/time/typed';
 
@@ -18,7 +19,7 @@ type Field = 'arrival' | 'departure';
 /** The property itself; so far only the times that new stays start with. */
 @Component({
   selector: 'app-property',
-  imports: [NgIcon, ReactiveFormsModule, SaveBarComponent],
+  imports: [NgIcon, PreviewButtonComponent, ReactiveFormsModule, SaveBarComponent],
   templateUrl: './property.component.html',
   styleUrl: './property.component.css',
 })

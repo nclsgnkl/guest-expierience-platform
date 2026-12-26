@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { HouseStore } from '../core/house/house.store';
 import { TextKey, TextService } from '../core/i18n/text.service';
 import { Reading } from '../core/page/reading';
+import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { RoomState, SilentScreen, TodayEntry, overviewOf } from './overview.model';
 
 const SCREEN_TEXTS: Record<RoomState['screen'], TextKey> = {
@@ -18,7 +19,7 @@ const SCREEN_TEXTS: Record<RoomState['screen'], TextKey> = {
 /** Who is here, who comes and goes, which screens do not report. */
 @Component({
   selector: 'app-overview',
-  imports: [NgIcon, RouterLink],
+  imports: [NgIcon, PreviewButtonComponent, RouterLink],
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.css',
 })

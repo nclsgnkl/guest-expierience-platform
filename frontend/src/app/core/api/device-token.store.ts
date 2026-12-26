@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 import { environment } from '../../../environments/environment';
+import { storage } from '../guest/browser-storage';
 
 /**
  * The kiosk's own credential (guest-frontend-integration REQ-505/508, D4
@@ -54,14 +55,5 @@ export class DeviceTokenStore {
   clear(): void {
     storage()?.removeItem(STORAGE_KEY);
     this._token.set(null);
-  }
-}
-
-/** `localStorage` throws rather than being absent in some privacy modes. */
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
   }
 }

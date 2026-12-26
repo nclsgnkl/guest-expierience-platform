@@ -9,12 +9,13 @@ import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
 import { Reading } from '../core/page/reading';
 import { pairedOf } from '../core/screens/screen';
+import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { ScreenStateComponent } from './screen-state.component';
 
 /** All rooms with their screens. The editors open over it. */
 @Component({
   selector: 'app-rooms',
-  imports: [NgIcon, RouterLink, RouterOutlet, ScreenStateComponent],
+  imports: [NgIcon, PreviewButtonComponent, RouterLink, RouterOutlet, ScreenStateComponent],
   templateUrl: './rooms.component.html',
   styleUrl: './rooms.component.css',
 })

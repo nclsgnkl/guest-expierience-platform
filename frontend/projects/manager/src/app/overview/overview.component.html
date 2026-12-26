@@ -89,26 +89,32 @@
           @if (nextText(room, view.now); as next) {
             <p class="room__next">{{ next }}</p>
           }
-          @if (stayOf(room); as stay) {
-            <a
-              class="button room__open"
-              [routerLink]="['/stays', stay]"
-              [attr.aria-label]="t('overview.stayIn', { room: room.name })"
-            >
-              <span class="room__open-text">{{ t('overview.stay') }}</span>
-              <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
-            </a>
-          } @else {
-            <a
-              class="button room__open"
-              routerLink="/stays/new"
-              [queryParams]="{ room: room.id }"
-              [attr.aria-label]="t('overview.newStayIn', { room: room.name })"
-            >
-              <span class="room__open-text">{{ t('stays.new') }}</span>
-              <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
-            </a>
-          }
+          <div class="room__actions">
+            @if (stayOf(room); as stay) {
+              <a
+                class="button room__open"
+                [routerLink]="['/stays', stay]"
+                [attr.aria-label]="t('overview.stayIn', { room: room.name })"
+              >
+                <span class="room__open-text">{{ t('overview.stay') }}</span>
+                <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+              </a>
+            } @else {
+              <a
+                class="button room__open"
+                routerLink="/stays/new"
+                [queryParams]="{ room: room.id }"
+                [attr.aria-label]="t('overview.newStayIn', { room: room.name })"
+              >
+                <span class="room__open-text">{{ t('stays.new') }}</span>
+                <ng-icon name="phosphorCaretRight" size="1.25rem" aria-hidden="true" />
+              </a>
+            }
+            <app-preview-button
+              class="room__preview"
+              [room]="{ id: room.id, displayName: room.name }"
+            />
+          </div>
         </li>
       }
     </ul>

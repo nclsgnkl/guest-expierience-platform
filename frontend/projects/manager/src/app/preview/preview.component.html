@@ -1,0 +1,129 @@
+<header class="head">
+  <h2 mat-dialog-title class="title" tabindex="-1">{{ t('preview.title') }}</h2>
+  <button type="button" class="close" mat-dialog-close [attr.aria-label]="t('page.close')">
+    <ng-icon name="phosphorX" size="1.25rem" aria-hidden="true" />
+  </button>
+</header>
+
+<div class="body">
+  @if (hasChanges()) {
+    <p class="notice notice--info unsaved">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('preview.unsaved') }}</span>
+    </p>
+  }
+
+  <div class="choices">
+    <label class="field">
+      <span class="field__label">{{ t('preview.room') }}</span>
+      <select #rooms class="field__input" name="room" (change)="chooseRoom(rooms.value)">
+        @for (entry of house.current()!.rooms; track entry.id) {
+          <option [value]="entry.id" [selected]="entry.id === room()">
+            {{ entry.displayName }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__label">{{ t('preview.guest') }}</span>
+      <select
+        #guests
+        class="field__input"
+        name="guest"
+        [disabled]="!preview() || !!preview()!.currentGuest"
+        (change)="exampleGuest.set(guests.value === 'example')"
+      >
+        @if (preview()?.currentGuest; as guest) {
+          <option>{{ t('preview.here', { guest }) }}</option>
+        } @else if (preview()) {
+          <option value="nobody" [selected]="!exampleGuest()">{{ t('preview.nobody') }}</option>
+          <option value="example" [selected]="exampleGuest()">{{ t('preview.example') }}</option>
+        }
+      </select>
+    </label>
+    @if (languages().length > 1) {
+      <div class="switch" role="group" [attr.aria-label]="t('preview.language')">
+        @for (choice of languages(); track choice.code) {
+          <button
+            type="button"
+            class="switch__choice"
+            [disabled]="!shown()"
+            [attr.aria-pressed]="choice.code === shown()?.language"
+            (click)="choose({ language: choice.code })"
+          >
+            {{ t(choice.label) }}
+          </button>
+        }
+      </div>
+    }
+    @if (themes().length > 1) {
+      <div class="switch" role="group" [attr.aria-label]="t('preview.theme')">
+        @for (choice of themes(); track choice.theme) {
+          <button
+            type="button"
+            class="switch__choice"
+            [disabled]="!shown()"
+            [attr.aria-pressed]="choice.theme === shown()?.theme"
+            (click)="choose({ theme: choice.theme })"
+          >
+            {{ t(choice.label) }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="stage">
+    <!-- the message outlives what it talks about, so that it is read out -->
+    <div role="alert">
+      @if (problem(); as text) {
+        <p class="notice notice--warning">
+          <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+          <span>{{ t(text) }}</span>
+          <button type="button" class="button button--plain" (click)="start()">
+            {{ t('overview.retry') }}
+          </button>
+        </p>
+      } @else if (ended()) {
+        <p class="notice notice--warning">
+          <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+          <span
+            ><strong>{{ t('preview.ended') }}</strong> {{ t('preview.endedNote') }}</span
+          >
+          <button type="button" class="button button--plain" (click)="start()">
+            {{ t('preview.goOn') }}
+          </button>
+        </p>
+      }
+    </div>
+    @if (!shown() && !ended() && !problem()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="t('overview.loading')" />
+    }
+    @for (current of preview() ? [preview()!] : []; track current.token) {
+      <app-preview-frame
+        class="frame"
+        [class.frame--large]="large()"
+        [token]="current.token"
+        [look]="chosen()"
+        [large]="large()"
+        (shown)="shown.set($event)"
+        (ended)="end()"
+        (small)="small.set($event)"
+      />
+      <p class="hint note">
+        {{ t('preview.note') }}
+        @if (small()) {
+          <button type="button" class="button button--plain" (click)="large.set(!large())">
+            {{ t(large() ? 'preview.whole' : 'preview.larger') }}
+          </button>
+        }
+      </p>
+    }
+  </div>
+</div>
+
+<footer class="foot">
+  <button type="button" class="button button--primary" mat-dialog-close>
+    {{ t('page.close') }}
+  </button>
+</footer>

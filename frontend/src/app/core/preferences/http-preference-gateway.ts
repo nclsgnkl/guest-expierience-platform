@@ -4,6 +4,7 @@ import { GuestService } from '@gxp/api-client';
 import { firstValueFrom } from 'rxjs';
 
 import { GuestDataService } from '../guest/guest-data.service';
+import { inPreview } from '../preview/preview';
 import type { PreferenceGateway, StoredPreferences } from './preference-gateway';
 
 /**
@@ -14,7 +15,7 @@ import type { PreferenceGateway, StoredPreferences } from './preference-gateway'
  * `PreferencesService`; this class is deliberately dumb:
  *
  *   - `save()` → `PUT /api/guest/preferences`, the whole record; nothing
- *     without a stay to anchor it on. `400` and `409` are **silent-normal**
+ *     without a stay to anchor it on, or in the manager's preview. `400` and `409` are **silent-normal**
  *     (resolved, not retried). With `409` the guest it belongs to has left:
  *     the content is fetched at once, and with the new stay the choice goes
  *     from the screen, too. A `401` triggers the
@@ -39,7 +40,7 @@ export class HttpPreferenceGateway implements PreferenceGateway {
   }
 
   async save(value: StoredPreferences, stay: string | null): Promise<void> {
-    if (stay === null) {
+    if (stay === null || inPreview()) {
       return;
     }
     try {

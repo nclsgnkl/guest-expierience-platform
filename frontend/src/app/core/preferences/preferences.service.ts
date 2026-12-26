@@ -170,6 +170,11 @@ export class PreferencesService {
     this.persist();
   }
 
+  /** For the preview: what a tablet's own setting would be. It counts until this device's changes. */
+  assumeSystem(dark: boolean): void {
+    this.systemPrefersDark.set(dark);
+  }
+
   /** Back to the property's defaults, as if the guest had chosen nothing. */
   reset(): void {
     this.languageOverride.set(null);

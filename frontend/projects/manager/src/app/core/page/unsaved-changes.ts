@@ -39,7 +39,7 @@ export class UnsavedChanges {
     );
   }
 
-  private any(): boolean {
+  any(): boolean {
     return [...this.forms].some((changed) => changed());
   }
 }

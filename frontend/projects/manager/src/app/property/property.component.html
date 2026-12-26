@@ -1,4 +1,7 @@
-<h1>{{ t('nav.property') }}</h1>
+<header class="head">
+  <h1>{{ t('nav.property') }}</h1>
+  <app-preview-button />
+</header>
 
 <div role="alert">
   @if (outdated()) {

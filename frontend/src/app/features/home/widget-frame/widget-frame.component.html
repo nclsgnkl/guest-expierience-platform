@@ -56,7 +56,7 @@
         [inert]="open.side !== 'back' || open.saving"
         [title]="widget().title"
         [settings]="open.settings"
-        [locked]="offline()"
+        [locked]="locked()"
         [saving]="open.saving"
         [long]="open.long"
         (done)="settingsDone.emit($event)"

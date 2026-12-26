@@ -6,6 +6,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 import { DeviceTokenStore } from '../api/device-token.store';
 import type { PropertyConfig } from '../content/property.model';
 import type { StoredPreferences } from '../preferences/preference-gateway';
+import { inPreview, tellManager } from '../preview/preview';
 import { GUEST_MODULES } from '../modules/module-api';
 import { storage } from './browser-storage';
 import { GuestAssetService } from './guest-asset.service';
@@ -166,10 +167,15 @@ export class GuestDataService {
    * The 401 wipe: token and cache cleared FIRST, then every signal
    * and every fetched image — a revoked device renders nothing it learned
    * before. Also called by `HttpPreferenceGateway` when a preference write
-   * meets a 401.
+   * meets a 401. The preview has nothing to pair again: there it is the manager
+   * app that covers the screen.
    */
   handleUnauthorized(): void {
     this.stopTimer();
+    if (inPreview()) {
+      tellManager({ gxpPreview: 'ended' });
+      return;
+    }
     this.tokenStore.clear();
     storage()?.removeItem(CONTENT_CACHE_KEY);
     this.moduleData.clear();
