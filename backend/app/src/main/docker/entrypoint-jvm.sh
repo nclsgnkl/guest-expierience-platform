@@ -16,6 +16,8 @@ CA_PEM="$TLS_DIR/ca.pem"
 PASS_FILE="$TLS_DIR/keystore-pass"
 # On the same file system as the rest, so that moving a finished file is atomic.
 STAGE="$TLS_DIR/new"
+# Set once the box has been running for a while and had time to set its clock.
+running=""
 
 DAY=86400
 # Apple devices are understood to refuse server certificates of more than 825 days.
@@ -81,22 +83,34 @@ renewal_reason() {
         echo "it is valid for more than $MAX_DAYS days"
     elif [ $((until - now)) -lt $((RENEW_DAYS * DAY)) ]; then
         echo "it is valid for less than $RENEW_DAYS more days"
+    elif [ -n "$running" ] && [ "$from" -gt "$now" ] && [ "$(date +%s)" -ge "$now" ]; then
+        # Issued while the clock was ahead. A clock behind the build (see now) proves
+        # nothing: by that one a good certificate would be replaced by an old one.
+        echo "it is valid only from a day in the future"
     fi
 }
 
-# Without ca.p12 the next start begins anew, so that file comes last.
+# Only where there is neither ca.p12 nor server.p12. Until ca.p12 is there the next
+# start begins anew, so that file comes last.
 create_ca() {
-    rm -rf "$STAGE" "$CA_KEYSTORE" "$SERVER_KEYSTORE" "$CA_PEM" "$PASS_FILE" &&
+    rm -rf "$STAGE" "$CA_PEM" &&
         mkdir "$STAGE" &&
         head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$PASS_FILE" &&
         store_tool -genkeypair -alias ca -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA \
             -startdate "$(start_date)" -validity 7300 -dname "CN=GXP Instance CA" \
             -ext "bc:c=ca:true" -ext "ku:c=keyCertSign,cRLSign" \
             -keystore "$STAGE/ca.p12" -storetype PKCS12 &&
-        store_tool -exportcert -alias ca -keystore "$STAGE/ca.p12" -rfc -file "$STAGE/ca.pem" &&
-        sync "$PASS_FILE" "$STAGE/ca.pem" "$STAGE/ca.p12" &&
-        mv -f "$STAGE/ca.pem" "$CA_PEM" &&
+        sync "$PASS_FILE" "$STAGE/ca.p12" &&
         mv -f "$STAGE/ca.p12" "$CA_KEYSTORE"
+}
+
+export_ca_pem() {
+    rm -rf "$STAGE" &&
+        mkdir "$STAGE" &&
+        store_tool -exportcert -alias ca -keystore "$CA_KEYSTORE" -rfc -file "$STAGE/ca.pem" &&
+        sync "$STAGE/ca.pem" &&
+        mv -f "$STAGE/ca.pem" "$CA_PEM" &&
+        rmdir "$STAGE"
 }
 
 # The old certificate stays in place until the new one is complete.
@@ -128,6 +142,9 @@ renew_if_due() {
         echo "gxp-tls: WARNING: the key of the CA (ca.p12) is missing - the server certificate cannot be renewed" >&2
         return
     fi
+    if [ ! -s "$CA_PEM" ] && ! export_ca_pem; then
+        echo "gxp-tls: WARNING: the certificate of the CA could not be exported from ca.p12" >&2
+    fi
     reason="$(renewal_reason)"
     if [ -z "$reason" ]; then return; fi
     echo "gxp-tls: issuing a server certificate for $GXP_TLS_HOST under the CA: $reason"
@@ -136,12 +153,18 @@ renew_if_due() {
     fi
 }
 
-if [ ! -s "$PASS_FILE" ] || { [ ! -f "$CA_KEYSTORE" ] && [ ! -f "$SERVER_KEYSTORE" ]; }; then
+if [ ! -f "$CA_KEYSTORE" ] && [ ! -f "$SERVER_KEYSTORE" ]; then
     echo "gxp-tls: first start - generating the instance CA"
     if ! create_ca; then
         echo "FATAL: the instance CA could not be created in $TLS_DIR" >&2
         exit 1
     fi
+elif [ ! -s "$PASS_FILE" ]; then
+    echo "FATAL: the passphrase (keystore-pass) of the keys in $TLS_DIR is missing or empty." >&2
+    echo "       Restore the gxp-tls volume from its backup (see README, Backup & restore)." >&2
+    echo "       Without a backup, remove the volume: the next start creates a new CA, which" >&2
+    echo "       has to be installed on every kiosk again. Nothing has been changed." >&2
+    exit 1
 fi
 
 renew_if_due
@@ -150,9 +173,12 @@ if [ ! -f "$SERVER_KEYSTORE" ]; then
     exit 1
 fi
 
-# For a box that runs for years: Quarkus reads the file again every day
-# (quarkus.tls.reload-period).
-while sleep 1d; do renew_if_due || true; done &
+# For a box that runs for years, and for a clock that was wrong at the start: Quarkus
+# reads the file again every hour, too (quarkus.tls.reload-period).
+while sleep 1h; do
+    running=1
+    renew_if_due || true
+done &
 
 # The CA PEM is PUBLIC material (kiosks install it); the pairing endpoint
 # reads it - make sure a pre-existing volume's copy is readable.

@@ -156,6 +156,23 @@ describe('StayEditorComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/stays');
   });
 
+  it('closes when a time is only written out in full while it is saving', async () => {
+    await openNew();
+    type('guest', 'Novak ');
+    type('departure', '27.12.2026');
+    // saved with Enter: the field is left only afterwards
+    const time = field('departureTime');
+    time.value = '9';
+    time.dispatchEvent(new Event('input', { bubbles: true }));
+    await press('Anlegen');
+    const creating = await box.request('POST', STAYS);
+    time.dispatchEvent(new Event('blur'));
+    expect(time.value).toBe('09:00');
+    box.answer(creating, { ...creating.request.body, id: 8 }, { ETag: '"v1"' });
+    await settled();
+    expect(TestBed.inject(Router).url).toBe('/stays');
+  });
+
   it('goes by the zone of the property, whatever the browser has', async () => {
     await openNew('/stays/new?room=1', { ...PROPERTY, timezone: 'Pacific/Auckland' });
     // there it is 23:30

@@ -2081,7 +2081,8 @@ paths:
         "200":
           description: The CA certificate, PEM-encoded.
           content:
-            application/x-pem-file:
+            # what iOS is understood to offer as a profile
+            application/x-x509-ca-cert:
               schema:
                 type: string
         "404":

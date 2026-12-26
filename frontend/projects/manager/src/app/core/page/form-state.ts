@@ -85,14 +85,19 @@ export class FormState<Values extends object, Field extends string> {
    * @returns whether it was saved and nothing entered since
    */
   async save(write: () => Promise<Values | undefined>): Promise<boolean> {
-    const sent = textOf(this.form.getRawValue());
+    const sent = textsOf(this.form.getRawValue() as Values);
     let isDone = false;
     await this.run(async () => {
       const stored = await write();
       if (!stored) {
         return;
       }
-      isDone = textOf(this.form.getRawValue()) === sent;
+      const known = textsOf(stored);
+      const held = textsOf(this.form.getRawValue() as Values);
+      // a field that wrote its text out in full meanwhile ("9" as "09:00") holds what is stored
+      isDone = Object.keys({ ...sent, ...held }).every(
+        (field) => held[field] === sent[field] || held[field] === known[field],
+      );
       if (isDone) {
         this.fill(stored);
       } else {
@@ -149,6 +154,12 @@ export class FormState<Values extends object, Field extends string> {
       this.problem.set(typeof meant === 'string' ? meant : problemOf(error));
     }
   }
+}
+
+function textsOf(values: object): Partial<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(values).map(([field, value]) => [field, textOf({ value })]),
+  );
 }
 
 /** The same for the same values, whatever the order of their names. */
