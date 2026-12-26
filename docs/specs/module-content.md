@@ -52,9 +52,9 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
 - Kein Nachladen von Modulen zur Laufzeit; Module werden mit der App ausgeliefert.
 
 ## Entscheidungen
-- Module dürfen künftig je Zimmer oder Aufenthalt variieren. Der Vorrang (Aufenthalt, dann
-  Zimmer, dann Unterkunft) wird allein vom Kern bestimmt und erst mit dem ersten Modul gebaut,
-  das ihn braucht.
+- Inhalte gelten für das ganze Haus: Ein Zimmer weicht nur ab, wo sich Zimmer wirklich
+  unterscheiden (Bild, Startsprache, Startdarstellung, Menü, Karten, Widgets), ein Aufenthalt
+  enthält nur Angaben zum Besuch.
 - Module sind keine wiederverwendbaren Bausteine: Braucht ein weiterer Bereich Inhalt, bekommt
   er ein eigenes Modul, auch wenn es einem vorhandenen ähnelt.
 - Inhalt je Modul mit fester, geprüfter Struktur; kein generisches Zeilen-/CMS-Modell.

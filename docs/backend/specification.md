@@ -198,6 +198,9 @@ per scope. Icon and texts are the module's.
 **`WidgetConfig`** — the same for the home screen's widgets, with `widget_key` and
 without a limit, plus the start values of the widget's fields (JSON).
 
+**`RoomShowsNone`** — a room that shows no cards, or no widgets, on purpose. A room
+with neither this nor rows of its own shows the property's.
+
 **`GuestWidgetSettings`** — what guests set in one widget, per stay; deleted with it.
 
 **`Stay`** — room, display name, check-in and check-out timestamps, optional

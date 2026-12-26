@@ -80,8 +80,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 - Doku: `surroundings.md`; `backend/README.md`
 
 **9 Abweichungen je Zimmer** – Nutzen: Suite anders als Standardzimmer
-- [ ] „Hier keine Karten/Widgets“ als eigene Angabe (Migration); bisher heißt leer „wie das Haus“
-- [ ] Abschnitt „Abweichungen“, „Zurück zum Hausstandard“, Zähler auf Hausseiten; bei nur einem Zimmer verborgen
+- [x] „Hier keine Karten/Widgets“ als eigene Angabe (Migration); bisher heißt leer „wie das Haus“
+- [x] Abschnitt „Abweichungen“, „Zurück zum Hausstandard“, Zähler auf Hausseiten; bei nur einem Zimmer verborgen
 - Prüfung: Hausstandard ändern, abweichendes Zimmer bleibt; Zurücksetzen folgt dem Haus
 - Doku: `module-system.md` (Auswahl des Zimmers); `module-content.md` (Entscheidung „je Zimmer oder Aufenthalt“)
 
