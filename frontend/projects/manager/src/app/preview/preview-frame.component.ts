@@ -34,7 +34,8 @@ const TABLET = { width: 1024, height: 768 };
 /**
  * The guest app itself, as large as on a tablet and scaled to the room there is. It gets the
  * token by a message, never in its address, and only once it has asked for it. For another
- * token there is another frame: build this component anew.
+ * token there is another frame: build this component anew. It needs the packaged app: `ng serve`
+ * has no guest app at the same address.
  */
 @Component({
   selector: 'app-preview-frame',

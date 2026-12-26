@@ -134,13 +134,14 @@ describe('the preview', () => {
     expect(said).toHaveBeenLastCalledWith({ gxpPreview: 'show', language: 'en' }, location.origin);
     await fromGuestApp({ gxpPreview: 'shown', language: 'en', theme: 'dark' });
     expect(pressed()).toEqual(['Englisch', 'Dunkel']);
+    await fromGuestApp({ gxpPreview: 'shown', language: 'de', theme: 'dark' });
 
     await choose('guest', 'Beispielgast');
     await accept(2, 'preview-2');
     const next = toGuestApp();
     await fromGuestApp({ gxpPreview: 'ready' });
     expect(next).toHaveBeenCalledExactlyOnceWith(
-      { gxpPreview: 'start', token: 'preview-2', language: 'en' },
+      { gxpPreview: 'start', token: 'preview-2', language: 'de' },
       location.origin,
     );
   });
@@ -190,6 +191,7 @@ describe('the preview', () => {
     await press('Vorschau fortsetzen');
     box.refuse(await box.request('POST', START(2)), 401);
     await settled();
+    expect(TestBed.inject(SessionService).changeWaiting()).toBe(false);
 
     await box.loginAs('lisa');
     await settled();

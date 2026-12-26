@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -20,7 +20,7 @@ import { APPEARANCE_TEXTS, LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
 import { UnsavedChanges } from '../core/page/unsaved-changes';
 import { errorCode, problemOf } from '../core/session/attempt';
-import { SessionService } from '../core/session/session.service';
+import { SAVES_NOTHING, SessionService } from '../core/session/session.service';
 import { PreviewFrameComponent, PreviewLook, PreviewTheme } from './preview-frame.component';
 
 const THEMES: readonly PreviewTheme[] = ['light', 'dark'];
@@ -101,7 +101,9 @@ export class PreviewComponent {
     this.ended.set(false);
     this.problem.set(undefined);
     this.request = this.previews
-      .startRoomPreview(this.room(), { exampleGuest: this.exampleGuest() })
+      .startRoomPreview(this.room(), { exampleGuest: this.exampleGuest() }, 'body', false, {
+        context: new HttpContext().set(SAVES_NOTHING, true),
+      })
       .subscribe({
         next: (preview) => this.preview.set(preview),
         error: (error: unknown) =>
@@ -117,6 +119,15 @@ export class PreviewComponent {
     this.preview.set(undefined);
     this.shown.set(undefined);
     this.ended.set(true);
+  }
+
+  /** What was tapped in the frame counts like what was chosen here. */
+  protected follow(look: PreviewLook): void {
+    this.shown.set(look);
+    this.chosen.update(({ language, theme }) => ({
+      ...(language && { language: look.language }),
+      ...(theme && { theme: look.theme }),
+    }));
   }
 
   protected choose(change: Partial<PreviewLook>): void {

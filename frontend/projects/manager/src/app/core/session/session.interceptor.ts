@@ -7,7 +7,7 @@ import {
 import { inject } from '@angular/core';
 import { Observable, catchError, defer, from, switchMap, tap, throwError } from 'rxjs';
 
-import { SessionService, WITHOUT_LOGIN } from './session.service';
+import { SAVES_NOTHING, SessionService, WITHOUT_LOGIN } from './session.service';
 
 /**
  * Gives every request the token. One that the box refuses for its token waits for the login over
@@ -17,6 +17,7 @@ import { SessionService, WITHOUT_LOGIN } from './session.service';
 export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(SessionService);
   const waits = !request.context.get(WITHOUT_LOGIN);
+  const isChange = request.method !== 'GET' && !request.context.get(SAVES_NOTHING);
   const page = session.page();
 
   const send = (): Observable<HttpEvent<unknown>> => {
@@ -44,7 +45,7 @@ export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
   };
 
   const afterLogin = (error: HttpErrorResponse): Observable<HttpEvent<unknown>> =>
-    defer(() => from(session.renewed(request.method !== 'GET'))).pipe(
+    defer(() => from(session.renewed(isChange))).pipe(
       switchMap((again) => (again && page === session.page() ? send() : throwError(() => error))),
     );
 

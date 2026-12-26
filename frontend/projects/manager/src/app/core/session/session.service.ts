@@ -6,6 +6,9 @@ import { firstValueFrom } from 'rxjs';
 /** On a request that is answered as it is, without a login in between. */
 export const WITHOUT_LOGIN = new HttpContextToken(() => false);
 
+/** On a request that saves nothing, whatever its method: the login must not promise to save. */
+export const SAVES_NOTHING = new HttpContextToken(() => false);
+
 /** Why somebody has to log in again over the open page. */
 export type SessionEnd = 'idle' | 'ended' | 'changed';
 

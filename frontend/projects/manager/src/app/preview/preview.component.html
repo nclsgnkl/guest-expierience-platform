@@ -24,7 +24,7 @@
         }
       </select>
     </label>
-    <label class="field">
+    <label class="field field--guest">
       <span class="field__label">{{ t('preview.guest') }}</span>
       <select
         #guests
@@ -106,7 +106,7 @@
         [token]="current.token"
         [look]="chosen()"
         [large]="large()"
-        (shown)="shown.set($event)"
+        (shown)="follow($event)"
         (ended)="end()"
         (small)="small.set($event)"
       />

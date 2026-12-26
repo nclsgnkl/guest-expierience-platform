@@ -134,4 +134,13 @@
   .room {
     padding: 1rem;
   }
+
+  .room__head {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .room__name {
+    width: 100%;
+  }
 }
