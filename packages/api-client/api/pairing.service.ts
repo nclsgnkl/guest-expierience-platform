@@ -100,15 +100,15 @@ export class PairingService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getPairingCa(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/x-pem-file' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<string>;
-    public getPairingCa(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/x-pem-file' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<string>>;
-    public getPairingCa(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/x-pem-file' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<string>>;
-    public getPairingCa(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/x-pem-file' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getPairingCa(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/x-x509-ca-cert' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<string>;
+    public getPairingCa(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/x-x509-ca-cert' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<string>>;
+    public getPairingCa(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/x-x509-ca-cert' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<string>>;
+    public getPairingCa(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/x-x509-ca-cert' | 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/x-pem-file',
+            'application/x-x509-ca-cert',
             'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
