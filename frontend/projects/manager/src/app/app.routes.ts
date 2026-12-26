@@ -43,6 +43,12 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'greeting',
+    canDeactivate: [askBeforeLeaving],
+    loadComponent: () =>
+      import('./greeting/greeting.component').then((file) => file.GreetingComponent),
+  },
+  {
     path: 'property',
     canDeactivate: [askBeforeLeaving],
     loadComponent: () =>

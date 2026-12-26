@@ -37,11 +37,27 @@ export const PROPERTY = {
   name: 'Haus am See',
   timezone: 'Europe/Berlin',
   mainLanguage: 'de',
-  languages: [{ code: 'de' }, { code: 'en' }],
+  languages: [
+    { code: 'de', shortLabel: 'DE', label: 'Deutsch', locale: 'de-DE' },
+    { code: 'en', shortLabel: 'EN', label: 'English', locale: 'en-GB' },
+  ],
   defaultAppearance: 'light',
-  appearances: [{ mode: 'light' }, { mode: 'dark' }],
+  appearances: [
+    { mode: 'light', icon: 'phosphorSun' },
+    { mode: 'dark', icon: 'phosphorMoon' },
+  ],
   defaultCheckInTime: '15:00',
   defaultCheckOutTime: '11:00',
+  brandPrimary: '#5b6472',
+  brandPrimaryDeep: '#3f4652',
+  brandSecondary: '#8892a0',
+  logoAssetId: 11,
+  artworkAssetId: 12,
+  heroSubtitle: { de: 'Schön, dass ihr da seid', en: 'Great to have you here' },
+  headline: { de: 'Willkommen, {stay.displayName}!', en: 'Welcome, {stay.displayName}!' },
+  paragraph: { de: 'Fühlt euch wie zuhause.', en: 'Make yourself at home.' },
+  standbyHeadline: { de: '{property.name}', en: '{property.name}' },
+  standbyMessage: { de: 'Herzlich willkommen', en: 'Welcome' },
 };
 
 export const IDLE_SECONDS = 600;

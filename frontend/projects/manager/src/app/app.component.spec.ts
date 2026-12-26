@@ -33,10 +33,7 @@ describe('App', () => {
   }
 
   async function answerPage(name: string): Promise<void> {
-    box.answer(await box.request('GET', '/api/manager/property'), {
-      name,
-      timezone: 'Europe/Berlin',
-    });
+    box.answer(await box.request('GET', '/api/manager/property'), { ...PROPERTY, name });
     box.answer(await box.request('GET', '/api/manager/rooms'), []);
     box.answer(await box.request('GET', '/api/manager/stays'), []);
     box.answer(await box.request('GET', '/api/manager/devices'), []);
@@ -100,11 +97,18 @@ describe('App', () => {
     const more = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await more.open();
     const items = await more.getItems();
-    expect(await items[0]!.getText()).toBe('Unterkunft');
+    expect(await items[0]!.getText()).toBe('Begrüßung & Aussehen');
+    expect(await items[1]!.getText()).toBe('Unterkunft');
 
     narrow.next({ matches: false, breakpoints: {} });
     await box.settled(fixture);
-    expect(bar()).toEqual(['Übersicht', 'Aufenthalte', 'Zimmer & Bildschirme', 'Unterkunft']);
+    expect(bar()).toEqual([
+      'Übersicht',
+      'Aufenthalte',
+      'Zimmer & Bildschirme',
+      'Begrüßung & Aussehen',
+      'Unterkunft',
+    ]);
   });
 
   it('opens the start page at an address it does not know', async () => {

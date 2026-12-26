@@ -47,6 +47,19 @@
           </span>
         </div>
 
+        <app-image-field
+          name="room-artwork"
+          formControlName="artwork"
+          kind="ARTWORK"
+          label="room.artwork"
+          choose="room.chooseArtwork"
+          hint="greeting.artworkHint"
+          [none]="houseArtwork() ? 'room.artworkLikeHouse' : 'greeting.noArtwork'"
+          remove="room.artworkOfHouse"
+          [fallback]="houseArtwork()"
+          [problem]="state.problems().artwork"
+        />
+
         @for (choice of choices(); track choice.name) {
           <div class="field">
             <label class="field__label" [for]="'room-' + choice.name">{{ t(choice.label) }}</label>

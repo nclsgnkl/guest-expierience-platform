@@ -8,6 +8,8 @@ export const en: Texts = {
   'nav.stays': 'Stays',
   'nav.rooms': 'Rooms & screens',
   'nav.roomsShort': 'Rooms',
+  'nav.guestScreen': 'Guest screen',
+  'nav.greeting': 'Greeting & look',
   'nav.property': 'Property',
   'nav.administration': 'Administration',
   'nav.more': 'More',
@@ -80,6 +82,9 @@ export const en: Texts = {
   'overview.noRooms': 'There is no room yet.',
   'overview.withoutScreen': 'No screen is paired in {room} yet.',
   'overview.withoutScreens': 'Still without a screen: {rooms}.',
+  'overview.lookMissing': 'Still missing on the guest screen: {missing}.',
+  'overview.textsIn': 'texts in {language}',
+  'overview.complete': 'Complete',
   'overview.screenOn': 'Screen on',
   'overview.screenSilent': 'Not reachable',
   'overview.screenNone': 'No screen',
@@ -205,6 +210,10 @@ export const en: Texts = {
   'room.nameNote': 'What the room is called here in the administration.',
   'room.code': 'Short code',
   'room.codeNote': 'Short and used only once, such as the room number.',
+  'room.artwork': 'Picture on the guest screen',
+  'room.chooseArtwork': 'Choose its own picture',
+  'room.artworkLikeHouse': 'As the property',
+  'room.artworkOfHouse': 'As the property',
   'room.likeHouse': 'Like the property ({value})',
   'room.startNote': 'Applies to guests whose stay says nothing else.',
   'room.nameMissing': 'Enter a name.',
@@ -265,6 +274,26 @@ export const en: Texts = {
   'pair.waitOn': 'Keep waiting',
   'pair.newCode': 'Enter a new code',
 
+  'property.nameNote':
+    'Shown on the guest screen wherever a text inserts the name of the property.',
+  'property.timezone': 'Time zone',
+  'property.timezoneNote':
+    'Existing stays still begin and end at the same moment, so their times will read differently. Check them after saving.',
+  'property.choices': 'Languages and appearances',
+  'property.choicesNote':
+    'What guests can choose on the screen. If you remove one, rooms and stays that were to start with it follow the property.',
+  'property.mainLanguage': 'Main language',
+  'property.mainLanguageNote':
+    'The screen starts with it. It steps in where a text is missing in the other language.',
+  'property.mainMissing':
+    '{language} cannot be the main language yet, because that one steps in wherever a text is missing. So it needs all texts itself. Missing: {texts}.',
+  'property.completeTexts': 'Complete the texts',
+  'property.otherLanguages': 'Other languages',
+  'property.incomplete':
+    'Some texts are still missing in {language}. Guests read the main language there.',
+  'property.appearances': 'Appearances',
+  'property.appearanceMissing': 'Choose at least one appearance.',
+  'property.newStart': 'The screen will then start with “{value}”.',
   'property.times': 'Usual times',
   'property.timesNote':
     'New stays start with these times, existing ones stay as they are. All times are local to the property ({zone}).',
@@ -272,6 +301,80 @@ export const en: Texts = {
   'property.departure': 'Departure by',
   'property.outdated':
     'Somebody else has changed the property meanwhile. Your changes are not saved.',
+
+  'greeting.texts': 'Texts',
+  'greeting.heroSubtitle': 'Line above the headline',
+  'greeting.headline': 'Headline',
+  'greeting.paragraph': 'Text below',
+  'greeting.standby': 'When nobody is there',
+  'greeting.standbyHeadline': 'Headline',
+  'greeting.standbyHeadlineLong': 'Headline (when nobody is there)',
+  'greeting.standbyMessage': 'Text',
+  'greeting.standbyMessageLong': 'Text (when nobody is there)',
+  'greeting.incomplete': 'Some texts are still missing in {language}. Guests read {main} there.',
+  'greeting.notOffered': 'Guests cannot choose {language} at the moment.',
+  'greeting.offer': 'Change languages',
+  'greeting.look': 'Colours and pictures',
+  'greeting.primary': 'Main colour',
+  'greeting.primaryDeep': 'Dark shade',
+  'greeting.secondary': 'Second colour',
+  'greeting.coloursNote':
+    'For symbols and what is behind them. Texts and the background keep their colours.',
+  'greeting.pale':
+    'Too pale: {colours}. White symbols are hard to see on it, and symbols in this colour do not stand out. Choose a stronger shade. Texts are not affected.',
+  'greeting.chooseLogo': 'Choose a logo',
+  'greeting.noLogo': 'No logo yet. The screen shows the symbol of a house.',
+  'greeting.logoHint':
+    'Best is a PNG file with a transparent background: in the menu the logo stands on the main colour.',
+  'greeting.chooseArtwork': 'Choose a house picture',
+  'greeting.noArtwork': 'No picture yet. Its place stays empty.',
+  'greeting.artworkHint':
+    'All of it is shown, nothing is cut off. It looks best in landscape format and as a PNG file with a transparent background.',
+  'greeting.appearanceNote': 'Applies unless something else is set for a room or a stay.',
+
+  'guestText.language': 'Language of the texts',
+  'guestText.incomplete': 'incomplete',
+  'guestText.insert': 'Insert:',
+  'guestText.example': 'On the screen: {text}',
+  'guestText.instead': 'Missing. Guests read here: {text}',
+  'guestText.mainMissing': 'Nothing may be missing here: {language} is the main language.',
+  'guestText.unknownPlaceholder':
+    'The box does not know {placeholder} here. Use one of the buttons after “Insert”, or leave out the curly brackets.',
+
+  'placeholder.guest': 'Name of the guests',
+  'placeholder.time': 'Departure time',
+  'placeholder.date': 'Departure day',
+  'placeholder.property': 'Property',
+
+  'image.title': 'Pictures',
+  'image.note':
+    'Everything that is uploaded, and where it can be seen. Upload new pictures at the place where they are to appear.',
+  'image.noImages': 'No picture is uploaded yet.',
+  'image.unnamed': 'Without a name',
+  'image.unused': 'Not used',
+  'image.logo': 'Logo',
+  'image.artwork': 'House picture',
+  'image.ofRoom': 'Picture of {room}',
+  'image.more': 'Show more',
+  'image.delete': 'Delete {image}',
+  'image.deleteTitle': 'Delete “{image}”?',
+  'image.deleteText': 'This cannot be undone.',
+  'image.usedMeanwhile': 'The picture is used by now and was not deleted.',
+  'image.none': 'No picture yet.',
+  'image.change': 'Change',
+  'image.remove': 'Remove',
+  'image.gone': 'This picture no longer exists. Choose another one.',
+  'image.formats': 'JPEG or PNG.',
+  'image.upload': 'Upload a picture',
+  'image.uploading': 'Uploading …',
+  'image.uploaded': 'Or one that is already uploaded',
+  'image.heic':
+    'This is a photo in the HEIC format, which the box cannot read. Save it as JPEG and upload it again. An iPhone can also do it directly: pick the photo there from the library when you upload it, and the iPhone converts it.',
+  'image.wrongType': 'The box cannot read this file. Use a picture as JPEG or PNG.',
+  'image.broken': 'This file is damaged or no picture. Use another one.',
+  'image.unreadable':
+    'The file cannot be opened. If it is only in the cloud, download it to this device first.',
+  'image.tooLarge': 'This picture is larger than 10 MB. Make it smaller or use another one.',
 
   'preview.open': 'Preview',
   'preview.openFor': 'Preview of {room}',
@@ -291,6 +394,7 @@ export const en: Texts = {
   'preview.ended': 'The preview has ended.',
   'preview.endedNote': 'It runs for 30 minutes at most and ends with your login.',
   'preview.goOn': 'Continue the preview',
+  'preview.savedState': 'As saved last, {room}',
   'preview.gone': 'This room no longer exists.',
 
   'certificate.title': 'Stop the browser warning',

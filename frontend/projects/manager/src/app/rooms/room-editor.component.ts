@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -29,6 +29,7 @@ import { firstValueFrom } from 'rxjs';
 import { HouseStore } from '../core/house/house.store';
 import { offeredStart, startChoices } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
+import { ImageFieldComponent } from '../core/images/image-field.component';
 import { confirmed } from '../core/page/confirm.component';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { FormState, Problems, detailsOf } from '../core/page/form-state';
@@ -44,6 +45,8 @@ interface RoomForm {
   /** Empty: like the property. */
   language: string;
   appearance: string;
+  /** Null: that of the property. */
+  artwork: number | null;
 }
 
 type RoomField = keyof RoomForm;
@@ -54,12 +57,25 @@ const FIELDS: Record<string, RoomField> = {
   code: 'code',
   defaultLanguage: 'language',
   defaultAppearance: 'appearance',
+  artworkAssetId: 'artwork',
+};
+
+/** For the errors with better words than that something is gone. */
+const TEXTS: Record<string, TextKey> = {
+  'room-code-exists': 'room.codeTaken',
+  'unknown-asset': 'image.gone',
 };
 
 /** One room, new or stored. */
 @Component({
   selector: 'app-room-editor',
-  imports: [FormAlertsComponent, PanelComponent, ReactiveFormsModule, RouterLink],
+  imports: [
+    FormAlertsComponent,
+    ImageFieldComponent,
+    PanelComponent,
+    ReactiveFormsModule,
+    RouterLink,
+  ],
   templateUrl: './room-editor.component.html',
   styles: `
     .blocked {
@@ -105,16 +121,18 @@ export class RoomEditorComponent {
     code: '',
     language: '',
     appearance: '',
+    artwork: new FormControl<number | null>(null),
   });
   protected readonly state = new FormState<RoomForm, RoomField>(this.form, {
     name: 'room',
-    fields: ['name', 'code', 'language', 'appearance'],
+    fields: ['name', 'code', 'artwork', 'language', 'appearance'],
     explain: (error) => this.explain(error),
   });
   /** As the box has it, with the version that saving compares; undefined for a new one. */
   protected readonly stored = signal<{ room: RoomDto; version: string | undefined } | undefined>(
     undefined,
   );
+  protected readonly houseArtwork = computed(() => this.house.current()?.property.artworkAssetId);
   protected readonly choices = computed(() => {
     const { property } = this.house.current()!;
     const above = { language: property.mainLanguage, appearance: property.defaultAppearance };
@@ -148,6 +166,7 @@ export class RoomEditorComponent {
       this.state.fill({
         name: room?.displayName ?? '',
         code: room?.code ?? unusedNumber(rooms),
+        artwork: room?.artworkAssetId ?? null,
         ...offeredStart(property, {
           language: room?.defaultLanguage,
           appearance: room?.defaultAppearance,
@@ -167,6 +186,7 @@ export class RoomEditorComponent {
       ...stored?.room,
       displayName: form.name.trim(),
       code: form.code.trim(),
+      artworkAssetId: form.artwork ?? undefined,
       defaultLanguage: (form.language || undefined) as RoomDto['defaultLanguage'],
       defaultAppearance: (form.appearance || undefined) as RoomDto['defaultAppearance'],
     };
@@ -269,7 +289,7 @@ export class RoomEditorComponent {
     if (error.status === 404) {
       return 'room.gone';
     }
-    const text = errorCode(error) === 'room-code-exists' ? 'room.codeTaken' : 'field.refused';
+    const text = TEXTS[errorCode(error) ?? ''] ?? 'field.refused';
     return Object.fromEntries(
       detailsOf(error)
         .map(({ field }) => FIELDS[field ?? ''])

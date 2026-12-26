@@ -6,6 +6,8 @@ export const de = {
   'nav.stays': 'Aufenthalte',
   'nav.rooms': 'Zimmer & Bildschirme',
   'nav.roomsShort': 'Zimmer',
+  'nav.guestScreen': 'Gästebildschirm',
+  'nav.greeting': 'Begrüßung & Aussehen',
   'nav.property': 'Unterkunft',
   'nav.administration': 'Verwaltung',
   'nav.more': 'Mehr',
@@ -79,6 +81,9 @@ export const de = {
   'overview.noRooms': 'Es ist noch kein Zimmer angelegt.',
   'overview.withoutScreen': 'In {room} ist noch kein Bildschirm gekoppelt.',
   'overview.withoutScreens': 'Noch ohne Bildschirm: {rooms}.',
+  'overview.lookMissing': 'Dem Gästebildschirm fehlt noch: {missing}.',
+  'overview.textsIn': 'Texte auf {language}',
+  'overview.complete': 'Ergänzen',
   'overview.screenOn': 'Bildschirm an',
   'overview.screenSilent': 'Nicht erreichbar',
   'overview.screenNone': 'Kein Bildschirm',
@@ -206,6 +211,10 @@ export const de = {
   'room.nameNote': 'So heißt das Zimmer hier in der Verwaltung.',
   'room.code': 'Kürzel',
   'room.codeNote': 'Kurz und nur einmal vergeben, zum Beispiel die Zimmernummer.',
+  'room.artwork': 'Bild auf dem Gästebildschirm',
+  'room.chooseArtwork': 'Eigenes Bild wählen',
+  'room.artworkLikeHouse': 'Wie Unterkunft',
+  'room.artworkOfHouse': 'Wie Unterkunft',
   'room.likeHouse': 'Wie Unterkunft ({value})',
   'room.startNote': 'Gilt für Gäste, für die im Aufenthalt nichts anderes eingetragen ist.',
   'room.nameMissing': 'Gib einen Namen ein.',
@@ -269,6 +278,26 @@ export const de = {
   'pair.waitOn': 'Weiter warten',
   'pair.newCode': 'Neuen Code eingeben',
 
+  'property.nameNote':
+    'Steht auf dem Gästebildschirm überall, wo ein Text den Namen der Unterkunft einsetzt.',
+  'property.timezone': 'Zeitzone',
+  'property.timezoneNote':
+    'Vorhandene Aufenthalte beginnen und enden weiter im selben Moment, ihre Uhrzeiten lauten danach also anders. Prüfe sie nach dem Speichern.',
+  'property.choices': 'Sprachen und Darstellungen',
+  'property.choicesNote':
+    'Was Gäste am Bildschirm wählen können. Nimmst du etwas weg, richten sich Zimmer und Aufenthalte, die damit beginnen sollten, nach der Unterkunft.',
+  'property.mainLanguage': 'Hauptsprache',
+  'property.mainLanguageNote':
+    'Damit beginnt der Bildschirm. Sie springt ein, wo ein Text in der anderen Sprache fehlt.',
+  'property.mainMissing':
+    '{language} kann noch nicht Hauptsprache sein, denn sie springt überall ein, wo ein Text fehlt. Dafür braucht sie selbst alle Texte. Es fehlen: {texts}.',
+  'property.completeTexts': 'Texte ergänzen',
+  'property.otherLanguages': 'Weitere Sprachen',
+  'property.incomplete':
+    'Auf {language} fehlen noch Texte. Gäste lesen an diesen Stellen die Hauptsprache.',
+  'property.appearances': 'Darstellungen',
+  'property.appearanceMissing': 'Wähle mindestens eine Darstellung.',
+  'property.newStart': 'Zu Beginn zeigt der Bildschirm dann „{value}“.',
   'property.times': 'Übliche Uhrzeiten',
   'property.timesNote':
     'Neue Aufenthalte beginnen mit diesen Zeiten, vorhandene bleiben, wie sie sind. Alle Zeiten sind Ortszeit der Unterkunft ({zone}).',
@@ -276,6 +305,81 @@ export const de = {
   'property.departure': 'Abreise bis',
   'property.outdated':
     'Jemand anderes hat die Unterkunft inzwischen geändert. Deine Änderungen sind nicht gespeichert.',
+
+  'greeting.texts': 'Texte',
+  'greeting.heroSubtitle': 'Zeile über der Überschrift',
+  'greeting.headline': 'Überschrift',
+  'greeting.paragraph': 'Text darunter',
+  'greeting.standby': 'Wenn niemand da ist',
+  'greeting.standbyHeadline': 'Überschrift',
+  'greeting.standbyHeadlineLong': 'Überschrift (wenn niemand da ist)',
+  'greeting.standbyMessage': 'Text',
+  'greeting.standbyMessageLong': 'Text (wenn niemand da ist)',
+  'greeting.incomplete': 'Auf {language} fehlen noch Texte. Gäste lesen dort {main}.',
+  'greeting.notOffered': 'Gäste können {language} zurzeit nicht wählen.',
+  'greeting.offer': 'Sprachen ändern',
+  'greeting.look': 'Farben und Bilder',
+  'greeting.primary': 'Hauptfarbe',
+  'greeting.primaryDeep': 'Dunkler Ton',
+  'greeting.secondary': 'Zweitfarbe',
+  'greeting.coloursNote':
+    'Für Symbole und ihre Flächen. Texte und Hintergrund behalten ihre Farben.',
+  'greeting.pale':
+    'Zu hell: {colours}. Weiße Symbole sind darauf kaum zu erkennen, und Symbole in dieser Farbe heben sich nicht ab. Nimm einen kräftigeren Ton. Texte sind nicht betroffen.',
+  'greeting.chooseLogo': 'Logo wählen',
+  'greeting.noLogo': 'Noch kein Logo. Der Bildschirm zeigt ein Haus-Symbol.',
+  'greeting.logoHint':
+    'Am besten eine PNG-Datei mit durchsichtigem Hintergrund: Das Logo steht im Menü auf der Hauptfarbe.',
+  'greeting.chooseArtwork': 'Hausbild wählen',
+  'greeting.noArtwork': 'Noch kein Bild. Die Stelle bleibt leer.',
+  'greeting.artworkHint':
+    'Es wird ganz gezeigt und nie beschnitten. Am schönsten im Querformat und als PNG-Datei mit durchsichtigem Hintergrund.',
+  'greeting.appearanceNote':
+    'Gilt, solange für Zimmer oder Aufenthalt nichts anderes eingestellt ist.',
+
+  'guestText.language': 'Sprache der Texte',
+  'guestText.incomplete': 'unvollständig',
+  'guestText.insert': 'Einfügen:',
+  'guestText.example': 'Auf dem Bildschirm: {text}',
+  'guestText.instead': 'Fehlt. Gäste lesen hier: {text}',
+  'guestText.mainMissing': 'Hier darf nichts fehlen: {language} ist die Hauptsprache.',
+  'guestText.unknownPlaceholder':
+    '{placeholder} kennt die Box hier nicht. Nimm einen der Knöpfe unter „Einfügen“ oder lass die geschweiften Klammern weg.',
+
+  'placeholder.guest': 'Name der Gäste',
+  'placeholder.time': 'Abreisezeit',
+  'placeholder.date': 'Abreisetag',
+  'placeholder.property': 'Unterkunft',
+
+  'image.title': 'Bilder',
+  'image.note':
+    'Alles, was hochgeladen ist, und wo es zu sehen ist. Neue Bilder lädst du dort hoch, wo sie erscheinen sollen.',
+  'image.noImages': 'Es ist noch kein Bild hochgeladen.',
+  'image.unnamed': 'Ohne Namen',
+  'image.unused': 'Nicht verwendet',
+  'image.logo': 'Logo',
+  'image.artwork': 'Hausbild',
+  'image.ofRoom': 'Bild von {room}',
+  'image.more': 'Weitere anzeigen',
+  'image.delete': '{image} löschen',
+  'image.deleteTitle': '„{image}“ löschen?',
+  'image.deleteText': 'Das lässt sich nicht rückgängig machen.',
+  'image.usedMeanwhile': 'Das Bild wird inzwischen verwendet und ist nicht gelöscht.',
+  'image.none': 'Noch kein Bild.',
+  'image.change': 'Ändern',
+  'image.remove': 'Entfernen',
+  'image.gone': 'Dieses Bild gibt es nicht mehr. Wähle ein anderes.',
+  'image.formats': 'JPEG oder PNG.',
+  'image.upload': 'Bild hochladen',
+  'image.uploading': 'Wird hochgeladen …',
+  'image.uploaded': 'Oder ein schon hochgeladenes',
+  'image.heic':
+    'Das ist ein Foto im Format HEIC, das die Box nicht lesen kann. Sichere es als JPEG und lade es noch einmal hoch. Am iPhone geht es auch direkt: Wähle das Foto dort beim Hochladen aus der Mediathek, dann wandelt das iPhone es um.',
+  'image.wrongType': 'Diese Datei kann die Box nicht lesen. Nimm ein Bild als JPEG oder PNG.',
+  'image.broken': 'Diese Datei ist beschädigt oder kein Bild. Nimm eine andere.',
+  'image.unreadable':
+    'Die Datei lässt sich nicht öffnen. Liegt sie nur in der Cloud, lade sie zuerst auf dieses Gerät.',
+  'image.tooLarge': 'Dieses Bild ist größer als 10 MB. Verkleinere es oder nimm ein anderes.',
 
   'preview.open': 'Vorschau',
   'preview.openFor': 'Vorschau von {room}',
@@ -296,6 +400,7 @@ export const de = {
   'preview.ended': 'Die Vorschau ist beendet.',
   'preview.endedNote': 'Sie läuft höchstens 30 Minuten und endet mit deiner Anmeldung.',
   'preview.goOn': 'Vorschau fortsetzen',
+  'preview.savedState': 'Zuletzt gespeicherter Stand, {room}',
   'preview.gone': 'Dieses Zimmer gibt es nicht mehr.',
 
   'certificate.title': 'Browserwarnung abstellen',

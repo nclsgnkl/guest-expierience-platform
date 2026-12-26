@@ -3,7 +3,7 @@ import { DeviceDto, RoomDto, StayDto } from '@gxp/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TextService } from '../core/i18n/text.service';
-import { Box, provideApp } from '../testing/box';
+import { Box, PROPERTY, provideApp } from '../testing/box';
 import { OverviewComponent } from './overview.component';
 
 /** 25 December, 11:30 in Berlin. */
@@ -31,11 +31,12 @@ describe('OverviewComponent', () => {
     devices: Partial<DeviceDto>[] = [],
     rooms: RoomDto[] = [{ id: 1, code: '1', displayName: 'Dachstudio' }],
     timezone = 'Europe/Berlin',
+    property: object = PROPERTY,
   ): Promise<void> {
     fixture = TestBed.createComponent(OverviewComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();
-    await answer(stays, devices, rooms, timezone);
+    await answer(stays, devices, rooms, timezone, property);
   }
 
   async function answer(
@@ -43,6 +44,7 @@ describe('OverviewComponent', () => {
     devices: Partial<DeviceDto>[],
     rooms: RoomDto[],
     timezone: string,
+    property: object = PROPERTY,
   ): Promise<void> {
     box.answer(
       await box.request('GET', '/api/manager/stays'),
@@ -52,7 +54,7 @@ describe('OverviewComponent', () => {
       await box.request('GET', '/api/manager/devices'),
       devices.map((device, id) => ({ id, roomId: 1, name: 'Tablet', createdAt: NOW, ...device })),
     );
-    box.answer(await box.request('GET', '/api/manager/property'), { name: 'Haus', timezone });
+    box.answer(await box.request('GET', '/api/manager/property'), { ...property, timezone });
     box.answer(await box.request('GET', '/api/manager/rooms'), rooms);
     await shown();
   }
@@ -206,5 +208,38 @@ describe('OverviewComponent', () => {
 
     expect(texts('[role=alert]')).toEqual([]);
     expect(texts('.room__guest')).toEqual(['Jonas Weber']);
+  });
+
+  describe('what is missing on the guest screen', () => {
+    const NO_IMAGES = { ...PROPERTY, logoAssetId: null, artworkAssetId: null };
+    const ROOM = { id: 1, code: '1', displayName: 'Dachstudio' };
+    const TABLET = { lastSeenAt: NOW };
+    const hints = () => texts('.setup > span');
+
+    async function showProperty(property: object, rooms: RoomDto[]): Promise<void> {
+      await show([], [TABLET], rooms, 'Europe/Berlin', property);
+    }
+
+    it('is named with the way there', async () => {
+      const room = { ...ROOM, artworkAssetId: null } as unknown as RoomDto; // as the box answers
+      await showProperty({ ...NO_IMAGES, headline: { de: 'Hallo!' } }, [room]);
+      expect(hints()).toEqual([
+        'Dem Gästebildschirm fehlt noch: Logo, Hausbild, Texte auf Englisch.',
+      ]);
+      expect(page.querySelector('.setup a')?.getAttribute('href')).toBe('/greeting?language=en');
+    });
+
+    it('is not a picture that every room has, nor a text in a language nobody can choose', async () => {
+      await showProperty(
+        {
+          ...PROPERTY,
+          artworkAssetId: null,
+          languages: [PROPERTY.languages[0]],
+          headline: { de: 'Hallo!' },
+        },
+        [{ ...ROOM, artworkAssetId: 7 }],
+      );
+      expect(hints()).toEqual([]);
+    });
   });
 });

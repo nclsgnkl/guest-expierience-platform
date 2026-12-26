@@ -1,27 +1,24 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { AppearanceMode, ManagerPreviewService, RoomPreview } from '@gxp/api-client';
+import { AppearanceMode, RoomPreview } from '@gxp/api-client';
 import { NgIcon } from '@ng-icons/core';
-import type { Subscription } from 'rxjs';
 
 import { HouseStore } from '../core/house/house.store';
 import { APPEARANCE_TEXTS, LANGUAGE_TEXTS } from '../core/house/start-choices';
-import { TextKey, TextService } from '../core/i18n/text.service';
+import { TextService } from '../core/i18n/text.service';
 import { UnsavedChanges } from '../core/page/unsaved-changes';
-import { errorCode, problemOf } from '../core/session/attempt';
-import { SAVES_NOTHING, SessionService } from '../core/session/session.service';
 import { PreviewFrameComponent, PreviewLook, PreviewTheme } from './preview-frame.component';
+import { PreviewRun } from './preview-run';
 
 const THEMES: readonly PreviewTheme[] = ['light', 'dark'];
 
@@ -36,25 +33,22 @@ const THEMES: readonly PreviewTheme[] = ['light', 'dark'];
   styleUrl: './preview.component.css',
 })
 export class PreviewComponent {
-  private readonly previews = inject(ManagerPreviewService);
-  private readonly session = inject(SessionService);
   private readonly unsaved = inject(UnsavedChanges);
   protected readonly house = inject(HouseStore);
   protected readonly t = inject(TextService).t;
   private readonly frame = viewChild(PreviewFrameComponent);
-  private request: Subscription | undefined;
+  protected readonly run = new PreviewRun(() => this.start());
 
   protected readonly room = signal(inject<number>(MAT_DIALOG_DATA));
   /** Counts only while nobody is there. */
   protected readonly exampleGuest = signal(false);
-  protected readonly preview = signal<RoomPreview | undefined>(undefined);
   /** What the frame shows; undefined while it loads. */
-  protected readonly shown = signal<PreviewLook | undefined>(undefined);
+  protected readonly shown = linkedSignal<RoomPreview | undefined, PreviewLook | undefined>({
+    source: this.run.current,
+    computation: () => undefined,
+  });
   /** What was chosen here, also for the next room. */
   protected readonly chosen = signal<Partial<PreviewLook>>({});
-  protected readonly ended = signal(false);
-  protected readonly problem = signal<TextKey | undefined>(undefined);
-
   protected readonly small = signal(false);
   protected readonly large = signal(false);
 
@@ -78,47 +72,10 @@ export class PreviewComponent {
       this.exampleGuest();
       untracked(() => this.start());
     });
-    effect(() => {
-      this.session.logins();
-      // a request that waited for the login is sent by itself
-      if (this.request?.closed) {
-        untracked(() => this.start());
-      }
-    });
-    effect(() => {
-      if (this.session.needsLogin()) {
-        this.end();
-      }
-    });
-    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
   }
 
-  /** The token of before ends on the box with this, so its frame goes first. */
   protected start(): void {
-    this.request?.unsubscribe();
-    this.preview.set(undefined);
-    this.shown.set(undefined);
-    this.ended.set(false);
-    this.problem.set(undefined);
-    this.request = this.previews
-      .startRoomPreview(this.room(), { exampleGuest: this.exampleGuest() }, 'body', false, {
-        context: new HttpContext().set(SAVES_NOTHING, true),
-      })
-      .subscribe({
-        next: (preview) => this.preview.set(preview),
-        error: (error: unknown) =>
-          this.problem.set(
-            error instanceof HttpErrorResponse && errorCode(error) === 'unknown-room'
-              ? 'preview.gone'
-              : problemOf(error),
-          ),
-      });
-  }
-
-  protected end(): void {
-    this.preview.set(undefined);
-    this.shown.set(undefined);
-    this.ended.set(true);
+    this.run.start(this.room(), this.exampleGuest());
   }
 
   /** What was tapped in the frame counts like what was chosen here. */

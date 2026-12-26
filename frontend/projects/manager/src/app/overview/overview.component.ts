@@ -4,7 +4,9 @@ import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { firstValueFrom } from 'rxjs';
 
+import { missingTexts } from '../core/guest-texts/greeting-texts';
 import { HouseStore } from '../core/house/house.store';
+import { LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
 import { Reading } from '../core/page/reading';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
@@ -48,6 +50,31 @@ export class OverviewComponent {
       time &&
       overviewOf(house.rooms, read.value.stays, read.value.devices, read.at, time)
     );
+  });
+
+  /**
+   * What a guest would miss on the screen, once there is a room for one. A room with a picture of
+   * its own does not need that of the property.
+   */
+  protected readonly setup = computed(() => {
+    const { property, rooms } = this.house.current()!;
+    const languages = property.languages
+      .map(({ code }) => code)
+      .filter((code) => missingTexts(property, code).length > 0);
+    // the box writes null for what is not set, whatever the client's types say
+    const names = [
+      ...(property.logoAssetId == null ? [this.t('image.logo')] : []),
+      ...(property.artworkAssetId == null &&
+      rooms.some(({ artworkAssetId }) => artworkAssetId == null)
+        ? [this.t('image.artwork')]
+        : []),
+      ...languages.map((code) =>
+        this.t('overview.textsIn', { language: this.t(LANGUAGE_TEXTS[code]) }),
+      ),
+    ];
+    return rooms.length > 0 && names.length > 0
+      ? { names: names.join(', '), address: { language: languages[0] } }
+      : undefined;
   });
 
   protected title(now: Date): string {

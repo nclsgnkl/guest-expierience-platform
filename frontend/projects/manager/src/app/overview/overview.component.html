@@ -135,6 +135,15 @@
       }}</a>
     </p>
   }
+  @if (setup(); as missing) {
+    <p class="notice notice--info setup">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('overview.lookMissing', { missing: missing.names }) }}</span>
+      <a class="button button--plain" routerLink="/greeting" [queryParams]="missing.address">{{
+        t('overview.complete')
+      }}</a>
+    </p>
+  }
 } @else {
   <h1>{{ t('nav.overview') }}</h1>
   @if (reading.problem(); as text) {

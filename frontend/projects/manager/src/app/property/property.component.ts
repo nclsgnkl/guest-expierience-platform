@@ -1,90 +1,163 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DOCUMENT, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ManagerPropertyService, PropertyDto } from '@gxp/api-client';
-import { NgIcon } from '@ng-icons/core';
-import { firstValueFrom, map } from 'rxjs';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import type {
+  AppearanceMode,
+  AppearanceOptionDto,
+  LanguageCode,
+  LanguageOptionDto,
+  PropertyDto,
+} from '@gxp/api-client';
 
-import { HouseStore } from '../core/house/house.store';
+import { missingTexts } from '../core/guest-texts/greeting-texts';
+import { PropertyEdit } from '../core/house/property-edit';
+import { APPEARANCE_TEXTS, LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
+import { ImageListComponent } from '../core/images/image-list.component';
+import { FormAlertsComponent } from '../core/page/form-alerts.component';
+import { FormState, Problems, detailsOf } from '../core/page/form-state';
 import { SaveBarComponent } from '../core/page/save-bar.component';
-import { UnsavedChanges } from '../core/page/unsaved-changes';
-import { PreviewButtonComponent } from '../preview/preview-button.component';
-import { problemOf } from '../core/session/attempt';
 import { clockTyped } from '../core/time/typed';
+import { PreviewButtonComponent } from '../preview/preview-button.component';
+import { zoneGroups } from './zones';
 
-type Field = 'arrival' | 'departure';
+interface PropertyForm {
+  name: string;
+  timezone: string;
+  arrival: string;
+  departure: string;
+  mainLanguage: LanguageCode;
+  /** The main language counts as offered, whatever this says. */
+  languages: Record<LanguageCode, boolean>;
+  appearances: Record<AppearanceMode, boolean>;
+}
 
-/** The property itself; so far only the times that new stays start with. */
+type Field = keyof PropertyForm;
+
+/** The fields of the box's errors that are named differently here. */
+const FIELDS: Record<string, Field> = {
+  name: 'name',
+  timezone: 'timezone',
+  defaultCheckInTime: 'arrival',
+  defaultCheckOutTime: 'departure',
+  mainLanguage: 'mainLanguage',
+  languages: 'languages',
+  appearances: 'appearances',
+  defaultAppearance: 'appearances',
+};
+
+/** How the guest screen names and draws the choices, in its order. */
+const LANGUAGES: readonly LanguageOptionDto[] = [
+  { code: 'de', shortLabel: 'DE', label: 'Deutsch', locale: 'de-DE' },
+  { code: 'en', shortLabel: 'EN', label: 'English', locale: 'en-GB' },
+];
+const APPEARANCES: readonly AppearanceOptionDto[] = [
+  { mode: 'light', icon: 'phosphorSun' },
+  { mode: 'dark', icon: 'phosphorMoon' },
+  { mode: 'system', icon: 'phosphorCircleHalf' },
+];
+
+/** The property itself: its name, its clock and what guests can choose. Below it all images. */
 @Component({
   selector: 'app-property',
-  imports: [NgIcon, PreviewButtonComponent, ReactiveFormsModule, SaveBarComponent],
+  imports: [
+    FormAlertsComponent,
+    ImageListComponent,
+    PreviewButtonComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    SaveBarComponent,
+  ],
   templateUrl: './property.component.html',
   styleUrl: './property.component.css',
 })
 export class PropertyComponent {
-  private readonly properties = inject(ManagerPropertyService);
-  private readonly house = inject(HouseStore);
-  private readonly document = inject(DOCUMENT);
+  private readonly builder = inject(NonNullableFormBuilder);
   protected readonly t = inject(TextService).t;
 
-  protected readonly fields: readonly { name: Field; label: TextKey }[] = [
+  protected readonly times: readonly { name: 'arrival' | 'departure'; label: TextKey }[] = [
     { name: 'arrival', label: 'property.arrival' },
     { name: 'departure', label: 'property.departure' },
   ];
-  protected readonly form = inject(FormBuilder).nonNullable.group({ arrival: '', departure: '' });
-  private readonly values = toSignal(
-    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
-    { initialValue: this.form.getRawValue() },
+  protected readonly languages = LANGUAGES.map(({ code }) => ({
+    code,
+    label: LANGUAGE_TEXTS[code],
+  }));
+  protected readonly appearances = APPEARANCES.map(({ mode }) => ({
+    mode,
+    label: APPEARANCE_TEXTS[mode],
+  }));
+
+  protected readonly form = this.builder.group({
+    name: '',
+    timezone: '',
+    arrival: '',
+    departure: '',
+    mainLanguage: 'de' as LanguageCode,
+    languages: this.builder.group({ de: true, en: true }),
+    appearances: this.builder.group({ light: true, dark: true, system: true }),
+  });
+  protected readonly state = new FormState<PropertyForm, Field>(this.form, {
+    name: 'property',
+    fields: [
+      'name',
+      'timezone',
+      'mainLanguage',
+      'languages',
+      'appearances',
+      'arrival',
+      'departure',
+    ],
+    explain: (error) => this.explain(error),
+  });
+  protected readonly edit = new PropertyEdit(this.state, valuesOf);
+
+  protected readonly zones = computed(() => zoneGroups(this.edit.stored()!.property.timezone));
+  protected readonly zoneChanged = computed(
+    () => this.state.values().timezone !== this.edit.stored()!.property.timezone,
   );
 
-  /** As the box has it, with the version that saving compares. */
-  protected readonly stored = signal<
-    { property: PropertyDto; version: string | undefined } | undefined
-  >(undefined);
-  protected readonly changed = computed(() => {
-    const property = this.stored()?.property;
-    const { arrival, departure } = this.values();
-    return (
-      !!property &&
-      (arrival !== property.defaultCheckInTime || departure !== property.defaultCheckOutTime)
+  /** Why the chosen main language cannot be it yet. */
+  protected readonly mainProblem = computed(() => {
+    const { mainLanguage } = this.state.values();
+    const missing = missingTexts(this.edit.stored()!.property, mainLanguage);
+    return missing.length > 0
+      ? this.t('property.mainMissing', {
+          language: this.t(LANGUAGE_TEXTS[mainLanguage]),
+          texts: missing.map(({ longLabel }) => this.t(longLabel)).join(', '),
+        })
+      : undefined;
+  });
+  /** A language that guests can choose besides, but whose texts are not complete. */
+  protected readonly incomplete = computed(() => {
+    const { mainLanguage } = this.state.values();
+    const { property } = this.edit.stored()!;
+    return this.languages.find(
+      ({ code }) =>
+        code !== mainLanguage &&
+        this.state.values().languages[code] &&
+        missingTexts(property, code).length > 0,
     );
   });
-  protected readonly busy = signal(false);
-  protected readonly saved = signal(false);
-  protected readonly wrong = signal<Partial<Record<Field, boolean>>>({});
-  protected readonly problem = signal<TextKey | undefined>(undefined);
-  /** Somebody else saved the property meanwhile. */
-  protected readonly outdated = signal(false);
+  /** What screens start with once the present start is not offered any more. */
+  protected readonly newStart = computed(() => {
+    const { defaultAppearance } = this.edit.stored()!.property;
+    const chosen = this.chosenAppearances();
+    return chosen.length === 0 || chosen.includes(defaultAppearance) ? undefined : chosen[0]!;
+  });
+  protected readonly newStartText = computed(() => {
+    const start = this.newStart();
+    return start && this.t('property.newStart', { value: this.t(APPEARANCE_TEXTS[start]) });
+  });
 
-  constructor() {
-    inject(UnsavedChanges).watch(() => this.changed());
-    for (const { name } of this.fields) {
-      this.form.controls[name].valueChanges.subscribe(() =>
-        this.wrong.update((wrong) => ({ ...wrong, [name]: false })),
-      );
-    }
-    void this.load();
-  }
-
-  /** Also takes the current state after somebody else saved, in place of what was entered here. */
-  protected load(): Promise<void> {
-    return this.run(async () => {
-      const answer = await firstValueFrom(this.properties.getProperty('response'));
-      this.show(answer.body!, answer.headers.get('ETag'));
-      this.saved.set(false);
-    });
-  }
-
-  protected undo(): void {
-    const { defaultCheckInTime, defaultCheckOutTime } = this.stored()!.property;
-    this.form.setValue({ arrival: defaultCheckInTime!, departure: defaultCheckOutTime! });
-    this.wrong.set({});
+  private chosenAppearances(): AppearanceMode[] {
+    const { appearances } = this.state.values();
+    return APPEARANCES.map(({ mode }) => mode).filter((mode) => appearances[mode]);
   }
 
   /** Writes a typed time out in full. */
-  protected complete(field: Field): void {
+  protected complete(field: 'arrival' | 'departure'): void {
     const control = this.form.controls[field];
     const clock = clockTyped(control.value);
     if (clock && clock !== control.value) {
@@ -95,54 +168,88 @@ export class PropertyComponent {
   protected async save(): Promise<void> {
     this.complete('arrival');
     this.complete('departure');
-    if (!this.changed()) {
+    if (!this.state.changed()) {
       return;
     }
-    const { arrival, departure } = this.form.getRawValue();
-    const wrong = { arrival: !clockTyped(arrival), departure: !clockTyped(departure) };
-    this.wrong.set(wrong);
-    if (wrong.arrival || wrong.departure) {
-      this.document.getElementById(`property-${wrong.arrival ? 'arrival' : 'departure'}`)?.focus();
+    const form = this.form.getRawValue();
+    const problems: Problems<Field> = {
+      ...(!form.name.trim() && { name: this.t('room.nameMissing') }),
+      ...(this.mainProblem() && { mainLanguage: this.mainProblem() }),
+      ...(this.chosenAppearances().length === 0 && {
+        appearances: this.t('property.appearanceMissing'),
+      }),
+      ...(!clockTyped(form.arrival) && { arrival: this.t('stay.timeWrong') }),
+      ...(!clockTyped(form.departure) && { departure: this.t('stay.timeWrong') }),
+    };
+    if (Object.keys(problems).length > 0) {
+      this.state.show(problems);
       return;
     }
-    const { property, version } = this.stored()!;
-    await this.run(async () => {
-      const answer = await firstValueFrom(
-        this.properties.updateProperty(
-          { ...property, defaultCheckInTime: arrival, defaultCheckOutTime: departure },
-          version,
-          'response',
-        ),
-      );
-      this.show(answer.body!, answer.headers.get('ETag'));
-      this.saved.set(true);
-      // for the other pages; it is saved also when this fails
-      this.house.load().catch(() => undefined);
+    const { property } = this.edit.stored()!;
+    await this.edit.save({
+      name: form.name.trim(),
+      timezone: form.timezone,
+      mainLanguage: form.mainLanguage,
+      languages: offered(
+        LANGUAGES,
+        property.languages,
+        ({ code }) => code,
+        (code) => code === form.mainLanguage || form.languages[code],
+      ),
+      appearances: offered(
+        APPEARANCES,
+        property.appearances,
+        ({ mode }) => mode,
+        (mode) => form.appearances[mode],
+      ),
+      defaultAppearance: this.newStart() ?? property.defaultAppearance,
+      defaultCheckInTime: form.arrival,
+      defaultCheckOutTime: form.departure,
     });
   }
 
-  private show(property: PropertyDto, version: string | null): void {
-    this.stored.set({ property, version: version ?? undefined });
-    this.outdated.set(false);
-    this.undo();
+  private explain(error: HttpErrorResponse): Problems<Field> {
+    return Object.fromEntries(
+      detailsOf(error)
+        .map(({ field }) => FIELDS[field ?? ''])
+        .filter((field) => field)
+        .map((field) => [field, this.t('field.refused')]),
+    );
   }
+}
 
-  private async run(action: () => Promise<void>): Promise<void> {
-    if (this.busy()) {
-      return;
-    }
-    this.busy.set(true);
-    this.problem.set(undefined);
-    try {
-      await action();
-    } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 412) {
-        this.outdated.set(true);
-      } else {
-        this.problem.set(problemOf(error));
-      }
-    } finally {
-      this.busy.set(false);
-    }
-  }
+function valuesOf(property: PropertyDto): PropertyForm {
+  const languages = property.languages.map(({ code }) => code);
+  const modes = property.appearances.map(({ mode }) => mode);
+  return {
+    name: property.name,
+    timezone: property.timezone,
+    arrival: property.defaultCheckInTime!,
+    departure: property.defaultCheckOutTime!,
+    mainLanguage: property.mainLanguage,
+    languages: { de: languages.includes('de'), en: languages.includes('en') },
+    appearances: {
+      light: modes.includes('light'),
+      dark: modes.includes('dark'),
+      system: modes.includes('system'),
+    },
+  };
+}
+
+/** The chosen ones as the box has them; one that is new takes its usual place among them. */
+function offered<Option, Key>(
+  all: readonly Option[],
+  stored: Option[],
+  keyOf: (option: Option) => Key,
+  isChosen: (key: Key) => boolean,
+): Option[] {
+  const kept = stored.filter((option) => isChosen(keyOf(option)));
+  const isNew = all.some(
+    (option) => isChosen(keyOf(option)) && !kept.some((other) => keyOf(other) === keyOf(option)),
+  );
+  return isNew
+    ? all
+        .filter((option) => isChosen(keyOf(option)))
+        .map((option) => kept.find((other) => keyOf(other) === keyOf(option)) ?? option)
+    : kept;
 }

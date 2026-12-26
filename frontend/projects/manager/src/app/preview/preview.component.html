@@ -30,12 +30,12 @@
         #guests
         class="field__input"
         name="guest"
-        [disabled]="!preview() || !!preview()!.currentGuest"
+        [disabled]="!run.current() || !!run.current()!.currentGuest"
         (change)="exampleGuest.set(guests.value === 'example')"
       >
-        @if (preview()?.currentGuest; as guest) {
+        @if (run.current()?.currentGuest; as guest) {
           <option>{{ t('preview.here', { guest }) }}</option>
-        } @else if (preview()) {
+        } @else if (run.current()) {
           <option value="nobody" [selected]="!exampleGuest()">{{ t('preview.nobody') }}</option>
           <option value="example" [selected]="exampleGuest()">{{ t('preview.example') }}</option>
         }
@@ -76,7 +76,7 @@
   <div class="stage">
     <!-- the message outlives what it talks about, so that it is read out -->
     <div role="alert">
-      @if (problem(); as text) {
+      @if (run.problem(); as text) {
         <p class="notice notice--warning">
           <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
           <span>{{ t(text) }}</span>
@@ -84,7 +84,7 @@
             {{ t('overview.retry') }}
           </button>
         </p>
-      } @else if (ended()) {
+      } @else if (run.ended()) {
         <p class="notice notice--warning">
           <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
           <span
@@ -96,10 +96,10 @@
         </p>
       }
     </div>
-    @if (!shown() && !ended() && !problem()) {
+    @if (!shown() && !run.ended() && !run.problem()) {
       <mat-progress-bar mode="indeterminate" [attr.aria-label]="t('overview.loading')" />
     }
-    @for (current of preview() ? [preview()!] : []; track current.token) {
+    @for (current of run.current() ? [run.current()!] : []; track current.token) {
       <app-preview-frame
         class="frame"
         [class.frame--large]="large()"
@@ -107,7 +107,7 @@
         [look]="chosen()"
         [large]="large()"
         (shown)="follow($event)"
-        (ended)="end()"
+        (ended)="run.end()"
         (small)="small.set($event)"
       />
       <p class="hint note">
