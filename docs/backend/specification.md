@@ -264,7 +264,7 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 | `GET` | `/api/pairing/requests/{code}` | Kiosk polls; `202` while pending, `200` with the device token once the manager confirms — **returned exactly once** |
 | `POST` | `/api/manager/pairings` | Manager assigns the code to a room |
 
-### Guest (device token required, room-scoped)
+### Guest (device or preview token required, room-scoped)
 
 | Method | Path | Returns |
 |---|---|---|
@@ -274,7 +274,7 @@ All paths are illustrative; `api/openapi.yaml` is the authority once written.
 | `GET` | `/api/guest/assets/{id}` | Binary, strong ETag, long `Cache-Control` |
 
 Every guest response carries an `ETag`; the kiosk polls with `If-None-Match` and
-normally gets `304`. **The room is derived from the device token — never from a
+normally gets `304`. **The room is derived from the token — never from a
 path, query or header parameter the client supplies.** A room id in the URL would
 reintroduce exactly the enumeration hole that decision 3 closes.
 
@@ -381,8 +381,11 @@ WiFi.
 
 Endpoints beyond login/logout: CRUD over property, rooms, menu configuration,
 action cards, stays, assets and devices (including **revoking** a device);
-read-only access to the menu catalogue; and a preview endpoint returning the
-guest screen shape for an unsaved draft configuration.
+read-only access to the menu catalogue; and `POST /api/manager/rooms/{id}/preview`,
+which hands out a **preview token**. With it the real guest app reads the room's
+saved guest screen inside the manager app, and nothing else: every write and every
+other endpoint answers `403`. It is kept like a session, for 30 minutes at most, ends
+with the session that asked for it, and using it does not extend that session.
 
 ---
 

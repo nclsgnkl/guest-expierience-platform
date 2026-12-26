@@ -46,9 +46,9 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 - Doku: `backend/README.md` (Pairing a kiosk)
 
 **4 Vorschau** – Nutzen: Zimmer ansehen, ohne hinzugehen
-- [ ] Kurzlebiges Vorschau-Token, an Zimmer und Sitzung gebunden, nur für Gast-Lesezugriffe; kein Gerät in der Liste
-- [ ] Gäste-App im Vorschaumodus: Token per `postMessage` gleicher Herkunft, kein Speichern, kein Zugriff auf ein Kiosk-Token
-- [ ] Rahmen am PC und verkleinert am Handy (`frame-src 'self'`); Beispielgast, vom Server gebildet
+- [x] Kurzlebiges Vorschau-Token, an Zimmer und Sitzung gebunden, nur für Gast-Lesezugriffe; kein Gerät in der Liste
+- [x] Gäste-App im Vorschaumodus: Token per `postMessage` gleicher Herkunft, kein Speichern, kein Zugriff auf ein Kiosk-Token
+- [x] Rahmen am PC und verkleinert am Handy (`frame-src 'self'`); Beispielgast, vom Server gebildet
 - Prüfung: Gast-PUTs mit Vorschau-Token abgelehnt; nach Abmelden tot; Kiosk im selben Browser bleibt gekoppelt
 - Doku: `specification.md` §6 (Entwurfs-Vorschau); `kiosk-pairing-and-guest-api.md`; `backend/CLAUDE.md` (Rollen);
   `CLAUDE.md` (Zimmer nur aus dem Geräte-Token, Ausnahme freigegeben)
