@@ -1,5 +1,6 @@
 import {
   phosphorCalendarBlank,
+  phosphorClockCounterClockwise,
   phosphorHouse,
   phosphorHouseLine,
   phosphorLayout,
@@ -43,6 +44,7 @@ const GUEST_SCREEN: readonly Page[] = [
 ];
 const ADMINISTRATION: readonly Page[] = [
   { path: '/property', label: 'nav.property', icon: phosphorHouseLine },
+  { path: '/log', label: 'nav.log', icon: phosphorClockCounterClockwise },
 ];
 
 /** The phone has the first ones in its bar and the others under "Mehr". */

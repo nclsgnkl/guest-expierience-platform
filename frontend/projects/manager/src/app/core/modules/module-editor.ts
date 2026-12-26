@@ -10,6 +10,8 @@ export interface ModuleEditor {
   readonly name: Readonly<Record<Language, string>>;
   /** The drawing itself, an icon of `@ng-icons`. */
   readonly icon: string;
+  /** What the log calls each property of the content: `… satisfies Record<keyof …ModuleContentDto, …>`. */
+  readonly contents: Readonly<Record<string, Readonly<Record<Language, string>>>>;
   readonly load: () => Promise<Type<unknown>>;
 }
 

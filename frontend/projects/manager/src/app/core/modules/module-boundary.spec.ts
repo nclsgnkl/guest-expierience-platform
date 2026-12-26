@@ -1,7 +1,9 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
+
+import { filesIn } from '../../testing/files';
 
 /**
  * Editors come and go without the app depending on them: only the list (`modules/index.ts`) names
@@ -49,19 +51,9 @@ function areOwn(names: string, key: string): boolean {
     .every((name) => own.test(name));
 }
 
-function sources(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) {
-      return sources(path);
-    }
-    return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-  });
-}
-
 describe('module boundary of the manager app', () => {
   it('holds in every source file', () => {
-    const files = sources(APP);
+    const files = filesIn(APP).filter((file) => /(?<!\.spec)\.ts$/.test(file));
     expect(files.filter((file) => file.startsWith(MODULES)).length).toBeGreaterThan(1);
 
     const offenders = files.flatMap((file) =>

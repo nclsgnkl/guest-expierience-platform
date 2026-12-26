@@ -78,6 +78,10 @@ export const routes: Routes = [
     loadComponent: load,
   })),
   {
+    path: 'log',
+    loadComponent: () => import('./audit-log/log.component').then((file) => file.LogComponent),
+  },
+  {
     path: 'certificate',
     data: { withoutLogin: true },
     loadComponent: () =>

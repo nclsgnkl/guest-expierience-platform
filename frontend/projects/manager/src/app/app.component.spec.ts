@@ -97,7 +97,7 @@ describe('App', () => {
     const more = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await more.open();
     const items = await more.getItems();
-    const texts = await Promise.all(items.slice(0, 9).map((item) => item.getText()));
+    const texts = await Promise.all(items.slice(0, 10).map((item) => item.getText()));
     const others = [
       'Startseite',
       'Menü',
@@ -108,6 +108,7 @@ describe('App', () => {
       'Wetter',
       'Umgebung',
       'Unterkunft',
+      'Protokoll',
     ];
     expect(texts).toEqual(others);
 
