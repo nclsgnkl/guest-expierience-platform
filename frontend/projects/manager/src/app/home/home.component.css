@@ -31,8 +31,15 @@
   gap: 2rem;
 }
 
-.note {
-  margin-bottom: 1rem;
+app-arrange-list {
+  display: block;
+  margin-top: 1rem;
+}
+
+.source {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  border: 0;
 }
 
 .retry {

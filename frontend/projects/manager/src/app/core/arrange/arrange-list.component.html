@@ -50,8 +50,10 @@
                 [attr.role]="note.warning ? 'alert' : null"
               >
                 {{ note.text }}
-                @for (link of note.links; track link.path) {
-                  <a class="link" [routerLink]="link.path">{{ link.text }}</a>
+                @for (link of note.links; track $index) {
+                  <a class="link" [routerLink]="link.path" [fragment]="link.fragment">{{
+                    link.text
+                  }}</a>
                 }
               </p>
             }

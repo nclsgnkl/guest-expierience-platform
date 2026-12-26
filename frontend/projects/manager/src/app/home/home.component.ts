@@ -1,7 +1,9 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute } from '@angular/router';
 import { ActionCardDto, HomeWidgetDto, ManagerMenuService, WidgetConfigDto } from '@gxp/api-client';
 import { provideIcons } from '@ng-icons/core';
 import { firstValueFrom, map } from 'rxjs';
@@ -12,18 +14,22 @@ import {
   ArrangeNote,
 } from '../core/arrange/arrange-list.component';
 import { GUEST_ICONS, guestIcon } from '../core/guest-app/guest-icons';
-import { Section, roomLink, sectionsOf, textIn } from '../core/guest-app/sections';
+import { Section, roomLink, roomPath, sectionsOf, textIn } from '../core/guest-app/sections';
 import { exampleOf } from '../core/guest-texts/placeholders';
 import { HouseStore } from '../core/house/house.store';
-import { TextService } from '../core/i18n/text.service';
+import { TextKey, TextService } from '../core/i18n/text.service';
 import { EDITORS, editorLinks } from '../core/modules/module-editor';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { Reading } from '../core/page/reading';
 import { SaveBarComponent } from '../core/page/save-bar.component';
-import { StoredList } from '../core/page/stored-list';
+import { Stored } from '../core/page/stored';
+import { DeviatingRoomsComponent } from '../core/rooms/deviating-rooms.component';
+import { RoomHeadComponent } from '../core/rooms/room-head.component';
+import { idIn } from '../core/rooms/room-id';
+import { RoomSettings } from '../core/rooms/room-settings';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { PreviewPaneComponent } from '../preview/preview-pane.component';
-import { ChoiceEdit, Chosen, keyOf, moduleOf, nameIn } from './choice-edit';
+import { ChoiceEdit, Chosen, Source, keyOf, moduleOf, nameIn } from './choice-edit';
 import { askForSettings } from './widget-settings.component';
 import {
   WidgetValues,
@@ -45,14 +51,17 @@ interface Offer {
   readonly widget?: HomeWidgetDto;
 }
 
-/** Which cards and widgets the home screen of the guests has. */
+/** Which cards and widgets the home screen of the guests has: in the whole property, or in one room. */
 @Component({
   selector: 'app-home',
   imports: [
     ArrangeListComponent,
+    DeviatingRoomsComponent,
     FormAlertsComponent,
+    NgTemplateOutlet,
     PreviewButtonComponent,
     PreviewPaneComponent,
+    RoomHeadComponent,
     SaveBarComponent,
   ],
   templateUrl: './home.component.html',
@@ -67,35 +76,45 @@ export class HomeComponent {
   private readonly texts = inject(TextService);
   protected readonly t = this.texts.t;
   protected readonly max = MAX_CARDS;
+  /** Undefined for the property. Nothing leads from one room to the same page of another. */
+  protected readonly roomId = idIn(inject(ActivatedRoute));
 
   protected readonly reading = new Reading(async () => {
-    const [offered, sections, config] = await Promise.all([
+    const [offered, sections, config, ofRoom] = await Promise.all([
       firstValueFrom(this.menu.getHomeCatalogue()),
       firstValueFrom(this.menu.getMenuCatalogue()),
       firstValueFrom(this.menu.getMenuConfig()),
+      this.roomId === undefined
+        ? undefined
+        : firstValueFrom(this.menu.getRoomMenuConfig(this.roomId)),
       this.house.current() ?? this.house.load(),
     ]);
-    return { offered, sections, config };
+    return { offered, sections, config, ofRoom };
   });
+
+  private readonly houseCards = new Stored<ActionCardDto[] | null>(
+    () => this.menu.getActionCards('response'),
+    (list, version) => this.menu.updateActionCards(list!, version, 'response'),
+  );
+  private readonly houseWidgets = new Stored<WidgetConfigDto[] | null>(
+    () => this.menu.getWidgets('response'),
+    (list, version) => this.menu.updateWidgets(list!, version, 'response'),
+  );
+  private readonly settings = inject(RoomSettings);
 
   protected readonly cards = new ChoiceEdit<ActionCardDto>(
     'cards',
-    new StoredList(
-      () => this.menu.getActionCards('response'),
-      (list, version) => this.menu.updateActionCards(list, version, 'response'),
-    ),
+    this.roomId === undefined ? this.houseCards : this.settings.cards(this.roomId),
     {
       from: ({ module, card }) => ({ key: keyOf(module, card) }),
       to: ({ key }) => ({ module: moduleOf(key), card: nameIn(key) }),
     },
     () => void this.reading.load(),
+    this.roomId === undefined ? undefined : this.houseCards,
   );
   protected readonly widgets = new ChoiceEdit<WidgetConfigDto>(
     'widgets',
-    new StoredList(
-      () => this.menu.getWidgets('response'),
-      (list, version) => this.menu.updateWidgets(list, version, 'response'),
-    ),
+    this.roomId === undefined ? this.houseWidgets : this.settings.widgets(this.roomId),
     {
       from: ({ module, widget, settings }) => ({ key: keyOf(module, widget), settings }),
       to: ({ key, settings }) => ({
@@ -105,6 +124,7 @@ export class HomeComponent {
       }),
     },
     () => void this.reading.load(),
+    this.roomId === undefined ? undefined : this.houseWidgets,
   );
   private readonly parts = [this.cards, this.widgets];
 
@@ -124,10 +144,13 @@ export class HomeComponent {
     { requireSync: true },
   );
   protected readonly property = computed(() => this.house.current()!.property);
+  protected readonly room = computed(() =>
+    this.house.current()!.rooms.find(({ id }) => id === this.roomId),
+  );
 
   private readonly sections = computed(() => {
-    const { sections, config } = this.reading.current()!.value;
-    return sectionsOf(sections, config, this.texts.language());
+    const { sections, config, ofRoom } = this.reading.current()!.value;
+    return sectionsOf(sections, config, this.texts.language(), ofRoom);
   });
 
   protected readonly cardItems = computed(() => {
@@ -186,19 +209,48 @@ export class HomeComponent {
     part.choose(on ? [...others, part.last(key)] : others);
   }
 
+  protected take<T>(part: ChoiceEdit<T>, source: Source): void {
+    const offered = this.offeredKeys();
+    part.take(source, ({ key }) => offered.has(key) && !!this.sections().get(moduleOf(key))?.on);
+  }
+
+  protected sourcesOf(part: ChoiceEdit<unknown>): readonly { source: Source; label: TextKey }[] {
+    return [
+      { source: 'house', label: 'home.likeHouse' },
+      { source: 'own', label: 'home.ownChoice' },
+      { source: 'none', label: part.name === 'cards' ? 'home.noCards' : 'home.noWidgets' },
+    ];
+  }
+
+  /** What the choice means for later, and what there is to see. */
+  protected sourceNote(part: ChoiceEdit<unknown>): string {
+    switch (part.source()) {
+      case 'house':
+        return this.t(part.chosen().length > 0 ? 'home.likeHouseNote' : 'home.likeHouseNone');
+      case 'own':
+        return this.t('home.ownChoiceNote');
+      case 'none':
+        return this.t('home.noneNote');
+    }
+  }
+
   /** Without what a former release offered: the box would refuse it. */
   private chosenOf<T>(
     part: ChoiceEdit<T>,
     keys: readonly string[] = part.chosen().map(({ key }) => key),
   ): readonly Chosen[] {
-    const { cards, widgets } = this.reading.current()!.value.offered;
-    const offered = new Set([
-      ...cards.map(({ module, card }) => keyOf(module, card)),
-      ...widgets.map(({ module, widget }) => keyOf(module, widget)),
-    ]);
+    const offered = this.offeredKeys();
     return keys
       .filter((key) => offered.has(key))
       .flatMap((key) => part.chosen().find((chosen) => chosen.key === key) ?? []);
+  }
+
+  private offeredKeys(): ReadonlySet<string> {
+    const { cards, widgets } = this.reading.current()!.value.offered;
+    return new Set([
+      ...cards.map(({ module, card }) => keyOf(module, card)),
+      ...widgets.map(({ module, widget }) => keyOf(module, widget)),
+    ]);
   }
 
   protected async set(key: string): Promise<void> {
@@ -229,6 +281,15 @@ export class HomeComponent {
     refusal: (on: boolean) => ArrangeNote | undefined,
   ): ArrangeItem[] {
     const on = part.chosen().flatMap(({ key }) => offers.find((offer) => offer.key === key) ?? []);
+    if (part.source() === 'house') {
+      return on.map((offer) => ({
+        key: offer.key,
+        name: offer.title,
+        icon: guestIcon(offer.icon),
+        movable: false,
+        notes: this.notesOf(offer, true, this.sections().get(moduleOf(offer.key))!),
+      }));
+    }
     return [...on, ...offers.filter((offer) => !on.includes(offer))].map((offer) => {
       const isOn = on.includes(offer);
       const section = this.sections().get(moduleOf(offer.key))!;
@@ -251,6 +312,14 @@ export class HomeComponent {
   }
 
   private notesOf({ key, widget }: Offer, isOn: boolean, section: Section): ArrangeNote[] {
+    if (!section.on && section.inHouse) {
+      return [
+        {
+          text: this.t('home.sectionHidden', { section: section.name }),
+          links: [{ text: this.t('home.toMenu'), path: roomPath(this.roomId!, 'menu') }],
+        },
+      ];
+    }
     if (!section.on) {
       return [
         {
@@ -278,13 +347,14 @@ export class HomeComponent {
 
   private offNotes<T>(part: ChoiceEdit<T>, section: Section): ArrangeNote[] {
     const rooms = part.offInRooms().get(section.key) ?? [];
-    return rooms.length === 0
+    // a room says itself where its own menu lacks the section
+    return rooms.length === 0 || this.roomId !== undefined
       ? []
       : [
           {
             text: this.t('home.offInRooms'),
             warning: true,
-            links: rooms.map((id) => roomLink(id, this.house.current()!.rooms)),
+            links: rooms.map((id) => roomLink(id, this.house.current()!.rooms, 'menu')),
           },
         ];
   }

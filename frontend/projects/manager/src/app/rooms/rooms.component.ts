@@ -1,38 +1,59 @@
 import { Component, DOCUMENT, afterRenderEffect, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterOutlet } from '@angular/router';
-import { ManagerDevicesService } from '@gxp/api-client';
+import { ManagerDevicesService, ManagerMenuService } from '@gxp/api-client';
 import { NgIcon } from '@ng-icons/core';
 import { firstValueFrom } from 'rxjs';
 
+import { sectionsOf, textIn } from '../core/guest-app/sections';
+import { exampleOf } from '../core/guest-texts/placeholders';
 import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
 import { Reading } from '../core/page/reading';
+import { RoomOverrides } from '../core/rooms/room-overrides';
+import { RoomSettings } from '../core/rooms/room-settings';
 import { pairedOf } from '../core/screens/screen';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
+import { HouseScreen, deviationsOf } from './deviations';
+import { RoomDeviationsComponent } from './room-deviations.component';
 import { ScreenStateComponent } from './screen-state.component';
 
-/** All rooms with their screens. The editors open over it. */
+/** All rooms with their screens and what is different in them. The editors open over it. */
 @Component({
   selector: 'app-rooms',
-  imports: [NgIcon, PreviewButtonComponent, RouterLink, RouterOutlet, ScreenStateComponent],
+  imports: [
+    NgIcon,
+    PreviewButtonComponent,
+    RoomDeviationsComponent,
+    RouterLink,
+    RouterOutlet,
+    ScreenStateComponent,
+  ],
   templateUrl: './rooms.component.html',
   styleUrl: './rooms.component.css',
 })
 export class RoomsComponent {
   private readonly house = inject(HouseStore);
   private readonly devices = inject(ManagerDevicesService);
+  private readonly menu = inject(ManagerMenuService);
+  private readonly overrides = inject(RoomOverrides);
+  private readonly settings = inject(RoomSettings);
+  private readonly texts = inject(TextService);
   private readonly document = inject(DOCUMENT);
   private readonly wanted = toSignal(inject(ActivatedRoute).fragment);
   private shown: string | null | undefined;
-  protected readonly t = inject(TextService).t;
+  protected readonly t = this.texts.t;
 
   protected readonly reading = new Reading(async () => {
-    const [devices] = await Promise.all([
+    const [devices, sections, offered, menu] = await Promise.all([
       firstValueFrom(this.devices.listDevices()),
+      firstValueFrom(this.menu.getMenuCatalogue()),
+      firstValueFrom(this.menu.getHomeCatalogue()),
+      firstValueFrom(this.menu.getMenuConfig()),
+      this.overrides.load(),
       this.house.load(),
     ]);
-    return devices;
+    return { devices, sections, offered, menu };
   });
   protected readonly view = computed(() => {
     const house = this.house.current();
@@ -40,13 +61,30 @@ export class RoomsComponent {
     if (!house || !read) {
       return undefined;
     }
-    const screens = pairedOf(read.value);
+    const { devices, sections, offered, menu } = read.value;
+    const screens = pairedOf(devices);
+    const language = this.texts.language();
+    const screen: HouseScreen = {
+      sections,
+      menu,
+      offered,
+      titleOf: (title) => {
+        const text = textIn(title, language);
+        return exampleOf(text, language, house.property) ?? text;
+      },
+    };
+    const names = sectionsOf(sections, menu, language);
     return {
       now: read.at,
-      rooms: house.rooms.map(({ id, displayName }) => ({
-        id: id!,
-        name: displayName,
-        screens: screens.filter(({ roomId }) => roomId === id),
+      sectionName: (key: string) => names.get(key)?.name ?? key,
+      rooms: house.rooms.map((room) => ({
+        id: room.id!,
+        name: room.displayName,
+        screens: screens.filter(({ roomId }) => roomId === room.id),
+        deviations: deviationsOf(room, this.overrides.of(room.id!), screen, this.settings, {
+          t: this.t,
+          language,
+        }),
       })),
     };
   });

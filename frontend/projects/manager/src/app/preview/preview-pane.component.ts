@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import type { LanguageCode } from '@gxp/api-client';
+import type { LanguageCode, RoomDto } from '@gxp/api-client';
 import { filter, switchMap, tap } from 'rxjs';
 
 import { HouseStore } from '../core/house/house.store';
@@ -18,7 +18,7 @@ import { PreviewComponent } from './preview.component';
   selector: 'app-preview-pane',
   imports: [PreviewFrameComponent],
   template: `
-    @if (room(); as room) {
+    @if (shown(); as room) {
       <div class="screen" inert>
         @for (current of run.current() ? [run.current()!] : []; track current.token) {
           <app-preview-frame
@@ -59,6 +59,8 @@ import { PreviewComponent } from './preview.component';
   `,
 })
 export class PreviewPaneComponent {
+  /** Without one it is the first. */
+  readonly room = input<RoomDto>();
   /** Of the texts that are being edited. */
   readonly language = input.required<LanguageCode>();
   /** What was saved last; it shows again with every change of it. */
@@ -68,8 +70,8 @@ export class PreviewPaneComponent {
   protected readonly t = inject(TextService).t;
   protected readonly run = new PreviewRun(() => this.start());
   private readonly frame = viewChild(PreviewFrameComponent);
-  protected readonly room = computed(() => this.house.current()?.rooms[0]);
-  private readonly roomId = computed(() => this.room()?.id);
+  protected readonly shown = computed(() => this.room() ?? this.house.current()?.rooms[0]);
+  private readonly roomId = computed(() => this.shown()?.id);
 
   constructor() {
     effect(() => {

@@ -31,17 +31,28 @@ export function draftsOf(catalogue: Catalogue, config: Config): MenuDraft[] {
   });
 }
 
-/** Only what differs from the catalogue, so that what a later release changes there still arrives. */
+/**
+ * Only what differs from the catalogue, so that what a later release changes there still arrives.
+ *
+ * @param catalogue for a room as the property has it: the room then follows that in all the rest
+ * @param own for a room: whether its order is its own. It then has a place for every section, so
+ *   that nothing moves when somebody sorts the menu of the property.
+ */
 export function entriesOf(
   drafts: readonly MenuDraft[],
   catalogue: Catalogue,
   stored: Config,
+  own?: boolean,
 ): MenuItemConfigEntryDto[] {
-  const places = placesOf(
-    drafts.map(({ key }) => key),
-    catalogue,
-    stored,
-  );
+  const places =
+    own === false
+      ? new Map<string, number>()
+      : placesOf(
+          drafts.map(({ key }) => key),
+          catalogue,
+          stored,
+          own ?? false,
+        );
   return drafts
     .map(({ key, on, icon, names }) => {
       const label = Object.fromEntries(Object.entries(names).filter(([, name]) => name.trim()));
@@ -61,6 +72,7 @@ function placesOf(
   keys: readonly string[],
   catalogue: Catalogue,
   stored: Config,
+  every: boolean,
 ): Map<string, number> {
   const same = (order: readonly string[]) => order.every((key, index) => key === keys[index]);
   if (same(orderOf(catalogue, stored))) {
@@ -70,18 +82,27 @@ function placesOf(
         .map(({ menuItemKey, sortIndex }) => [menuItemKey, sortIndex!]),
     );
   }
-  if (same(orderOf(catalogue, []))) {
+  if (isOriginalOrder(keys, catalogue)) {
     return new Map();
   }
   const isElsewhere = (key: string, index: number) => {
     const { mandatory, defaultSortIndex } = catalogue.find((item) => item.key === key)!;
-    return !mandatory && defaultSortIndex !== index;
+    return !mandatory && (every || defaultSortIndex !== index);
   };
   return new Map(
     keys
       .map((key, index): [string, number] => [key, index])
       .filter(([key, index]) => isElsewhere(key, index)),
   );
+}
+
+/** Whether they stand as in the catalogue. */
+export function isOriginalOrder(keys: readonly string[], catalogue: Catalogue): boolean {
+  return orderOf(catalogue, []).every((key, index) => key === keys[index]);
+}
+
+export function hasOrder(config: Config): boolean {
+  return config.some(({ sortIndex }) => sortIndex != null);
 }
 
 function orderOf(catalogue: Catalogue, config: Config): string[] {

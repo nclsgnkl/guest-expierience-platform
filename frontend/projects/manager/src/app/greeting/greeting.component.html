@@ -94,6 +94,7 @@
             none="greeting.noArtwork"
             [problem]="state.problems().artworkAssetId"
           />
+          <app-deviating-rooms what="artwork" />
 
           <div class="field">
             <label class="field__label" for="greeting-defaultAppearance">{{
@@ -117,6 +118,7 @@
                 {{ t('greeting.appearanceNote') }}
               }
             </span>
+            <app-deviating-rooms what="appearance" />
           </div>
         </section>
       </div>

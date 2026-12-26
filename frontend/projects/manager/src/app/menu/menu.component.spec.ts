@@ -24,6 +24,11 @@ function catalogue(wifiUsedBy: MenuItemUseDto[] = []) {
   ];
 }
 
+const ROOMS = [
+  { id: 2, code: '2', displayName: 'Suite' },
+  { id: 3, code: '3', displayName: 'Scheune' },
+];
+
 describe('MenuComponent', () => {
   let harness: RouterTestingHarness;
   let box: Box;
@@ -35,7 +40,7 @@ describe('MenuComponent', () => {
     box = new Box();
     await box.loginAs('lisa');
     const house = TestBed.inject(HouseStore).load();
-    await box.answerHouse([{ id: 2, code: '2', displayName: 'Suite' }]);
+    await box.answerHouse(ROOMS);
     await house;
     harness = await RouterTestingHarness.create();
     panel = new Panel(harness, box, 'menu');
@@ -142,7 +147,7 @@ describe('MenuComponent', () => {
     expect(isOn('wifi')).toBe('true');
     expect(row('wifi').querySelector('[role=alert]')!.textContent).toContain('erst abschalten');
     expect([...row('wifi').querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual(
-      ['/home', '/rooms/2'],
+      ['/home', '/rooms/2/home'],
     );
 
     // the card was switched off elsewhere meanwhile
@@ -177,6 +182,9 @@ describe('MenuComponent', () => {
     await panel.settled();
 
     expect(notes('wifi').at(-1)).toContain('eigens eingeschaltet ist: Suite');
+    expect(row('wifi').querySelector('a:last-of-type')!.getAttribute('href')).toContain(
+      '/rooms#room-2',
+    );
   });
 
   it('overwrites nothing that somebody else saved', async () => {
@@ -194,5 +202,144 @@ describe('MenuComponent', () => {
     });
     await panel.settled();
     expect([isOn('info'), isOn('wifi')]).toEqual(['false', 'true']);
+  });
+
+  it('says in which rooms it is different', async () => {
+    await open();
+    expect(document.querySelector('app-deviating-rooms p')).toBeNull();
+    box.answer(await box.request('GET', '/api/manager/room-overrides'), [
+      { roomId: 2, menu: [{ menuItemKey: 'info', enabled: false }] },
+      { roomId: 3, menu: [], cards: [] },
+    ]);
+    await panel.settled();
+
+    expect(textsOf('app-deviating-rooms p')).toEqual(['Anders in 1 Zimmer: Suite']);
+    expect(document.querySelector('app-deviating-rooms a')!.getAttribute('href')).toBe(
+      '/rooms/2/menu',
+    );
+  });
+
+  describe('of a room', () => {
+    const ROOM_URL = '/api/manager/rooms/2/menu-config';
+    /** Of the property: another order and name, and a section that is off. */
+    const HOUSE: MenuItemConfigEntryDto[] = [
+      { menuItemKey: 'nearby', sortIndex: 1, label: { de: 'Tipps' } },
+      { menuItemKey: 'info', sortIndex: 2 },
+      { menuItemKey: 'lights', enabled: false },
+    ];
+
+    async function openRoom(
+      own: MenuItemConfigEntryDto[] = [],
+      { sections = catalogue(), overrides = [] as object[] } = {},
+    ): Promise<void> {
+      await harness.navigateByUrl('/rooms/2/menu');
+      await answerCatalogues(sections);
+      box.answer(await box.request('GET', URL), HOUSE);
+      box.answer(await box.request('GET', '/api/manager/room-overrides'), overrides);
+      box.answer(await box.request('GET', ROOM_URL), own, { ETag: '"r1"' });
+      await panel.settled();
+    }
+
+    async function saved(): Promise<unknown> {
+      await panel.press('Speichern');
+      const request = await box.request('PUT', ROOM_URL);
+      expect(request.request.headers.get('If-Match')).toBe('"r1"');
+      return request.request.body;
+    }
+
+    const order = () => textsOf('.order')[0];
+
+    it('begins with what the house has, and saves only what is different here', async () => {
+      await openRoom();
+      expect(textsOf('h1')).toEqual(['Menü: Suite']);
+      expect(names()).toEqual(['Home', 'Tipps', 'Info', 'Smart Home', 'WLAN', 'Abfahrten']);
+      expect(order()).toContain('Die Reihenfolge ist die des Hauses.');
+
+      await toggle('bus');
+      expect(notes('bus')).toEqual(['Nur in diesem Zimmer ausgeblendet']);
+      expect(await saved()).toEqual([{ menuItemKey: 'bus', enabled: false }]);
+    });
+
+    it('keeps following the order of the house when it only renames a section', async () => {
+      await openRoom();
+      await panel.press('Umbenennen'); // the last one
+      panel.type('name', 'Busse');
+      await panel.press('Übernehmen');
+      expect(notes('bus')).toEqual(['Eigener Name, im Haus „Abfahrten“']);
+      expect(order()).toContain('die des Hauses');
+      expect(await saved()).toEqual([{ menuItemKey: 'bus', label: { de: 'Busse' } }]);
+    });
+
+    it('has a place of its own for every section once it is sorted, and gives them back', async () => {
+      await openRoom();
+      panel.field('bus-handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      await panel.settled();
+      expect(order()).toContain('eine eigene Reihenfolge');
+
+      const body = (await saved()) as MenuItemConfigEntryDto[];
+      expect(body.map(({ menuItemKey, sortIndex }) => [menuItemKey, sortIndex])).toEqual([
+        ['nearby', 1],
+        ['info', 2],
+        ['lights', 3],
+        ['bus', 4],
+        ['wifi', 5],
+      ]);
+      await panel.settled();
+    });
+
+    it('can follow the order of the house again', async () => {
+      await openRoom([
+        { menuItemKey: 'info', sortIndex: 1, enabled: false },
+        { menuItemKey: 'nearby', sortIndex: 2 },
+      ]);
+      expect(names().slice(0, 3)).toEqual(['Home', 'Info', 'Tipps']);
+      await panel.press('Reihenfolge des Hauses nehmen');
+      expect(names().slice(0, 3)).toEqual(['Home', 'Tipps', 'Info']);
+      expect(await saved()).toEqual([{ menuItemKey: 'info', enabled: false }]);
+    });
+
+    it('cannot switch on what is off in the house, and says why', async () => {
+      await openRoom([{ menuItemKey: 'lights', enabled: false }]);
+      expect(isOn('lights')).toBe('false');
+      expect(panel.field('lights-switch').disabled).toBe(true);
+      expect(notes('lights')).toEqual([
+        'Im Haus ausgeschaltet. Ein Zimmer kann nur zeigen, was auch das Haus anbietet. Menü des Hauses',
+      ]);
+
+      // what the room had hidden stays hidden should the house switch it on
+      await toggle('bus');
+      expect(await saved()).toEqual([
+        { menuItemKey: 'lights', enabled: false },
+        { menuItemKey: 'bus', enabled: false },
+      ]);
+    });
+
+    it('leads to the home screen of the room where something there needs the section', async () => {
+      await openRoom([], { sections: catalogue([CARD]) });
+      await toggle('wifi');
+      expect(isOn('wifi')).toBe('true');
+      expect(notes('wifi')).toContain('Auf der Startseite: Karte „Gäste-WLAN“');
+      const links = [...row('wifi').querySelectorAll('[role=alert] a')];
+      expect(links.map((link) => link.getAttribute('href'))).toEqual(['/rooms/2/home']);
+    });
+
+    it('is free to hide a section whose card only the house shows', async () => {
+      await openRoom([], {
+        sections: catalogue([CARD]),
+        overrides: [{ roomId: 2, menu: [], cards: [] }],
+      });
+      await toggle('wifi');
+      expect(isOn('wifi')).toBe('false');
+    });
+
+    it('says when the room is gone', async () => {
+      await harness.navigateByUrl('/rooms/2/menu');
+      await answerCatalogues(catalogue());
+      box.answer(await box.request('GET', URL), HOUSE);
+      box.answer(await box.request('GET', '/api/manager/room-overrides'), []);
+      box.refuse(await box.request('GET', ROOM_URL), 404, 'unknown-room');
+      await panel.settled();
+      expect(textsOf('app-form-alerts')[0]).toContain('Dieses Zimmer gibt es nicht mehr.');
+    });
   });
 });

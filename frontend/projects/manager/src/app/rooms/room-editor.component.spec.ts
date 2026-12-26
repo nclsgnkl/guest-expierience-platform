@@ -5,8 +5,9 @@ import type { DeviceDto, RoomDto, StayDto } from '@gxp/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TextService } from '../core/i18n/text.service';
-import { Box, PROPERTY, provideApp } from '../testing/box';
+import { Box, provideApp } from '../testing/box';
 import { Panel, textsOf } from '../testing/panel';
+import { answerRooms } from '../testing/rooms-page';
 
 const NOW = '2026-12-25T10:30:00Z';
 const ROOM_LIST = '/api/manager/rooms';
@@ -49,14 +50,14 @@ describe('RoomEditorComponent', () => {
   async function openNew(rooms: RoomDto[]): Promise<void> {
     await harness.navigateByUrl('/rooms/new');
     box.answer(await box.request('GET', DEVICES), []);
-    await box.answerHouse(rooms);
+    await answerRooms(box, rooms);
     await panel.settled();
   }
 
-  async function open(room = DACHSTUDIO, property: object = PROPERTY): Promise<void> {
+  async function open(room = DACHSTUDIO): Promise<void> {
     await harness.navigateByUrl(`/rooms/${room.id}`);
     box.answer(await box.request('GET', DEVICES), []);
-    await box.answerHouse([room], property);
+    await box.answerHouse([room]);
     box.answer(await box.request('GET', `${ROOM_LIST}/${room.id}`), room, { ETag: '"v1"' });
     await panel.settled();
   }
@@ -70,16 +71,13 @@ describe('RoomEditorComponent', () => {
   it('creates a room and suggests a code that is free', async () => {
     await openNew([DACHSTUDIO, { id: 2, code: '3', displayName: 'Scheune' }]);
     expect(panel.field('code').value).toBe('2');
-    expect(panel.options('language')).toEqual(['Wie Unterkunft (Deutsch)', 'Deutsch', 'Englisch']);
 
     panel.type('name', ' Kutscherhaus ');
-    await panel.choose('appearance', 'Dunkel');
     await panel.press('Anlegen');
     const request = await box.request('POST', ROOM_LIST);
     expect(request.request.body).toEqual({
       displayName: 'Kutscherhaus',
       code: '2',
-      defaultAppearance: 'dark',
     });
     box.answer(request, { ...request.request.body, id: 5 });
     await panel.settled();
@@ -97,17 +95,6 @@ describe('RoomEditorComponent', () => {
     const request = await box.request('PUT', `${ROOM_LIST}/1`);
     expect(request.request.headers.get('If-Match')).toBe('"v1"');
     expect(request.request.body).toEqual({ ...DACHSTUDIO, displayName: 'Studio' });
-  });
-
-  it('drops a start value that the property no longer offers, instead of failing', async () => {
-    await open(DACHSTUDIO, { ...PROPERTY, languages: [{ code: 'de' }] });
-    expect(panel.field('language').value).toBe('');
-    panel.type('name', 'Studio');
-    await panel.press('Speichern');
-
-    const { body } = (await box.request('PUT', `${ROOM_LIST}/1`)).request;
-    expect(body.defaultLanguage).toBeUndefined();
-    expect(body.artworkAssetId).toBe(12);
   });
 
   it('names what is missing or taken at its field', async () => {

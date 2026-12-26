@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextService } from '../i18n/text.service';
 import { Box, PROPERTY, provideApp, tokenOf } from '../../testing/box';
 import { Panel, textsOf } from '../../testing/panel';
+import { answerRooms } from '../../testing/rooms-page';
 
 const IMAGES = '/api/manager/assets';
 const ROOM = { id: 1, code: '1', displayName: 'Dachstudio' };
@@ -29,10 +30,10 @@ describe('picking an image', () => {
     box = new Box();
     await box.loginAs('lisa');
     const harness = await RouterTestingHarness.create();
-    panel = new Panel(harness, box, 'room');
-    await harness.navigateByUrl('/rooms/1');
+    panel = new Panel(harness, box, 'look');
+    await harness.navigateByUrl('/rooms/1/look');
     box.answer(await box.request('GET', '/api/manager/devices'), []);
-    await box.answerHouse([ROOM], { ...PROPERTY, artworkAssetId: undefined });
+    await answerRooms(box, [ROOM], { property: { ...PROPERTY, artworkAssetId: undefined } });
     box.answer(await box.request('GET', '/api/manager/rooms/1'), ROOM);
     await panel.settled();
     await panel.press('Eigenes Bild wählen');

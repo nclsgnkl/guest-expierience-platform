@@ -10,6 +10,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
+import { roomPath } from '../guest-app/sections';
 import { HouseStore } from '../house/house.store';
 import { TextKey, TextService } from '../i18n/text.service';
 import { EDITORS, editorPath } from '../modules/module-editor';
@@ -224,16 +225,16 @@ export class ImageListComponent {
     return uploadedAt && this.house.time()?.date(new Date(uploadedAt), this.session.now());
   }
 
-  private useOf(use: AssetUseDto): { text: string; link?: string | (string | number)[] } {
+  private useOf(use: AssetUseDto): { text: string; link?: string } {
     switch (use.place) {
       case AssetUsePlace.PropertyLogo:
-        return { text: this.t('image.logo'), link: ['/greeting'] };
+        return { text: this.t('image.logo'), link: '/greeting' };
       case AssetUsePlace.PropertyArtwork:
-        return { text: this.t('image.artwork'), link: ['/greeting'] };
+        return { text: this.t('image.artwork'), link: '/greeting' };
       case AssetUsePlace.RoomArtwork:
         return {
           text: this.t('image.ofRoom', { room: use.roomName ?? '' }),
-          link: ['/rooms', use.roomId!],
+          link: roomPath(use.roomId!, 'look'),
         };
       case AssetUsePlace.Module:
         return {

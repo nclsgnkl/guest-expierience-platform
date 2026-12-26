@@ -18,6 +18,7 @@ import { ImageListComponent } from '../core/images/image-list.component';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { FormState, Problems, detailsOf } from '../core/page/form-state';
 import { SaveBarComponent } from '../core/page/save-bar.component';
+import { DeviatingRoomsComponent } from '../core/rooms/deviating-rooms.component';
 import { clockTyped } from '../core/time/typed';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { zoneGroups } from './zones';
@@ -62,6 +63,7 @@ const APPEARANCES: readonly AppearanceOptionDto[] = [
 @Component({
   selector: 'app-property',
   imports: [
+    DeviatingRoomsComponent,
     FormAlertsComponent,
     ImageListComponent,
     PreviewButtonComponent,

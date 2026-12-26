@@ -30,6 +30,7 @@ import { ImageFieldComponent } from '../core/images/image-field.component';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { FormState, Problems, detailsOf } from '../core/page/form-state';
 import { SaveBarComponent } from '../core/page/save-bar.component';
+import { DeviatingRoomsComponent } from '../core/rooms/deviating-rooms.component';
 import { errorCode } from '../core/session/attempt';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { PreviewPaneComponent } from '../preview/preview-pane.component';
@@ -61,6 +62,7 @@ const FIELDS: readonly Field[] = [
 @Component({
   selector: 'app-greeting',
   imports: [
+    DeviatingRoomsComponent,
     FormAlertsComponent,
     GuestTextFieldComponent,
     ImageFieldComponent,

@@ -75,6 +75,22 @@ describe('the menu as it is stored', () => {
     ]);
   });
 
+  it('has a place for every section in a room with an order of its own, or for none', () => {
+    const own = (stored: MenuItemConfigEntryDto[], isOwn: boolean, ...keys: string[]) =>
+      entriesOf(order(...keys)(draftsOf(CATALOGUE, stored)), CATALOGUE, stored, isOwn);
+    const pinned = own([], true, 'home', 'nearby', 'info', 'wifi', 'weather');
+    expect(pinned.map(({ menuItemKey, sortIndex }) => [menuItemKey, sortIndex])).toEqual([
+      ['nearby', 1],
+      ['info', 2],
+      ['wifi', 3],
+      ['weather', 4],
+    ]);
+    // it stays its own also where it is the same as the one of the house by now
+    const same = [{ menuItemKey: 'info', sortIndex: 1 }];
+    expect(own(same, true, 'home', 'info', 'nearby', 'wifi', 'weather')).toEqual(same);
+    expect(own(same, false, 'home', 'info', 'nearby', 'wifi', 'weather')).toEqual([]);
+  });
+
   it('holds a name in one language only', () => {
     const stored = saved([], change('wifi', { names: { de: '', en: 'Internet' } }));
     expect(stored).toEqual([{ menuItemKey: 'wifi', label: { en: 'Internet' } }]);

@@ -28,7 +28,9 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
   when something is not saved and has `askBeforeLeaving` on its route (`core/page/`). An editor over a list is an
   `app-panel` with a `FormState`, which does that telling.
 - **Lists for guests** that are switched on and off and sorted use `app-arrange-list` (`core/arrange/`); what the box
-  stores only as a whole list is read and saved with `StoredList` (`core/page/`).
+  stores only as a whole list is read and saved with `Stored` (`core/page/`).
+- **Rooms** that differ: menu and home screen of a room are the pages of the house with `roomId` set. What is different
+  comes from `RoomOverrides` (`core/rooms/`); a page of the house names the rooms with `app-deviating-rooms`.
 - **Property:** several pages edit parts of the one record, each with a `PropertyEdit` (`core/house/`), which sends the
   rest back as it was read.
 - **Texts for guests** are edited with `app-guest-text-field` and one `app-language-switch` for the page

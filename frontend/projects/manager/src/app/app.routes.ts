@@ -35,6 +35,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./rooms/screen-editor.component').then((file) => file.ScreenEditorComponent),
       },
+      {
+        path: ':id/look',
+        canDeactivate: [askBeforeLeaving],
+        loadComponent: () =>
+          import('./rooms/room-look.component').then((file) => file.RoomLookComponent),
+      },
       ...['new', ':id'].map((path) => ({
         path,
         canDeactivate: [askBeforeLeaving],
@@ -43,16 +49,17 @@ export const routes: Routes = [
       })),
     ],
   },
-  {
-    path: 'home',
+  // for the property, and for a room that deviates from it
+  ...['home', 'rooms/:id/home'].map((path) => ({
+    path,
     canDeactivate: [askBeforeLeaving],
     loadComponent: () => import('./home/home.component').then((file) => file.HomeComponent),
-  },
-  {
-    path: 'menu',
+  })),
+  ...['menu', 'rooms/:id/menu'].map((path) => ({
+    path,
     canDeactivate: [askBeforeLeaving],
     loadComponent: () => import('./menu/menu.component').then((file) => file.MenuComponent),
-  },
+  })),
   {
     path: 'greeting',
     canDeactivate: [askBeforeLeaving],

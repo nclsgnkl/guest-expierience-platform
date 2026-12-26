@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextService } from '../core/i18n/text.service';
 import { Box, provideApp } from '../testing/box';
 import { Panel, textsOf } from '../testing/panel';
+import { answerRooms } from '../testing/rooms-page';
 
 const NOW = '2026-12-25T10:30:00Z';
 const DEVICES = '/api/manager/devices';
@@ -52,7 +53,7 @@ describe('PairComponent', () => {
     // the list behind and the panel
     box.answer(await box.request('GET', DEVICES), devices);
     box.answer(await box.request('GET', DEVICES), devices);
-    await box.answerHouse(rooms);
+    await answerRooms(box, rooms);
     await panel.settled();
   }
 

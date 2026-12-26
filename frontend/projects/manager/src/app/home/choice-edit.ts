@@ -5,7 +5,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import { roomsIn } from '../core/guest-app/sections';
 import type { TextKey } from '../core/i18n/text.service';
 import { FormState, detailsOf } from '../core/page/form-state';
-import type { StoredList } from '../core/page/stored-list';
+import type { Stored } from '../core/page/stored';
 import { errorCode } from '../core/session/attempt';
 import type { WidgetValues } from './widget-values';
 
@@ -15,6 +15,15 @@ export interface Chosen {
   readonly key: string;
   /** Of a widget. */
   readonly settings?: WidgetValues;
+}
+
+/** What a room shows: what the property has, a choice of its own, or nothing. */
+export type Source = 'house' | 'own' | 'none';
+
+interface ChoiceForm {
+  items: Chosen[];
+  /** Always `own` for the property itself. */
+  source: Source;
 }
 
 export const keyOf = (module: string, name: string) => `${module}/${name}`;
@@ -28,9 +37,14 @@ export const nameIn = (key: string) => key.slice(moduleOf(key).length + 1);
 export class ChoiceEdit<T> {
   private readonly form = new FormGroup({
     items: new FormControl<Chosen[]>([], { nonNullable: true }),
+    source: new FormControl<Source>('own', { nonNullable: true }),
   });
-  readonly state: FormState<{ items: Chosen[] }, 'items'>;
+  readonly state: FormState<ChoiceForm, 'items'>;
+  /** Those of the property where the room follows it. */
   readonly chosen: Signal<readonly Chosen[]>;
+  readonly source: Signal<Source>;
+  /** The room's own choice as it was last, for when somebody comes back to it. */
+  private own: readonly Chosen[] | undefined;
   /** As it was last, so that what is switched off and on again keeps its settings. */
   private readonly known = new Map<string, Chosen>();
   /** By module, the rooms whose menu lacks its section. */
@@ -38,10 +52,13 @@ export class ChoiceEdit<T> {
 
   constructor(
     readonly name: string,
-    private readonly stored: StoredList<T>,
+    /** Null where a room shows what the property has. */
+    private readonly stored: Stored<T[] | null>,
     private readonly map: { from: (stored: T) => Chosen; to: (chosen: Chosen) => T },
     /** Something that this page shows was changed elsewhere. */
     private readonly refresh: () => void,
+    /** For a room: what the property has. */
+    private readonly house?: Stored<T[] | null>,
   ) {
     this.state = new FormState(this.form, {
       name,
@@ -49,18 +66,22 @@ export class ChoiceEdit<T> {
       explain: (error) => this.explain(error),
     });
     this.chosen = computed(() => this.state.values().items);
+    this.source = computed(() => this.state.values().source);
     void this.load();
   }
 
   load(): Promise<void> {
     return this.state.run(async () => {
-      await this.stored.load();
+      await Promise.all([this.stored.load(), this.house?.load()]);
       this.undo();
     });
   }
 
   undo(): void {
-    this.state.fill({ items: this.stored.current()!.list.map(this.map.from) });
+    const { value } = this.stored.current()!;
+    const source = !value ? 'house' : this.house && value.length === 0 ? 'none' : 'own';
+    this.own = source === 'own' ? value!.map(this.map.from) : undefined;
+    this.state.fill({ items: [...(this.own ?? this.ofHouse())], source });
     this.remember();
     this.forget();
   }
@@ -70,7 +91,10 @@ export class ChoiceEdit<T> {
     if (this.state.changed()) {
       this.forget();
       await this.state.run(async () => {
-        await this.stored.save(this.form.getRawValue().items.map(this.map.to));
+        const { items, source } = this.form.getRawValue();
+        await this.stored.save(
+          source === 'house' ? null : source === 'none' ? [] : items.map(this.map.to),
+        );
         this.undo();
       });
     }
@@ -79,13 +103,33 @@ export class ChoiceEdit<T> {
 
   choose(items: readonly Chosen[]): void {
     this.forget();
-    this.form.setValue({ items: [...items] });
+    this.form.setValue({ items: [...items], source: 'own' });
+    this.own = items;
+    this.remember();
+  }
+
+  /**
+   * For a room.
+   *
+   * @param isPossible whether the room can have it; its own choice begins with those of the property
+   */
+  take(source: Source, isPossible: (chosen: Chosen) => boolean): void {
+    if (source === 'own') {
+      this.choose(this.own ?? this.ofHouse().filter(isPossible));
+      return;
+    }
+    this.forget();
+    this.form.setValue({ items: [...this.ofHouse()], source });
     this.remember();
   }
 
   /** To switch it on. */
   last(key: string): Chosen {
     return this.known.get(key) ?? { key };
+  }
+
+  private ofHouse(): readonly Chosen[] {
+    return (this.house?.current()?.value ?? []).map(this.map.from);
   }
 
   private remember(): void {

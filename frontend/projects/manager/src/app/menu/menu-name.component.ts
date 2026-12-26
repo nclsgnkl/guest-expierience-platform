@@ -13,12 +13,15 @@ import { firstValueFrom } from 'rxjs';
 import { GUEST_ICONS, MENU_ICONS } from '../core/guest-app/guest-icons';
 import { nameOf } from '../core/guest-app/sections';
 import { LanguageSwitchComponent } from '../core/guest-texts/language-switch.component';
-import { TextService } from '../core/i18n/text.service';
+import { TextKey, TextService } from '../core/i18n/text.service';
 import type { MenuDraft } from './menu.model';
 
 interface Subject {
   readonly draft: MenuDraft;
+  /** With the name and the icon to go back to. */
   readonly definition: MenuItemDefinitionDto;
+  /** What the way back says. */
+  readonly back: TextKey;
 }
 type Answer = Pick<MenuDraft, 'names' | 'icon'>;
 
@@ -66,7 +69,7 @@ type Answer = Pick<MenuDraft, 'names' | 'icon'>;
         </fieldset>
       </div>
       <button type="button" class="button button--plain reset" (click)="reset()">
-        {{ t('menu.reset') }}
+        {{ t(subject.back) }}
       </button>
       <div class="dialog__actions">
         <button type="button" class="button" mat-dialog-close>{{ t('page.cancel') }}</button>
@@ -134,7 +137,7 @@ type Answer = Pick<MenuDraft, 'names' | 'icon'>;
   viewProviders: [provideIcons(GUEST_ICONS)],
 })
 export class MenuNameComponent {
-  private readonly subject = inject<Subject>(MAT_DIALOG_DATA);
+  protected readonly subject = inject<Subject>(MAT_DIALOG_DATA);
   private readonly dialog = inject<MatDialogRef<MenuNameComponent, Answer>>(MatDialogRef);
   private readonly texts = inject(TextService);
   protected readonly t = this.texts.t;

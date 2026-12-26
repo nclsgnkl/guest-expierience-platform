@@ -28,7 +28,7 @@ export interface ArrangeNote {
   readonly text: string;
   /** Something that keeps somebody from what they want to do; read out when it appears. */
   readonly warning?: boolean;
-  readonly links?: readonly { text: string; path: string }[];
+  readonly links?: readonly { text: string; path: string; fragment?: string }[];
 }
 
 export interface ArrangeItem {

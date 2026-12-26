@@ -4,7 +4,6 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
-  computed,
   effect,
   inject,
   input,
@@ -12,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -27,9 +26,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 
 import { HouseStore } from '../core/house/house.store';
-import { offeredStart, startChoices } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
-import { ImageFieldComponent } from '../core/images/image-field.component';
 import { confirmed } from '../core/page/confirm.component';
 import { FormAlertsComponent } from '../core/page/form-alerts.component';
 import { FormState, Problems, detailsOf } from '../core/page/form-state';
@@ -42,11 +39,6 @@ import { visitOf } from '../core/stays/visit';
 interface RoomForm {
   name: string;
   code: string;
-  /** Empty: like the property. */
-  language: string;
-  appearance: string;
-  /** Null: that of the property. */
-  artwork: number | null;
 }
 
 type RoomField = keyof RoomForm;
@@ -55,27 +47,12 @@ type RoomField = keyof RoomForm;
 const FIELDS: Record<string, RoomField> = {
   displayName: 'name',
   code: 'code',
-  defaultLanguage: 'language',
-  defaultAppearance: 'appearance',
-  artworkAssetId: 'artwork',
 };
 
-/** For the errors with better words than that something is gone. */
-const TEXTS: Record<string, TextKey> = {
-  'room-code-exists': 'room.codeTaken',
-  'unknown-asset': 'image.gone',
-};
-
-/** One room, new or stored. */
+/** One room, new or stored: what it is called. What it shows differently has pages of its own. */
 @Component({
   selector: 'app-room-editor',
-  imports: [
-    FormAlertsComponent,
-    ImageFieldComponent,
-    PanelComponent,
-    ReactiveFormsModule,
-    RouterLink,
-  ],
+  imports: [FormAlertsComponent, PanelComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './room-editor.component.html',
   styles: `
     .blocked {
@@ -119,25 +96,16 @@ export class RoomEditorComponent {
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: '',
     code: '',
-    language: '',
-    appearance: '',
-    artwork: new FormControl<number | null>(null),
   });
   protected readonly state = new FormState<RoomForm, RoomField>(this.form, {
     name: 'room',
-    fields: ['name', 'code', 'artwork', 'language', 'appearance'],
+    fields: ['name', 'code'],
     explain: (error) => this.explain(error),
   });
   /** As the box has it, with the version that saving compares; undefined for a new one. */
   protected readonly stored = signal<{ room: RoomDto; version: string | undefined } | undefined>(
     undefined,
   );
-  protected readonly houseArtwork = computed(() => this.house.current()?.property.artworkAssetId);
-  protected readonly choices = computed(() => {
-    const { property } = this.house.current()!;
-    const above = { language: property.mainLanguage, appearance: property.defaultAppearance };
-    return startChoices(property, above, 'room.likeHouse', this.t);
-  });
   /** What still belongs to the room and so keeps it from being deleted. */
   protected readonly blockers = signal<{ stays: StayDto[]; screens: DeviceDto[] } | undefined>(
     undefined,
@@ -162,15 +130,9 @@ export class RoomEditorComponent {
       ]);
       const room = answer?.body ?? undefined;
       this.stored.set(room && { room, version: answer!.headers.get('ETag') ?? undefined });
-      const { property, rooms } = this.house.current()!;
       this.state.fill({
         name: room?.displayName ?? '',
-        code: room?.code ?? unusedNumber(rooms),
-        artwork: room?.artworkAssetId ?? null,
-        ...offeredStart(property, {
-          language: room?.defaultLanguage,
-          appearance: room?.defaultAppearance,
-        }),
+        code: room?.code ?? unusedNumber(this.house.current()!.rooms),
       });
     });
   }
@@ -186,9 +148,6 @@ export class RoomEditorComponent {
       ...stored?.room,
       displayName: form.name.trim(),
       code: form.code.trim(),
-      artworkAssetId: form.artwork ?? undefined,
-      defaultLanguage: (form.language || undefined) as RoomDto['defaultLanguage'],
-      defaultAppearance: (form.appearance || undefined) as RoomDto['defaultAppearance'],
     };
     if (!room.displayName || !room.code) {
       this.state.show({
@@ -289,7 +248,7 @@ export class RoomEditorComponent {
     if (error.status === 404) {
       return 'room.gone';
     }
-    const text = TEXTS[errorCode(error) ?? ''] ?? 'field.refused';
+    const text = errorCode(error) === 'room-code-exists' ? 'room.codeTaken' : 'field.refused';
     return Object.fromEntries(
       detailsOf(error)
         .map(({ field }) => FIELDS[field ?? ''])

@@ -1,13 +1,35 @@
-<header class="head">
-  <h1>{{ t('nav.menu') }}</h1>
-  <app-preview-button />
-</header>
+@if (roomId === undefined) {
+  <header class="head">
+    <h1>{{ t('nav.menu') }}</h1>
+    <app-preview-button />
+  </header>
+} @else {
+  <app-room-head page="nav.menu" [roomId]="roomId" />
+}
 
 <app-form-alerts [state]="state" outdated="menu.outdated" (reload)="load()" />
 
 @if (state.ready()) {
   <form novalidate (submit)="$event.preventDefault(); save()">
-    <p class="intro">{{ t('menu.intro') }}</p>
+    <div class="intro">
+      <p>{{ t('menu.intro') }}</p>
+      @if (roomId === undefined) {
+        <app-deviating-rooms what="menu" />
+      } @else {
+        <p>
+          {{ t('menu.followsHouse') }}
+          <a class="link" routerLink="/menu">{{ t('menu.toHouse') }}</a>
+        </p>
+        <p class="order" role="status">
+          {{ t(ownOrder() ? 'menu.ownOrder' : 'menu.houseOrder') }}
+        </p>
+        @if (ownOrder()) {
+          <button type="button" class="button" (click)="takeHouseOrder()">
+            {{ t('menu.takeHouseOrder') }}
+          </button>
+        }
+      }
+    </div>
     <app-arrange-list
       class="list"
       name="menu"

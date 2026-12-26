@@ -246,7 +246,7 @@ describe('PropertyComponent', () => {
       const links = [...page.querySelectorAll('app-image-list a')];
       expect(links.map((link) => link.getAttribute('href'))).toEqual([
         '/greeting',
-        '/rooms/2',
+        '/rooms/2/look',
         '/sections/umgebung',
       ]);
 

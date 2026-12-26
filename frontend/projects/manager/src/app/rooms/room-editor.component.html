@@ -47,40 +47,6 @@
           </span>
         </div>
 
-        <app-image-field
-          name="room-artwork"
-          formControlName="artwork"
-          kind="ARTWORK"
-          label="room.artwork"
-          choose="room.chooseArtwork"
-          hint="greeting.artworkHint"
-          [none]="houseArtwork() ? 'room.artworkLikeHouse' : 'greeting.noArtwork'"
-          remove="room.artworkOfHouse"
-          [fallback]="houseArtwork()"
-          [problem]="state.problems().artwork"
-        />
-
-        @for (choice of choices(); track choice.name) {
-          <div class="field">
-            <label class="field__label" [for]="'room-' + choice.name">{{ t(choice.label) }}</label>
-            <select
-              class="field__input"
-              [id]="'room-' + choice.name"
-              [formControlName]="choice.name"
-              [attr.aria-describedby]="'room-' + choice.name + '-note'"
-              [attr.aria-invalid]="!!state.problems()[choice.name]"
-            >
-              @for (option of choice.options; track option.value) {
-                <option [value]="option.value">{{ option.text }}</option>
-              }
-            </select>
-            <span [id]="'room-' + choice.name + '-note'" class="field__note"
-              ><span class="problem">{{ state.problems()[choice.name] }}</span></span
-            >
-          </div>
-        }
-        <p class="field__note hint">{{ t('room.startNote') }}</p>
-
         @if (stored()) {
           <div class="panel__actions">
             <button type="button" class="button" [disabled]="state.busy()" (click)="remove()">

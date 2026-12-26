@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextService } from '../core/i18n/text.service';
 import { SessionService } from '../core/session/session.service';
 import { Box, PROPERTY, provideApp, tokenOf } from '../testing/box';
+import { answerRooms } from '../testing/rooms-page';
 import { textsOf } from '../testing/panel';
 
 const ROOMS = [
@@ -59,7 +60,7 @@ describe('the preview', () => {
   async function open(property: object = PROPERTY): Promise<void> {
     await harness.navigateByUrl('/rooms');
     box.answer(await box.request('GET', '/api/manager/devices'), []);
-    await box.answerHouse(ROOMS, property);
+    await answerRooms(box, ROOMS, { property });
     await settled();
     document.querySelector<HTMLElement>('[aria-label="Vorschau von Scheune"]')!.click();
     await settled();

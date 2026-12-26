@@ -66,6 +66,14 @@
             >
           </p>
         }
+        <app-room-deviations
+          [roomId]="room.id"
+          [name]="room.name"
+          [deviations]="room.deviations"
+          [mayAdd]="view.rooms.length > 1"
+          [sectionName]="view.sectionName"
+          (changed)="reading.load()"
+        />
       </li>
     } @empty {
       <li class="hint">{{ t('rooms.none') }}</li>

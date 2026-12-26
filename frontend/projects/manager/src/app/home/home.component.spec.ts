@@ -192,7 +192,7 @@ describe('HomeComponent', () => {
 
     expect(textsOf('app-form-alerts')[0]).toContain('nicht überall eingeschaltet');
     expect(notes('cards-wifi/join').at(-1)).toBe('Hier ist der Bereich ausgeschaltet: Suite');
-    expect(row('cards-wifi/join').querySelector('a')!.getAttribute('href')).toBe('/rooms/2');
+    expect(row('cards-wifi/join').querySelector('a')!.getAttribute('href')).toBe('/rooms/2/menu');
     expect(textsOf('app-save-bar [role=status]')).toEqual(['Ungespeicherte Änderungen']);
 
     await cards.press('Speichern');
@@ -222,5 +222,94 @@ describe('HomeComponent', () => {
     await toggle(cards, 'wifi/join');
     await cards.press('Speichern');
     expect((await box.request('PUT', CARDS)).request.body).toEqual([CHECK_OUT, WIFI]);
+  });
+
+  describe('of a room', () => {
+    const OWN_CARDS = '/api/manager/rooms/2/own-cards';
+    const OWN_WIDGETS = '/api/manager/rooms/2/own-widgets';
+
+    async function openRoom({
+      ownCards = null as object[] | null,
+      ownWidgets = null as object[] | null,
+      hidden = [] as string[],
+      off = [] as string[],
+    } = {}): Promise<void> {
+      await harness.navigateByUrl('/rooms/2/home');
+      await answerCatalogues(off, OFFERED);
+      box.answer(
+        await box.request('GET', '/api/manager/rooms/2/menu-config'),
+        hidden.map((menuItemKey) => ({ menuItemKey, enabled: false })),
+      );
+      box.answer(await box.request('GET', CARDS), [CHECK_OUT, WIFI]);
+      box.answer(await box.request('GET', WIDGETS), [BUS]);
+      box.answer(await box.request('GET', OWN_CARDS), { own: ownCards }, { ETag: '"r1"' });
+      box.answer(await box.request('GET', OWN_WIDGETS), { own: ownWidgets }, { ETag: '"s1"' });
+      await cards.settled();
+    }
+
+    async function take(panel: Panel, source: string): Promise<void> {
+      panel.field(`source-${source}`).click();
+      await panel.settled();
+    }
+
+    const state = () => textsOf('app-save-bar [role=status]')[0];
+
+    it('shows what the house has, and changes nothing there', async () => {
+      await openRoom();
+      expect(textsOf('h1')).toEqual(['Startseite: Suite']);
+      expect(cards.field('source-house').checked).toBe(true);
+      expect(names('cards')).toEqual(['Check-out', 'Gäste-WLAN']);
+      expect(document.querySelector('app-arrange-list [role=switch]')).toBeNull();
+      expect(state()).toBe('');
+    });
+
+    it('begins an own choice with that of the house', async () => {
+      await openRoom();
+      await take(cards, 'own');
+      await toggle(cards, 'info/check-out');
+      await cards.press('Speichern');
+      const { headers, body } = await answerPut(OWN_CARDS, '"r2"');
+      expect(headers.get('If-Match')).toBe('"r1"');
+      expect(body).toEqual({ own: [WIFI] });
+      expect(box.open(OWN_WIDGETS)).toBe(0);
+      expect(state()).toBe('Gespeichert.');
+    });
+
+    it('tells apart nothing at all and what the house has', async () => {
+      await openRoom({ ownCards: [WIFI], ownWidgets: [] });
+      expect(widgets.field('source-none').checked).toBe(true);
+      expect(names('widgets')).toEqual([]);
+
+      await take(cards, 'none');
+      await take(widgets, 'house');
+      expect(names('widgets')).toEqual(['Abfahrten']);
+      await cards.press('Speichern');
+      expect((await answerPut(OWN_CARDS, '"r2"')).body).toEqual({ own: [] });
+      expect((await answerPut(OWN_WIDGETS, '"s2"')).body).toEqual({ own: null });
+    });
+
+    it('has nothing to save when somebody comes back to what it was', async () => {
+      await openRoom({ ownCards: [WIFI] });
+      await take(cards, 'house');
+      await take(cards, 'none');
+      expect(state()).toBe('Ungespeicherte Änderungen');
+      await take(cards, 'own');
+      expect(names('cards')[0]).toBe('Gäste-WLAN');
+      expect(state()).toBe('');
+    });
+
+    it('takes over nothing of a section that is hidden here, and leads to the menu', async () => {
+      await openRoom({ hidden: ['wifi'], ownCards: [], off: ['nearby'] });
+      await take(cards, 'own');
+      expect(cards.field('info/check-out-switch').getAttribute('aria-checked')).toBe('true');
+      expect(cards.field('wifi/join-switch').getAttribute('aria-checked')).toBe('false');
+      expect(cards.field('wifi/join-switch').disabled).toBe(true);
+      expect(notes('cards-wifi/join')).toEqual([
+        'Der Bereich WLAN ist im Menü dieses Zimmers ausgeblendet. Zum Menü',
+      ]);
+      expect(row('cards-wifi/join').querySelector('a')!.getAttribute('href')).toBe('/rooms/2/menu');
+      // that is the house's
+      expect(row('cards-nearby/tips').querySelector('a')!.getAttribute('href')).toBe('/menu');
+    });
   });
 });
