@@ -106,6 +106,26 @@ describe('HomeComponent', () => {
     expect(textsOf('app-save-bar [role=status]')).toEqual(['Gespeichert.']);
   });
 
+  it('keeps what is chosen while it is saving, as not saved yet', async () => {
+    await open();
+    await toggle(cards, 'nearby/food');
+    await cards.press('Speichern');
+    const saving = await box.request('PUT', CARDS);
+    await toggle(cards, 'wifi/join');
+    box.answer(saving, saving.request.body, { ETag: '"c2"' });
+    await cards.settled();
+    const both = [CHECK_OUT, { module: 'nearby', card: 'food' }];
+    expect(saving.request.body).toEqual(both);
+    expect(names('cards').slice(0, 3)).toEqual(['Check-out', 'Essen', 'Gäste-WLAN']);
+    expect(textsOf('app-save-bar [role=status]')).toEqual(['Ungespeicherte Änderungen']);
+
+    await cards.press('Speichern');
+    const { headers, body } = await answerPut(CARDS, '"c3"');
+    expect(headers.get('If-Match')).toBe('"c2"');
+    expect(body).toEqual([...both, WIFI]);
+    expect(textsOf('app-save-bar [role=status]')).toEqual(['Gespeichert.']);
+  });
+
   it('has room for four cards', async () => {
     await open({
       chosen: [

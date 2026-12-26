@@ -59,6 +59,22 @@ describe('RoomLookComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/rooms');
   });
 
+  it('stays open for what is chosen while it is saving', async () => {
+    await open();
+    await panel.choose('appearance', 'Dunkel');
+    await panel.press('Speichern');
+    const saving = await box.request('PUT', URL);
+    await panel.choose('language', 'Deutsch');
+    box.answer(saving, { ...ROOM, defaultAppearance: 'dark' }, { ETag: '"v2"' });
+    await panel.settled();
+    expect(panel.alert()).toContain('Gespeichert, bis auf das');
+
+    await panel.press('Speichern');
+    const { headers, body } = (await box.request('PUT', URL)).request;
+    expect(headers.get('If-Match')).toBe('"v2"');
+    expect(body).toEqual({ ...ROOM, defaultAppearance: 'dark', defaultLanguage: 'de' });
+  });
+
   it('drops a start value that the property no longer offers, instead of failing', async () => {
     await open({ ...PROPERTY, languages: [{ code: 'de' }] });
     expect(panel.field('language').value).toBe('');

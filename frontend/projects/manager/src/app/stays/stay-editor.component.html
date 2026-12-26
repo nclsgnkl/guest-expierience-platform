@@ -1,4 +1,4 @@
-<app-panel [name]="id() ? t('stay.title') : t('stays.new')" (closed)="close()">
+<app-panel [name]="id() || storedStay() ? t('stay.title') : t('stays.new')" (closed)="close()">
   <form
     class="panel__form"
     novalidate
@@ -6,7 +6,12 @@
     (submit)="$event.preventDefault(); save()"
   >
     <div class="panel__body form">
-      <app-form-alerts [state]="state" outdated="stay.outdated" (reload)="load()" />
+      <app-form-alerts
+        [state]="state"
+        outdated="stay.outdated"
+        enteredSince="panel.enteredSince"
+        (reload)="load()"
+      />
 
       @if (state.ready()) {
         <div class="field">
@@ -206,7 +211,7 @@
         class="button button--primary"
         [disabled]="state.busy() || !state.ready()"
       >
-        {{ id() ? t('page.save') : t('page.create') }}
+        {{ id() || storedStay() ? t('page.save') : t('page.create') }}
       </button>
     </footer>
   </form>

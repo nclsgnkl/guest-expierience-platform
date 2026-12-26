@@ -78,25 +78,33 @@ export class ChoiceEdit<T> {
   }
 
   undo(): void {
-    const { value } = this.stored.current()!;
-    const source = !value ? 'house' : this.house && value.length === 0 ? 'none' : 'own';
-    this.own = source === 'own' ? value!.map(this.map.from) : undefined;
-    this.state.fill({ items: [...(this.own ?? this.ofHouse())], source });
+    const { items, source } = this.storedForm();
+    this.own = source === 'own' ? items : undefined;
+    this.state.fill({ items, source });
     this.remember();
     this.forget();
+  }
+
+  private storedForm(): ChoiceForm {
+    const { value } = this.stored.current()!;
+    const source = !value ? 'house' : this.house && value.length === 0 ? 'none' : 'own';
+    return { items: source === 'own' ? value!.map(this.map.from) : [...this.ofHouse()], source };
   }
 
   /** Whether nothing is left unsaved. */
   async save(): Promise<boolean> {
     if (this.state.changed()) {
       this.forget();
-      await this.state.run(async () => {
+      const isDone = await this.state.save(async () => {
         const { items, source } = this.form.getRawValue();
         await this.stored.save(
           source === 'house' ? null : source === 'none' ? [] : items.map(this.map.to),
         );
-        this.undo();
+        return this.storedForm();
       });
+      if (isDone) {
+        this.undo();
+      }
     }
     return !this.state.changed();
   }

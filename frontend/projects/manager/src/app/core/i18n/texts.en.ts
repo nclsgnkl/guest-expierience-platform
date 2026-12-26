@@ -119,6 +119,7 @@ export const en: Texts = {
   'page.unsaved': 'Unsaved changes',
   'page.saved': 'Saved.',
   'page.loadCurrent': 'Load the current state',
+  'panel.enteredSince': 'Saved, except for what you entered meanwhile. Save again for that.',
 
   'field.chooseRoom': 'Please choose',
   'field.roomMissing': 'Choose a room.',

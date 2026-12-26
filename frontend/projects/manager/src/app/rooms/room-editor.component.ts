@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import {
   Component,
   ElementRef,
@@ -121,20 +121,23 @@ export class RoomEditorComponent {
 
   /** Also takes the current state after somebody else saved, in place of what was entered here. */
   protected async load(): Promise<void> {
-    const id = this.id();
+    const id = this.id() ?? this.stored()?.room.id;
     this.blockers.set(undefined);
     await this.state.run(async () => {
       const [answer] = await Promise.all([
         id ? firstValueFrom(this.rooms.getRoom(Number(id), 'response')) : undefined,
         this.house.load(),
       ]);
-      const room = answer?.body ?? undefined;
-      this.stored.set(room && { room, version: answer!.headers.get('ETag') ?? undefined });
-      this.state.fill({
-        name: room?.displayName ?? '',
-        code: room?.code ?? unusedNumber(this.house.current()!.rooms),
-      });
+      this.state.fill(
+        answer ? this.store(answer) : { name: '', code: unusedNumber(this.house.current()!.rooms) },
+      );
     });
+  }
+
+  /** Keeps it as the box has it now. */
+  private store({ body, headers }: HttpResponse<RoomDto>): RoomForm {
+    this.stored.set({ room: body!, version: headers.get('ETag') ?? undefined });
+    return { name: body!.displayName, code: body!.code };
   }
 
   protected async save(): Promise<void> {
@@ -156,14 +159,18 @@ export class RoomEditorComponent {
       });
       return;
     }
-    await this.state.run(async () => {
-      await firstValueFrom(
-        stored
-          ? this.rooms.updateRoom(stored.room.id!, room, stored.version)
-          : this.rooms.createRoom(room),
-      );
-      await this.done();
-    });
+    const isDone = await this.state.save(async () =>
+      this.store(
+        await firstValueFrom(
+          stored
+            ? this.rooms.updateRoom(stored.room.id!, room, stored.version, 'response')
+            : this.rooms.createRoom(room, 'response'),
+        ),
+      ),
+    );
+    if (isDone) {
+      await this.close();
+    }
   }
 
   protected async remove(): Promise<void> {

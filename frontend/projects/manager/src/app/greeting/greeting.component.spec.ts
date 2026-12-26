@@ -180,6 +180,23 @@ describe('GreetingComponent', () => {
     expect(body.name).toBe('Neu');
   });
 
+  it('keeps what is entered while it is saving, as not saved yet', async () => {
+    await open();
+    await type('headline.de', 'Hallo');
+    await panel.press('Speichern');
+    const saving = await box.request('PUT', URL);
+    await type('headline.de', 'Hallo zusammen');
+    box.answer(saving, saving.request.body, { ETag: '"v2"' });
+    await panel.settled();
+    expect(panel.field('headline.de').value).toBe('Hallo zusammen');
+    expect(textsOf('app-save-bar [role=status]')).toEqual(['Ungespeicherte Änderungen']);
+
+    await panel.press('Speichern');
+    const { headers, body } = (await box.request('PUT', URL)).request;
+    expect(headers.get('If-Match')).toBe('"v2"');
+    expect(body.headline.de).toBe('Hallo zusammen');
+  });
+
   it('shows the saved screen beside it, and rests while the whole preview is open', async () => {
     await open();
     const answer = async (token: string) => {

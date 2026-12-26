@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -115,16 +115,20 @@ export class StayEditorComponent {
 
   /** Also takes the current state after somebody else saved, in place of what was entered here. */
   protected async load(): Promise<void> {
-    const id = this.id();
+    const id = this.id() ?? this.storedStay()?.id;
     await this.state.run(async () => {
       const [answer] = await Promise.all([
         id ? firstValueFrom(this.stays.getStay(Number(id), 'response')) : undefined,
         this.house.load(),
       ]);
-      const stay = answer?.body ?? undefined;
-      this.stored.set(stay && { stay, version: answer!.headers.get('ETag') ?? undefined });
-      this.state.fill(stay ? this.storedForm(stay) : this.newForm());
+      this.state.fill(answer ? this.store(answer) : this.newForm());
     });
+  }
+
+  /** Keeps it as the box has it now. */
+  private store({ body, headers }: HttpResponse<StayDto>): StayForm {
+    this.stored.set({ stay: body!, version: headers.get('ETag') ?? undefined });
+    return this.storedForm(body!);
   }
 
   private storedForm(stay: StayDto): StayForm {
@@ -189,6 +193,11 @@ export class StayEditorComponent {
       })
     ) {
       await this.write({ ...stay, checkOut: this.session.now().toISOString() });
+      if (this.state.enteredSince()) {
+        // saving what was entered since must not take the end back
+        const { departure, departureTime, withoutDeparture } = this.storedForm(this.storedStay()!);
+        this.form.patchValue({ departure, departureTime, withoutDeparture });
+      }
     }
   }
 
@@ -224,14 +233,18 @@ export class StayEditorComponent {
 
   private async write(stay: StayDto): Promise<void> {
     const stored = this.stored();
-    await this.state.run(async () => {
-      await firstValueFrom(
-        stored
-          ? this.stays.updateStay(stored.stay.id!, stay, stored.version)
-          : this.stays.createStay(stay),
-      );
-      await this.done();
-    });
+    const isDone = await this.state.save(async () =>
+      this.store(
+        await firstValueFrom(
+          stored
+            ? this.stays.updateStay(stored.stay.id!, stay, stored.version, 'response')
+            : this.stays.createStay(stay, 'response'),
+        ),
+      ),
+    );
+    if (isDone) {
+      await this.close();
+    }
   }
 
   /** Nothing is unsaved any more. */

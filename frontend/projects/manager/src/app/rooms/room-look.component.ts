@@ -42,7 +42,12 @@ const FIELDS: Record<string, keyof LookForm> = {
         (submit)="$event.preventDefault(); save()"
       >
         <div class="panel__body form">
-          <app-form-alerts [state]="state" outdated="room.outdated" (reload)="load()" />
+          <app-form-alerts
+            [state]="state"
+            outdated="room.outdated"
+            enteredSince="panel.enteredSince"
+            (reload)="load()"
+          />
 
           @if (state.ready()) {
             <p class="hint note">{{ t('room.lookNote', { room: name() }) }}</p>
@@ -141,15 +146,19 @@ export class RoomLookComponent {
   protected load(): Promise<void> {
     return this.state.run(async () => {
       await Promise.all([this.stored.load(), this.house.load()]);
-      const room = this.stored.current()!.value;
-      this.state.fill({
-        artwork: room.artworkAssetId ?? null,
-        ...offeredStart(this.house.current()!.property, {
-          language: room.defaultLanguage,
-          appearance: room.defaultAppearance,
-        }),
-      });
+      this.state.fill(this.storedForm());
     });
+  }
+
+  private storedForm(): LookForm {
+    const room = this.stored.current()!.value;
+    return {
+      artwork: room.artworkAssetId ?? null,
+      ...offeredStart(this.house.current()!.property, {
+        language: room.defaultLanguage,
+        appearance: room.defaultAppearance,
+      }),
+    };
   }
 
   protected async save(): Promise<void> {
@@ -157,7 +166,7 @@ export class RoomLookComponent {
       return this.close();
     }
     const { artwork, language, appearance } = this.form.getRawValue();
-    await this.state.run(async () => {
+    const isDone = await this.state.save(async () => {
       await this.stored.save({
         // with what this page doesn't show
         ...this.stored.current()!.value,
@@ -165,9 +174,11 @@ export class RoomLookComponent {
         defaultLanguage: (language || undefined) as RoomDto['defaultLanguage'],
         defaultAppearance: (appearance || undefined) as RoomDto['defaultAppearance'],
       });
-      this.state.settle();
-      await this.close();
+      return this.storedForm();
     });
+    if (isDone) {
+      await this.close();
+    }
   }
 
   protected close(): Promise<void> {

@@ -97,6 +97,24 @@ describe('RoomEditorComponent', () => {
     expect(request.request.body).toEqual({ ...DACHSTUDIO, displayName: 'Studio' });
   });
 
+  it('stays open for what is entered while it is saving', async () => {
+    await open();
+    panel.type('name', 'Eins');
+    await panel.press('Speichern');
+    const saving = await box.request('PUT', `${ROOM_LIST}/1`);
+    panel.type('name', 'Zwei');
+    const stored = { ...DACHSTUDIO, displayName: 'Eins' };
+    box.answer(saving, stored, { ETag: '"v2"' });
+    await panel.settled();
+    expect(panel.alert()).toContain('Gespeichert, bis auf das');
+    expect(panel.field('name').value).toBe('Zwei');
+
+    await panel.press('Speichern');
+    const again = await box.request('PUT', `${ROOM_LIST}/1`);
+    expect(again.request.headers.get('If-Match')).toBe('"v2"');
+    expect(JSON.stringify(again.request.body)).toContain('Zwei');
+  });
+
   it('names what is missing or taken at its field', async () => {
     await open();
     panel.type('name', ' ');

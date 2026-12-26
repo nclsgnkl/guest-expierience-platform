@@ -33,6 +33,8 @@ export interface ModuleEditOptions<Content, Values extends object, Field extends
   readonly check?: (values: Values, property: PropertyDto) => Problems<Field>;
   /** The content was read or saved. */
   readonly stored?: (content: Content) => void;
+  /** Whatever was entered here is gone. */
+  readonly undone?: () => void;
   /** What a refusal is about, when `check` cannot know. */
   readonly explain?: (error: HttpErrorResponse) => Problems<Field> | undefined;
   /**
@@ -48,7 +50,10 @@ export type EditedModule = Pick<
   ModuleEdit<unknown, object, never>,
   'key' | 'unreadable' | 'saved' | 'load' | 'startOver' | 'undo' | 'save' | 'merges'
 > & {
-  readonly state: Pick<FormState<object, never>, 'outdated' | 'problem' | 'busy' | 'changed'>;
+  readonly state: Pick<
+    FormState<object, never>,
+    'outdated' | 'problem' | 'busy' | 'changed' | 'enteredSince'
+  >;
   readonly stored: Signal<unknown>;
 };
 
@@ -126,6 +131,7 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
 
   undo(): void {
     this.state.fill(this.options.valuesOf(this.stored()!.content));
+    this.options.undone?.();
   }
 
   async save(): Promise<void> {
@@ -142,7 +148,7 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
   }
 
   /** What is stored, so that the box starts anew with what it does after saving. */
-  saveAgain(): Promise<void> {
+  saveAgain(): Promise<boolean> {
     return this.write(this.stored()!.content);
   }
 
@@ -181,23 +187,28 @@ export class ModuleEdit<Content, Values extends object, Field extends string> {
     return at < this.session.now();
   }
 
-  private write(content: Content): Promise<void> {
-    return this.state.run(async () => {
+  private write(content: Content): Promise<boolean> {
+    return this.state.save(async () => {
       const { version } = this.stored()!;
       // the box has nothing to compare then
       if (version === undefined && typeof (await this.read()) === 'object') {
         this.state.outdated.set(true);
-        return;
+        return undefined;
       }
       const answer = await firstValueFrom(this.options.write(content, version));
-      this.show(answer.body!, versionOf(answer));
+      this.store(answer.body!, versionOf(answer));
       this.saved.set(true);
+      return this.options.valuesOf(answer.body!);
     });
   }
 
   private show(content: Content, version: string | undefined): void {
-    this.stored.set({ content, version });
+    this.store(content, version);
     this.undo();
+  }
+
+  private store(content: Content, version: string | undefined): void {
+    this.stored.set({ content, version });
     this.options.stored?.(content);
   }
 

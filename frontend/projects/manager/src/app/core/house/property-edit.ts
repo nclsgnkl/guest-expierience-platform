@@ -1,3 +1,4 @@
+import type { HttpResponse } from '@angular/common/http';
 import { inject, signal } from '@angular/core';
 import { ManagerPropertyService, PropertyDto } from '@gxp/api-client';
 import { firstValueFrom } from 'rxjs';
@@ -31,7 +32,8 @@ export class PropertyEdit<Values extends object, Field extends string> {
   load(): Promise<void> {
     return this.state.run(async () => {
       const answer = await firstValueFrom(this.properties.getProperty('response'));
-      this.show(answer.body!, answer.headers.get('ETag'));
+      this.store(answer);
+      this.undo();
       this.saved.set(false);
     });
   }
@@ -40,21 +42,22 @@ export class PropertyEdit<Values extends object, Field extends string> {
     this.state.fill(this.valuesOf(this.stored()!.property));
   }
 
-  save(change: Partial<PropertyDto>): Promise<void> {
+  /** @param change what the form holds */
+  save(change: Partial<PropertyDto>): Promise<boolean> {
     const { property, version } = this.stored()!;
-    return this.state.run(async () => {
+    return this.state.save(async () => {
       const answer = await firstValueFrom(
         this.properties.updateProperty({ ...property, ...change }, version, 'response'),
       );
-      this.show(answer.body!, answer.headers.get('ETag'));
+      this.store(answer);
       this.saved.set(true);
       // for the other pages; it is saved also when this fails
       this.house.load().catch(() => undefined);
+      return this.valuesOf(answer.body!);
     });
   }
 
-  private show(property: PropertyDto, version: string | null): void {
-    this.stored.set({ property, version: version ?? undefined });
-    this.undo();
+  private store({ body, headers }: HttpResponse<PropertyDto>): void {
+    this.stored.set({ property: body!, version: headers.get('ETag') ?? undefined });
   }
 }

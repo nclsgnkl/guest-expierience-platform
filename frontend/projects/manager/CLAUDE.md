@@ -27,7 +27,8 @@ Served by the box under `/manage/`. `frontend/CLAUDE.md` is written for the gues
   (text, `core/time/days.ts`), never a `Date`; date pickers need `HOUSE_DATES`.
 - **Pages:** what a page shows is read with `Reading`. A page with a form saves with `If-Match`, tells `UnsavedChanges`
   when something is not saved and has `askBeforeLeaving` on its route (`core/page/`). An editor over a list is an
-  `app-panel` with a `FormState`, which does that telling.
+  `app-panel` with a `FormState`, which does that telling. Save with its `save()`, never `run()`: that keeps what is
+  entered before the box has answered.
 - **Lists for guests** that are switched on and off and sorted use `app-arrange-list` (`core/arrange/`); what the box
   stores only as a whole list is read and saved with `Stored` (`core/page/`).
 - **Rooms** that differ: menu and home screen of a room are the pages of the house with `roomId` set. What is different

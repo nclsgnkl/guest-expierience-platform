@@ -118,6 +118,8 @@ export const de = {
   'page.unsaved': 'Ungespeicherte Änderungen',
   'page.saved': 'Gespeichert.',
   'page.loadCurrent': 'Neuen Stand laden',
+  'panel.enteredSince':
+    'Gespeichert, bis auf das, was du währenddessen eingegeben hast. Speichere dafür noch einmal.',
 
   'field.chooseRoom': 'Bitte wählen',
   'field.roomMissing': 'Wähle ein Zimmer.',

@@ -137,6 +137,27 @@ describe('MenuComponent', () => {
     ]);
   });
 
+  it('keeps what is switched while it is saving, as not saved yet', async () => {
+    await open();
+    await toggle('lights');
+    await panel.press('Speichern');
+    const saving = await box.request('PUT', URL);
+    await toggle('bus');
+    box.answer(saving, saving.request.body, { ETag: '"v2"' });
+    await panel.settled();
+    expect(saving.request.body).toEqual([{ menuItemKey: 'lights', enabled: false }]);
+    expect(isOn('bus')).toBe('false');
+    expect(textsOf('app-save-bar [role=status]')).toEqual(['Ungespeicherte Änderungen']);
+
+    await panel.press('Speichern');
+    const { headers, body } = (await box.request('PUT', URL)).request;
+    expect(headers.get('If-Match')).toBe('"v2"');
+    expect(body).toEqual([
+      { menuItemKey: 'lights', enabled: false },
+      { menuItemKey: 'bus', enabled: false },
+    ]);
+  });
+
   it('names what leads to a section, and leads there instead of switching it off', async () => {
     await open([], catalogue([CARD, CARD_IN_ROOM]));
     expect(notes('wifi')).toContain(

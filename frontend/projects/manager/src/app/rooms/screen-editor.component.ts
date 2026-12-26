@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -28,7 +28,12 @@ import { ScreenStateComponent } from './screen-state.component';
         (submit)="$event.preventDefault(); save()"
       >
         <div class="panel__body form">
-          <app-form-alerts [state]="state" outdated="screen.outdated" (reload)="load()" />
+          <app-form-alerts
+            [state]="state"
+            outdated="screen.outdated"
+            enteredSince="panel.enteredSince"
+            (reload)="load()"
+          />
 
           @if (state.ready() && stored(); as stored) {
             <div>
@@ -126,18 +131,22 @@ export class ScreenEditorComponent {
         firstValueFrom(this.devices.getDevice(Number(this.id()), 'response')),
         this.house.load(),
       ]);
-      const screen = answer.body!;
-      if (screen.revokedAt) {
+      if (answer.body!.revokedAt) {
         this.state.problem.set('screen.gone');
         return;
       }
-      this.stored.set({
-        screen,
-        version: answer.headers.get('ETag') ?? undefined,
-        at: this.session.now(),
-      });
-      this.state.fill({ name: screen.name });
+      this.state.fill(this.store(answer));
     });
+  }
+
+  /** Keeps it as the box has it now. */
+  private store({ body, headers }: HttpResponse<DeviceDto>): { name: string } {
+    this.stored.set({
+      screen: body!,
+      version: headers.get('ETag') ?? undefined,
+      at: this.session.now(),
+    });
+    return { name: body!.name };
   }
 
   protected async save(): Promise<void> {
@@ -150,10 +159,14 @@ export class ScreenEditorComponent {
       return;
     }
     const { screen, version } = this.stored()!;
-    await this.state.run(async () => {
-      await firstValueFrom(this.devices.renameDevice(screen.id!, { name }, version));
-      await this.done();
-    });
+    const isDone = await this.state.save(async () =>
+      this.store(
+        await firstValueFrom(this.devices.renameDevice(screen.id!, { name }, version, 'response')),
+      ),
+    );
+    if (isDone) {
+      await this.close();
+    }
   }
 
   protected async revoke(): Promise<void> {

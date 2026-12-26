@@ -152,20 +152,24 @@ export class MenuComponent {
   }
 
   protected undo(): void {
-    const config = this.config.current()!.value;
-    this.state.fill({
-      items: draftsOf(this.catalogues()!.sections, config),
-      ownOrder: this.roomId !== undefined && hasOrder(config),
-    });
+    this.state.fill(this.storedForm());
     this.unblock();
   }
 
-  protected save(): Promise<void> {
+  private storedForm(): MenuForm {
+    const config = this.config.current()!.value;
+    return {
+      items: draftsOf(this.catalogues()!.sections, config),
+      ownOrder: this.roomId !== undefined && hasOrder(config),
+    };
+  }
+
+  protected async save(): Promise<void> {
     if (!this.state.changed()) {
-      return Promise.resolve();
+      return;
     }
     this.unblock();
-    return this.state.run(async () => {
+    await this.state.save(async () => {
       const { items, ownOrder } = this.form.getRawValue();
       await this.config.save(
         entriesOf(
@@ -175,8 +179,8 @@ export class MenuComponent {
           this.roomId === undefined ? undefined : ownOrder,
         ),
       );
-      this.undo();
       this.saved.set(true);
+      return this.storedForm();
     });
   }
 

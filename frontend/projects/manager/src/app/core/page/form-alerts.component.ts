@@ -28,6 +28,14 @@ import type { FormState } from './form-state';
         {{ t('page.loadCurrent') }}
       </button>
     }
+    @if (enteredSince(); as text) {
+      @if (form.enteredSince()) {
+        <p class="notice notice--info">
+          <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+          <span>{{ t(text) }}</span>
+        </p>
+      }
+    }
     @if (form.problem(); as text) {
       <p class="notice notice--warning">
         <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
@@ -48,9 +56,16 @@ import type { FormState } from './form-state';
 })
 export class FormAlertsComponent {
   readonly state =
-    input.required<Pick<FormState<object, never>, 'outdated' | 'problem' | 'busy'>>();
+    input.required<
+      Pick<FormState<object, never>, 'outdated' | 'problem' | 'busy' | 'enteredSince'>
+    >();
   /** What to say when somebody else saved the same meanwhile. */
   readonly outdated = input<TextKey>('problem.unexpected');
+  /**
+   * What to say when something was entered while the rest was being saved: for a panel, which stays
+   * open then. A page says it at its lower edge.
+   */
+  readonly enteredSince = input<TextKey>();
   readonly reload = output();
   protected readonly t = inject(TextService).t;
 

@@ -60,6 +60,41 @@ describe('the page of a module', () => {
     expect(request.request.headers.has('If-Match')).toBe(false);
   });
 
+  it('keeps what is entered while it is saving, as not saved yet', async () => {
+    await page.show(STORED);
+    page.type('ssid', 'Neu');
+    await page.press('Speichern');
+    const saving = await page.box.request('PUT', page.url);
+    page.type('ssid', 'Neuer');
+    page.type('password', 'noch geheimer');
+    await page.settled();
+    page.box.answer(saving, saving.request.body, { ETag: '"v2"' });
+    await page.settled();
+    expect(saving.request.body).toMatchObject({ ssid: 'Neu', password: 'geheim 123' });
+    expect(page.field('ssid').value).toBe('Neuer');
+    expect(page.field('password').value).toBe('noch geheimer');
+    expect(page.state()).toBe('Ungespeicherte Änderungen');
+
+    const { headers, body } = await page.save('"v3"');
+    expect(headers.get('If-Match')).toBe('"v2"');
+    expect(body).toMatchObject({ ssid: 'Neuer', password: 'noch geheimer' });
+    expect(page.state()).toBe('Gespeichert.');
+  });
+
+  it('goes back to what was saved, not to what was there before', async () => {
+    await page.show(STORED);
+    page.type('ssid', 'Neu');
+    await page.press('Speichern');
+    const saving = await page.box.request('PUT', page.url);
+    page.type('ssid', 'Neuer');
+    page.box.answer(saving, saving.request.body, { ETag: '"v2"' });
+    await page.settled();
+
+    await page.press('Verwerfen');
+    expect(page.field('ssid').value).toBe('Neu');
+    expect(page.state()).toBe('Gespeichert.');
+  });
+
   it('overwrites nothing that somebody else saved', async () => {
     await page.show(STORED);
     page.type('ssid', 'Neu');

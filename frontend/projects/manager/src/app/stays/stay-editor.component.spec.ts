@@ -132,6 +132,30 @@ describe('StayEditorComponent', () => {
     expect(box.open(STAYS)).toBe(1);
   });
 
+  it('stays open for what is entered while it is creating the stay, and adds it to that one', async () => {
+    await openNew();
+    type('guest', 'Novak');
+    type('departure', '27.12.2026');
+    await press('Anlegen');
+    const creating = await box.request('POST', STAYS);
+    type('guest', 'Familie Novak');
+    box.answer(creating, { ...creating.request.body, id: 8 }, { ETag: '"v1"' });
+    await settled();
+    expect(TestBed.inject(Router).url).toBe('/stays/new?room=1');
+    expect(document.querySelector('.panel [role=alert]')?.textContent).toContain(
+      'Gespeichert, bis auf das, was du währenddessen eingegeben hast.',
+    );
+    expect(field('guest').value).toBe('Familie Novak');
+
+    await press('Speichern');
+    const request = await box.request('PUT', `${STAYS}/8`);
+    expect(request.request.headers.get('If-Match')).toBe('"v1"');
+    expect(request.request.body).toMatchObject({ id: 8, displayName: 'Familie Novak' });
+    box.answer(request, request.request.body, { ETag: '"v2"' });
+    await settled();
+    expect(TestBed.inject(Router).url).toBe('/stays');
+  });
+
   it('goes by the zone of the property, whatever the browser has', async () => {
     await openNew('/stays/new?room=1', { ...PROPERTY, timezone: 'Pacific/Auckland' });
     // there it is 23:30
@@ -323,6 +347,22 @@ describe('StayEditorComponent', () => {
     box.answer(request, ANNA);
     await settled();
     expect(TestBed.inject(Router).url).toBe('/stays');
+  });
+
+  it('does not take the end back with what is entered while it is ending the stay', async () => {
+    await open(ANNA);
+    await press('Jetzt beenden');
+    await press('Jetzt beenden');
+    const ending = await box.request('PUT', `${STAYS}/7`);
+    type('guest', 'Anna H.');
+    box.answer(ending, ending.request.body, { ETag: '"v2"' });
+    await settled();
+
+    await press('Speichern');
+    expect((await box.request('PUT', `${STAYS}/7`)).request.body).toEqual({
+      ...ending.request.body,
+      displayName: 'Anna H.',
+    });
   });
 
   it('offers to end only a stay that has begun', async () => {

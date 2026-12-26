@@ -39,15 +39,16 @@ export class FormState<Values extends object, Field extends string> {
   /** What the fields held at first; undefined until there is something to edit. */
   private readonly initial = signal<string | undefined>(undefined);
   readonly ready = computed(() => this.initial() !== undefined);
-  readonly changed = computed(
-    () => this.ready() && this.initial() !== JSON.stringify(this.values()),
-  );
+  readonly changed = computed(() => this.ready() && this.initial() !== textOf(this.values()));
 
   readonly busy = signal(false);
   readonly problem = signal<TextKey | undefined>(undefined);
   readonly problems = signal<Problems<Field>>({});
   /** Somebody else saved the same meanwhile. */
   readonly outdated = signal(false);
+  private readonly kept = signal(false);
+  /** Whether something was entered while the rest was being saved, and is not saved yet. */
+  readonly enteredSince = computed(() => this.kept() && this.changed());
 
   constructor(
     private readonly form: FormGroup,
@@ -68,11 +69,39 @@ export class FormState<Values extends object, Field extends string> {
     this.settle();
     this.problems.set({});
     this.outdated.set(false);
+    this.kept.set(false);
   }
 
   /** Nothing is unsaved any more. */
   settle(): void {
-    this.initial.set(JSON.stringify(this.form.getRawValue()));
+    this.initial.set(textOf(this.form.getRawValue()));
+  }
+
+  /**
+   * Saves what the form holds now. What somebody enters before the box has answered is not part of
+   * that: it stays and is unsaved. Otherwise the form holds what is stored then.
+   *
+   * @param write resolves with what the box has stored; without it nothing was saved
+   * @returns whether it was saved and nothing entered since
+   */
+  async save(write: () => Promise<Values | undefined>): Promise<boolean> {
+    const sent = textOf(this.form.getRawValue());
+    let isDone = false;
+    await this.run(async () => {
+      const stored = await write();
+      if (!stored) {
+        return;
+      }
+      isDone = textOf(this.form.getRawValue()) === sent;
+      if (isDone) {
+        this.fill(stored);
+      } else {
+        this.initial.set(textOf(stored));
+        this.outdated.set(false);
+        this.kept.set(true);
+      }
+    });
+    return isDone;
   }
 
   /** One at a time; says what went wrong. */
@@ -82,6 +111,7 @@ export class FormState<Values extends object, Field extends string> {
     }
     this.busy.set(true);
     this.problem.set(undefined);
+    this.kept.set(false);
     try {
       await action();
     } catch (error) {
@@ -119,6 +149,15 @@ export class FormState<Values extends object, Field extends string> {
       this.problem.set(typeof meant === 'string' ? meant : problemOf(error));
     }
   }
+}
+
+/** The same for the same values, whatever the order of their names. */
+function textOf(values: object): string {
+  return JSON.stringify(values, (_, value: unknown) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([one], [other]) => (one < other ? -1 : 1)))
+      : value,
+  );
 }
 
 export function fieldsOf<Field extends string>({
