@@ -7,11 +7,11 @@ import { TextService } from '../i18n/text.service';
 import { provideApp } from '../../testing/box';
 import { ArrangeItem, ArrangeListComponent } from './arrange-list.component';
 
-const item = (key: string, movable = true): ArrangeItem => ({
+const item = (key: string, movable = true, on = true): ArrangeItem => ({
   key,
   icon: 'phosphorInfo',
   name: key.toUpperCase(),
-  on: true,
+  on,
   movable,
   notes: [],
 });
@@ -77,5 +77,26 @@ describe('ArrangeListComponent', () => {
     expect(names()).toEqual(['HOME', 'A', 'B', 'OFF']);
     expect(announce).not.toHaveBeenCalled();
     expect(handle('home')).toBeNull();
+  });
+
+  it('moves past what is off, which has no place in the order', async () => {
+    fixture.componentInstance.items.set([
+      item('home', false),
+      item('a'),
+      item('x', false, false),
+      item('b'),
+      item('y', false, false),
+    ]);
+    await fixture.whenStable();
+    expect(handle('b').getAttribute('aria-label')).toBe('B verschieben, Platz 3 von 3');
+
+    await press('b', 'ArrowDown');
+    expect(names()).toEqual(['HOME', 'A', 'X', 'B', 'Y']);
+    expect(announce).not.toHaveBeenCalled();
+
+    await press('b', 'ArrowUp');
+    expect(names()).toEqual(['HOME', 'B', 'A', 'X', 'Y']);
+    expect(announce).toHaveBeenCalledExactlyOnceWith('B: jetzt Platz 2 von 3');
+    expect(document.activeElement).toBe(handle('b'));
   });
 });

@@ -13,10 +13,10 @@ export interface MenuDraft {
 type Catalogue = readonly MenuItemDefinitionDto[];
 type Config = readonly MenuItemConfigEntryDto[];
 
-/** In the order of the guest app: by place, and at the same one as the catalogue has them. */
+/** In the order of the catalogue, whatever order the sections have for guests. */
 export function draftsOf(catalogue: Catalogue, config: Config): MenuDraft[] {
-  return orderOf(catalogue, config).map((key) => {
-    const definition = catalogue.find((item) => item.key === key)!;
+  return catalogue.map((definition) => {
+    const { key } = definition;
     const own = config.find((entry) => entry.menuItemKey === key);
     const name = (language: LanguageCode) => {
       const text = own?.label?.[language]?.trim() ?? '';
@@ -34,27 +34,24 @@ export function draftsOf(catalogue: Catalogue, config: Config): MenuDraft[] {
 /**
  * Only what differs from the catalogue, so that what a later release changes there still arrives.
  *
+ * @param order of the sections that guests see; null for a room that has the order of the property.
+ *   What is off keeps its place among them, so that switching something off sorts nothing.
  * @param catalogue for a room as the property has it: the room then follows that in all the rest
- * @param own for a room: whether its order is its own. It then has a place for every section, so
- *   that nothing moves when somebody sorts the menu of the property.
+ * @param isRoom an order of its own then has a place for every section, so that nothing moves when
+ *   somebody sorts the menu of the property
  */
 export function entriesOf(
   drafts: readonly MenuDraft[],
+  order: readonly string[] | null,
   catalogue: Catalogue,
   stored: Config,
-  own?: boolean,
+  isRoom = false,
 ): MenuItemConfigEntryDto[] {
-  const places =
-    own === false
-      ? new Map<string, number>()
-      : placesOf(
-          drafts.map(({ key }) => key),
-          catalogue,
-          stored,
-          own ?? false,
-        );
-  return drafts
-    .map(({ key, on, icon, names }) => {
+  const keys = sortedIn(orderOf(catalogue, stored), order ?? []);
+  const places = order ? placesOf(keys, catalogue, stored, isRoom) : new Map<string, number>();
+  return keys
+    .map((key) => {
+      const { on, icon, names } = drafts.find((draft) => draft.key === key)!;
       const label = Object.fromEntries(Object.entries(names).filter(([, name]) => name.trim()));
       const sortIndex = places.get(key);
       return {
@@ -66,6 +63,12 @@ export function entriesOf(
       };
     })
     .filter((entry) => Object.keys(entry).length > 1);
+}
+
+/** Those of the order change places with each other; all the others stay where they are. */
+export function sortedIn(keys: readonly string[], order: readonly string[]): string[] {
+  const next = order.values();
+  return keys.map((key) => (order.includes(key) ? next.next().value! : key));
 }
 
 function placesOf(
@@ -82,7 +85,7 @@ function placesOf(
         .map(({ menuItemKey, sortIndex }) => [menuItemKey, sortIndex!]),
     );
   }
-  if (isOriginalOrder(keys, catalogue)) {
+  if (same(orderOf(catalogue))) {
     return new Map();
   }
   const isElsewhere = (key: string, index: number) => {
@@ -96,16 +99,12 @@ function placesOf(
   );
 }
 
-/** Whether they stand as in the catalogue. */
-export function isOriginalOrder(keys: readonly string[], catalogue: Catalogue): boolean {
-  return orderOf(catalogue, []).every((key, index) => key === keys[index]);
-}
-
 export function hasOrder(config: Config): boolean {
   return config.some(({ sortIndex }) => sortIndex != null);
 }
 
-function orderOf(catalogue: Catalogue, config: Config): string[] {
+/** As in the guest app: by place, and at the same one as the catalogue has them. */
+export function orderOf(catalogue: Catalogue, config: Config = []): string[] {
   const place = ({ key, mandatory, defaultSortIndex }: MenuItemDefinitionDto) =>
     mandatory
       ? -Infinity
@@ -117,11 +116,7 @@ function orderOf(catalogue: Catalogue, config: Config): string[] {
 }
 
 /** The last section with a place of its own in the bar of the guest app; the others are under "Mehr". */
-export function lastInBar(
-  keys: readonly string[],
-  isOn: (key: string) => boolean,
-): string | undefined {
-  const shown = keys.filter(isOn);
+export function lastInBar(shown: readonly string[]): string | undefined {
   const places = placesBeforeMore(shown.length);
   return places === undefined ? undefined : shown[places - 1];
 }

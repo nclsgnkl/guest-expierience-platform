@@ -21,8 +21,8 @@
             [attr.aria-label]="
               t('arrange.handle', {
                 name: item.name,
-                position: $index + 1,
-                count: items().length,
+                position: places().indexOf(item.key) + 1,
+                count: places().length,
               })
             "
             [attr.aria-describedby]="name() + '-how'"

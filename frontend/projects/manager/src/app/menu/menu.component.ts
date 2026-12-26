@@ -44,12 +44,20 @@ import { RoomSettings } from '../core/rooms/room-settings';
 import { errorCode } from '../core/session/attempt';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { askForName } from './menu-name.component';
-import { MenuDraft, draftsOf, entriesOf, hasOrder, isOriginalOrder, lastInBar } from './menu.model';
+import {
+  MenuDraft,
+  draftsOf,
+  entriesOf,
+  hasOrder,
+  lastInBar,
+  orderOf,
+  sortedIn,
+} from './menu.model';
 
 interface MenuForm {
   items: MenuDraft[];
-  /** Of a room: whether it has an order of its own; else it has that of the property. */
-  ownOrder: boolean;
+  /** Of the sections that are on; null for a room that has them in the order of the property. */
+  order: string[] | null;
 }
 
 /**
@@ -84,8 +92,13 @@ export class MenuComponent {
 
   private readonly form = inject(NonNullableFormBuilder).group({
     items: new FormControl<MenuDraft[]>([], { nonNullable: true }),
-    ownOrder: false,
+    order: new FormControl<string[] | null>(null),
   });
+  /**
+   * All sections as the page shows them: at first and once everything is saved those that are off
+   * stand below the others. Until then each stays where somebody switched it. No change by itself.
+   */
+  private readonly rows = signal<readonly string[]>([]);
   protected readonly state = new FormState<MenuForm, 'items'>(this.form, {
     name: 'menu',
     fields: ['items'],
@@ -116,23 +129,21 @@ export class MenuComponent {
 
   protected readonly items = computed(() => {
     const { sections } = this.catalogues()!;
-    return this.state.values().items.map((draft) =>
+    const { items } = this.state.values();
+    return this.rows().map((key) =>
       this.itemOf(
-        draft,
-        sections.find(({ key }) => key === draft.key)!,
+        items.find((draft) => draft.key === key)!,
+        sections.find((section) => section.key === key)!,
       ),
     );
   });
   protected readonly lineAfter = computed(() => {
-    const on = new Set(
-      this.state
-        .values()
-        .items.filter((draft) => draft.on && !this.catalogues()!.offInHouse.has(draft.key))
-        .map(({ key }) => key),
-    );
-    return (keys: readonly string[]) => lastInBar(keys, (key) => on.has(key));
+    const { items } = this.state.values();
+    return (keys: readonly string[]) => lastInBar(this.shownOf(keys, items));
   });
-  protected readonly ownOrder = computed(() => this.state.values().ownOrder);
+  protected readonly ownOrder = computed(
+    () => this.roomId !== undefined && this.state.values().order !== null,
+  );
 
   constructor() {
     void this.load();
@@ -153,15 +164,30 @@ export class MenuComponent {
 
   protected undo(): void {
     this.state.fill(this.storedForm());
+    this.group();
     this.unblock();
   }
 
   private storedForm(): MenuForm {
     const config = this.config.current()!.value;
-    return {
-      items: draftsOf(this.catalogues()!.sections, config),
-      ownOrder: this.roomId !== undefined && hasOrder(config),
-    };
+    const { sections } = this.catalogues()!;
+    const items = draftsOf(sections, config);
+    const isOwn = this.roomId === undefined || hasOrder(config);
+    return { items, order: isOwn ? this.shownOf(orderOf(sections, config), items) : null };
+  }
+
+  private group(): void {
+    const keys = orderOf(this.catalogues()!.sections, this.config.current()!.value);
+    const shown = this.shownOf(keys);
+    this.rows.set([...shown, ...keys.filter((key) => !shown.includes(key))]);
+  }
+
+  /** Those that guests see. */
+  private shownOf(keys: readonly string[], items = this.form.getRawValue().items): string[] {
+    const { offInHouse } = this.catalogues()!;
+    return keys.filter(
+      (key) => !offInHouse.has(key) && items.some((draft) => draft.key === key && draft.on),
+    );
   }
 
   protected async save(): Promise<void> {
@@ -169,31 +195,39 @@ export class MenuComponent {
       return;
     }
     this.unblock();
-    await this.state.save(async () => {
-      const { items, ownOrder } = this.form.getRawValue();
+    const isDone = await this.state.save(async () => {
+      const { items, order } = this.form.getRawValue();
       await this.config.save(
         entriesOf(
           items,
+          order,
           this.catalogues()!.sections,
           this.config.current()!.value,
-          this.roomId === undefined ? undefined : ownOrder,
+          this.roomId !== undefined,
         ),
       );
       this.saved.set(true);
       return this.storedForm();
     });
+    if (isDone) {
+      this.group();
+    }
   }
 
   protected arrange(keys: readonly string[]): void {
-    const { items } = this.form.getRawValue();
-    this.form.setValue({
-      items: keys.map((key) => items.find((draft) => draft.key === key)!),
-      ownOrder: this.roomId !== undefined && !isOriginalOrder(keys, this.catalogues()!.sections),
-    });
+    this.rows.set(keys);
+    const order = this.shownOf(keys);
+    const isOfHouse =
+      this.roomId !== undefined && this.houseOrder().every((key, index) => key === order[index]);
+    this.form.patchValue({ order: isOfHouse ? null : order });
   }
 
   protected takeHouseOrder(): void {
-    this.arrange(draftsOf(this.catalogues()!.sections, []).map(({ key }) => key));
+    this.arrange(sortedIn(this.rows(), this.houseOrder()));
+  }
+
+  private houseOrder(): string[] {
+    return this.shownOf(orderOf(this.catalogues()!.sections));
   }
 
   protected switch({ key, on }: { key: string; on: boolean }): void {
@@ -229,7 +263,7 @@ export class MenuComponent {
       name: nameOf(definition, draft.names, language),
       on,
       fixed: definition.mandatory || offInHouse,
-      movable: !definition.mandatory,
+      movable: on && !definition.mandatory,
       notes: offInHouse
         ? [
             {
@@ -299,10 +333,9 @@ export class MenuComponent {
   }
 
   private change(key: string, change: Partial<MenuDraft>): void {
-    const { items } = this.form.getRawValue();
-    this.form.patchValue({
-      items: items.map((draft) => (draft.key === key ? { ...draft, ...change } : draft)),
-    });
+    const { items: before, order } = this.form.getRawValue();
+    const items = before.map((draft) => (draft.key === key ? { ...draft, ...change } : draft));
+    this.form.patchValue({ items, order: order && this.shownOf(this.rows(), items) });
   }
 
   private unblock(): void {

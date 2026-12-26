@@ -78,24 +78,79 @@ describe('MenuComponent', () => {
     panel.field(`${key}-switch`).click();
     await panel.settled();
   }
+  async function step(key: string, arrow: 'ArrowUp' | 'ArrowDown'): Promise<void> {
+    panel.field(`${key}-handle`).dispatchEvent(new KeyboardEvent('keydown', { key: arrow }));
+    await panel.settled();
+  }
+  const saveBar = () => textsOf('app-save-bar [role=status]')[0];
 
   it('begins "Mehr" after the fourth section that is on, and moves the line along', async () => {
     await open([{ menuItemKey: 'lights', enabled: false }]);
-    expect(names()).toEqual(['Home', 'Info', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten']);
+    expect(names()).toEqual(['Home', 'Info', 'Umgebung', 'WLAN', 'Abfahrten', 'Smart Home']);
     expect(document.querySelector('.line')).toBeNull();
 
     await toggle('lights');
+    expect(underLine()).toBe('WLAN');
+    await step('lights', 'ArrowUp');
+    await step('lights', 'ArrowUp');
+    expect(names()).toEqual(['Home', 'Info', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten']);
     expect(underLine()).toBe('Smart Home');
-    document
-      .getElementById('menu-bus-handle')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+  });
+
+  it('puts what is off below the rest, but only at first and once it is saved', async () => {
+    await open([{ menuItemKey: 'info', enabled: false }]);
+    expect(names()).toEqual(['Home', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten', 'Info']);
+    expect(saveBar()).toBe('');
+
+    await toggle('nearby');
+    expect(names()).toEqual(['Home', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten', 'Info']);
+    await panel.press('Speichern');
+    const request = await box.request('PUT', URL);
+    expect(request.request.body).toEqual([
+      { menuItemKey: 'info', enabled: false },
+      { menuItemKey: 'nearby', enabled: false },
+    ]);
+    box.answer(request, request.request.body, { ETag: '"v2"' });
     await panel.settled();
-    document
-      .getElementById('menu-bus-handle')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(names()).toEqual(['Home', 'Smart Home', 'WLAN', 'Abfahrten', 'Info', 'Umgebung']);
+    expect(saveBar()).toBe('Gespeichert.');
+  });
+
+  it('gives what is switched on again the place where the page shows it', async () => {
+    await open([{ menuItemKey: 'info', enabled: false }]);
+    await toggle('info');
+    await panel.press('Speichern');
+    const request = await box.request('PUT', URL);
+    expect(request.request.body).toEqual([
+      { menuItemKey: 'nearby', sortIndex: 1 },
+      { menuItemKey: 'lights', sortIndex: 2 },
+      { menuItemKey: 'wifi', sortIndex: 3 },
+      { menuItemKey: 'bus', sortIndex: 4 },
+      { menuItemKey: 'info', sortIndex: 5 },
+    ]);
+    box.answer(request, request.request.body, { ETag: '"v2"' });
     await panel.settled();
-    expect(names()).toEqual(['Home', 'Info', 'Umgebung', 'Abfahrten', 'Smart Home', 'WLAN']);
-    expect(underLine()).toBe('Abfahrten');
+    expect(names()).toEqual(['Home', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten', 'Info']);
+    expect(saveBar()).toBe('Gespeichert.');
+  });
+
+  it('has nothing to save once everything is as before, and undoes the rest', async () => {
+    await open([{ menuItemKey: 'info', enabled: false }]);
+    await toggle('info');
+    await toggle('info');
+    expect(saveBar()).toBe('');
+
+    await step('wifi', 'ArrowUp');
+    expect(saveBar()).toBe('Ungespeicherte Änderungen');
+    await step('wifi', 'ArrowDown');
+    expect(saveBar()).toBe('');
+
+    await toggle('nearby');
+    await step('bus', 'ArrowUp');
+    await panel.press('Verwerfen');
+    expect(names()).toEqual(['Home', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten', 'Info']);
+    expect(isOn('nearby')).toBe('true');
+    expect(saveBar()).toBe('');
   });
 
   it('says where guests only find a placeholder, and keeps Home', async () => {
@@ -114,7 +169,7 @@ describe('MenuComponent', () => {
     panel.type('name', 'Busse');
     document.querySelector<HTMLInputElement>('[aria-label=Straßenbahn]')!.click();
     await panel.press('Übernehmen');
-    expect(names().at(-1)).toBe('Busse');
+    expect(names().at(-2)).toBe('Busse');
     expect(notes('bus')).toEqual(['Eigener Name für „Abfahrten“']);
 
     await panel.press('Speichern');
@@ -148,6 +203,7 @@ describe('MenuComponent', () => {
     expect(saving.request.body).toEqual([{ menuItemKey: 'lights', enabled: false }]);
     expect(isOn('bus')).toBe('false');
     expect(textsOf('app-save-bar [role=status]')).toEqual(['Ungespeicherte Änderungen']);
+    expect(names()).toEqual(['Home', 'Info', 'Umgebung', 'Smart Home', 'WLAN', 'Abfahrten']);
 
     await panel.press('Speichern');
     const { headers, body } = (await box.request('PUT', URL)).request;
@@ -273,12 +329,47 @@ describe('MenuComponent', () => {
     it('begins with what the house has, and saves only what is different here', async () => {
       await openRoom();
       expect(textsOf('h1')).toEqual(['Menü: Suite']);
-      expect(names()).toEqual(['Home', 'Tipps', 'Info', 'Smart Home', 'WLAN', 'Abfahrten']);
+      expect(names()).toEqual(['Home', 'Tipps', 'Info', 'WLAN', 'Abfahrten', 'Smart Home']);
       expect(order()).toContain('Die Reihenfolge ist die des Hauses.');
 
       await toggle('bus');
       expect(notes('bus')).toEqual(['Nur in diesem Zimmer ausgeblendet']);
       expect(await saved()).toEqual([{ menuItemKey: 'bus', enabled: false }]);
+    });
+
+    it('shows a section again at its place in the house, without an order of its own', async () => {
+      await openRoom([{ menuItemKey: 'nearby', enabled: false }]);
+      expect(names()).toEqual(['Home', 'Info', 'WLAN', 'Abfahrten', 'Tipps', 'Smart Home']);
+
+      await toggle('nearby');
+      expect(names()).toEqual(['Home', 'Info', 'WLAN', 'Abfahrten', 'Tipps', 'Smart Home']);
+      expect(order()).toContain('die des Hauses');
+      await panel.press('Speichern');
+      const request = await box.request('PUT', ROOM_URL);
+      expect(request.request.body).toEqual([]);
+      await toggle('bus');
+      await toggle('bus');
+      box.answer(request, [], { ETag: '"r2"' });
+      await panel.settled();
+      expect(names()).toEqual(['Home', 'Tipps', 'Info', 'WLAN', 'Abfahrten', 'Smart Home']);
+      expect(saveBar()).toBe('Gespeichert.');
+    });
+
+    it('keeps an order of its own when it shows a section again', async () => {
+      await openRoom([
+        { menuItemKey: 'info', sortIndex: 1, enabled: false },
+        { menuItemKey: 'nearby', sortIndex: 2 },
+      ]);
+      await toggle('info');
+      expect(order()).toContain('eine eigene Reihenfolge');
+      const body = (await saved()) as MenuItemConfigEntryDto[];
+      expect(body.filter(({ enabled }) => enabled === false)).toEqual([]);
+      expect(
+        body
+          .filter(({ menuItemKey }) => menuItemKey !== 'lights')
+          .sort((one, other) => one.sortIndex! - other.sortIndex!)
+          .map(({ menuItemKey }) => menuItemKey),
+      ).toEqual(['nearby', 'wifi', 'bus', 'info']);
     });
 
     it('keeps following the order of the house when it only renames a section', async () => {
@@ -293,8 +384,7 @@ describe('MenuComponent', () => {
 
     it('has a place of its own for every section once it is sorted, and gives them back', async () => {
       await openRoom();
-      panel.field('bus-handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
-      await panel.settled();
+      await step('bus', 'ArrowUp');
       expect(order()).toContain('eine eigene Reihenfolge');
 
       const body = (await saved()) as MenuItemConfigEntryDto[];
@@ -313,10 +403,15 @@ describe('MenuComponent', () => {
         { menuItemKey: 'info', sortIndex: 1, enabled: false },
         { menuItemKey: 'nearby', sortIndex: 2 },
       ]);
+      await toggle('info');
+      await step('info', 'ArrowUp');
+      await step('info', 'ArrowUp');
+      await step('info', 'ArrowUp');
       expect(names().slice(0, 3)).toEqual(['Home', 'Info', 'Tipps']);
       await panel.press('Reihenfolge des Hauses nehmen');
       expect(names().slice(0, 3)).toEqual(['Home', 'Tipps', 'Info']);
-      expect(await saved()).toEqual([{ menuItemKey: 'info', enabled: false }]);
+      expect(order()).toContain('die des Hauses');
+      expect(await saved()).toEqual([]);
     });
 
     it('cannot switch on what is off in the house, and says why', async () => {

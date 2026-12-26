@@ -35,7 +35,7 @@ export interface ArrangeItem {
   readonly key: string;
   readonly icon?: string;
   readonly name: string;
-  /** Without it there is no switch. */
+  /** Without it there is no switch. What is off has no place in the order: the others move past it. */
   readonly on?: boolean;
   /** The switch cannot be used. */
   readonly fixed?: boolean;
@@ -80,13 +80,18 @@ export class ArrangeListComponent {
   protected readonly body = contentChild<TemplateRef<{ $implicit: ArrangeItem }>>(TemplateRef);
 
   private readonly keys = computed(() => this.items().map(({ key }) => key));
+  /** In the order that guests get. */
+  protected readonly places = computed(() => this.placed(this.keys()));
   /** Where what somebody drags would go. */
   private readonly dragged = signal<string[] | undefined>(undefined);
   protected readonly lineKey = computed(() => this.lineAfter()(this.dragged() ?? this.keys()));
   /** Of the item that is being dragged; its place stays free as high. */
   protected readonly height = signal(0);
 
-  protected readonly mayStandAt = (index: number): boolean => this.items()[index]?.movable === true;
+  protected readonly mayStandAt = (index: number): boolean => {
+    const item = this.items()[index];
+    return item?.movable === true || item?.on === false;
+  };
 
   protected begin(row: HTMLElement): void {
     this.height.set(row.offsetHeight);
@@ -106,9 +111,14 @@ export class ArrangeListComponent {
 
   protected step(event: Event, index: number, by: number): void {
     event.preventDefault();
-    if (this.mayStandAt(index + by)) {
-      const { key } = this.items()[index]!;
-      this.move(index, index + by);
+    const items = this.items();
+    let next = index + by;
+    while (items[next]?.on === false) {
+      next += by;
+    }
+    if (items[next]?.movable) {
+      const { key } = items[index]!;
+      this.move(index, next);
       this.focus(`${this.name()}-${key}-handle`);
     }
   }
@@ -129,16 +139,27 @@ export class ArrangeListComponent {
   }
 
   private move(from: number, to: number): void {
-    if (from === to) {
-      return;
-    }
-    const { name } = this.items()[from]!;
+    const { key, name } = this.items()[from]!;
     const keys = [...this.keys()];
     moveItemInArray(keys, from, to);
+    const places = this.placed(keys);
+    const position = places.indexOf(key);
+    if (position === this.places().indexOf(key)) {
+      return;
+    }
     this.moved.emit(keys);
     void this.announcer.announce(
-      this.t('arrange.moved', { name, position: to + 1, count: keys.length }),
+      this.t('arrange.moved', { name, position: position + 1, count: places.length }),
     );
+  }
+
+  private placed(keys: readonly string[]): string[] {
+    const off = new Set(
+      this.items()
+        .filter(({ on }) => on === false)
+        .map(({ key }) => key),
+    );
+    return keys.filter((key) => !off.has(key));
   }
 
   /** The browser forgets the focus of what changes its place. */

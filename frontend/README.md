@@ -3,7 +3,8 @@
 Two apps in one workspace: the guest app (`frontend`, in `src/`) and the manager app
 (`manager`, in `projects/manager/`). `ng serve` and `ng build` mean the guest app unless the
 project is named; `ng test` runs both. The manager app is at `http://localhost:4201/manage/`
-after `ng serve manager`.
+after `ng serve manager`. Its preview of the guest screen needs the bundled app
+(`http://localhost:8080/manage/`), not `ng serve manager`.
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.4.
 
