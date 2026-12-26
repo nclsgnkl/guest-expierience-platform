@@ -27,6 +27,12 @@ import { MenuItemConfigEntryDto } from '../model/menuItemConfigEntryDto';
 // @ts-ignore
 import { MenuItemDefinitionDto } from '../model/menuItemDefinitionDto';
 // @ts-ignore
+import { RoomCardsDto } from '../model/roomCardsDto';
+// @ts-ignore
+import { RoomOverridesDto } from '../model/roomOverridesDto';
+// @ts-ignore
+import { RoomWidgetsDto } from '../model/roomWidgetsDto';
+// @ts-ignore
 import { WidgetConfigDto } from '../model/widgetConfigDto';
 
 // @ts-ignore
@@ -269,7 +275,7 @@ export class ManagerMenuService extends BaseService {
 
     /**
      * Read a room scope\&#39;s own action cards
-     * Returns the room\&#39;s OWN card rows (possibly empty). A room with at least one card replaces the property set wholesale on the kiosk.
+     * Returns the room\&#39;s OWN card rows (possibly empty). A room with at least one card replaces the property set wholesale on the kiosk. An empty list doesn\&#39;t tell whether the room shows the property\&#39;s cards or none at all; &#x60;own-cards&#x60; does.
      * @endpoint get /api/manager/rooms/{roomId}/action-cards
      * @param roomId 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -387,8 +393,126 @@ export class ManagerMenuService extends BaseService {
     }
 
     /**
+     * Read whether a room shows cards of its own, none, or the property\&#39;s
+     * @endpoint get /api/manager/rooms/{roomId}/own-cards
+     * @param roomId 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getRoomOwnCards(roomId: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RoomCardsDto>;
+    public getRoomOwnCards(roomId: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RoomCardsDto>>;
+    public getRoomOwnCards(roomId: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RoomCardsDto>>;
+    public getRoomOwnCards(roomId: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (roomId === null || roomId === undefined) {
+            throw new Error('Required parameter roomId was null or undefined when calling getRoomOwnCards.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/rooms/${this.configuration.encodeParam({name: "roomId", value: roomId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/own-cards`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RoomCardsDto>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Read whether a room shows widgets of its own, none, or the property\&#39;s
+     * @endpoint get /api/manager/rooms/{roomId}/own-widgets
+     * @param roomId 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public getRoomOwnWidgets(roomId: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RoomWidgetsDto>;
+    public getRoomOwnWidgets(roomId: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RoomWidgetsDto>>;
+    public getRoomOwnWidgets(roomId: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RoomWidgetsDto>>;
+    public getRoomOwnWidgets(roomId: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (roomId === null || roomId === undefined) {
+            throw new Error('Required parameter roomId was null or undefined when calling getRoomOwnWidgets.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/rooms/${this.configuration.encodeParam({name: "roomId", value: roomId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/own-widgets`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RoomWidgetsDto>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Read a room scope\&#39;s own widgets
-     * Returns the room\&#39;s OWN choice (possibly empty). A room with at least one widget replaces the property set wholesale on the kiosk.
+     * Returns the room\&#39;s OWN choice (possibly empty). A room with at least one widget replaces the property set wholesale on the kiosk. An empty list doesn\&#39;t tell whether the room shows the property\&#39;s widgets or none at all; &#x60;own-widgets&#x60; does.
      * @endpoint get /api/manager/rooms/{roomId}/widgets
      * @param roomId 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -489,6 +613,62 @@ export class ManagerMenuService extends BaseService {
         let localVarPath = `/api/manager/widgets`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<Array<WidgetConfigDto>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * What rooms have set for themselves in menu, cards and widgets
+     * One entry for each room that has something of its own there, by room id. A room\&#39;s own artwork, language and appearance are in the room itself.
+     * @endpoint get /api/manager/room-overrides
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public listRoomOverrides(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<RoomOverridesDto>>;
+    public listRoomOverrides(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<RoomOverridesDto>>>;
+    public listRoomOverrides(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<RoomOverridesDto>>>;
+    public listRoomOverrides(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/room-overrides`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<RoomOverridesDto>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
@@ -649,6 +829,7 @@ export class ManagerMenuService extends BaseService {
 
     /**
      * Replace a room scope\&#39;s card set wholesale
+     * With an empty list the room shows the property\&#39;s cards.
      * @endpoint put /api/manager/rooms/{roomId}/action-cards
      * @param roomId 
      * @param actionCardDto 
@@ -802,7 +983,162 @@ export class ManagerMenuService extends BaseService {
     }
 
     /**
+     * Choose cards for a room, none, or the property\&#39;s again
+     * @endpoint put /api/manager/rooms/{roomId}/own-cards
+     * @param roomId 
+     * @param roomCardsDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public updateRoomOwnCards(roomId: number, roomCardsDto: RoomCardsDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RoomCardsDto>;
+    public updateRoomOwnCards(roomId: number, roomCardsDto: RoomCardsDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RoomCardsDto>>;
+    public updateRoomOwnCards(roomId: number, roomCardsDto: RoomCardsDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RoomCardsDto>>;
+    public updateRoomOwnCards(roomId: number, roomCardsDto: RoomCardsDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (roomId === null || roomId === undefined) {
+            throw new Error('Required parameter roomId was null or undefined when calling updateRoomOwnCards.');
+        }
+        if (roomCardsDto === null || roomCardsDto === undefined) {
+            throw new Error('Required parameter roomCardsDto was null or undefined when calling updateRoomOwnCards.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/rooms/${this.configuration.encodeParam({name: "roomId", value: roomId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/own-cards`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RoomCardsDto>('put', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: roomCardsDto,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Choose widgets for a room, none, or the property\&#39;s again
+     * @endpoint put /api/manager/rooms/{roomId}/own-widgets
+     * @param roomId 
+     * @param roomWidgetsDto 
+     * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public updateRoomOwnWidgets(roomId: number, roomWidgetsDto: RoomWidgetsDto, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RoomWidgetsDto>;
+    public updateRoomOwnWidgets(roomId: number, roomWidgetsDto: RoomWidgetsDto, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RoomWidgetsDto>>;
+    public updateRoomOwnWidgets(roomId: number, roomWidgetsDto: RoomWidgetsDto, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RoomWidgetsDto>>;
+    public updateRoomOwnWidgets(roomId: number, roomWidgetsDto: RoomWidgetsDto, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (roomId === null || roomId === undefined) {
+            throw new Error('Required parameter roomId was null or undefined when calling updateRoomOwnWidgets.');
+        }
+        if (roomWidgetsDto === null || roomWidgetsDto === undefined) {
+            throw new Error('Required parameter roomWidgetsDto was null or undefined when calling updateRoomOwnWidgets.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
+
+        // authentication (bearerAuth) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('bearerAuth', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/manager/rooms/${this.configuration.encodeParam({name: "roomId", value: roomId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/own-widgets`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RoomWidgetsDto>('put', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: roomWidgetsDto,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Replace a room scope\&#39;s widget set wholesale
+     * With an empty list the room shows the property\&#39;s widgets.
      * @endpoint put /api/manager/rooms/{roomId}/widgets
      * @param roomId 
      * @param widgetConfigDto 

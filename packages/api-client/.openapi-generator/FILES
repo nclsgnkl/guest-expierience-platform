@@ -76,9 +76,12 @@ model/passwordConfirmationRequest.ts
 model/passwordResetRequest.ts
 model/propertyDto.ts
 model/recoveryCodesDto.ts
+model/roomCardsDto.ts
 model/roomDto.ts
+model/roomOverridesDto.ts
 model/roomPreview.ts
 model/roomPreviewRequest.ts
+model/roomWidgetsDto.ts
 model/secondFactorCodeRequest.ts
 model/secondFactorEnrollmentDto.ts
 model/secondFactorState.ts

@@ -1195,7 +1195,9 @@ paths:
       summary: Read a room scope's own action cards
       description: >-
         Returns the room's OWN card rows (possibly empty). A room with at
-        least one card replaces the property set wholesale on the kiosk.
+        least one card replaces the property set wholesale on the kiosk. An
+        empty list doesn't tell whether the room shows the property's cards or
+        none at all; `own-cards` does.
       security:
         - bearerAuth: []
       responses:
@@ -1223,6 +1225,7 @@ paths:
       tags: [manager-menu]
       operationId: updateRoomActionCards
       summary: Replace a room scope's card set wholesale
+      description: With an empty list the room shows the property's cards.
       security:
         - bearerAuth: []
       parameters:
@@ -1367,7 +1370,9 @@ paths:
       summary: Read a room scope's own widgets
       description: >-
         Returns the room's OWN choice (possibly empty). A room with at least
-        one widget replaces the property set wholesale on the kiosk.
+        one widget replaces the property set wholesale on the kiosk. An empty
+        list doesn't tell whether the room shows the property's widgets or none
+        at all; `own-widgets` does.
       security:
         - bearerAuth: []
       responses:
@@ -1394,6 +1399,7 @@ paths:
       tags: [manager-menu]
       operationId: updateRoomWidgets
       summary: Replace a room scope's widget set wholesale
+      description: With an empty list the room shows the property's widgets.
       security:
         - bearerAuth: []
       parameters:
@@ -1452,6 +1458,189 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/own-cards:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      tags: [manager-menu]
+      operationId: getRoomOwnCards
+      summary: Read whether a room shows cards of its own, none, or the property's
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room's own choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomCardsDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags: [manager-menu]
+      operationId: updateRoomOwnCards
+      summary: Choose cards for a room, none, or the property's again
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomCardsDto"
+      responses:
+        "200":
+          description: The stored choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomCardsDto"
+        "400":
+          description: As for the property's cards (too-many-cards, unknown-card, duplicate-card).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            The section of a card is disabled in this room, also of one of the
+            property's that the room would show again (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/rooms/{roomId}/own-widgets:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      tags: [manager-menu]
+      operationId: getRoomOwnWidgets
+      summary: Read whether a room shows widgets of its own, none, or the property's
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room's own choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomWidgetsDto"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags: [manager-menu]
+      operationId: updateRoomOwnWidgets
+      summary: Choose widgets for a room, none, or the property's again
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomWidgetsDto"
+      responses:
+        "200":
+          description: The stored choice.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ContentTag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomWidgetsDto"
+        "400":
+          description: As for the property's widgets (unknown-widget, duplicate-widget, value-not-offered, validation-failed).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            The section of a widget is disabled in this room, also of one of the
+            property's that the room would show again (target-disabled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "412":
+          description: >-
+            Somebody else saved in the meantime (code `changed-meanwhile`);
+            nothing was written. Read again to get the current state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/room-overrides:
+    get:
+      tags: [manager-menu]
+      operationId: listRoomOverrides
+      summary: What rooms have set for themselves in menu, cards and widgets
+      description: >-
+        One entry for each room that has something of its own there, by room id.
+        A room's own artwork, language and appearance are in the room itself.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The rooms that differ from the property.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoomOverridesDto"
+        "401":
+          description: Missing, unknown or expired token.
   /api/manager/stays:
     get:
       tags: [manager-stays]
@@ -3002,6 +3191,49 @@ components:
             A guest's own values go first. May be left out; always
             answered, empty without any.
           $ref: "#/components/schemas/WidgetValues"
+    RoomCardsDto:
+      type: object
+      properties:
+        own:
+          type: [array, "null"]
+          description: >-
+            The cards of this room alone, in their order, at most 4. Empty: the
+            room shows none, whatever the property has. Absent or null: it shows
+            the property's.
+          items:
+            $ref: "#/components/schemas/ActionCardDto"
+    RoomWidgetsDto:
+      type: object
+      properties:
+        own:
+          type: [array, "null"]
+          description: >-
+            The widgets of this room alone, in their order. Empty: the room
+            shows none, whatever the property has. Absent or null: it shows the
+            property's.
+          items:
+            $ref: "#/components/schemas/WidgetConfigDto"
+    RoomOverridesDto:
+      type: object
+      required: [roomId, menu]
+      properties:
+        roomId:
+          type: integer
+          format: int64
+        menu:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItemConfigEntryDto"
+        cards:
+          type: [array, "null"]
+          description: As `own` in RoomCardsDto.
+          items:
+            $ref: "#/components/schemas/ActionCardDto"
+        widgets:
+          type: [array, "null"]
+          description: As `own` in RoomWidgetsDto.
+          items:
+            $ref: "#/components/schemas/WidgetConfigDto"
     WidgetValues:
       type: object
       description: >-

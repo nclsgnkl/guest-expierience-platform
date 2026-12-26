@@ -9,7 +9,9 @@ import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.DeviceDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.PropertyDto;
+import de.gxp.api.model.RoomCardsDto;
 import de.gxp.api.model.RoomDto;
+import de.gxp.api.model.RoomWidgetsDto;
 import de.gxp.api.model.StayDto;
 import de.gxp.api.model.WidgetConfigDto;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -30,7 +32,8 @@ class ContentTagFilter implements ContainerResponseFilter {
     public void filter(ContainerRequestContext request, ContainerResponseContext response) {
         Object entity = response.getEntity();
         if (entity instanceof PropertyDto || entity instanceof RoomDto || entity instanceof StayDto
-                || entity instanceof DeviceDto || isSavedAsList(response.getEntityType())) {
+                || entity instanceof DeviceDto || entity instanceof RoomCardsDto || entity instanceof RoomWidgetsDto
+                || isSavedAsList(response.getEntityType())) {
             response.getHeaders().putSingle(HttpHeaders.ETAG, ContentTag.of(entity));
         }
     }

@@ -7,6 +7,9 @@ import de.gxp.api.model.ActionCardDto;
 import de.gxp.api.model.HomeCatalogueDto;
 import de.gxp.api.model.MenuItemConfigEntryDto;
 import de.gxp.api.model.MenuItemDefinitionDto;
+import de.gxp.api.model.RoomCardsDto;
+import de.gxp.api.model.RoomOverridesDto;
+import de.gxp.api.model.RoomWidgetsDto;
 import de.gxp.api.model.WidgetConfigDto;
 import de.gxp.menu.control.MenuControl;
 import jakarta.annotation.security.RolesAllowed;
@@ -56,6 +59,16 @@ public class MenuResource implements ManagerMenuApi {
     }
 
     @Override
+    public RoomCardsDto getRoomOwnCards(Long roomId) {
+        return menuControl.getOwnCards(roomId);
+    }
+
+    @Override
+    public RoomWidgetsDto getRoomOwnWidgets(Long roomId) {
+        return menuControl.getOwnWidgets(roomId);
+    }
+
+    @Override
     public List<WidgetConfigDto> getRoomWidgets(Long roomId) {
         return menuControl.getWidgets(roomId);
     }
@@ -63,6 +76,11 @@ public class MenuResource implements ManagerMenuApi {
     @Override
     public List<WidgetConfigDto> getWidgets() {
         return menuControl.getWidgets(null);
+    }
+
+    @Override
+    public List<RoomOverridesDto> listRoomOverrides() {
+        return menuControl.getRoomOverrides();
     }
 
     @Override
@@ -85,6 +103,16 @@ public class MenuResource implements ManagerMenuApi {
     public List<MenuItemConfigEntryDto> updateRoomMenuConfig(Long roomId,
             List<MenuItemConfigEntryDto> menuItemConfigEntryDto, String ifMatch) {
         return menuControl.putConfig(roomId, menuItemConfigEntryDto, ifMatch);
+    }
+
+    @Override
+    public RoomCardsDto updateRoomOwnCards(Long roomId, RoomCardsDto roomCardsDto, String ifMatch) {
+        return menuControl.putOwnCards(roomId, roomCardsDto, ifMatch);
+    }
+
+    @Override
+    public RoomWidgetsDto updateRoomOwnWidgets(Long roomId, RoomWidgetsDto roomWidgetsDto, String ifMatch) {
+        return menuControl.putOwnWidgets(roomId, roomWidgetsDto, ifMatch);
     }
 
     @Override

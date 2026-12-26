@@ -74,7 +74,7 @@ class AuditCoverageTest {
      */
     private static final Set<String> NOT_A_MANAGER_MUTATION = Set.of(
             // reads and lookups
-            "list", "get", "getConfig", "getCards", "getWidgets", "getCatalogue", "guestView", "guestResolvedMenu",
+            "list", "get", "getConfig", "getCards", "getWidgets", "getOwnCards", "getOwnWidgets", "getRoomOverrides", "getCatalogue", "guestView", "guestResolvedMenu",
             "guestActiveKeys", "guestResolvedCards", "guestResolvedWidgets", "widgetSettingsOf", "guestKeyOf", "preferenceOf", "guestViews", "read", "requireKind", "requireOffered", "requireExists", "allRoomIds",
             "lockForStayWrite", "localeOf", "binary", "guestBinary", "activeStayOf", "content",
             "asset", "moduleFile", "ready", "info", "listDevices", "getDevice", "verifyToken",
@@ -147,7 +147,8 @@ class AuditCoverageTest {
         // updateSettings, applyUpdate and the checkNow explicit entry above).
         // 25 -> 26: ModuleContentControl#write, the one write path of every module
         // 26 -> 27: MenuControl#putWidgets
-        assertEquals(27, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 27 -> 29: MenuControl#putOwnCards and #putOwnWidgets
+        assertEquals(29, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
                 + " call (no interceptor, every call site greppable); either add the call"
