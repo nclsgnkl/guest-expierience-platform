@@ -16,7 +16,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 /**
- * Control — rooms (REQ-305, REQ-320). Overrides are validated against the
+ * Control — rooms. Overrides are validated against the
  * property's offered sets ({@link PropertyControl}) and the artwork kind
  * ({@link AssetControl}). Deleting a room with stays is a 409 NAMING them —
  * manager work is never silently destroyed; the room's own config-override
@@ -40,7 +40,8 @@ public class RoomControl {
 
     @Transactional
     public List<RoomDto> list() {
-        return repository.allOrdered().stream().map(RoomMapper::toDto).toList();
+        PropertyControl.Offered offered = propertyControl.offered();
+        return repository.allOrdered().stream().map(room -> toDto(room, offered)).toList();
     }
 
     @Transactional
@@ -53,18 +54,18 @@ public class RoomControl {
         RoomMapper.apply(dto, room);
         repository.persist(room);
         auditControl.record(AuditControl.ACTION_CREATE, AuditControl.ENTITY_ROOM, String.valueOf(room.id), null);
-        return RoomMapper.toDto(room);
+        return toDto(room);
     }
 
     @Transactional
     public RoomDto get(Long roomId) {
-        return RoomMapper.toDto(require(roomId));
+        return toDto(require(roomId));
     }
 
     @Transactional
     public RoomDto update(Long roomId, RoomDto dto, String ifMatch) {
         Room room = found(repository.locked(roomId), roomId);
-        RoomDto before = RoomMapper.toDto(room);
+        RoomDto before = toDto(room);
         ContentTag.requireMatch(ifMatch, before);
         validateOverrides(dto);
         Room sameCode = repository.byCode(dto.getCode());
@@ -72,7 +73,7 @@ public class RoomControl {
             throw duplicateCode(dto.getCode());
         }
         RoomMapper.apply(dto, room);
-        RoomDto after = RoomMapper.toDto(room);
+        RoomDto after = toDto(room);
         auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_ROOM, String.valueOf(room.id),
                 AuditControl.changedFields(before, after));
         return after;
@@ -105,13 +106,13 @@ public class RoomControl {
     }
 
     /**
-     * Guest-read (REQ-416): the device's OWN room — code, display name,
+     * Guest-read: the device's OWN room — code, display name,
      * artwork and defaults. Not HTTP-mapped; the roomId comes exclusively
-     * from the authenticated device identity (REQ-411).
+     * from the authenticated device identity.
      */
     @Transactional
     public RoomDto guestView(long roomId) {
-        return RoomMapper.toDto(require(roomId));
+        return toDto(require(roomId));
     }
 
     /** Cross-feature existence check (menu config / cards on a room scope). */
@@ -137,6 +138,16 @@ public class RoomControl {
             throw ApiErrors.badField("roomId", "unknown-room", "No room " + roomId);
         }
         repository.lockRow(roomId);
+    }
+
+    private RoomDto toDto(Room room) {
+        return toDto(room, propertyControl.offered());
+    }
+
+    private static RoomDto toDto(Room room, PropertyControl.Offered offered) {
+        RoomDto dto = RoomMapper.toDto(room);
+        return dto.defaultLanguage(offered.orNone(dto.getDefaultLanguage()))
+                .defaultAppearance(offered.orNone(dto.getDefaultAppearance()));
     }
 
     private Room require(Long roomId) {

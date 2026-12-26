@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import de.gxp.api.model.ApiErrorDetail;
 import de.gxp.api.model.AppearanceMode;
@@ -89,9 +90,36 @@ public class PropertyControl {
                 repository.languageOptions(), repository.appearanceOptions());
     }
 
+    /** What guests can choose at the moment. */
+    public record Offered(Set<LanguageCode> languages, Set<AppearanceMode> appearances) {
+
+        /** {@code null}, as if it were not set, for one that is not offered. */
+        public LanguageCode orNone(LanguageCode language) {
+            return languages.contains(language) ? language : null;
+        }
+
+        public AppearanceMode orNone(AppearanceMode appearance) {
+            return appearances.contains(appearance) ? appearance : null;
+        }
+    }
+
+    /**
+     * Cross-feature read for the start values of rooms and stays: one that is no longer
+     * offered counts as not set, wherever it is read, and does not keep them from being
+     * saved. It stays stored until then, so that offering it again brings it back.
+     */
+    @Transactional
+    public Offered offered() {
+        return new Offered(
+                repository.languageOptions().stream().map(o -> LanguageCode.fromValue(o.code))
+                        .collect(Collectors.toSet()),
+                repository.appearanceOptions().stream().map(o -> AppearanceMode.fromValue(o.mode))
+                        .collect(Collectors.toSet()));
+    }
+
     /**
      * Cross-feature check (Room/Stay Controls inject this): an override must
-     * be inside the property's offered sets (REQ-304/305/309). {@code null}
+     * be inside the property's offered sets. {@code null}
      * means "no override" and passes. The field names are those of the caller's request.
      */
     @Transactional

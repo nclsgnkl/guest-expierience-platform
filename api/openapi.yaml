@@ -67,8 +67,9 @@ tags:
     description: Stays; "active" is derived from the clock, never stored.
   - name: manager-assets
     description: >-
-      Binary assets (PNG/JPEG only, content-verified, 10 MiB cap, server-side
-      downscaled to 2560 px longest edge, PLACE to 1600 px, turned upright, without metadata), stored in PostgreSQL.
+      Images (PNG/JPEG only, content-verified, 10 MiB cap, server-side
+      downscaled to 2560 px longest edge, PLACE to 1600 px, turned upright, without metadata), stored in PostgreSQL
+      with a thumbnail. The list says where each is used; only an unused one can be deleted.
   - name: pairing
     description: >-
       Kiosk-facing pairing surface — unauthenticated by design. A kiosk
@@ -1530,7 +1531,7 @@ paths:
     get:
       tags: [manager-assets]
       operationId: listAssets
-      summary: List asset metadata (payload-free)
+      summary: List all images with where they are used, newest first
       security:
         - bearerAuth: []
       responses:
@@ -1562,6 +1563,13 @@ paths:
           required: true
           schema:
             $ref: "#/components/schemas/AssetKind"
+        - name: name
+          in: query
+          required: false
+          description: Name of the file, by which a person finds the image again.
+          schema:
+            type: string
+            maxLength: 200
       requestBody:
         required: true
         content:
@@ -1660,6 +1668,53 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: Referenced by the property, a room or the content of a module — the referrer is named.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/manager/assets/{assetId}/thumbnail:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [manager-assets]
+      operationId: getAssetThumbnail
+      summary: Read a small version of the image (320 px longest edge, strong ETag, 304 on If-None-Match)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The image, in the format of the stored one.
+          headers:
+            ETag:
+              description: Strong ETag of the thumbnail.
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: If-None-Match matched.
+        "401":
+          description: Missing, unknown or expired token.
+        "404":
+          description: No such asset.
           content:
             application/json:
               schema:
@@ -2693,12 +2748,19 @@ components:
       enum: [LOGO, ARTWORK, PLACE]
     AssetMetadataDto:
       type: object
-      required: [id, mimeType, byteSize, width, height, sha256, kind]
+      required: [id, name, mimeType, byteSize, width, height, sha256, kind, uses]
       properties:
         id:
           type: integer
           format: int64
           readOnly: true
+        name:
+          type: string
+          description: Name of the uploaded file; empty when it was not sent.
+        uploadedAt:
+          type: string
+          format: date-time
+          description: Absent for images from before the box kept it.
         mimeType:
           type: string
           enum: [image/png, image/jpeg]
@@ -2713,6 +2775,34 @@ components:
           description: Hex SHA-256 of the stored bytes — doubles as the strong ETag.
         kind:
           $ref: "#/components/schemas/AssetKind"
+        uses:
+          type: array
+          description: Everything that shows the image; empty when it can be deleted.
+          items:
+            $ref: "#/components/schemas/AssetUseDto"
+    AssetUsePlace:
+      type: string
+      enum: [PROPERTY_LOGO, PROPERTY_ARTWORK, ROOM_ARTWORK, MODULE]
+    AssetUseDto:
+      type: object
+      description: One place that shows an image.
+      required: [place]
+      properties:
+        place:
+          $ref: "#/components/schemas/AssetUsePlace"
+        roomId:
+          type: integer
+          format: int64
+          description: For ROOM_ARTWORK.
+        roomName:
+          type: string
+          description: For ROOM_ARTWORK.
+        module:
+          type: string
+          description: For MODULE, its key.
+        moduleLabel:
+          description: For MODULE, what its section is called as shipped.
+          $ref: "#/components/schemas/LocalizedText"
     MenuItemDefinitionDto:
       type: object
       required: [key, route, defaultIcon, defaultSortIndex, label, introducedRelease]

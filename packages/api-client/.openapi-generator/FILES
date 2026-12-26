@@ -32,6 +32,8 @@ model/appearanceMode.ts
 model/appearanceOptionDto.ts
 model/assetKind.ts
 model/assetMetadataDto.ts
+model/assetUseDto.ts
+model/assetUsePlace.ts
 model/auditEntryDto.ts
 model/auditPageDto.ts
 model/confirmPairingRequest.ts

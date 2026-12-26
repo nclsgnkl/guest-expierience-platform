@@ -46,7 +46,8 @@ public class StayControl {
     @Transactional
     public List<StayDto> list(Long roomId) {
         List<Stay> stays = roomId == null ? repository.allOrdered() : repository.byRoom(roomId);
-        return stays.stream().map(StayMapper::toDto).toList();
+        PropertyControl.Offered offered = propertyControl.offered();
+        return stays.stream().map(stay -> toDto(stay, offered)).toList();
     }
 
     @Transactional
@@ -58,25 +59,25 @@ public class StayControl {
         StayMapper.apply(dto, stay);
         repository.persist(stay);
         auditControl.record(AuditControl.ACTION_CREATE, AuditControl.ENTITY_STAY, String.valueOf(stay.id), null);
-        return StayMapper.toDto(stay);
+        return toDto(stay);
     }
 
     @Transactional
     public StayDto get(Long stayId) {
-        return StayMapper.toDto(require(stayId));
+        return toDto(require(stayId));
     }
 
     @Transactional
     public StayDto update(Long stayId, StayDto dto, String ifMatch) {
         // the stay before the room: whoever needs both rows takes them in this order
         Stay stay = found(repository.locked(stayId), stayId);
-        StayDto before = StayMapper.toDto(stay);
+        StayDto before = toDto(stay);
         ContentTag.requireMatch(ifMatch, before);
         validate(dto);
         roomControl.lockForStayWrite(dto.getRoomId());
         requireNoOverlap(dto, stay.id);
         StayMapper.apply(dto, stay);
-        StayDto after = StayMapper.toDto(stay);
+        StayDto after = toDto(stay);
         auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_STAY, String.valueOf(stay.id),
                 AuditControl.changedFields(before, after));
         return after;
@@ -97,7 +98,7 @@ public class StayControl {
     @Transactional
     public StayDto activeStayOf(long roomId) {
         Stay stay = repository.activeOf(roomId, Instant.now());
-        return stay == null ? null : StayMapper.toDto(stay);
+        return stay == null ? null : toDto(stay);
     }
 
     /**
@@ -174,6 +175,15 @@ public class StayControl {
             throw ApiErrors.conflict("stay-changed", "The room has another stay by now");
         }
         return stay;
+    }
+
+    private StayDto toDto(Stay stay) {
+        return toDto(stay, propertyControl.offered());
+    }
+
+    private static StayDto toDto(Stay stay, PropertyControl.Offered offered) {
+        StayDto dto = StayMapper.toDto(stay);
+        return dto.language(offered.orNone(dto.getLanguage())).appearance(offered.orNone(dto.getAppearance()));
     }
 
     private Stay require(Long stayId) {

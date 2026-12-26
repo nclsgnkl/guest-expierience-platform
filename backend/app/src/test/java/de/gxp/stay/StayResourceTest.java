@@ -3,6 +3,7 @@ package de.gxp.stay;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.PropertyFixtures;
 
@@ -159,6 +161,31 @@ class StayResourceTest {
                     .then().statusCode(400)
                     .body("code", equalTo("appearance-not-offered")));
         } finally {
+            deleteRoom(token, roomId);
+        }
+    }
+
+    @Test
+    void aStartValueThatIsNoLongerOfferedKeepsNobodyFromSavingTheStay() {
+        String token = token();
+        int roomId = createRoom(token, "T22-gone");
+        Map<String, Object> created = stay(roomId, "Lisa", "2027-03-01T15:00:00Z", "2027-03-02T11:00:00Z");
+        created.put("appearance", "system");
+        int stayId = createStay(token, created);
+        try {
+            PropertyFixtures.withoutSystemAppearance(token, () -> {
+                Response stay = given().header("Authorization", "Bearer " + token)
+                        .when().get("/api/manager/stays/" + stayId);
+                stay.then().statusCode(200).body("appearance", nullValue());
+                Map<String, Object> body = stay.jsonPath().getMap("$");
+                body.put("checkOut", "2027-03-03T11:00:00Z");
+                given().header("Authorization", "Bearer " + token).header("If-Match", stay.header("ETag"))
+                        .contentType("application/json").body(body)
+                        .when().put("/api/manager/stays/" + stayId)
+                        .then().statusCode(200).body("appearance", nullValue());
+            });
+        } finally {
+            deleteStay(token, stayId);
             deleteRoom(token, roomId);
         }
     }

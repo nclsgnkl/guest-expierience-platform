@@ -1,6 +1,7 @@
 package de.gxp.asset;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,26 +17,36 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.OffsetDateTime;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 
 import javax.imageio.ImageIO;
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
+import jakarta.inject.Inject;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 
 /**
- * Asset pipeline over the real contract paths (REQ-310, REQ-316, REQ-324,
- * REQ-335): cap, content-vs-declared verification, downscaling with
+ * Asset pipeline over the real contract paths: cap, content-vs-declared verification, downscaling with
  * recomputed sha over the stored bytes, ETag/304, payload-free listing.
  * Fixtures are generated in-test (no committed binaries). Every uploaded
  * asset is deleted again — tests share one database.
  */
 @QuarkusTest
 class AssetResourceTest {
+
+    @Inject
+    DataSource dataSource;
 
     private static String token() {
         return ManagerFixtures.login();
@@ -219,6 +230,69 @@ class AssetResourceTest {
         assertEquals(30, row.get("width"));
         assertTrue(row.containsKey("sha256"));
         delete(token, id);
+    }
+
+    @Test
+    void anImageIsFoundByItsNameAndItsDate() {
+        String token = token();
+        OffsetDateTime before = OffsetDateTime.now().minusMinutes(1);
+        int id = given().header("Authorization", "Bearer " + token)
+                .contentType("image/png").body(encode(gradient(30, 30), "png"))
+                .queryParam("kind", "LOGO").queryParam("name", " Gästehaus & Söhne\0.png ")
+                .when().post("/api/manager/assets")
+                .then().statusCode(201).body("uses", empty()).extract().path("id");
+        int next = given().header("Authorization", "Bearer " + token)
+                .contentType("image/png").body(encode(gradient(30, 30), "png"))
+                .when().post("/api/manager/assets?kind=LOGO")
+                .then().statusCode(201).body("name", equalTo("")).extract().path("id");
+
+        JsonPath list = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/assets")
+                .then().statusCode(200).extract().jsonPath();
+        assertEquals("Gästehaus & Söhne.png", list.getString("[1].name"));
+        assertTrue(OffsetDateTime.parse(list.getString("[1].uploadedAt")).isAfter(before));
+        assertEquals(List.of(next, id), list.getList("id").subList(0, 2), "newest first");
+        delete(token, id);
+        delete(token, next);
+    }
+
+    @Test
+    void theThumbnailIsSmallAndAlsoMadeForAnImageFromBeforeThereWereAny() throws Exception {
+        String token = token();
+        Response upload = given().header("Authorization", "Bearer " + token)
+                .contentType("image/jpeg").body(encode(gradient(1000, 500), "jpg"))
+                .when().post("/api/manager/assets?kind=ARTWORK");
+        int id = upload.path("id");
+        byte[] fresh = thumbnail(token, id);
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(fresh));
+        assertEquals(320, image.getWidth());
+        assertEquals(160, image.getHeight());
+
+        execute("update asset set thumbnail = null, uploaded_at = null, name = '' where id = " + id);
+        String etag = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/assets/" + id + "/thumbnail")
+                .then().statusCode(200).contentType("image/jpeg").extract().header("ETag");
+        assertNotEquals("\"" + upload.path("sha256") + "\"", etag, "it is not the image itself");
+        assertEquals(1, execute("update asset set name = 'kept' where thumbnail is not null and id = " + id));
+        given().header("Authorization", "Bearer " + token).header("If-None-Match", etag)
+                .when().get("/api/manager/assets/" + id + "/thumbnail")
+                .then().statusCode(304);
+        delete(token, id);
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/assets/" + id + "/thumbnail")
+                .then().statusCode(404).body("code", equalTo("unknown-asset"));
+    }
+
+    private static byte[] thumbnail(String token, int id) {
+        return given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/assets/" + id + "/thumbnail")
+                .then().statusCode(200).extract().asByteArray();
+    }
+
+    private int execute(String sql) throws SQLException {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            return statement.executeUpdate(sql);
+        }
     }
 
     @Test

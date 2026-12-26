@@ -5,6 +5,8 @@ export * from './appearanceMode';
 export * from './appearanceOptionDto';
 export * from './assetKind';
 export * from './assetMetadataDto';
+export * from './assetUseDto';
+export * from './assetUsePlace';
 export * from './auditEntryDto';
 export * from './auditPageDto';
 export * from './confirmPairingRequest';

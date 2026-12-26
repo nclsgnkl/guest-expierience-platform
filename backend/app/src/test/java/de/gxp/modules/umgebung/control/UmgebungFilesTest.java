@@ -217,6 +217,10 @@ class UmgebungFilesTest {
         put(content(50, List.of(adopted), List.of(own))).statusCode(200);
         places(Set.of(), "node/2");
 
+        given().header("Authorization", "Bearer " + token).when().get("/api/manager/assets").then().statusCode(200)
+                .body("find { it.id == " + own + " }.uses.place", contains("MODULE"))
+                .body("find { it.id == " + own + " }.uses[0].module", equalTo("umgebung"))
+                .body("find { it.id == " + own + " }.uses[0].moduleLabel.en", equalTo("Nearby"));
         for (int image : List.of(adopted, own)) {
             delete(image).statusCode(409).body("code", equalTo("asset-in-use"))
                     .body("details.reference", contains("module umgebung"));
