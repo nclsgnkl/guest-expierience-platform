@@ -203,22 +203,11 @@ with the source.
   together. Eight stops in a big city's centre come to half of that, in Berlin to
   four fifths; eight of the busiest all over Berlin are too many.
 
-To set it up, as a manager:
-
-1. `PUT /api/manager/modules/transit` with `{"region":"Regensburg"}` (optional,
-   ranks nearby hits first).
-2. `GET /api/manager/modules/transit/stops?query=…`. The first time this answers
-   `503 transit-timetable-loading`; `GET …/transit/timetable` shows when the
-   load has ended, or why it failed. Send up to 8 chosen hits back unchanged,
-   the default stop first: `PUT` with `{"region":"…","stops":[{…},{…}]}`. That
-   loads the timetable once more. About half of the railway stations are a stop of
-   their own, apart from the bus stop in front of them (`Regensburg-Prüfening` and
-   `Prüfening, Bahnhof`): store both.
-3. When `GET …/transit/timetable` shows `builtAt`, check
-   `GET /api/manager/modules/transit/preview`. `stopsWithoutData` names the
-   stops the timetable has nothing for.
-4. Enable the screen: `GET /api/manager/menu-config`, set `enabled` to `true` on
-   the `transit` entry and `PUT` the whole list back (it replaces all entries).
+It is set up in the manager app, "Bereiche" → "Abfahrten", and switched on under "Menü". Storing
+stops loads the timetable once more after the search has loaded it. About half of the railway
+stations are a stop of their own, apart from the bus stop in front of them
+(`Regensburg-Prüfening` and `Prüfening, Bahnhof`): store both.
+`GET /api/manager/modules/transit/preview` answers what guests would see.
 
 ## Weather (`weather`)
 
@@ -242,14 +231,7 @@ the source.
 - `compose.yaml` hands variables to the container one by one: these two only
   arrive when they are listed there.
 
-To set it up, as a manager:
-
-1. `GET /api/manager/modules/weather/stations?query=…` or `?lat=…&lon=…`. The
-   nearest station may lie on a mountain: compare the elevation.
-2. `PUT /api/manager/modules/weather` with
-   `{"station":{…},"place":"…"}`: the `station` of a hit unchanged, and the name
-   guests read. `GET …/weather/forecast` shows whether the forecast is there.
-3. Enable the screen as in "Departures", on the `weather` entry.
+It is set up in the manager app, "Bereiche" → "Wetter", and switched on under "Menü".
 
 ## Surroundings (`umgebung`)
 
@@ -291,8 +273,8 @@ To set it up, as a manager:
 
 Swagger UI is at `https://<GXP_TLS_HOST>/q/swagger-ui`, the contract it shows at
 `/q/openapi`. Both are on by default, production included, and are served from
-the box itself. Until there is a manager UI this is the way to maintain content:
-run `managerLogin`, paste the returned `token` into **Authorize** (scheme
+the box itself. Until the manager app has them, this is the way to maintain the
+surroundings: run `managerLogin`, paste the returned `token` into **Authorize** (scheme
 `bearerAuth`, the token alone), then call the operations.
 
 The document is readable by anyone on the LAN; the operations stay protected.

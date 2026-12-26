@@ -67,8 +67,8 @@ Mockups (`docs/design/screens-manager.md`) und Angular Material samt passendem C
 - Doku: keine, das Verhalten ändert sich nicht
 
 **7 Hausinfos, WLAN, Wetter, Abfahrten** – Nutzen: vier Bereiche ohne Swagger
-- [ ] Hausinfos und WLAN: Zeilen sortieren, Passwort verdeckt; unlesbarer Inhalt (409) → neu beginnen
-- [ ] Wetter und Abfahrten: Suche, Auswahl, Stand und Fehler, erstes Laden abwarten; `If-Match` je Modul
+- [x] Hausinfos und WLAN: Zeilen sortieren, Passwort verdeckt; unlesbarer Inhalt (409) → neu beginnen
+- [x] Wetter und Abfahrten: Suche, Auswahl, Stand und Fehler, erstes Laden abwarten; `If-Match` je Modul
 - Prüfung: ohne Internet; Umlaute und Leerzeichen im WLAN; kein Passwort in Log oder Adresse
 - Doku: `module-content.md` („Keine Manager-Oberfläche“, „über die Manager-API“); ebenso `weather.md`,
   `transit-departures.md`; `backend/README.md` (Einrichten)

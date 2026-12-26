@@ -15,4 +15,4 @@ Eine neue Unterkunft wird nur durch Konfiguration eingerichtet, ohne Codeänderu
 - Eine frische Installation ist ohne manuelle Datenbankarbeit nutzbar.
 
 ## Nicht enthalten
-- Die Manager-Oberfläche ist im Bau ([manager-frontend.md](manager-frontend.md)); Menü, Aktionskarten und Widgets gehen bis dahin nur über die API.
+- Die Manager-Oberfläche ist im Bau ([manager-frontend.md](manager-frontend.md)); die Umgebung geht bis dahin nur über die API.
