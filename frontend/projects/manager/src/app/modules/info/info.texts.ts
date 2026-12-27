@@ -29,8 +29,8 @@ export const INFO_TEXTS = {
     en: 'Something is not right yet: {topics}. Open “Edit”.',
   },
   clashes: {
-    de: 'Das hat inzwischen auch jemand anderes geändert: {names}. Hier steht deine Fassung; Speichern ersetzt die andere.',
-    en: 'Somebody else has changed this meanwhile, too: {names}. Your version is shown here; saving replaces the other one.',
+    de: 'Das hat inzwischen auch jemand anderes geändert: {names}. Es gilt, was du gemacht hast, auch eine Löschung; Speichern ersetzt den anderen Stand.',
+    en: 'Somebody else has changed this meanwhile, too: {names}. What you did counts, a deletion included; saving replaces the other version.',
   },
   edit: { de: 'Bearbeiten', en: 'Edit' },
   topic: { de: 'Thema {number}', en: 'Topic {number}' },

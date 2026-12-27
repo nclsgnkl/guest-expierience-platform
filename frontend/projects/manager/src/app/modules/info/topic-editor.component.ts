@@ -130,9 +130,14 @@ export class TopicEditorComponent {
   /** The text field that offers its placeholders. */
   protected readonly current = signal<string | undefined>(undefined);
 
-  protected readonly name = computed(
-    () => this.topic().title[this.property().mainLanguage] || this.t('newTopic'),
-  );
+  protected readonly name = computed(() => {
+    if (this.isNew()) {
+      return this.t('newTopic');
+    }
+    // it may lack the title in what is the main language now
+    const { title } = this.topic();
+    return title[this.property().mainLanguage] || title.de || title.en;
+  });
   protected readonly values = this.state.values;
   protected readonly rows = computed(() =>
     this.values().order.map((place, index): ArrangeItem => {

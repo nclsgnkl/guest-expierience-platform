@@ -55,7 +55,7 @@ export class InfoComponent {
     topics: new FormControl<Topic[]>([], { nonNullable: true }),
   });
   /** The topics that somebody else has changed as well, after loading that. */
-  private readonly clashes = signal<readonly string[]>([]);
+  private readonly clashes = signal<readonly Topic[]>([]);
   protected readonly edit = new ModuleEdit<InfoModuleContentDto, InfoForm, 'topics'>({
     key: 'info',
     form: this.form,
@@ -97,11 +97,8 @@ export class InfoComponent {
     });
   });
   protected readonly clashNames = computed(() =>
-    // one that they changed and that was removed here is not in the list
-    this.topics()
-      .flatMap((topic, index) =>
-        this.clashes().includes(topic.id) ? [this.nameOf(topic, index)] : [],
-      )
+    this.clashes()
+      .map((topic, index) => this.nameOf(topic, index))
       .join(', '),
   );
 

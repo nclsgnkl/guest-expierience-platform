@@ -216,4 +216,30 @@ describe('InfoComponent', () => {
     expect(request.headers.get('If-Match')).toBe('"v2"');
     expect((request.body as { topics: unknown[] }).topics[0]).toEqual(theirs[1]);
   });
+
+  it('warns when a topic deleted here was changed by somebody else', async () => {
+    await page.show({ topics: [PARKING, WASTE] });
+    await edit('parking');
+    await page.press('Thema löschen');
+    await page.press('Löschen');
+    await page.press('Speichern');
+    page.box.refuse(await page.box.request('PUT', page.url), 412);
+    await page.settled();
+
+    await page.press('Neuen Stand laden');
+    const theirs = [topic('parking', 'Garage'), WASTE];
+    page.box.answer(await page.box.request('GET', page.url), { topics: theirs }, { ETag: '"v2"' });
+    await page.settled();
+
+    expect(titles()).toEqual(['Müll']);
+    expect(page.text('.notice--warning')).toContain('geändert: Garage.');
+  });
+
+  it('heads a topic without a title in the main language with the one it has', async () => {
+    await page.show({ topics: [topic('pool', 'Pool', { title: { en: 'Pool' } })] });
+    await edit('pool');
+    await page.press('Thema löschen');
+
+    expect(page.question()).toBe('„Pool“ löschen?');
+  });
 });
