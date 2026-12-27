@@ -32,11 +32,11 @@ Contract and backend
 - [x] Dev seed: a few topics, incl. Check-out with placeholders first and one with links.
 
 Kiosk
-- [ ] `modules/info`: parse (reject, never truncate, never log), index and detail, selection by `id`
+- [x] `modules/info`: parse (reject, never truncate, never log), index and detail, selection by `id`
       that survives a content poll and a language change; UI word "Passt dazu" in module texts.
-- [ ] Links: `app-module-link` takes label and icon from the target's menu entry; `JumpParams` gets
+- [x] Links: `app-module-link` takes label and icon from the target's menu entry; `JumpParams` gets
       the targets and `info: { topic }` so that "Zurück" reopens it (`here`, `parseParams`).
-- [ ] Specs for parse, selection, hidden link, way back; check in a real browser at both sizes,
+- [x] Specs for parse, selection, hidden link, way back; check in a real browser at both sizes,
       light and dark, with 20 topics and a long unbroken value.
 
 Manager
