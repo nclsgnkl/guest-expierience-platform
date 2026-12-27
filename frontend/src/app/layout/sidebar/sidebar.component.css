@@ -231,6 +231,13 @@
   overflow-y: auto;
 }
 
+/* Fewer entries than columns: no empty tracks, the panel is as wide as they are. */
+.sidebar-overflow__grid:not(:has(> :nth-child(5))) {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(var(--size-sidebar) - 2 * var(--space-3));
+}
+
 .sidebar-overflow__tile {
   display: flex;
   flex-direction: column;
