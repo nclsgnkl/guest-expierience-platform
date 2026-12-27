@@ -1,0 +1,113 @@
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* out of the padding of the page */
+  margin: -1.75rem -2rem 1.25rem;
+  padding: 0.75rem 2rem;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-accent-tint);
+}
+
+.button {
+  flex: none;
+}
+
+/* not `disabled`, which would take the focus away from them */
+.button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.about {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.title,
+.text,
+.needed {
+  margin: 0;
+}
+
+.title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.title--waiting {
+  flex: 1;
+  min-width: 0;
+}
+
+.text {
+  flex-basis: 100%;
+}
+
+.needed {
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.pause {
+  width: var(--size-target);
+  margin-inline-end: -0.75rem;
+  padding: 0;
+}
+
+@media (max-width: 47.99rem) {
+  .strip {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    margin: -1rem -1.25rem 1rem;
+    padding: 0.5rem 1.25rem;
+  }
+
+  .title--fold {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: var(--size-target);
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .title--fold ng-icon {
+    flex: none;
+    color: var(--color-accent);
+  }
+
+  .title--fold[aria-expanded='true'] ng-icon {
+    rotate: 180deg;
+  }
+
+  .about {
+    flex-basis: 100%;
+  }
+
+  .title--waiting {
+    flex-basis: 100%;
+  }
+
+  .title--waiting ~ .pause,
+  .about ~ .pause {
+    margin-inline-start: auto;
+  }
+}

@@ -1,0 +1,73 @@
+@if (onboarding.running(); as step) {
+  <section class="strip" [attr.aria-label]="t('setup.name')">
+    @if (onboarding.isHere()) {
+      @if (narrow()) {
+        <button
+          type="button"
+          class="title title--fold"
+          [attr.aria-expanded]="unfolded()"
+          (click)="unfolded.set(!unfolded())"
+        >
+          {{ title() }}
+          <ng-icon name="phosphorCaretDown" size="1.125rem" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          [attr.aria-disabled]="onboarding.isLeaving()"
+          (click)="leave(outcomes.Done, $event)"
+        >
+          {{ t('setup.next') }}
+        </button>
+      }
+      @if (showsAll()) {
+        <div class="about">
+          @if (!narrow()) {
+            <p class="title">{{ title() }}</p>
+          }
+          @if (step.needed) {
+            <p class="needed">{{ t('setup.needed') }}</p>
+          }
+          <p class="text">
+            {{ step.text }}
+            @if (step.needsInternet) {
+              {{ t('setup.internet') }}
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="button"
+          [attr.aria-disabled]="onboarding.isLeaving()"
+          (click)="leave(outcomes.Skipped, $event)"
+        >
+          {{ t('setup.skip') }}
+        </button>
+        @if (!narrow()) {
+          <button
+            type="button"
+            class="button button--primary"
+            [attr.aria-disabled]="onboarding.isLeaving()"
+            (click)="leave(outcomes.Done, $event)"
+          >
+            {{ t('setup.next') }}
+          </button>
+        }
+      }
+    } @else {
+      <p class="title title--waiting">{{ title() }}</p>
+      <a class="button" [routerLink]="step.path">{{ t('setup.back') }}</a>
+    }
+    @if (showsAll() || !onboarding.isHere()) {
+      <button
+        type="button"
+        class="button button--plain pause"
+        [attr.aria-label]="t('setup.pause')"
+        [title]="t('setup.pause')"
+        (click)="onboarding.pause()"
+      >
+        <ng-icon name="phosphorPause" size="1.25rem" aria-hidden="true" />
+      </button>
+    }
+  </section>
+}

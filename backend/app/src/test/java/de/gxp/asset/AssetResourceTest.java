@@ -198,14 +198,14 @@ class AssetResourceTest {
         String etag = given().header("Authorization", "Bearer " + token)
                 .when().get("/api/manager/assets/" + id)
                 .then().statusCode(200)
-                .header("Cache-Control", notNullValue())
+                .header("Cache-Control", notNullValue()).header("Vary", equalTo("Authorization"))
                 .extract().header("ETag");
         assertEquals("\"" + sha + "\"", etag, "strong ETag is the stored sha256");
 
         given().header("Authorization", "Bearer " + token)
                 .header("If-None-Match", etag)
                 .when().get("/api/manager/assets/" + id)
-                .then().statusCode(304);
+                .then().statusCode(304).header("Vary", equalTo("Authorization"));
         delete(token, id);
     }
 
@@ -271,12 +271,13 @@ class AssetResourceTest {
         execute("update asset set thumbnail = null, uploaded_at = null, name = '' where id = " + id);
         String etag = given().header("Authorization", "Bearer " + token)
                 .when().get("/api/manager/assets/" + id + "/thumbnail")
-                .then().statusCode(200).contentType("image/jpeg").extract().header("ETag");
+                .then().statusCode(200).contentType("image/jpeg").header("Vary", equalTo("Authorization"))
+                .extract().header("ETag");
         assertNotEquals("\"" + upload.path("sha256") + "\"", etag, "it is not the image itself");
         assertEquals(1, execute("update asset set name = 'kept' where thumbnail is not null and id = " + id));
         given().header("Authorization", "Bearer " + token).header("If-None-Match", etag)
                 .when().get("/api/manager/assets/" + id + "/thumbnail")
-                .then().statusCode(304);
+                .then().statusCode(304).header("Vary", equalTo("Authorization"));
         delete(token, id);
         given().header("Authorization", "Bearer " + token)
                 .when().get("/api/manager/assets/" + id + "/thumbnail")

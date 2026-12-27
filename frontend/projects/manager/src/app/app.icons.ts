@@ -1,4 +1,5 @@
 import {
+  phosphorCaretDown,
   phosphorCaretLeft,
   phosphorCaretRight,
   phosphorCheck,
@@ -8,6 +9,7 @@ import {
   phosphorInfo,
   phosphorList,
   phosphorMonitor,
+  phosphorPause,
   phosphorPlus,
   phosphorUploadSimple,
   phosphorUser,
@@ -17,6 +19,7 @@ import {
 
 /** All icons of the app, for `provideIcons`; those of the navigation and of the modules come from there. */
 export const ICONS = {
+  phosphorCaretDown,
   phosphorCaretLeft,
   phosphorCaretRight,
   phosphorCheck,
@@ -26,6 +29,7 @@ export const ICONS = {
   phosphorInfo,
   phosphorList,
   phosphorMonitor,
+  phosphorPause,
   phosphorPlus,
   phosphorUploadSimple,
   phosphorUser,

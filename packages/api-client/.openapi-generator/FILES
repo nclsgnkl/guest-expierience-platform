@@ -8,12 +8,14 @@ api/managerAssets.service.ts
 api/managerAudit.service.ts
 api/managerAuth.service.ts
 api/managerDevices.service.ts
+api/managerFactoryReset.service.ts
 api/managerMenu.service.ts
 api/managerModuleInfo.service.ts
 api/managerModuleSurroundings.service.ts
 api/managerModuleTransit.service.ts
 api/managerModuleWeather.service.ts
 api/managerModuleWlan.service.ts
+api/managerOnboarding.service.ts
 api/managerPreview.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
@@ -39,6 +41,8 @@ model/auditPageDto.ts
 model/confirmPairingRequest.ts
 model/deviceDto.ts
 model/deviceUpdateRequest.ts
+model/factoryResetDto.ts
+model/factoryResetState.ts
 model/guestActionCard.ts
 model/guestBrand.ts
 model/guestContent.ts
@@ -69,6 +73,9 @@ model/menuItemDefinitionDto.ts
 model/menuItemUseDto.ts
 model/models.ts
 model/occupancyState.ts
+model/onboardingDto.ts
+model/onboardingState.ts
+model/onboardingStepState.ts
 model/pairingCompleted.ts
 model/pairingRequestCreated.ts
 model/passwordChangeRequest.ts

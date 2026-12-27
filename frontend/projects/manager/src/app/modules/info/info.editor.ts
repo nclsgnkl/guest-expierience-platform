@@ -10,5 +10,11 @@ export const INFO_EDITOR: ModuleEditor = {
   contents: {
     rows: { de: 'Zeilen', en: 'Rows' },
   } satisfies Record<keyof InfoModuleContentDto, ModuleEditor['name']>,
+  setup: {
+    text: {
+      de: 'Was Gäste sonst fragen: Check-out, Müll, Hausregeln.',
+      en: 'What guests ask besides: check-out, rubbish, house rules.',
+    },
+  },
   load: () => import('./info.component').then((file) => file.InfoComponent),
 };

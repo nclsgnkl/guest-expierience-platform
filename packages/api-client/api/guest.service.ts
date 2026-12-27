@@ -45,7 +45,7 @@ export class GuestService extends BaseService {
 
     /**
      * Read an asset reachable from the device\&#39;s own resolved view
-     * Serves ONLY the property logo, the property default artwork, the own room\&#39;s artwork and the images in the content (&#x60;module&#x60;) of the room\&#39;s menu entries; any other id — existing or not — is the same 404 (no enumeration of stored assets from a guest device). Asset content per id is immutable, so clients may cache long.
+     * Serves ONLY the property logo, the property default artwork, the own room\&#39;s artwork and the images in the content (&#x60;module&#x60;) of the room\&#39;s menu entries; any other id — existing or not — is the same 404 (no enumeration of stored assets from a guest device). A replaced image gets a new id, so clients may cache long, but only for the same token: a factory reset lets the ids begin anew.
      * @endpoint get /api/guest/assets/{assetId}
      * @param assetId 
      * @param ifNoneMatch 

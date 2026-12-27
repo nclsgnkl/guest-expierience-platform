@@ -28,6 +28,8 @@ class ManagerSurfaceDeniedTest {
     static Stream<String> managerEndpoints() {
         return Stream.of(
                 "/api/manager/property",        // PropertyResource
+                "/api/manager/onboarding",      // OnboardingResource
+                "/api/manager/factory-reset",   // FactoryResetResource
                 "/api/manager/rooms",           // RoomResource
                 "/api/manager/menu/catalogue",  // MenuResource
                 "/api/manager/action-cards",    // MenuResource (card side)

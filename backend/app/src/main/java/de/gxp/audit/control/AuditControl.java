@@ -60,6 +60,7 @@ public class AuditControl {
     public static final String ACTION_SECOND_FACTOR_CONFIRM = "second-factor-confirm";
     public static final String ACTION_SECOND_FACTOR_DISABLE = "second-factor-disable";
     public static final String ACTION_RECOVERY_CODES_REGENERATE = "recovery-codes-regenerate";
+    public static final String ACTION_FACTORY_RESET = "factory-reset";
 
     // entities
     public static final String ENTITY_USER = "user";

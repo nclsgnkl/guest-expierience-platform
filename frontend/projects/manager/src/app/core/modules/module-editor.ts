@@ -12,6 +12,11 @@ export interface ModuleEditor {
   readonly icon: string;
   /** What the log calls each property of the content: `… satisfies Record<keyof …ModuleContentDto, …>`. */
   readonly contents: Readonly<Record<string, Readonly<Record<Language, string>>>>;
+  /** Its step in the initial setup: what to do on its page now. */
+  readonly setup: {
+    readonly text: Readonly<Record<Language, string>>;
+    readonly needsInternet?: true;
+  };
   readonly load: () => Promise<Type<unknown>>;
 }
 

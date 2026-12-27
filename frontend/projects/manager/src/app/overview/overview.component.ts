@@ -11,6 +11,9 @@ import { LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
 import { EDITORS, editorPath } from '../core/modules/module-editor';
 import { Reading } from '../core/page/reading';
+import { ResetFailedComponent } from '../factory-reset/reset-failed.component';
+import { Onboarding } from '../onboarding/onboarding';
+import { SetupProgressComponent } from '../onboarding/setup-progress.component';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
 import { RoomState, SilentScreen, TodayEntry, overviewOf } from './overview.model';
 
@@ -23,7 +26,13 @@ const SCREEN_TEXTS: Record<RoomState['screen'], TextKey> = {
 /** Who is here, who comes and goes, which screens do not report. */
 @Component({
   selector: 'app-overview',
-  imports: [NgIcon, PreviewButtonComponent, RouterLink],
+  imports: [
+    NgIcon,
+    PreviewButtonComponent,
+    ResetFailedComponent,
+    RouterLink,
+    SetupProgressComponent,
+  ],
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.css',
 })
@@ -34,6 +43,7 @@ export class OverviewComponent {
   private readonly menu = inject(ManagerMenuService);
   private readonly editors = inject(EDITORS);
   private readonly texts = inject(TextService);
+  protected readonly onboarding = inject(Onboarding);
   protected readonly t = this.texts.t;
   private readonly time = this.house.time;
 
@@ -44,6 +54,7 @@ export class OverviewComponent {
       firstValueFrom(this.menu.getMenuCatalogue()),
       firstValueFrom(this.menu.getMenuConfig()),
       this.house.load(),
+      this.onboarding.reload(),
     ]);
     return { stays, devices, sections, menu };
   });

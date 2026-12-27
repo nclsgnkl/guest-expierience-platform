@@ -146,7 +146,7 @@ describe('the log in words', () => {
     /** Every use of an action together with the thing it is recorded for, and what follows. */
     const recorded = [
       ...java.matchAll(
-        /(ACTION_\w+)(?:,|\);\s*audit\.setString\(3,)\s*(?:AuditControl\.)?(ENTITY_\w+)([^;]*;)/g,
+        /(ACTION_\w+)(?:,|\);\s*\w+\.setString\(\d,)\s*(?:AuditControl\.)?(ENTITY_\w+)([^;]*;)/g,
       ),
     ].map(([, action, entity, rest]) => ({
       action: constants.get(action!)!,

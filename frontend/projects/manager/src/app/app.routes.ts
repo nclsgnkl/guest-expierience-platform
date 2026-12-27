@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import type { TextKey } from './core/i18n/text.service';
 import { askBeforeLeaving } from './core/page/unsaved-changes';
 import { MODULE_EDITORS } from './modules';
 
@@ -77,6 +78,23 @@ export const routes: Routes = [
     canDeactivate: [askBeforeLeaving],
     loadComponent: load,
   })),
+  {
+    path: 'welcome',
+    data: { name: 'welcome.name' satisfies TextKey },
+    loadComponent: () =>
+      import('./onboarding/welcome.component').then((file) => file.WelcomeComponent),
+  },
+  {
+    path: 'setup',
+    data: { name: 'setup.name' satisfies TextKey },
+    loadComponent: () => import('./onboarding/setup.component').then((file) => file.SetupComponent),
+  },
+  {
+    path: 'factory-reset',
+    data: { name: 'reset.name' satisfies TextKey },
+    loadComponent: () =>
+      import('./factory-reset/factory-reset.component').then((file) => file.FactoryResetComponent),
+  },
   {
     path: 'log',
     loadComponent: () => import('./audit-log/log.component').then((file) => file.LogComponent),

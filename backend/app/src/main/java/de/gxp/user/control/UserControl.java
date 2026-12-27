@@ -369,6 +369,15 @@ public class UserControl {
         return Verdict.ok(user);
     }
 
+    /** The id of the account, empty if that is not its password or it is not active. */
+    @Transactional
+    public OptionalLong verifyOwnPassword(String username, String password) {
+        ManagerUser user = users.byUsername(username);
+        return user != null && user.active && hasher.verify(password, user.passwordHash)
+                ? OptionalLong.of(user.id)
+                : OptionalLong.empty();
+    }
+
     /**
      * Whether a session begun with that {@link Verdict#credential} may go on: the account
      * is active and has the same password. Asked on every request, because

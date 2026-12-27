@@ -81,9 +81,11 @@ class AuditCoverageTest {
             // kiosk / guest side writes (not manager mutations)
             "writePreference", "writePreferences", "writeWidgetSettings", "createPairingRequest", "poll", "sweepExpiredPairingRequests",
             // the login verification — its outcome is audited by AuthControl#login
-            "verifyLogin",
+            "verifyLogin", "verifyOwnPassword",
             // reads; thumbnail may keep the small copy it made of a stored image
             "isCurrent", "offered", "thumbnail", "lockProperty", "keysWithContent",
+            // how far the guided setup has got is no change of the configuration
+            "saveProgress",
             // the audit feature's own writers and the retention job
             "record", "recordLoginSuccess", "recordLoginFailure", "pruneOlderThan");
 

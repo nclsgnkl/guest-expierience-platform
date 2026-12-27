@@ -31,7 +31,7 @@ import jakarta.ws.rs.core.Response;
  * app-level 10 MiB cap (413 — the HTTP layer's limit is set higher so THIS
  * error answers), content-vs-declared verification by decoding (400),
  * downscale beyond the kind's longest edge, sha/dimensions/size computed over the STORED
- * bytes. Delivery: strong SHA-256 ETag, 304 on If-None-Match.
+ * bytes. Delivery: strong SHA-256 ETag, 304 on If-None-Match, kept by a browser for one token.
  *
  * <p>Note on {@link #binary}: the generated interface returns {@code File}
  * (jaxrs-spec's binary mapping, returnResponse is global-only), which cannot
@@ -158,9 +158,7 @@ public class AssetControl {
 
     /**
      * Guest delivery variant: the same thrown-Response binary
-     * path, with the guest cache
-     * pin — asset content per id is IMMUTABLE (a replacement is a new id),
-     * so {@code private, max-age=2592000}. Reachability is
+     * path, but kept for longer: a replaced image gets a new id. Reachability is
      * {@code GuestControl}'s check (its named 404 answers first); the
      * unknown-id branch here is the defensive backstop with the same code.
      */
@@ -173,18 +171,20 @@ public class AssetControl {
         throw deliver(asset.data, asset.mimeType, asset.sha256, ifNoneMatch, GUEST_MAX_AGE_SECONDS);
     }
 
+    /**
+     * A factory reset lets the ids begin at 1 again, so the same address can have another image
+     * then. No token outlives a reset: hence {@code Vary}, or a browser would show the old one.
+     */
     private static WebApplicationException deliver(byte[] bytes, String mimeType, String tag,
             String ifNoneMatch, int maxAgeSeconds) {
-        EntityTag etag = new EntityTag(tag);
-        if (ifNoneMatch != null && tag.equals(ifNoneMatch.replace("\"", ""))) {
-            return new WebApplicationException(Response.notModified(etag).build());
-        }
         CacheControl cacheControl = new CacheControl();
         cacheControl.setPrivate(true);
         cacheControl.setMaxAge(maxAgeSeconds);
-        return new WebApplicationException(Response.ok(bytes, mimeType)
-                .tag(etag)
+        boolean isKnown = ifNoneMatch != null && tag.equals(ifNoneMatch.replace("\"", ""));
+        return new WebApplicationException((isKnown ? Response.notModified() : Response.ok(bytes, mimeType))
+                .tag(new EntityTag(tag))
                 .cacheControl(cacheControl)
+                .header(HttpHeaders.VARY, HttpHeaders.AUTHORIZATION)
                 .build());
     }
 

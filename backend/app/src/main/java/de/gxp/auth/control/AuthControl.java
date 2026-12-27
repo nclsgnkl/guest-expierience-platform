@@ -183,6 +183,21 @@ public class AuthControl {
     }
 
     /**
+     * The caller's password once more, before something that cannot be undone. Shares the login
+     * budget of the address, as {@link #changePassword} does.
+     *
+     * @return the id of the caller's account
+     */
+    public long confirmPassword(String password) {
+        String address = clientAttribution.attribution().address();
+        throttle.check(address);
+        return userControl.verifyOwnPassword(identity.getPrincipal().getName(), password).orElseThrow(() -> {
+            throttle.recordFailure(address);
+            return ApiErrors.badRequest("current-password-mismatch", "The current password is not correct");
+        });
+    }
+
+    /**
      * The one way account changes reach the session store (design D14):
      * {@code de.gxp.user} fires this synchronous CDI event on password
      * change, admin reset and deactivation; the user's tokens are dead on

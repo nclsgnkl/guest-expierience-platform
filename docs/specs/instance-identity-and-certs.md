@@ -8,8 +8,8 @@
   wird bei jedem Start und stündlich. An den Geräten ist dafür nichts zu tun.
 - Ging die Uhr der Box bei der Ausstellung falsch, stellt sie das Serverzertifikat neu aus, sobald die Uhr wieder
   stimmt; nach spätestens etwa zwei Stunden gilt es.
-- Die Zertifizierungsstelle ersetzt die Box nie von selbst. Fehlt das Kennwort zu vorhandenen Schlüsseln, startet sie
-  nicht und verweist auf die Sicherung; gelöscht wird nichts.
+- Die Zertifizierungsstelle ersetzt die Box nie von selbst, auch nicht beim Zurücksetzen auf Werkseinstellungen. Fehlt
+  das Kennwort zu vorhandenen Schlüsseln, startet sie nicht und verweist auf die Sicherung; gelöscht wird nichts.
 - Misslingt die Erneuerung, läuft die Box mit dem bisherigen Zertifikat weiter und vermerkt es im Protokoll.
 
 ## Registrierung mit öffentlichem Zertifikat

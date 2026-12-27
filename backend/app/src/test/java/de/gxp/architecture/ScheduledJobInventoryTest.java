@@ -73,8 +73,9 @@ class ScheduledJobInventoryTest {
      * a timer and how often" — keep it in sync deliberately, never by
      * pasting whatever the failure message printed without reading it.
      *
-     * <p>Four jobs, all daily: housekeeping at 02:00, the modules' nightly work
-     * (the timetable check) at 03:00 — expressed as a
+     * <p>Four daily jobs: housekeeping at 02:00, the modules' nightly work
+     * (the timetable check) at 03:00. And one every minute, which notes that a
+     * factory reset has failed. Expressed as a
      * QUARTZ-style cron (seconds minutes hours day-of-month month
      * day-of-week — {@code quarkus.scheduler.cron-type} defaults to
      * {@code quartz}, verified against Quarkus 3.33.3.1). Cron rather than
@@ -90,6 +91,7 @@ class ScheduledJobInventoryTest {
             "de.gxp.infrastructure.scheduler.AuditScheduler#pruneExpiredEntries cron=\"0 0 2 * * ?\"",
             "de.gxp.infrastructure.scheduler.AuthScheduler#purgeExpiredTokens cron=\"0 0 2 * * ?\"",
             "de.gxp.infrastructure.scheduler.DeviceScheduler#sweepExpiredPairingRequests cron=\"0 0 2 * * ?\"",
+            "de.gxp.infrastructure.scheduler.FactoryResetScheduler#abandonLeftBehind cron=\"0 * * * * ?\"",
             "de.gxp.infrastructure.scheduler.ModuleScheduler#runModuleNightlyWork cron=\"0 0 3 * * ?\"");
 
     /** A class holding a {@code @Scheduled} method may not be named like these. */

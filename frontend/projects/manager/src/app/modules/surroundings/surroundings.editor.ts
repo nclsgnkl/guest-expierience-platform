@@ -17,5 +17,12 @@ export const SURROUNDINGS_EDITOR: ModuleEditor = {
       en: 'Load the map and the places by itself',
     },
   } satisfies Record<keyof SurroundingsModuleContentDto, ModuleEditor['name']>,
+  setup: {
+    text: {
+      de: 'Lege die Lage fest und wähle deine Lieblingsorte.',
+      en: 'Set the position and choose your favourite places.',
+    },
+    needsInternet: true,
+  },
   load: () => import('./surroundings.component').then((file) => file.SurroundingsComponent),
 };

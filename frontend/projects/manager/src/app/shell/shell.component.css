@@ -132,13 +132,29 @@
   outline: none;
 }
 
-.ending {
+.top {
   position: sticky;
   top: 0.5rem;
   z-index: 1;
 }
 
+/* the strip reaches out of the padding of the page, so that it lies at the very edge */
+.top--setup {
+  top: 1.75rem;
+}
+
+/* a phone on its side or a page enlarged: the page needs the room */
+@media (max-height: 30rem) {
+  .top--setup {
+    position: static;
+  }
+}
+
 @media (max-width: 47.99rem) {
+  .top--setup {
+    top: 1rem;
+  }
+
   :host {
     display: block;
     /* the height of the bar */

@@ -82,6 +82,11 @@ section {
   margin: 1.5rem 0 0;
 }
 
+.setup-progress {
+  display: block;
+  margin-top: 1.5rem;
+}
+
 .room__name {
   margin: 0;
   font-size: 1.0625rem;
