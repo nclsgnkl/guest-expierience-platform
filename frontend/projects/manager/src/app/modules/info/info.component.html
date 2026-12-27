@@ -1,57 +1,60 @@
 <app-module-page class="wide" [edit]="edit" [intro]="t('intro')">
   <ng-template>
-    <div class="head">
-      <h2>{{ t('rows') }}</h2>
-      <app-language-switch [(language)]="edit.language" [incomplete]="incomplete()" />
-    </div>
-    @if (items().length === 0) {
-      <p class="hint">{{ t('none') }}</p>
+    <p class="notice notice--info">
+      <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+      <span>{{ t('everyone') }}</span>
+    </p>
+    @if (clashNames(); as names) {
+      <p class="notice notice--warning" role="alert">
+        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+        <span>{{ t('clashes', { names }) }}</span>
+      </p>
     }
-    <app-arrange-list
-      name="info"
-      [label]="t('rows')"
-      [items]="items()"
-      (moved)="arrange($event)"
-      (removed)="remove($event)"
-    >
-      <ng-template let-item>
-        <div class="row">
-          @for (part of parts; track part) {
-            @let name = fieldName(item.key, part);
-            <app-guest-text-field
-              [name]="'info-' + name"
-              [label]="t(part)"
-              [texts]="form.controls.rows.at(+item.key).controls[part]"
-              [values]="rows()[+item.key]![part]"
-              [language]="edit.language()"
-              [property]="edit.property()"
-              [placeholders]="placeholders"
-              [long]="part === 'value'"
-              [max]="maxText"
-              [problem]="edit.textProblem(name)"
-              [current]="current() === name"
-              (used)="current.set(name)"
-            />
-          }
-        </div>
-      </ng-template>
-    </app-arrange-list>
-    <div class="add">
+    <div class="head">
+      <h2 id="info-topics" tabindex="-1">
+        {{ t('topics') }}
+        <span class="hint count">{{ t('count', { count: topics().length, max: maxTopics }) }}</span>
+      </h2>
       <button
         type="button"
         class="button"
-        [disabled]="items().length >= maxRows"
-        aria-describedby="info-count"
-        (click)="add()"
+        [disabled]="isFull()"
+        [attr.aria-describedby]="isFull() ? 'info-full' : null"
+        (click)="openNew()"
       >
         <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
         {{ t('add') }}
       </button>
-      <span id="info-count" class="hint">{{
-        items().length >= maxRows
-          ? t('full', { max: maxRows })
-          : t('count', { count: items().length, max: maxRows })
-      }}</span>
     </div>
+    @if (isFull()) {
+      <p id="info-full" class="hint" role="status">{{ t('full', { max: maxTopics }) }}</p>
+    }
+    @if (edit.problem('topics'); as text) {
+      <p class="problem" role="alert">{{ text }}</p>
+    }
+    @if (topics().length === 0) {
+      <p class="hint">{{ t('none') }}</p>
+    }
+    <app-arrange-list
+      name="info-list"
+      [label]="t('topics')"
+      [items]="items()"
+      (moved)="arrange($event)"
+      (acted)="open($event)"
+    />
   </ng-template>
 </app-module-page>
+
+<!-- outside of the page's form -->
+@if (editing(); as topic) {
+  <app-topic-editor
+    [topic]="topic"
+    [isNew]="isNew()"
+    [property]="edit.property()"
+    [targets]="targets()"
+    [(language)]="edit.language"
+    (taken)="take($event)"
+    (removed)="remove()"
+    (closed)="editing.set(undefined)"
+  />
+}

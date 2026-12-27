@@ -1,0 +1,129 @@
+<app-panel [name]="name()" (closed)="close()">
+  <form class="panel__form" novalidate (submit)="$event.preventDefault(); take()">
+    <div class="panel__body form">
+      <div class="switch-line">
+        <app-language-switch [(language)]="language" [incomplete]="incomplete()" />
+      </div>
+      <app-guest-text-field
+        name="info-topic-title"
+        [label]="t('title')"
+        [texts]="form.controls.title"
+        [values]="values().title"
+        [language]="language()"
+        [property]="property()"
+        [placeholders]="placeholders"
+        [max]="maxTitle"
+        [problem]="textProblem('title')"
+        [current]="current() === 'title'"
+        (used)="current.set('title')"
+      />
+      <app-guest-text-field
+        name="info-topic-lede"
+        [label]="t('lede')"
+        [texts]="form.controls.lede"
+        [values]="values().lede"
+        [language]="language()"
+        [property]="property()"
+        [placeholders]="placeholders"
+        [long]="true"
+        [max]="maxText"
+        [problem]="textProblem('lede')"
+        [current]="current() === 'lede'"
+        (used)="current.set('lede')"
+      />
+
+      <section class="part">
+        <h3>{{ t('rows') }}</h3>
+        <p class="field__note">{{ t('rowsNote') }}</p>
+        <app-arrange-list
+          name="info-topic-row"
+          [label]="t('rows')"
+          [items]="rows()"
+          (moved)="arrangeRows($event)"
+          (removed)="removeRow($event)"
+        >
+          <ng-template let-item>
+            <div class="row">
+              @for (part of parts; track part) {
+                @let field = fieldName(item.key, part);
+                <app-guest-text-field
+                  [name]="'info-topic-' + field"
+                  [label]="t(part)"
+                  [texts]="form.controls.rows.at(+item.key).controls[part]"
+                  [values]="values().rows[+item.key]![part]"
+                  [language]="language()"
+                  [property]="property()"
+                  [placeholders]="placeholders"
+                  [long]="part === 'value'"
+                  [max]="maxText"
+                  [problem]="textProblem(field)"
+                  [current]="current() === field"
+                  (used)="current.set(field)"
+                />
+              }
+              <div class="switch style" role="group" [attr.aria-label]="t('style')">
+                @for (style of styles; track style) {
+                  <button
+                    type="button"
+                    class="switch__choice"
+                    [attr.aria-pressed]="values().rows[+item.key]!.style === style"
+                    (click)="setStyle(item.key, style)"
+                  >
+                    {{ t(style) }}
+                  </button>
+                }
+              </div>
+            </div>
+          </ng-template>
+        </app-arrange-list>
+        <div class="add">
+          <button
+            type="button"
+            class="button"
+            [disabled]="rows().length >= maxRows"
+            aria-describedby="info-topic-count"
+            (click)="addRow()"
+          >
+            <ng-icon name="phosphorPlus" size="1.125rem" aria-hidden="true" />
+            {{ t('addRow') }}
+          </button>
+          <span id="info-topic-count" class="field__note">{{
+            t('rowCount', { count: rows().length, max: maxRows })
+          }}</span>
+        </div>
+      </section>
+
+      <fieldset class="part" aria-describedby="info-topic-links-note">
+        <legend>{{ t('links') }}</legend>
+        <p id="info-topic-links-note" class="field__note">
+          {{ t('linksNote', { max: maxLinks }) }}
+        </p>
+        @for (target of targets(); track target.key) {
+          @let chosen = values().links.includes(target.key);
+          <label class="check">
+            <input
+              #box
+              type="checkbox"
+              [id]="'info-topic-link-' + target.key"
+              [checked]="chosen"
+              [disabled]="!chosen && values().links.length >= maxLinks"
+              (change)="link(target.key, box.checked)"
+            />
+            {{ target.on ? target.name : t('notInMenu', { name: target.name }) }}
+          </label>
+        }
+      </fieldset>
+
+      @if (!isNew()) {
+        <div class="panel__actions">
+          <button type="button" class="button" (click)="remove()">{{ t('remove') }}</button>
+        </div>
+      }
+    </div>
+
+    <footer class="panel__foot">
+      <span class="field__note later">{{ t('takeNote') }}</span>
+      <button type="submit" class="button button--primary">{{ t('take') }}</button>
+    </footer>
+  </form>
+</app-panel>

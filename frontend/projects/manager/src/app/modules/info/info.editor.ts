@@ -8,12 +8,12 @@ export const INFO_EDITOR: ModuleEditor = {
   name: { de: 'Hausinfos', en: 'House info' },
   icon: phosphorInfo,
   contents: {
-    rows: { de: 'Zeilen', en: 'Rows' },
+    topics: { de: 'Themen', en: 'Topics' },
   } satisfies Record<keyof InfoModuleContentDto, ModuleEditor['name']>,
   setup: {
     text: {
-      de: 'Was Gäste sonst fragen: Check-out, Müll, Hausregeln.',
-      en: 'What guests ask besides: check-out, rubbish, house rules.',
+      de: 'Antworten rund ums Haus, nach Themen: Check-out, Müll, Hausregeln.',
+      en: 'Answers about the house, by topic: check-out, rubbish, house rules.',
     },
   },
   load: () => import('./info.component').then((file) => file.InfoComponent),

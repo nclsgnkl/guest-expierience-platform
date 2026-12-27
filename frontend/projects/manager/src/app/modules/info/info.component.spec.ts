@@ -1,89 +1,219 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { section } from '../../testing/guest-screen';
 import { ModulePage } from '../../testing/module-page';
 import { textsOf } from '../../testing/panel';
 
-const row = (label: string, value: string) => ({
-  label: { de: label, en: `${label} (en)` },
-  value: { de: value, en: `${value} (en)` },
+const both = (text: string) => ({ de: text, en: `${text} (en)` });
+const row = (label: string, value: string, style = 'TEXT') => ({
+  label: both(label),
+  value: both(value),
+  style,
 });
-const PARKING = row('Parken', 'Im Hof');
-const WASTE = row('Müll', 'Hinter dem Haus');
+const topic = (id: string, title: string, more: object = {}) => ({
+  id,
+  title: both(title),
+  lede: {},
+  rows: [row(`${title} Frage`, 'Antwort')],
+  links: [] as string[],
+  ...more,
+});
+const PARKING = topic('parking', 'Parken');
+const WASTE = topic('waste', 'Müll', { lede: both('Bitte trennen'), links: ['weather'] });
 
 describe('InfoComponent', () => {
   let page: ModulePage;
 
   beforeEach(async () => (page = await ModulePage.create('info')));
 
-  const values = () =>
-    [...document.querySelectorAll<HTMLInputElement>('li input')].map(({ value }) => value);
+  const titles = () =>
+    [...document.querySelectorAll('app-module-page .item [id$=-name]')].map((name) =>
+      name.textContent!.trim(),
+    );
+  const button = (text: string) =>
+    [...document.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent!.trim() === text,
+    )!;
+  const box = (key: string) =>
+    document.getElementById(`info-topic-link-${key}`) as HTMLInputElement;
 
-  async function move(place: number, arrow: 'ArrowUp' | 'ArrowDown'): Promise<void> {
-    page.field(`${place}-handle`).dispatchEvent(new KeyboardEvent('keydown', { key: arrow }));
+  async function edit(id: string): Promise<void> {
+    (document.getElementById(`info-list-${id}-action`) as HTMLButtonElement).click();
     await page.settled();
   }
 
-  it('sorts, removes and adds rows, and leaves an empty one out', async () => {
-    await page.show({ rows: [PARKING, WASTE, row('Ruhe', 'Ab 22 Uhr')] });
-    await move(0, 'ArrowDown');
-    expect(values()).toEqual(['Müll', 'Parken', 'Ruhe']);
-    page.field('2-remove').click();
+  async function panel(field: string, text: string): Promise<void> {
+    const input = document.getElementById(`info-topic-${field}`) as HTMLInputElement;
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  async function arrow(id: string, key: 'ArrowUp' | 'ArrowDown'): Promise<void> {
+    document.getElementById(id)!.dispatchEvent(new KeyboardEvent('keydown', { key }));
     await page.settled();
+  }
+
+  const invalid = (field: string) =>
+    document.getElementById(`info-topic-${field}`)!.getAttribute('aria-invalid');
+
+  it('adds a topic with rows and a link, and sends it with all others', async () => {
+    await page.show({ topics: [PARKING] });
+    await page.press('Thema hinzufügen');
+    await panel('title.de', 'Pool');
     await page.press('Zeile hinzufügen');
+    expect(document.activeElement?.id).toBe('info-topic-rows.0.label.de');
     await page.press('Zeile hinzufügen');
-    expect(document.activeElement).toBe(page.field('rows.3.label.de'));
-    page.type('rows.2.label.de', 'Pool');
-    page.type('rows.2.value.de', 'Bis {stay.checkOut|time} Uhr\noffen');
+    await panel('rows.0.label.de', 'Offen bis');
+    await panel('rows.0.value.de', '{stay.checkOut|time}\nUhr');
     await page.settled();
+    // the first of the two
+    button('Groß').click();
+    await page.settled();
+    box('transit').click();
+    await page.settled();
+    await page.press('Übernehmen');
+    expect(page.state()).toBe('Ungespeicherte Änderungen');
 
     const request = await page.save();
     expect(request.headers.get('If-Match')).toBe('"v1"');
-    expect(request.body).toEqual({
+    const [first, added] = (request.body as { topics: ReturnType<typeof topic>[] }).topics;
+    expect(first).toEqual(PARKING);
+    expect(added).toEqual({
+      id: expect.stringMatching(/^[a-z0-9-]{1,36}$/),
+      title: { de: 'Pool' },
+      lede: {},
+      // the second row stayed empty
       rows: [
-        WASTE,
-        PARKING,
-        { label: { de: 'Pool' }, value: { de: 'Bis {stay.checkOut|time} Uhr offen' } },
+        { label: { de: 'Offen bis' }, value: { de: '{stay.checkOut|time} Uhr' }, style: 'FACT' },
       ],
+      links: ['transit'],
     });
-    expect(values()).toEqual(['Müll', 'Parken', 'Pool']);
+    expect(titles()).toEqual(['Parken', 'Pool']);
   });
 
-  it('is unchanged again when what was moved or added goes back', async () => {
-    await page.show({ rows: [PARKING, WASTE] });
-    await move(0, 'ArrowDown');
-    expect(page.state()).toBe('Ungespeicherte Änderungen');
-    await move(0, 'ArrowUp');
+  it('takes a topic only with a title and something below it', async () => {
+    await page.show({ topics: [] });
+    await page.press('Thema hinzufügen');
+    await page.press('Übernehmen');
+    expect([invalid('title.de'), invalid('lede.de')]).toEqual(['true', 'true']);
+    expect(document.activeElement?.id).toBe('info-topic-title.de');
+
+    await panel('title.de', 'Pool');
     await page.press('Zeile hinzufügen');
-    page.type('rows.2.label.de', 'Pool');
-    page.field('2-remove').click();
+    expect(invalid('lede.de')).toBe('false');
+    await panel('rows.0.value.de', 'Bis {stay.name}');
+    button('Englisch unvollständig').click();
     await page.settled();
+    await page.press('Übernehmen');
+
+    // back to the language that has the problems
+    expect(invalid('rows.0.label.de')).toBe('true');
+    expect(invalid('rows.0.value.de')).toBe('true');
+    expect(titles()).toEqual([]);
+  });
+
+  it('sorts topics and their rows', async () => {
+    const two = topic('parking', 'Parken', { rows: [row('Wo', 'Hof'), row('Was', 'frei')] });
+    await page.show({ topics: [two, WASTE] });
+    await arrow('info-list-parking-handle', 'ArrowDown');
+    await edit('parking');
+    await arrow('info-topic-row-0-handle', 'ArrowDown');
+    await page.press('Übernehmen');
+
+    expect((await page.save()).body).toEqual({
+      topics: [WASTE, { ...two, rows: [row('Was', 'frei'), row('Wo', 'Hof')] }],
+    });
+  });
+
+  it('stays unchanged when a topic is opened and applied as it was', async () => {
+    await page.show({ topics: [PARKING, WASTE] });
+    await edit('waste');
+    await page.press('Zeile hinzufügen');
+    (document.getElementById('info-topic-row-1-remove') as HTMLButtonElement).click();
+    await page.settled();
+    await page.press('Übernehmen');
 
     expect(page.state()).toBe('');
   });
 
-  it('goes to the first problem as the rows stand, in the language that has it', async () => {
-    await page.show({ rows: [PARKING, WASTE] });
-    await move(0, 'ArrowDown');
-    page.type('rows.0.value.de', '');
-    page.type('rows.1.value.de', 'Tonne {stay.name}');
-    await page.press('Englisch');
-    await page.press('Speichern');
+  it('deletes a topic after asking', async () => {
+    await page.show({ topics: [PARKING, WASTE] });
+    await edit('parking');
+    await page.press('Thema löschen');
+    expect(page.question()).toBe('„Parken“ löschen?');
+    await page.press('Löschen');
 
-    expect(document.activeElement).toBe(page.field('rows.1.value.de'));
-    expect(page.note('rows.1.value.de')).toContain('{stay.name}');
-    expect(page.note('rows.0.value.de')).toContain('Hauptsprache');
+    expect((await page.save()).body).toEqual({ topics: [WASTE] });
   });
 
-  it('takes no more than ten', async () => {
-    await page.show({ rows: Array.from({ length: 9 }, (_, index) => row(`${index}`, 'x')) });
-    await page.press('Zeile hinzufügen');
+  it('names the sections as the menu does, and takes no more than three', async () => {
+    await page.open(
+      [{ menuItemKey: 'transit', enabled: false }],
+      [section('wlan', 'Internet', 2), section('transit', 'Bus', 3)],
+    );
+    page.box.answer(await page.box.request('GET', page.url), { topics: [PARKING] });
+    await page.settled();
+    await page.press('Thema hinzufügen');
 
-    const add = [...document.querySelectorAll('button')].find((button) =>
-      button.textContent!.includes('Zeile hinzufügen'),
-    )!;
-    expect(add.disabled).toBe(true);
-    expect(textsOf('#info-count')).toEqual([
-      'Mehr als 10 Zeilen passen nicht. Entferne erst eine andere.',
+    expect(textsOf('fieldset label')).toEqual([
+      'Internet',
+      'Umgebung',
+      'Bus (nicht im Menü)',
+      'Wetter',
     ]);
+    for (const key of ['wlan', 'transit', 'weather']) {
+      box(key).click();
+      await page.settled();
+    }
+    expect(box('surroundings').disabled).toBe(true);
+    expect(box('wlan').disabled).toBe(false);
+  });
+
+  it('takes no more than twenty topics and ten rows', async () => {
+    const rows = Array.from({ length: 10 }, (_, index) => row(`${index}`, 'x'));
+    await page.show({
+      topics: Array.from({ length: 20 }, (_, index) => topic(`t${index}`, `${index}`, { rows })),
+    });
+    expect(button('Thema hinzufügen').disabled).toBe(true);
+    await edit('t0');
+    expect(button('Zeile hinzufügen').disabled).toBe(true);
+  });
+
+  it('names the topics the box would refuse instead of saving', async () => {
+    // as after another language became the main one
+    await page.show({ topics: [PARKING, topic('pool', 'Pool', { title: { en: 'Pool' } })] });
+    await arrow('info-list-pool-handle', 'ArrowUp');
+    await page.press('Speichern');
+
+    expect(page.box.open(page.url)).toBe(0);
+    expect(page.text('.problem')).toContain('Hier stimmt noch etwas nicht: Pool.');
+    expect(document.activeElement?.id).toBe('info-topics');
+  });
+
+  it('keeps what was entered when somebody else saved meanwhile', async () => {
+    await page.show({ topics: [PARKING, WASTE] });
+    await arrow('info-list-waste-handle', 'ArrowUp');
+    await edit('parking');
+    await panel('title.de', 'Parkplatz');
+    await page.settled();
+    await page.press('Übernehmen');
+    await page.press('Speichern');
+    page.box.refuse(await page.box.request('PUT', page.url), 412);
+    await page.settled();
+
+    await page.press('Neuen Stand laden');
+    const theirs = [
+      topic('parking', 'Garage'),
+      topic('waste', 'Müll', { lede: both('Anders'), links: [] }),
+      topic('pool', 'Pool'),
+    ];
+    page.box.answer(await page.box.request('GET', page.url), { topics: theirs }, { ETag: '"v2"' });
+    await page.settled();
+
+    expect(titles()).toEqual(['Müll', 'Parkplatz', 'Pool']);
+    expect(page.text('.notice--warning')).toContain('geändert: Parkplatz.');
+    const request = await page.save('"v3"');
+    expect(request.headers.get('If-Match')).toBe('"v2"');
+    expect((request.body as { topics: unknown[] }).topics[0]).toEqual(theirs[1]);
   });
 });

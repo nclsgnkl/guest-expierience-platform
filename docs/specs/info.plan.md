@@ -40,12 +40,12 @@ Kiosk
       light and dark, with 20 topics and a long unbroken value.
 
 Manager
-- [ ] `modules/info`: topics in `app-arrange-list` with an editor per topic; one Save.
+- [x] `modules/info`: topics in `app-arrange-list` with an editor per topic; one Save.
       Link choices through `module-api.ts`; the "every guest sees this" hint; new intro and setup text.
-- [ ] `info.editor.ts` `contents` (log label "Themen"), update the component spec.
+- [x] `info.editor.ts` `contents` (log label "Themen"), update the component spec.
 
 Docs
-- [ ] Rewrite `docs/design/screens-inhouse/info.md` from "Design" above (short; drop the old history),
+- [x] Rewrite `docs/design/screens-inhouse/info.md` from "Design" above (short; drop the old history),
       with PNGs of the canvas in `docs/design/assets/info/` if the owner exports them.
-- [ ] `module-content.md`: replace the sentence on `info`'s 10 rows with a pointer to `info.md`.
+- [x] `module-content.md`: replace the sentence on `info`'s 10 rows with a pointer to `info.md`.
 - [ ] Delete this plan.

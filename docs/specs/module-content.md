@@ -28,9 +28,8 @@ Gäste und ihr Besuch kommen ohne Nachfragen ins Gäste-WLAN.
   genanntes Bild lässt sich nicht löschen.
 - Jeder übersetzte Text braucht beim Speichern eine Fassung in der Hauptsprache; andere Sprachen
   fallen darauf zurück. Wird die Hauptsprache später geändert, erscheint die vorhandene Fassung.
-  `info` fasst höchstens 10 sortierbare Zeilen mit je höchstens 240 Zeichen je Text. Die Zeichengrenzen
-  gelten für die Eingabe; mit ausgefüllten Platzhaltern darf ein Text länger werden.
-  Passen die Zeilen nicht auf den Bildschirm, wischt der Gast innerhalb der Liste.
+  Was `info` fasst, steht in `info.md`. Die Zeichengrenzen gelten für die Eingabe; mit ausgefüllten
+  Platzhaltern darf ein Text länger werden.
 - Die API-Dokumentation (Swagger UI) ist ab Werk aus; der Betreiber kann sie einschalten. Die
   Aufrufe selbst bleiben geschützt.
 

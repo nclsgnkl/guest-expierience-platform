@@ -1,72 +1,45 @@
-import {
-  Component,
-  DOCUMENT,
-  Injector,
-  afterNextRender,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, NonNullableFormBuilder } from '@angular/forms';
-import { InfoModuleContentDto, ManagerModuleInfoService } from '@gxp/api-client';
+import {
+  InfoModuleContentDto,
+  InfoModuleTopicDto,
+  ManagerModuleInfoService,
+} from '@gxp/api-client';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { phosphorPlus } from '@ng-icons/phosphor-icons/regular';
 
 import {
   ArrangeItem,
   ArrangeListComponent,
-  GuestTextFieldComponent,
-  LanguageCode,
-  LanguageSwitchComponent,
-  LocalizedText,
+  LANGUAGE_TEXTS,
   ModuleEdit,
   ModulePageComponent,
-  PLACEHOLDERS,
   Problems,
   PropertyDto,
-  TEXT_LANGUAGES,
   TextService,
-  incompleteLanguages,
-  localized,
   moduleTexts,
-  textProblems,
-  written,
 } from '../../core/modules/module-api';
 import { INFO_TEXTS } from './info.texts';
+import { merged } from './merge';
+import { LinkTarget, TopicEditorComponent } from './topic-editor.component';
+import {
+  MAX_TOPICS,
+  Topic,
+  contentOfTopic,
+  incompleteTopics,
+  newTopic,
+  topicOf,
+  topicProblems,
+} from './topic';
 
-interface Row {
-  label: LocalizedText;
-  value: LocalizedText;
-}
-/**
- * Every row keeps its fields while the order changes, so that nothing loses the focus or its
- * problem: there are as many as the box takes, and `order` names those in use.
- */
 interface InfoForm {
-  rows: Row[];
-  order: number[];
+  topics: Topic[];
 }
-type Part = keyof Row;
-type Field = `rows.${number}.${Part}.${LanguageCode}`;
 
-/** As the box has them. */
-const MAX_ROWS = 10;
-const MAX_TEXT = 240;
-
-const PARTS: readonly Part[] = ['label', 'value'];
-const PLACES = Array.from({ length: MAX_ROWS }, (_, index) => index);
-const EMPTY: Row = { label: localized(null), value: localized(null) };
-
-/** What guests want to know about the house, as rows of a subject and a text. */
+/** What guests want to know about the house, as topics in an order. */
 @Component({
   selector: 'app-info',
-  imports: [
-    ArrangeListComponent,
-    GuestTextFieldComponent,
-    LanguageSwitchComponent,
-    ModulePageComponent,
-    NgIcon,
-  ],
+  imports: [ArrangeListComponent, ModulePageComponent, NgIcon, TopicEditorComponent],
   templateUrl: './info.component.html',
   styleUrl: './info.component.css',
   viewProviders: [provideIcons({ phosphorPlus })],
@@ -74,125 +47,137 @@ const EMPTY: Row = { label: localized(null), value: localized(null) };
 export class InfoComponent {
   private readonly api = inject(ManagerModuleInfoService);
   private readonly builder = inject(NonNullableFormBuilder);
-  private readonly document = inject(DOCUMENT);
-  private readonly injector = inject(Injector);
   private readonly appText = inject(TextService).t;
   protected readonly t = moduleTexts(INFO_TEXTS);
-  protected readonly placeholders = PLACEHOLDERS;
-  protected readonly parts = PARTS;
-  protected readonly maxText = MAX_TEXT;
-  protected readonly maxRows = MAX_ROWS;
+  protected readonly maxTopics = MAX_TOPICS;
 
   protected readonly form = this.builder.group({
-    rows: this.builder.array(PLACES.map(() => this.fieldsOfRow())),
-    order: new FormControl<number[]>([], { nonNullable: true }),
+    topics: new FormControl<Topic[]>([], { nonNullable: true }),
   });
-  protected readonly edit = new ModuleEdit<InfoModuleContentDto, InfoForm, Field>({
+  /** The topics that somebody else has changed as well, after loading that. */
+  private readonly clashes = signal<readonly string[]>([]);
+  protected readonly edit = new ModuleEdit<InfoModuleContentDto, InfoForm, 'topics'>({
     key: 'info',
     form: this.form,
-    fields: () => this.fields(),
+    fields: ['topics'],
     read: () => this.api.getInfoModuleContent('response'),
     write: (content, version) => this.api.updateInfoModuleContent(content, version, 'response'),
-    empty: { rows: [] },
-    valuesOf: ({ rows }) => ({
-      rows: PLACES.map((place) => {
-        const row = rows[place];
-        return row ? { label: localized(row.label), value: localized(row.value) } : EMPTY;
-      }),
-      order: rows.map((_, index) => index),
-    }),
-    contentOf: ({ rows, order }) => ({
-      rows: order
-        .map((place) => rows[place]!)
-        .filter(hasText)
-        .map(({ label, value }) => ({ label: written(label), value: written(value) })),
-    }),
+    empty: { topics: [] },
+    valuesOf: ({ topics }) => ({ topics: topics.map(topicOf) }),
+    contentOf: ({ topics }) => ({ topics: topics.map(contentOfTopic) }),
     check: (values, property) => this.check(values, property),
+    merge: (before, mine, theirs) => {
+      const { topics, clashes } = merged(before.topics, mine.topics, theirs.topics);
+      this.clashes.set(clashes);
+      return { topics };
+    },
+    stored: () => this.clashes.set([]),
+    undone: () => this.clashes.set([]),
   });
 
-  /** The text field that offers its placeholders. */
-  protected readonly current = signal<string | undefined>(undefined);
-  protected readonly rows = computed(() => this.edit.state.values().rows);
-  protected readonly items = computed(() =>
-    this.edit.state.values().order.map((place, index): ArrangeItem => {
-      const { label } = this.rows()[place]!;
+  protected readonly topics = computed(() => this.edit.state.values().topics);
+  protected readonly isFull = computed(() => this.topics().length >= MAX_TOPICS);
+  protected readonly items = computed(() => {
+    const property = this.edit.property();
+    return this.topics().map((topic, index): ArrangeItem => {
+      const isWrong = Object.keys(this.problemsOf(topic, property)).length > 0;
       return {
-        key: String(place),
-        name: label[this.edit.language()].trim() || this.t('row', { number: index + 1 }),
+        key: topic.id,
+        name: this.nameOf(topic, index),
         movable: true,
-        removable: true,
-        notes: [],
+        notes: [
+          { text: this.summaryOf(topic) || this.t('ledeOnly') },
+          ...incompleteTopics([topic], property).map((code) => ({
+            text: this.t('missing', { language: this.appText(LANGUAGE_TEXTS[code]) }),
+          })),
+          ...(isWrong ? [{ text: this.t('incomplete'), warning: true }] : []),
+        ],
+        action: this.t('edit'),
       };
+    });
+  });
+  protected readonly clashNames = computed(() =>
+    // one that they changed and that was removed here is not in the list
+    this.topics()
+      .flatMap((topic, index) =>
+        this.clashes().includes(topic.id) ? [this.nameOf(topic, index)] : [],
+      )
+      .join(', '),
+  );
+
+  /** The topic in the panel; one that is not in the list yet is new. */
+  protected readonly editing = signal<Topic | undefined>(undefined);
+  protected readonly isNew = computed(
+    () => !this.topics().some(({ id }) => id === this.editing()?.id),
+  );
+  /** The page around this one knows the menu. */
+  private readonly page = viewChild.required(ModulePageComponent);
+  protected readonly targets = computed(() =>
+    Object.values(InfoModuleTopicDto.LinksEnum).map((key): LinkTarget => {
+      const section = this.page().sections()?.get(key);
+      return { key, name: section?.name ?? this.t(key), on: section?.on ?? true };
     }),
   );
-  protected readonly incomplete = computed(() =>
-    incompleteLanguages(
-      this.edit.state
-        .values()
-        .order.flatMap((place) => PARTS.map((part) => this.rows()[place]![part])),
-      this.edit.property(),
-    ),
-  );
 
-  protected add(): void {
-    const { order } = this.form.getRawValue();
-    const place = PLACES.find((candidate) => !order.includes(candidate))!;
-    this.form.controls.order.setValue([...order, place]);
-    const field = `info-rows.${place}.label.${this.edit.language()}`;
-    afterNextRender(() => this.document.getElementById(field)?.focus(), {
-      injector: this.injector,
-    });
+  protected openNew(): void {
+    this.editing.set(newTopic());
   }
 
-  protected remove(key: string): void {
-    const place = Number(key);
-    this.form.controls.rows.at(place).setValue(EMPTY);
-    this.arrange(
-      this.items()
-        .map((item) => item.key)
-        .filter((other) => other !== key),
+  protected open(id: string): void {
+    this.editing.set(this.topics().find((topic) => topic.id === id));
+  }
+
+  protected take(topic: Topic): void {
+    const topics = this.topics();
+    this.setTopics(
+      this.isNew()
+        ? [...topics, topic]
+        : topics.map((other) => (other.id === topic.id ? topic : other)),
     );
+    this.editing.set(undefined);
   }
 
-  protected arrange(keys: readonly string[]): void {
-    this.form.controls.order.setValue(keys.map(Number));
+  protected remove(): void {
+    this.setTopics(this.topics().filter(({ id }) => id !== this.editing()!.id));
+    this.editing.set(undefined);
   }
 
-  protected fieldName(key: string, part: Part): string {
-    return `rows.${key}.${part}`;
+  protected arrange(ids: readonly string[]): void {
+    const byId = new Map(this.topics().map((topic) => [topic.id, topic]));
+    this.setTopics(ids.map((id) => byId.get(id)!));
   }
 
-  private fieldsOfRow() {
-    return this.builder.group({
-      label: this.builder.group({ de: '', en: '' }),
-      value: this.builder.group({ de: '', en: '' }),
-    });
+  private setTopics(topics: Topic[]): void {
+    this.form.controls.topics.setValue(topics);
   }
 
-  /** All of them, those that show first and in their order. */
-  private fields(): Field[] {
-    const { order } = this.form.getRawValue();
-    return [...order, ...PLACES.filter((place) => !order.includes(place))].flatMap((place) =>
-      PARTS.flatMap((part) =>
-        TEXT_LANGUAGES.map((language): Field => `rows.${place}.${part}.${language}`),
-      ),
-    );
+  private nameOf({ title }: Topic, index: number): string {
+    const main = title[this.edit.property().mainLanguage];
+    return (main || title.de || title.en).trim() || this.t('topic', { number: index + 1 });
   }
 
-  private check({ rows, order }: InfoForm, { mainLanguage }: PropertyDto): Problems<Field> {
-    const problems: Problems<Field> = {};
-    for (const place of order.filter((used) => hasText(rows[used]!))) {
-      for (const part of PARTS) {
-        const rules = { mainLanguage, placeholders: PLACEHOLDERS, max: MAX_TEXT };
-        const name = `rows.${place}.${part}` as const;
-        Object.assign(problems, textProblems(name, rows[place]![part], rules, this.appText));
-      }
+  private summaryOf({ rows, links }: Topic): string {
+    const names = links.map((link) => this.targets().find(({ key }) => key === link)?.name ?? link);
+    return [
+      // without rows there is a lede, or something is missing
+      ...(rows.length === 0
+        ? []
+        : [rows.length === 1 ? this.t('oneRow') : this.t('rowsOf', { count: rows.length })]),
+      ...(names.length > 0 ? [`${this.t('links')}: ${names.join(', ')}`] : []),
+    ].join(' · ');
+  }
+
+  private problemsOf(topic: Topic, property: PropertyDto) {
+    return topicProblems(topic, property, this.t('needsContent'), this.appText);
+  }
+
+  private check({ topics }: InfoForm, property: PropertyDto): Problems<'topics'> {
+    if (topics.length > MAX_TOPICS) {
+      return { topics: this.t('tooMany', { count: topics.length, max: MAX_TOPICS }) };
     }
-    return problems;
+    const wrong = topics.flatMap((topic, index) =>
+      Object.keys(this.problemsOf(topic, property)).length > 0 ? [this.nameOf(topic, index)] : [],
+    );
+    return wrong.length > 0 ? { topics: this.t('topicsWrong', { topics: wrong.join(', ') }) } : {};
   }
-}
-
-/** One without any is left out. */
-function hasText({ label, value }: Row): boolean {
-  return [label, value].some((texts) => TEXT_LANGUAGES.some((language) => texts[language].trim()));
 }

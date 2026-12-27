@@ -22,6 +22,8 @@ Der Gast findet Antworten rund ums Haus selbst, nach Themen geordnet, ohne den G
 - Ein Thema braucht einen Titel und mindestens einen Einleitungssatz oder eine Zeile.
 - Als Verweis wählbar sind Gäste-WLAN, Umgebung, Abfahrten und Wetter.
 - Die Seite sagt, dass jeder Gast alle Themen lesen kann, auch eingetragene Codes.
+- Hat inzwischen jemand anderes gespeichert, bleiben seine Änderungen und kommen Thema für Thema auf den
+  neuen Stand; was beide geändert haben, wird genannt.
 - Sprachen, Platzhalter, Speichern und Vertraulichkeit: wie bei allen Modulen
   ([module-content.md](module-content.md)).
 
