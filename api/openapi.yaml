@@ -2486,8 +2486,9 @@ paths:
         Serves ONLY the property logo, the property default artwork, the
         own room's artwork and the images in the content (`module`) of the
         room's menu entries; any other id — existing or not — is the same
-        404 (no enumeration of stored assets from a guest device). Asset
-        content per id is immutable, so clients may cache long.
+        404 (no enumeration of stored assets from a guest device). A
+        replaced image gets a new id, so clients may cache long, but only
+        for the same token: a factory reset lets the ids begin anew.
       security:
         - bearerAuth: []
       parameters:

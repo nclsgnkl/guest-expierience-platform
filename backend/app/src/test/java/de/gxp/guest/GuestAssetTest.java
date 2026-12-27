@@ -116,11 +116,14 @@ class GuestAssetTest {
         assertNotNull(cacheControl);
         assertEquals(true, cacheControl.contains("private") && cacheControl.contains("max-age=2592000"),
                 "guest asset cache pin: " + cacheControl);
+        // ids begin anew after a factory reset, tokens do not repeat
+        assertEquals("Authorization", first.header("Vary"));
 
         given().header("Authorization", "Bearer " + deviceToken)
                 .header("If-None-Match", etag)
                 .when().get("/api/guest/assets/" + ownArtworkId)
-                .then().statusCode(304);
+                .then().statusCode(304)
+                .header("Vary", equalTo("Authorization")).header("Cache-Control", equalTo(cacheControl));
     }
 
     @Test

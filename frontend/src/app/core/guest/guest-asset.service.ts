@@ -58,12 +58,12 @@ const keyOf = ({ assetId, small }: Pick<Entry, 'assetId' | 'small'>) =>
  * Every image is fetched with the device token and handed out as an object URL: a
  * bare `<img src="/api/…">` cannot authenticate and must never exist.
  *
- * An id's content never changes, so each is fetched once. What was dropped here
- * comes back from the browser's own bounded cache (the box allows it for a month),
- * also while the box cannot be reached. Object URLs pin their image in memory and
- * the kiosk runs for weeks: the few of the property stay (`url`), those of the
- * modules are lent (`use`) and dropped, the longest unused first, beyond
- * `UNUSED_IMAGE_BYTES`. An image the box does not have stays `null`.
+ * An id's content never changes while the device is paired, so each is fetched once.
+ * What was dropped here comes back from the browser's own bounded cache (the box
+ * allows it for a month), also while the box cannot be reached. Object URLs pin
+ * their image in memory and the kiosk runs for weeks: the few of the property stay
+ * (`url`), those of the modules are lent (`use`) and dropped, the longest unused
+ * first, beyond `UNUSED_IMAGE_BYTES`. An image the box does not have stays `null`.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestAssetService {
