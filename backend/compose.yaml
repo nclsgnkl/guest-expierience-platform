@@ -39,6 +39,10 @@ services:
     # — the updater's own stop/start on the restore rung never fights it
     # (owner decision 2026-08-26, review 06 #6).
     restart: unless-stopped
+    # For a box with 4 GB that runs other services, too: 1 GB of heap (Dockerfile.jvm)
+    # and what the JVM needs beside it. Docker ignores both limits, with a warning,
+    # where the kernel has no memory cgroups (tools/pi-provision/README.md).
+    mem_limit: 1536m
     depends_on:
       db:
         condition: service_healthy
@@ -88,6 +92,7 @@ services:
   db:
     image: postgres:17.11
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       POSTGRES_DB: gxp
       POSTGRES_USER: gxp

@@ -72,6 +72,22 @@ other two keep their `:?` guard. A **fresh** instance started without it still
 refuses to boot — `FirstUserSeeder` enforces that itself, and its message
 names the variable and the ≥ 8 rule.
 
+### From a published image
+
+A box needs neither the source nor Java: `compose.yaml` and `.env` in
+`/opt/gxp/backend` are enough. CI publishes an arm64 image for every push, `int` from
+`release/**` and `main` from `main`:
+
+```bash
+docker login ghcr.io -u <github-user>   # a classic token with read:packages only
+echo 'GXP_IMAGE=ghcr.io/nclsgnkl/guest-expierience-platform/gxp-backend:int' >> .env
+docker compose pull && docker compose up -d --no-build
+```
+
+The same last line updates the box; take a backup first.
+
+### Variables
+
 - `GXP_DB_PASSWORD` — PostgreSQL password (app and db service).
 - `GXP_ADMIN_USERNAME` — the **username of the first manager account**,
   optional, default `admin`; `^[a-z0-9][a-z0-9._-]{0,63}$`. Read on first
@@ -204,8 +220,7 @@ with the source.
   300 MB of download, needs 1 GB of free disk space for it (nothing of the file
   stays), takes up to two minutes on a Raspberry Pi 5 with a fast line and
   keeps about 130 MB in the database, up to about 400 MB with 8 busy stops
-  (for which a Java heap of 1 GB is enough; without a limit the backend may take
-  2 GB while loading). It happens after the first
+  (for which the Java heap of 1 GB that the image sets is enough). It happens after the first
   search, after every change of which stops are stored (not of their order), and
   at night when the source has something newer.
 - A load takes at most 48,000 trips and 1.2 million stop times for all stops
