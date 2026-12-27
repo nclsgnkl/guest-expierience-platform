@@ -56,7 +56,7 @@ public class FactoryResetControl {
         reset.runIfRequested();
     }
 
-    // The three below hold the monitor until their transaction has ended, which @Transactional
+    // The four below hold the monitor until their transaction has ended, which @Transactional
     // would not: nobody may dismiss a request between its commit and the end of the process.
 
     /**
@@ -72,17 +72,22 @@ public class FactoryResetControl {
             return new FactoryResetDto().state(FactoryResetState.NONE);
         }
         if (FactoryResetRequest.REQUESTED.equals(row.state)) {
-            abandon();
+            try {
+                abandonLeftBehind();
+            } catch (RuntimeException e) {
+                LOG.errorf("Factory reset: noting the failure failed (%s)", e.getClass().getSimpleName());
+            }
         }
         return new FactoryResetDto().state(FactoryResetState.FAILED);
     }
 
-    /** What is said to have failed must not take place at some later start. */
-    private void abandon() {
-        try {
+    /**
+     * What is said to have failed must not take place at some later start. Tried every minute until
+     * the database takes it; a request that this process has taken itself stays for the next start.
+     */
+    public synchronized void abandonLeftBehind() {
+        if (!restart.pending()) {
             QuarkusTransaction.requiringNew().run(repository::markFailed);
-        } catch (RuntimeException e) {
-            LOG.errorf("Factory reset: noting the failure failed (%s)", e.getClass().getSimpleName());
         }
     }
 

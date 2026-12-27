@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import java.util.List;
@@ -36,6 +37,9 @@ class FactoryResetRequestTest {
 
     @Inject
     RestartMock restart;
+
+    @Inject
+    FactoryResetControl control;
 
     @Inject
     EntityManager entityManager;
@@ -185,16 +189,45 @@ class FactoryResetRequestTest {
     @Test
     void aLeftBehindRequestIsReportedAndDismissedAlsoWhileTheDatabaseStoresNothing() {
         leftBehind("requested", 0);
-        execute("""
-                CREATE OR REPLACE FUNCTION pg_temp.full_disk() RETURNS trigger LANGUAGE plpgsql AS
-                    $$ BEGIN RAISE EXCEPTION USING ERRCODE = 'disk_full'; END $$;
-                CREATE TRIGGER full_disk BEFORE UPDATE ON factory_reset EXECUTE FUNCTION pg_temp.full_disk()""");
+        fillDisk();
 
         state("failed");
         assertEquals(1, stored().size());
 
         dismiss();
         state("none");
+    }
+
+    @Test
+    void whatWasReportedAsFailedIsNotedAsSoonAsTheDatabaseStoresAgain() {
+        leftBehind("requested", 0);
+        fillDisk();
+        state("failed");
+        assertThrows(RuntimeException.class, control::abandonLeftBehind);
+        assertEquals(List.of("requested " + ManagerFixtures.USERNAME + " 192.168.1.7 0"), stored());
+
+        execute("DROP TRIGGER full_disk ON factory_reset");
+        control.abandonLeftBehind();
+
+        assertEquals(List.of("failed " + ManagerFixtures.USERNAME + " 192.168.1.7 0"), stored());
+    }
+
+    /** Otherwise a power cut before the restart would lose it. */
+    @Test
+    void aRequestThatThisProcessHasTakenIsNotAbandoned() {
+        reset(manager, ManagerFixtures.PASSWORD).statusCode(202);
+
+        control.abandonLeftBehind();
+
+        assertEquals(List.of("requested " + ManagerFixtures.USERNAME + " 127.0.0.1 0"), stored());
+        state("requested");
+    }
+
+    private void fillDisk() {
+        execute("""
+                CREATE OR REPLACE FUNCTION pg_temp.full_disk() RETURNS trigger LANGUAGE plpgsql AS
+                    $$ BEGIN RAISE EXCEPTION USING ERRCODE = 'disk_full'; END $$;
+                CREATE TRIGGER full_disk BEFORE UPDATE ON factory_reset EXECUTE FUNCTION pg_temp.full_disk()""");
     }
 
     private void leftBehind(String state, int attempts) {
