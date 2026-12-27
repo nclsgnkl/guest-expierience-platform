@@ -20,14 +20,14 @@ public final class UpdateChannelMapper {
     private UpdateChannelMapper() {
     }
 
-    /** The row's fields onto a fresh status; {@code available} only when a verified manifest is stored. */
-    public static UpdateStatusDto toStatus(UpdateChannel row) {
+    /** The row's fields onto a fresh status; {@code available} only when the stored manifest is on offer. */
+    public static UpdateStatusDto toStatus(UpdateChannel row, boolean offered) {
         UpdateStatusDto status = new UpdateStatusDto()
                 .autoUpdateEnabled(row.autoUpdateEnabled)
                 .applyAt(HH_MM.format(row.applyAt))
                 .lastCheckAt(row.lastCheckAt == null ? null : row.lastCheckAt.atOffset(java.time.ZoneOffset.UTC))
                 .lastCheckOutcome(UpdateCheckOutcome.fromValue(row.lastCheckOutcome));
-        if (row.availableVersion != null) {
+        if (offered) {
             status.available(new AvailableUpdateDto()
                     .version(row.availableVersion)
                     .publishedAt(row.availablePublishedAt.atOffset(java.time.ZoneOffset.UTC))

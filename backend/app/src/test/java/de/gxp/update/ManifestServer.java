@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
@@ -18,8 +19,8 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
  * The manifest server every {@code @QuarkusTest} sees:
  * a JDK {@link HttpServer} on an ephemeral loopback port, registered
  * suite-wide (no extra Quarkus boot) and handed to the app as
- * {@code gxp.update.base-url} (and as the only host a token may go to). Serves {@code /manifest/stable.json} and
- * {@code .sig} from whatever a test last {@link #serve}d — nothing by
+ * {@code gxp.update.base-url} (and as the only host a token may go to). Serves {@code /manifest/stable.json},
+ * {@code /manifest/int.json} and their {@code .sig} from whatever a test last {@link #serve}d — nothing by
  * default (404), so the unrelated tests never see an update.
  */
 public class ManifestServer implements QuarkusTestResourceLifecycleManager {
@@ -44,7 +45,7 @@ public class ManifestServer implements QuarkusTestResourceLifecycleManager {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        server.createContext("/manifest/stable.json", exchange -> {
+        HttpHandler handler = exchange -> {
             boolean signature = exchange.getRequestURI().getPath().endsWith(".sig");
             int drip = signature ? signatureDripSeconds : manifestDripSeconds;
             SEEN_AUTHORIZATION.set(exchange.getRequestHeaders().getFirst("Authorization"));
@@ -58,7 +59,9 @@ public class ManifestServer implements QuarkusTestResourceLifecycleManager {
             } else {
                 respond(exchange, signature ? SIGNATURE.get() : MANIFEST.get());
             }
-        });
+        };
+        server.createContext("/manifest/stable.json", handler);
+        server.createContext("/manifest/int.json", handler);
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
         url = "http://127.0.0.1:" + server.getAddress().getPort();

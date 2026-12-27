@@ -16,25 +16,27 @@ import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import de.gxp.api.model.UpdateCheckOutcome;
-import de.gxp.audit.control.AuditControl;
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
+import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
-import de.gxp.property.control.PropertyControl;
 import de.gxp.update.ManifestServer;
 import de.gxp.update.TestSigningKeys;
 import de.gxp.update.entity.UpdateChannel;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -54,16 +56,6 @@ class UpdateCheckTest {
     UpdateControl control;
     @Inject
     UpdateStateStore store;
-    @Inject
-    ExchangeFiles files;
-    @Inject
-    ManifestClient client;
-    @Inject
-    ManifestVerifier verifier;
-    @Inject
-    PropertyControl propertyControl;
-    @Inject
-    AuditControl auditControl;
     @Inject
     EntityManager entityManager;
 
@@ -256,32 +248,167 @@ class UpdateCheckTest {
         assertTrue(new String(manifest, StandardCharsets.UTF_8).contains("\"channel\": \"stable\""));
         ManifestServer.serve(manifest, Base64.getEncoder().encode(TestSigningKeys.sign(manifest, TestSigningKeys.privateKey())));
 
-        assertEquals(UpdateCheckOutcome.INVALID_SIGNATURE, box("stable", stableKeys).runCheck());
+        assertEquals(UpdateCheckOutcome.INVALID_SIGNATURE, UpdateTestSupport.box("stable", stableKeys).runCheck());
         assertNull(store.load().availableVersion);
-        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, box("stable", intKeys).runCheck(), "only the key made the difference");
+        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, UpdateTestSupport.box("stable", intKeys).runCheck(), "only the key made the difference");
     }
 
     @Test
     void onlyIntAndStableStart() {
         for (String channel : List.of("int", "stable")) {
-            assertDoesNotThrow(() -> box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE).onStart(null));
+            assertDoesNotThrow(() -> UpdateTestSupport.box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE).onStart(null));
         }
         for (String channel : List.of("beta", "INT", "stable ", "")) {
-            assertThrows(IllegalStateException.class, () -> box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE).onStart(null), channel);
+            assertThrows(IllegalStateException.class, () -> UpdateTestSupport.box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE).onStart(null), channel);
         }
-    }
-
-    private UpdateControl box(String channel, String keyResource) {
-        return new UpdateControl(store, files, client, verifier, new SigningKeyLoader(keyResource),
-                propertyControl, auditControl, "1.0.0", Optional.of(ManifestServer.url()), channel, 0, true);
     }
 
     @Test
     void withoutKeysInTheImageUpdatesAreOffAndNoRequestIsMade() {
-        UpdateControl withoutKeys = box("stable", "update/does-not-exist.pem");
+        UpdateControl withoutKeys = UpdateTestSupport.box("stable", "update/does-not-exist.pem");
         int before = ManifestServer.hits();
         assertEquals(UpdateCheckOutcome.NO_TRUSTED_KEYS, withoutKeys.runCheck());
         assertFalse(withoutKeys.status().getConfigured());
         assertEquals(before, ManifestServer.hits());
+    }
+
+    // ------------------------------------------------------------ what a check does to the update found before
+
+    @Test
+    void onlyAVerifiedManifestReplacesTheUpdateFoundBefore() throws IOException {
+        ManifestServer.serveFixture();
+        control.useClock(FIXED);
+        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, control.runCheck());
+
+        ManifestServer.serveNothing();
+        assertKept(UpdateCheckOutcome.HTTP_ERROR);
+        UpdateTestSupport.useToken("some-token");
+        ManifestServer.refuse(401, Map.of());
+        assertKept(UpdateCheckOutcome.TOKEN_REJECTED);
+        UpdateTestSupport.useToken(null);
+        ManifestServer.serveNothing();
+        ManifestServer.serve(new byte[70_000], new byte[1]);
+        assertKept(UpdateCheckOutcome.TOO_LARGE);
+        ManifestServer.serve(UpdateTestSupport.manifest("stable", "1.0.2"), ManifestServer.fixture("manifest.json.sig"));
+        assertKept(UpdateCheckOutcome.INVALID_SIGNATURE);
+        UpdateTestSupport.serveSigned("{not json".getBytes(StandardCharsets.UTF_8));
+        assertKept(UpdateCheckOutcome.MALFORMED);
+        UpdateTestSupport.serveSigned(UpdateTestSupport.manifest("int", "1.0.2"));
+        assertKept(UpdateCheckOutcome.WRONG_CHANNEL);
+        control.useBaseUrl("http://127.0.0.1:1", true);
+        assertKept(UpdateCheckOutcome.UNREACHABLE);
+
+        control.useBaseUrl(ManifestServer.url(), true);
+        UpdateTestSupport.serveSigned(UpdateTestSupport.manifest("stable", "1.0.2"));
+        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, control.runCheck());
+        assertEquals("1.0.2", store.load().availableVersion);
+    }
+
+    private void assertKept(UpdateCheckOutcome outcome) throws IOException {
+        assertEquals(outcome, control.runCheck());
+        assertEquals(outcome, control.status().getLastCheckOutcome());
+        assertEquals("1.0.1", control.status().getAvailable().getVersion(), outcome.toString());
+        assertArrayEquals(ManifestServer.fixture("desired-update.json"),
+                Files.readAllBytes(UpdateTestSupport.EXCHANGE.resolve("desired-update.json")), outcome.toString());
+    }
+
+    @Test
+    void aFailureIsLoggedOnceUntilTheOutcomeChanges() throws IOException {
+        LogSweep log = new LogSweep();
+        log.start();
+        try {
+            UpdateControl withoutKeys = UpdateTestSupport.box("stable", "update/does-not-exist.pem");
+            withoutKeys.runCheck();
+            withoutKeys.runCheck();
+            assertEquals(1, linesWith(log, "no-trusted-keys"));
+
+            control.runCheck();
+            control.runCheck();
+            assertEquals(1, linesWith(log, "http-error"));
+            ManifestServer.serveFixture();
+            control.runCheck();
+            ManifestServer.serveNothing();
+            control.runCheck();
+            assertEquals(2, linesWith(log, "http-error"), "it worked in between");
+        } finally {
+            log.stop();
+        }
+    }
+
+    private static long linesWith(LogSweep log, String outcome) {
+        return log.fullText().lines().filter(line -> line.contains("Update check failed: " + outcome)).count();
+    }
+
+    // ------------------------------------------------------------ int
+
+    @Test
+    void intChecksEveryMinuteAndRequestsAtOnceStableDoesNeither() throws IOException {
+        UpdateControl stable = UpdateTestSupport.box("stable", TestSigningKeys.PUBLIC_SET_RESOURCE);
+        int before = ManifestServer.hits();
+        stable.checkEveryMinute();
+        assertEquals(before, ManifestServer.hits());
+
+        UpdateControl box = UpdateTestSupport.box("int", TestSigningKeys.PUBLIC_SET_RESOURCE);
+        box.checkForUpdate();
+        assertEquals(before, ManifestServer.hits(), "the hourly check is for stable");
+
+        UpdateTestSupport.serveSigned(UpdateTestSupport.manifest("int", "1.0.1"));
+        box.useClock(FIXED);
+        box.checkEveryMinute();
+        ExchangeFiles files = new ExchangeFiles(UpdateTestSupport.EXCHANGE);
+        assertEquals("1.0.1", files.readDesired().orElseThrow().version());
+        assertEquals(FIXED.instant(), files.readDesired().orElseThrow().applyNotBefore());
+
+        // 1.0.1 fails, 1.0.2 is published: it does not wait for anything
+        UpdateTestSupport.plantState("rolled-back", "1.0.1", FIXED.instant(), FIXED.instant(), "1.0.1");
+        box.checkEveryMinute();
+        assertTrue(files.readDesired().isEmpty());
+        UpdateTestSupport.serveSigned(UpdateTestSupport.manifest("int", "1.0.2"));
+        box.useClock(Clock.offset(FIXED, Duration.ofMinutes(1)));
+        box.checkEveryMinute();
+        assertEquals("1.0.2", files.readDesired().orElseThrow().version());
+        assertEquals(FIXED.instant().plusSeconds(60), files.readDesired().orElseThrow().applyNotBefore());
+
+        store.saveSettings(false, LocalTime.of(4, 0), FIXED.instant());
+        box.checkEveryMinute();
+        assertTrue(files.readDesired().isEmpty(), "automatic updates are off");
+        assertEquals("1.0.2", box.status().getAvailable().getVersion());
+    }
+
+    @Test
+    void aCheckStillRunningIsNotStartedAgain() throws Exception {
+        UpdateControl box = UpdateTestSupport.box("int", TestSigningKeys.PUBLIC_SET_RESOURCE);
+        ManifestServer.serveDripping(3, 0);
+        int before = ManifestServer.hits();
+        CompletableFuture<Void> first = CompletableFuture.runAsync(box::checkEveryMinute);
+        while (ManifestServer.hits() == before && !first.isDone()) {
+            Thread.sleep(20);
+        }
+        box.checkEveryMinute();
+        assertFalse(first.isDone(), "it came back without waiting");
+        assertEquals(before + 1, ManifestServer.hits());
+        first.get();
+    }
+
+    @Test
+    void aCheckThatEndsWhileAManagerSavesKeepsTheNewSettings() throws Exception {
+        CompletableFuture<String> check = new CompletableFuture<>();
+        QuarkusTransaction.requiringNew().run(() -> {
+            store.saveSettings(false, LocalTime.of(5, 30), FIXED.instant());
+            entityManager.flush();
+            Thread.ofPlatform().start(() -> {
+                try {
+                    check.complete(store.recordCheck(UpdateCheckOutcome.UNREACHABLE, null, null, null, FIXED.instant()));
+                } catch (RuntimeException e) {
+                    check.completeExceptionally(e);
+                }
+            });
+            assertThrows(TimeoutException.class, () -> check.get(500, TimeUnit.MILLISECONDS), "it waits for the manager");
+        });
+        assertEquals("never-checked", check.get(10, TimeUnit.SECONDS));
+        UpdateChannel row = store.load();
+        assertEquals("unreachable", row.lastCheckOutcome);
+        assertFalse(row.autoUpdateEnabled);
+        assertEquals(LocalTime.of(5, 30), row.applyAt);
     }
 }

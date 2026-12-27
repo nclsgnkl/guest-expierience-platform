@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.security.PublicKey;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
@@ -28,14 +29,14 @@ import de.gxp.infrastructure.http.ApiErrors;
 import de.gxp.property.control.PropertyControl;
 import de.gxp.update.entity.UpdateChannel;
 import de.gxp.update.entity.UpdateChannelMapper;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import jakarta.transaction.Transactional;
 
 /**
- * Control — the update channel's single public entry point: the hourly check
- * ({@link #checkForUpdate}), the desired-file reconciliation ({@link #reconcileDesiredUpdate}) and the
+ * Control — the update channel's single public entry point: the check
+ * ({@link #checkForUpdate}, {@link #checkEveryMinute}), the desired-file reconciliation ({@link #reconcileDesiredUpdate}) and the
  * four manager operations (audited). Orchestration only: the row lives behind
  * {@link UpdateStateStore} (short transactions of its own — HTTP and file
  * I/O never run inside one), the files behind {@link ExchangeFiles}.
@@ -49,6 +50,10 @@ public class UpdateControl {
     private static final Logger LOG = Logger.getLogger(UpdateControl.class);
     private static final Set<String> CHANNELS = Set.of("int", "stable");
     static final Duration APPLY_WINDOW = Duration.ofSeconds(ExchangeFiles.APPLY_WINDOW_SECONDS);
+    /** The old version never stopped running, so trying again is harmless. */
+    private static final Set<String> FAILED_BEFORE_SWAP = Set.of("pull-failed", "disk-full", "backup-failed", "interrupted");
+    /** On int; stable waits for the next apply time. */
+    static final Duration RETRY_AFTER = Duration.ofMinutes(15);
 
     private final UpdateStateStore store;
     private final ExchangeFiles files;
@@ -93,17 +98,28 @@ public class UpdateControl {
         this.allowPlainHttp = allowPlainHttp;
     }
 
-    /** An unknown channel refuses to boot rather than to 404 on every check. */
+    /**
+     * An unknown channel refuses to boot rather than to 404 on every check. A request left from before the start
+     * goes at once if it no longer holds, say because the address was removed: the updater does not wait.
+     */
     void onStart(@Observes StartupEvent event) {
         if (!CHANNELS.contains(channel)) {
             throw new IllegalStateException("GXP_UPDATE_CHANNEL must be int or stable");
+        }
+        try {
+            reconcileDesiredUpdate();
+        } catch (RuntimeException e) { // updates never keep the box from starting
+            LOG.warnf("Update reconcile at start failed: %s", e.getClass().getName());
         }
     }
 
     // ------------------------------------------------------------ scheduler entry points
 
-    /** Hourly: sleeps 0..jitter seconds (a fleet must not hit the server in one second), then checks. */
+    /** Hourly, for stable: sleeps 0..jitter seconds (a fleet must not hit the server in one second), then checks. */
     public void checkForUpdate() {
+        if (installsAtOnce()) {
+            return; // checkEveryMinute does it
+        }
         if (jitterSeconds > 0) {
             try {
                 Thread.sleep(Duration.ofSeconds(ThreadLocalRandom.current().nextLong(jitterSeconds + 1)));
@@ -115,51 +131,137 @@ public class UpdateControl {
         runCheck();
     }
 
+    /** Every minute, for int only: a new version is to run within minutes. */
+    public void checkEveryMinute() {
+        if (installsAtOnce()) {
+            runCheck();
+        }
+    }
+
     /**
-     * Every 15 minutes and after every request-path mutation: makes the desired file agree with the row, the settings, the
-     * updater's state and the clock. Idempotent per apply window.
+     * Makes the desired file agree with the row, the settings, the updater's state and the clock: at start, every
+     * 15 minutes, after every check and after every change by a manager. Never call it inside a transaction: it
+     * reads what is committed, and it waits for another run that may need the row.
+     *
+     * <p>A request is known by its {@code requestedAt} alone, and only equality counts. The clock may jump either
+     * way (a Raspberry Pi has none that survives a power cut), so "later than" says nothing about it.
      */
-    public void reconcileDesiredUpdate() {
+    public synchronized void reconcileDesiredUpdate() {
         UpdateChannel row = store.load();
-        if (row.availableVersion == null) {
-            files.deleteDesired();
-            return;
-        }
+        boolean offered = isOffered(row);
+        Optional<ExchangeFiles.DesiredUpdate> existing = files.readDesired().filter(desired -> isFor(desired, row));
         Optional<ExchangeFiles.UpdaterState> state = files.readState();
-        Instant lastRequestedAt = state.map(ExchangeFiles.UpdaterState::lastRequestedAt).orElse(null);
-        boolean manualPending = row.manualRequestedAt != null
-                && row.availableVersion.equals(row.manualRequestedVersion)
-                && (lastRequestedAt == null || row.manualRequestedAt.isAfter(lastRequestedAt));
-        if (manualPending) {
-            files.writeDesired(desired(row, row.manualRequestedAt, ExchangeFiles.REQUESTED_BY_MANUAL, row.manualRequestedAt));
-            return;
+        Instant handled = state.map(ExchangeFiles.UpdaterState::lastRequestedAt).orElse(null);
+        Instant now = UpdateStateStore.seconds(clock.instant());
+
+        if (row.manualRequestedAt != null) {
+            if (offered && row.availableVersion.equals(row.manualRequestedVersion)
+                    && !row.manualRequestedAt.equals(handled)) {
+                boolean waiting = existing.isPresent()
+                        && ExchangeFiles.REQUESTED_BY_MANUAL.equals(existing.get().requestedBy())
+                        && existing.get().requestedAt().equals(row.manualRequestedAt)
+                        && isOpen(existing.get(), now);
+                if (!waiting) {
+                    files.writeDesired(desired(row, row.manualRequestedAt, ExchangeFiles.REQUESTED_BY_MANUAL, now));
+                }
+                return;
+            }
+            // handled, or for a version no longer on offer; left there it would look new after the next request
+            store.clearManualRequest(row.manualRequestedAt);
         }
-        if (!row.autoUpdateEnabled) {
+
+        if (!offered || !row.autoUpdateEnabled || state.filter(s -> rulesOut(s, row.availableVersion)).isPresent()) {
             files.deleteDesired();
             return;
         }
-        String attempted = state.map(s -> s.dto().getAttemptedVersion()).orElse(null);
-        if (row.availableVersion.equals(attempted)) {
-            files.deleteDesired(); // hold rule: one automatic attempt per version, a retry is manual
+        boolean failedBefore = state.filter(s -> row.availableVersion.equals(s.dto().getAttemptedVersion())).isPresent();
+        Instant next = installsAtOnce() ? now : nextOccurrence(row, now);
+        boolean waiting = existing.isPresent()
+                && ExchangeFiles.REQUESTED_BY_AUTO.equals(existing.get().requestedBy())
+                && !(failedBefore && existing.get().requestedAt().equals(handled))
+                && (isOpen(existing.get(), now) || existing.get().applyNotBefore().equals(next));
+        if (waiting) {
+            return; // the updater has yet to act on it: requestedAt stays the same
+        }
+        if (failedBefore && installsAtOnce() && !retryIsDue(state.get(), now)) {
+            files.deleteDesired();
             return;
         }
-        Instant now = clock.instant();
-        Instant next = nextOccurrence(row, now);
-        Optional<ExchangeFiles.DesiredUpdate> existing = files.readDesired();
-        if (existing.isPresent() && existing.get().version().equals(row.availableVersion)
-                && ExchangeFiles.REQUESTED_BY_AUTO.equals(existing.get().requestedBy())
-                && existing.get().applyNotBefore().plus(APPLY_WINDOW).isAfter(now)
-                && (!existing.get().applyNotBefore().isAfter(now) || existing.get().applyNotBefore().equals(next))) {
-            return; // same window, still open (or currently open) — requestedAt stays stable
+        files.writeDesired(desired(row, newRequestTime(now, handled), ExchangeFiles.REQUESTED_BY_AUTO, next));
+    }
+
+    /** One automatic attempt per version, unless it failed before the versions were swapped. */
+    private static boolean rulesOut(ExchangeFiles.UpdaterState state, String version) {
+        return version.equals(state.rolledBackVersion())
+                || version.equals(state.dto().getAttemptedVersion()) && !FAILED_BEFORE_SWAP.contains(state.dto().getOutcome());
+    }
+
+    /** A failure later than now means the clock went back; then it is due as well. */
+    private static boolean retryIsDue(ExchangeFiles.UpdaterState state, Instant now) {
+        Instant failedAt = state.dto().getUpdatedAt().toInstant();
+        return failedAt.isAfter(now) || !now.isBefore(failedAt.plus(RETRY_AFTER));
+    }
+
+    /** Whether the updater would act on it now. */
+    private static boolean isOpen(ExchangeFiles.DesiredUpdate desired, Instant now) {
+        return !desired.applyNotBefore().isAfter(now) && desired.applyNotBefore().plus(APPLY_WINDOW).isAfter(now);
+    }
+
+    private static boolean isFor(ExchangeFiles.DesiredUpdate desired, UpdateChannel row) {
+        return Arrays.equals(desired.manifest(), row.availableManifest)
+                && Arrays.equals(desired.signature(), row.availableSignature);
+    }
+
+    /** Now, but never the time of the request handled last: after the clock went back it would pass for that one. */
+    private static Instant newRequestTime(Instant now, Instant handled) {
+        return now.equals(handled) ? now.plusSeconds(1) : now;
+    }
+
+    private boolean installsAtOnce() {
+        return "int".equals(channel);
+    }
+
+    /**
+     * Whether the stored manifest may be offered and installed. Checked at every use, because the row outlives the
+     * image: the version, the channel and the keys may have changed since it was stored.
+     */
+    private boolean isOffered(UpdateChannel row) {
+        if (row.availableVersion == null || whyOff() != null
+                || !verifier.verify(row.availableManifest, row.availableSignature, keys.keys())) {
+            return false;
         }
-        files.writeDesired(desired(row, now, ExchangeFiles.REQUESTED_BY_AUTO, next));
+        try {
+            return parser.accept(parser.parse(row.availableManifest), channel, running) == null;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** Why updates are off on this box, or {@code null}; then nothing is asked for, offered or installed. */
+    private UpdateCheckOutcome whyOff() {
+        String base = baseUrl;
+        if (base == null) {
+            return UpdateCheckOutcome.NOT_CONFIGURED;
+        }
+        if (keys.keys().isEmpty()) {
+            return UpdateCheckOutcome.NO_TRUSTED_KEYS;
+        }
+        if (!base.startsWith("https://") && !allowPlainHttp || client.withholdsToken(manifestUrl(base))) {
+            return UpdateCheckOutcome.INSECURE_BASE_URL;
+        }
+        return null;
+    }
+
+    private String manifestUrl(String base) {
+        return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/manifest/" + channel + ".json";
     }
 
     // ------------------------------------------------------------ the manager API
 
     /** The row, the configuration, the running version, the desired file's schedule and the updater's state — no raw bytes. */
     public UpdateStatusDto status() {
-        UpdateStatusDto status = UpdateChannelMapper.toStatus(store.load())
+        UpdateChannel row = store.load();
+        UpdateStatusDto status = UpdateChannelMapper.toStatus(row, isOffered(row))
                 .currentVersion(running.toString())
                 .channel(channel)
                 .configured(baseUrl != null && !keys.keys().isEmpty())
@@ -170,33 +272,37 @@ public class UpdateControl {
     }
 
     /** Audited one row per changed field; the desired file is reconciled at once. */
-    @Transactional
     public UpdateStatusDto updateSettings(UpdateSettingsRequest request) {
-        UpdateChannel row = store.load();
-        UpdateSettingsRequest before = new UpdateSettingsRequest().autoUpdateEnabled(row.autoUpdateEnabled)
-                .applyAt(row.applyAt.toString());
         LocalTime applyAt;
         try {
             applyAt = LocalTime.parse(request.getApplyAt());
         } catch (DateTimeException e) {
             throw ApiErrors.badRequest("validation-failed", "applyAt must be HH:MM");
         }
-        store.saveSettings(request.getAutoUpdateEnabled(), applyAt, clock.instant());
-        auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_UPDATE_SETTINGS, "1",
-                AuditControl.changedFields(before, request));
+        QuarkusTransaction.requiringNew().run(() -> {
+            UpdateChannel row = store.loadToChange();
+            UpdateSettingsRequest before = new UpdateSettingsRequest().autoUpdateEnabled(row.autoUpdateEnabled)
+                    .applyAt(row.applyAt.toString());
+            store.saveSettings(request.getAutoUpdateEnabled(), applyAt, clock.instant());
+            auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_UPDATE_SETTINGS, "1",
+                    AuditControl.changedFields(before, request));
+        });
         reconcileDesiredUpdate();
         return status();
     }
 
-    /** {@code 409 no-update-available} without a verified manifest; otherwise a manual request with apply-not-before = now. */
-    @Transactional
+    /** {@code 409 no-update-available} without an update on offer; otherwise a manual request with apply-not-before = now. */
     public UpdateStatusDto applyNow() {
         UpdateChannel row = store.load();
-        if (row.availableVersion == null) {
+        if (!isOffered(row)) {
             throw ApiErrors.conflict("no-update-available", "No verified update is available to apply");
         }
-        store.recordManualRequest(row.availableVersion, clock.instant());
-        auditControl.record(AuditControl.ACTION_UPDATE_APPLY, AuditControl.ENTITY_UPDATE, row.availableVersion, null);
+        Instant handled = files.readState().map(ExchangeFiles.UpdaterState::lastRequestedAt).orElse(null);
+        Instant requestedAt = newRequestTime(UpdateStateStore.seconds(clock.instant()), handled);
+        QuarkusTransaction.requiringNew().run(() -> {
+            store.recordManualRequest(row.availableVersion, requestedAt);
+            auditControl.record(AuditControl.ACTION_UPDATE_APPLY, AuditControl.ENTITY_UPDATE, row.availableVersion, null);
+        });
         reconcileDesiredUpdate();
         return status();
     }
@@ -231,31 +337,24 @@ public class UpdateControl {
     }
 
     private UpdateCheckOutcome fetchAndDecide() {
-        String base = baseUrl;
-        List<PublicKey> trusted = keys.keys();
-        if (base == null) {
-            return record(UpdateCheckOutcome.NOT_CONFIGURED, null);
+        UpdateCheckOutcome off = whyOff();
+        if (off != null) {
+            return record(off, null);
         }
-        if (trusted.isEmpty()) {
-            return record(UpdateCheckOutcome.NO_TRUSTED_KEYS, null);
-        }
-        if (!base.startsWith("https://") && !allowPlainHttp) {
-            return record(UpdateCheckOutcome.INSECURE_BASE_URL, null);
-        }
-        String prefix = (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/manifest/" + channel + ".json";
+        String url = manifestUrl(baseUrl);
         // ONE deadline for the whole check (at most 15 s): the .sig fetch gets what the manifest left
         long startedAt = System.nanoTime();
-        ManifestClient.Fetched manifest = client.get(prefix, ManifestClient.TOTAL_DEADLINE);
+        ManifestClient.Fetched manifest = client.get(url, ManifestClient.TOTAL_DEADLINE);
         if (!manifest.ok()) {
             return record(failureOf(manifest), manifest.exceptionClassName());
         }
         Duration remaining = ManifestClient.TOTAL_DEADLINE.minus(Duration.ofNanos(System.nanoTime() - startedAt));
-        ManifestClient.Fetched signatureText = client.get(prefix + ".sig", remaining);
+        ManifestClient.Fetched signatureText = client.get(url + ".sig", remaining);
         if (!signatureText.ok()) {
             return record(failureOf(signatureText), signatureText.exceptionClassName());
         }
         byte[] signature = decodeSignature(signatureText.body());
-        if (!verifier.verify(manifest.body(), signature, trusted)) {
+        if (!verifier.verify(manifest.body(), signature, keys.keys())) {
             return record(UpdateCheckOutcome.INVALID_SIGNATURE, null); // before any parse
         }
         Manifest parsed;
@@ -272,9 +371,11 @@ public class UpdateControl {
         return UpdateCheckOutcome.UPDATE_AVAILABLE;
     }
 
+    /** Logs a failure once, not at every check: int checks every minute. */
     private UpdateCheckOutcome record(UpdateCheckOutcome outcome, String exceptionClassName) {
-        store.recordCheck(outcome, null, null, null, clock.instant());
-        if (outcome != UpdateCheckOutcome.NO_UPDATE && outcome != UpdateCheckOutcome.NOT_CONFIGURED) {
+        String before = store.recordCheck(outcome, null, null, null, clock.instant());
+        if (!outcome.toString().equals(before) && outcome != UpdateCheckOutcome.NO_UPDATE
+                && outcome != UpdateCheckOutcome.NOT_CONFIGURED) {
             if (exceptionClassName == null) {
                 LOG.warnf("Update check failed: %s", outcome.toString());
             } else {

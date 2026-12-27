@@ -13,7 +13,8 @@ rückgängig.
   Veröffentlichung läuft er, auch tagsüber. **stable** bekommt nur, was von Hand freigegeben ist, und installiert es nachts
   zur eingestellten Uhrzeit (ab Werk 4:00 Uhr Ortszeit).
 - Installiert wird nur, was mit einem Schlüssel des eigenen Kanals signiert und neuer als die laufende Version ist. App und
-  Installationsdienst prüfen das unabhängig voneinander; im Zweifel gilt der Dienst. Ohne Schlüssel gibt es keine Updates.
+  Installationsdienst prüfen das unabhängig voneinander; im Zweifel gilt der Dienst. Ohne Schlüssel oder ohne Adresse der
+  Ablage gibt es keine Updates, auch kein schon gefundenes.
 - Ablauf: herunterladen, Datenbank sichern, neue Version starten, prüfen. Die Gästebildschirme sind dabei etwa eine Minute ohne
   Verbindung und zeigen den letzten Stand.
 - Wird die neue Version nicht gesund, kehrt die Box zur vorigen zurück. Hat das Release die Datenbank schon umgebaut, spielt sie

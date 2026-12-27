@@ -69,8 +69,11 @@ class ExchangeFiles {
             Instant applyNotBefore, byte[] manifest, byte[] signature) {
     }
 
-    /** The DTO plus the one field the reconcile rule needs that the contract does not expose. */
-    record UpdaterState(UpdaterStateDto dto, Instant lastRequestedAt) {
+    /**
+     * The DTO plus what the reconcile rule needs and the contract does not expose. {@code rolledBackVersion} is the
+     * version last rolled back, {@code null} if none; it outlives later attempts, which overwrite the outcome.
+     */
+    record UpdaterState(UpdaterStateDto dto, Instant lastRequestedAt, String rolledBackVersion) {
     }
 
     private final Path directory;
@@ -180,7 +183,8 @@ class ExchangeFiles {
                     .currentVersion(text(node, "currentVersion", SemanticVersion.PATTERN, false))
                     .previousImage(text(node, "previousImage", ManifestParser.ARTIFACT_REF, false))
                     .backupFile(text(node, "backupFile", BACKUP_FILE, false))
-                    .message(text(node, "message", CODE, false)), lastRequestedAt));
+                    .message(text(node, "message", CODE, false)), lastRequestedAt,
+                    text(node, "rolledBackVersion", SemanticVersion.PATTERN, false)));
         } catch (IOException | RuntimeException e) {
             LOG.warnf("Updater state file unreadable: %s", e.getClass().getName());
             return Optional.empty();

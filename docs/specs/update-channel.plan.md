@@ -29,10 +29,10 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
       Anfrage; Umleitungen nie folgen. 401 und 403 → `token-rejected`, 403/429 wegen Limit und 404 → `http-error`. Ohne Token wie bisher
 - [x] Tests (`ManifestClientTest`, `UpdateApiTest`): Umleitung auf zweiten Server bekommt nichts; Token fehlt in Log, Antwort und Protokoll, auch bei Fehlern
 **1c Ablauf**
-- [ ] Kanal `int` prüft jede Minute ohne Zufallspause und fordert sofort an; `stable` wie bisher. Log nur, wenn sich das Ergebnis ändert
-- [ ] Nur ein geprüftes Manifest ändert das vorgemerkte; `unreachable`, `http-error`, `token-rejected`, `too-large`, `invalid-signature` lassen es stehen.
+- [x] Kanal `int` prüft jede Minute ohne Zufallspause und fordert sofort an; `stable` wie bisher. Log nur, wenn sich das Ergebnis ändert
+- [x] Nur ein geprüftes Manifest ändert das vorgemerkte; `unreachable`, `http-error`, `token-rejected`, `too-large`, `invalid-signature` lassen es stehen.
       Vorgemerktes zählt nur, wenn es neuer als die laufende Version ist und Kanal und Signatur noch passen (sonst bietet die Box die eigene Version an)
-- [ ] Nach `pull-failed`, `disk-full`, `backup-failed`, `interrupted` neuer Auftrag: int nach 15 min, stable nächste Nacht; nie nach Rollback. Ein Auftrag von Hand ist
+- [x] Nach `pull-failed`, `disk-full`, `backup-failed`, `interrupted` neuer Auftrag: int nach 15 min, stable nächste Nacht; nie nach Rollback. Ein Auftrag von Hand ist
       erledigt, wenn `lastRequestedAt` gleich ist, und wird dann gelöscht (heute sperrt eine Zeit in der Zukunft). Tests: `ReconcileTest`, `UpdateCheckTest`
 **1d Drumherum**
 - [ ] `FactoryResetTest`: danach „automatisch“ und 4:00. `factory-reset.md`: Sicherungen des Update-Kanals bleiben, enthalten Gastnamen und WLAN-Passwort,

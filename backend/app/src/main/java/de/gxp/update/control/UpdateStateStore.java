@@ -20,8 +20,8 @@ import jakarta.transaction.Transactional;
  * <p>Every instant is stored at SECOND precision:
  * the desired file renders {@code requestedAt} without a fraction, the
  * updater copies that into {@code state.lastRequestedAt}, and the reconcile
- * rule compares the two — a sub-second {@code manualRequestedAt} would stay
- * "newer" than its own handled copy forever.
+ * rule compares the two — a sub-second {@code manualRequestedAt} would never
+ * equal its own handled copy.
  */
 @ApplicationScoped
 class UpdateStateStore {
@@ -38,16 +38,24 @@ class UpdateStateStore {
         return repository.theRow();
     }
 
+    /** The row for a caller that changes it in the same transaction. */
+    @Transactional(Transactional.TxType.MANDATORY)
+    UpdateChannel loadToChange() {
+        return repository.theRowToChange();
+    }
+
     /**
-     * Records a check outcome at {@code now}. {@code UPDATE_AVAILABLE} stores
-     * the parsed fields AND the verified raw bytes (written together — the
-     * table's CHECK ties them); every other outcome clears the stored manifest,
-     * so an update that stops being offered stops being "available".
+     * Records a check outcome at {@code at} and returns the one before.
+     * {@code UPDATE_AVAILABLE} stores the parsed fields AND the verified raw
+     * bytes (written together — the table's CHECK ties them), {@code NO_UPDATE}
+     * clears them: the publisher took the update back. Every other outcome means
+     * there was no manifest to go by, so what was found before stays.
      */
     @Transactional
-    void recordCheck(UpdateCheckOutcome outcome, Manifest manifest, byte[] manifestBytes, byte[] signature, Instant at) {
+    String recordCheck(UpdateCheckOutcome outcome, Manifest manifest, byte[] manifestBytes, byte[] signature, Instant at) {
         Instant now = seconds(at);
-        UpdateChannel row = repository.theRow();
+        UpdateChannel row = repository.theRowToChange();
+        String before = row.lastCheckOutcome;
         row.lastCheckAt = now;
         row.lastCheckOutcome = outcome.toString();
         if (outcome == UpdateCheckOutcome.UPDATE_AVAILABLE) {
@@ -57,7 +65,7 @@ class UpdateStateStore {
             row.availablePublishedAt = manifest.publishedAt();
             row.availableManifest = manifestBytes;
             row.availableSignature = signature;
-        } else {
+        } else if (outcome == UpdateCheckOutcome.NO_UPDATE) {
             row.availableVersion = null;
             row.availableArtifactRef = null;
             row.availableSha256 = null;
@@ -66,12 +74,13 @@ class UpdateStateStore {
             row.availableSignature = null;
         }
         row.updatedAt = now;
+        return before;
     }
 
     @Transactional
     void saveSettings(boolean autoUpdateEnabled, LocalTime applyAt, Instant at) {
         Instant now = seconds(at);
-        UpdateChannel row = repository.theRow();
+        UpdateChannel row = repository.theRowToChange();
         row.autoUpdateEnabled = autoUpdateEnabled;
         row.applyAt = applyAt;
         row.updatedAt = now;
@@ -80,10 +89,16 @@ class UpdateStateStore {
     @Transactional
     void recordManualRequest(String version, Instant at) {
         Instant now = seconds(at);
-        UpdateChannel row = repository.theRow();
+        UpdateChannel row = repository.theRowToChange();
         row.manualRequestedVersion = version;
         row.manualRequestedAt = now;
         row.updatedAt = now;
+    }
+
+    /** Forgets the manual request made at {@code requestedAt}, not one made since. */
+    @Transactional
+    void clearManualRequest(Instant requestedAt) {
+        repository.clearManualRequest(requestedAt);
     }
 
     /** The exchange-file precision ({@code ss'Z'}, no fraction). */

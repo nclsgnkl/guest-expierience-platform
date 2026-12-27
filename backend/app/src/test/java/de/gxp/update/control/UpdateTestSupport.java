@@ -1,11 +1,18 @@
 package de.gxp.update.control;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Optional;
 
+import de.gxp.audit.control.AuditControl;
+import de.gxp.property.control.PropertyControl;
 import de.gxp.update.ManifestServer;
+import de.gxp.update.TestSigningKeys;
 import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.persistence.EntityManager;
@@ -38,6 +45,45 @@ public final class UpdateTestSupport {
     /** The token the running application sends from now on; {@code null} for none. */
     public static void useToken(String token) {
         Arc.container().instance(ManifestClient.class).get().useToken(token);
+    }
+
+    /** The control of a box on {@code channel}, running 1.0.0; row, files and server are the shared ones. */
+    static UpdateControl box(String channel, String keyResource) {
+        return new UpdateControl(bean(UpdateStateStore.class), bean(ExchangeFiles.class), bean(ManifestClient.class),
+                bean(ManifestVerifier.class), new SigningKeyLoader(keyResource), bean(PropertyControl.class),
+                bean(AuditControl.class), "1.0.0", Optional.of(ManifestServer.url()), channel, 0, true);
+    }
+
+    private static <T> T bean(Class<T> type) {
+        return Arc.container().instance(type).get();
+    }
+
+    /** The shared fixture's manifest with another channel and version. */
+    static byte[] manifest(String channel, String version) throws IOException {
+        return new String(ManifestServer.fixture("manifest.json"), StandardCharsets.UTF_8)
+                .replace("\"stable\"", "\"" + channel + "\"").replace("1.0.1", version).getBytes(StandardCharsets.UTF_8);
+    }
+
+    static void serveSigned(byte[] manifest) {
+        ManifestServer.serve(manifest, Base64.getEncoder().encode(TestSigningKeys.sign(manifest)));
+    }
+
+    /** What the updater reports after it handled the request made at {@code requestedAt}. */
+    static void plantState(String outcome, String attemptedVersion, Instant requestedAt, Instant updatedAt,
+            String rolledBackVersion) throws IOException {
+        Files.writeString(EXCHANGE.resolve(ExchangeFiles.STATE_FILE), """
+                {
+                  "schemaVersion": 1,
+                  "updatedAt": "%s",
+                  "lastRequestedAt": "%s",
+                  "attemptedVersion": "%s",
+                  "outcome": "%s",
+                  "rolledBack": false,
+                  "currentImage": "gxp-backend:1.0.0",
+                  "rolledBackVersion": %s
+                }
+                """.formatted(updatedAt, requestedAt, attemptedVersion, outcome,
+                rolledBackVersion == null ? "null" : '"' + rolledBackVersion + '"'));
     }
 
     static void plantState(String fixtureName) throws IOException {

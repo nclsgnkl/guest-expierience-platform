@@ -7,8 +7,8 @@ import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * Scheduled work for {@code de.gxp.update}: the hourly manifest check and the 15-minute reconciliation of
- * the desired-update file. Same shape as the other schedulers — one class
+ * Scheduled work for {@code de.gxp.update}: the manifest check, hourly on stable and every minute on int,
+ * and the 15-minute reconciliation of the desired-update file. Same shape as the other schedulers — one class
  * per domain, the triggers and one delegating call each, the logic in
  * {@link UpdateControl}.
  *
@@ -29,7 +29,7 @@ class UpdateScheduler {
     }
 
     /**
-     * Hourly at minute 17 (Quartz cron; an off-the-hour minute so a fleet
+     * Hourly at minute 17, does nothing on int (Quartz cron; an off-the-hour minute so a fleet
      * does not line up with every other hourly job on the internet — the
      * Control adds 0–600 s of jitter on top). {@code SKIP}: a check still
      * sleeping its jitter or waiting on the server is never overlapped.
@@ -38,6 +38,16 @@ class UpdateScheduler {
     void checkForUpdate() {
         try {
             updateControl.checkForUpdate();
+        } catch (RuntimeException e) {
+            LOG.warnf("Update check job failed: %s", e.getClass().getName());
+        }
+    }
+
+    /** Every minute; does nothing on stable. */
+    @Scheduled(cron = "0 * * * * ?", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    void checkEveryMinute() {
+        try {
+            updateControl.checkEveryMinute();
         } catch (RuntimeException e) {
             LOG.warnf("Update check job failed: %s", e.getClass().getName());
         }

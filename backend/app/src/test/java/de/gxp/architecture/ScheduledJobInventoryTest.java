@@ -82,8 +82,9 @@ class ScheduledJobInventoryTest {
      * {@code every = "24h"} on purpose: a relative interval restarts with the
      * process, and a building's power cut restarts the process.
      *
-     * <p>The update channel adds its hourly manifest check (minute 17) and the
-     * reconcile of the desired-update file every 15 minutes.
+     * <p>The update channel adds its manifest check, hourly on stable (minute 17)
+     * and every minute on int, and the reconcile of the desired-update file every
+     * 15 minutes.
      */
     private static final List<String> PINNED_INVENTORY = List.of(
             "de.gxp.infrastructure.scheduler.AuditScheduler#pruneExpiredEntries cron=\"0 0 2 * * ?\"",
@@ -91,6 +92,7 @@ class ScheduledJobInventoryTest {
             "de.gxp.infrastructure.scheduler.DeviceScheduler#sweepExpiredPairingRequests cron=\"0 0 2 * * ?\"",
             "de.gxp.infrastructure.scheduler.FactoryResetScheduler#abandonLeftBehind cron=\"0 * * * * ?\"",
             "de.gxp.infrastructure.scheduler.ModuleScheduler#runModuleNightlyWork cron=\"0 0 3 * * ?\"",
+            "de.gxp.infrastructure.scheduler.UpdateScheduler#checkEveryMinute cron=\"0 * * * * ?\"",
             "de.gxp.infrastructure.scheduler.UpdateScheduler#checkForUpdate cron=\"0 17 * * * ?\"",
             "de.gxp.infrastructure.scheduler.UpdateScheduler#reconcileDesiredUpdate cron=\"0 */15 * * * ?\"");
 

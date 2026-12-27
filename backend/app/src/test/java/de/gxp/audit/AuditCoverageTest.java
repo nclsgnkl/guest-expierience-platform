@@ -91,11 +91,12 @@ class AuditCoverageTest {
 
     /**
      * Audited methods WITHOUT {@code @Transactional} — the login path commits
-     * inside {@code verifyLogin}, the update check talks HTTP.
+     * inside {@code verifyLogin}, the update channel talks HTTP and writes a file,
+     * neither inside a transaction.
      */
     private static final Map<String, List<String>> EXPLICIT_ENTRIES = Map.of(
             "de/gxp/auth/control/AuthControl.java", List.of("login"),
-            "de/gxp/update/control/UpdateControl.java", List.of("checkNow"));
+            "de/gxp/update/control/UpdateControl.java", List.of("updateSettings", "applyNow", "checkNow"));
 
     private static final String AUDIT_CALL = "auditControl.record";
 

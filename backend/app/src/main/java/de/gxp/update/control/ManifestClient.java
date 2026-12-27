@@ -132,6 +132,15 @@ class ManifestClient {
         this.token = token == null || token.isBlank() ? null : token.strip();
     }
 
+    /** Whether {@link #get} would refuse this address because a token is set that may not go there. */
+    boolean withholdsToken(String url) {
+        try {
+            return token != null && !mayReceiveToken(URI.create(url));
+        } catch (IllegalArgumentException e) {
+            return false; // no address at all, which get reports as unreachable
+        }
+    }
+
     /** One fetch with the full {@link #TOTAL_DEADLINE}. */
     Fetched get(String url) {
         return get(url, TOTAL_DEADLINE);
