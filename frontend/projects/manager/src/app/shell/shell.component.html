@@ -75,6 +75,7 @@
     </button>
   }
   <mat-divider />
+  <a mat-menu-item routerLink="/factory-reset">{{ t('reset.name') }}</a>
   <button mat-menu-item (click)="logout()">
     {{ t('account.logout', { user: session.user() ?? '' }) }}
   </button>

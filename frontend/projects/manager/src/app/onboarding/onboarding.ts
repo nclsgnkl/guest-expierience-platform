@@ -14,6 +14,7 @@ import { TextKey, TextService } from '../core/i18n/text.service';
 import { EDITORS } from '../core/modules/module-editor';
 import { problemOf } from '../core/session/attempt';
 import { SAVES_NOTHING } from '../core/session/session.service';
+import { FactoryReset } from '../factory-reset/factory-reset';
 import { SetupStep, stepsOf } from './steps';
 
 /**
@@ -26,6 +27,7 @@ export class Onboarding {
   private readonly router = inject(Router);
   private readonly editors = inject(EDITORS);
   private readonly texts = inject(TextService);
+  private readonly reset = inject(FactoryReset);
 
   readonly steps = computed(() => stepsOf(this.editors, this.texts.language(), this.texts.t));
 
@@ -92,7 +94,16 @@ export class Onboarding {
   reload(): Promise<void> {
     return (this.reading ??= this.enqueue(async () => {
       try {
-        this.stored.set(await firstValueFrom(this.box.getOnboarding()));
+        const progress = await firstValueFrom(this.box.getOnboarding());
+        // the overview says that a reset has failed; "Willkommen" would look like it had worked
+        if (
+          progress.state === OnboardingState.New &&
+          !this.welcomed() &&
+          (await this.reset.hasFailed())
+        ) {
+          this.welcomed.set(true);
+        }
+        this.stored.set(progress);
         this.problem.set(undefined);
       } catch (error) {
         this.stored.set(undefined);

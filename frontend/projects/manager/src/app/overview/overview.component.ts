@@ -11,6 +11,7 @@ import { LANGUAGE_TEXTS } from '../core/house/start-choices';
 import { TextKey, TextService } from '../core/i18n/text.service';
 import { EDITORS, editorPath } from '../core/modules/module-editor';
 import { Reading } from '../core/page/reading';
+import { ResetFailedComponent } from '../factory-reset/reset-failed.component';
 import { Onboarding } from '../onboarding/onboarding';
 import { SetupProgressComponent } from '../onboarding/setup-progress.component';
 import { PreviewButtonComponent } from '../preview/preview-button.component';
@@ -25,7 +26,13 @@ const SCREEN_TEXTS: Record<RoomState['screen'], TextKey> = {
 /** Who is here, who comes and goes, which screens do not report. */
 @Component({
   selector: 'app-overview',
-  imports: [NgIcon, PreviewButtonComponent, RouterLink, SetupProgressComponent],
+  imports: [
+    NgIcon,
+    PreviewButtonComponent,
+    ResetFailedComponent,
+    RouterLink,
+    SetupProgressComponent,
+  ],
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.css',
 })

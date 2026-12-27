@@ -21,6 +21,7 @@ export const ACTION_TEXTS: Readonly<Record<string, Texts>> = {
     'second-factor-confirm': 'log.factorConfirmed',
     'second-factor-disable': 'log.factorDisabled',
     'recovery-codes-regenerate': 'log.codesRenewed',
+    'factory-reset': 'log.factoryReset',
   },
   property: { update: 'log.propertyChanged' },
   room: {

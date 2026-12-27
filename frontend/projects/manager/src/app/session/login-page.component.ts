@@ -1,16 +1,25 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon } from '@ng-icons/core';
 
 import { LANGUAGES, TextService } from '../core/i18n/text.service';
+import { SessionService } from '../core/session/session.service';
+import { FactoryReset } from '../factory-reset/factory-reset';
 import { LoginFormComponent } from './login-form.component';
 
 @Component({
   selector: 'app-login-page',
-  imports: [LoginFormComponent, RouterLink],
+  imports: [LoginFormComponent, NgIcon, RouterLink],
   template: `
     <main class="login">
       <p class="login__app">{{ t('app.name') }}</p>
       <h1>{{ t('login.title') }}</h1>
+      @if (afterRestart()) {
+        <p class="notice notice--info login__notice">
+          <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+          <span>{{ t('reset.restarted') }}</span>
+        </p>
+      }
       <app-login-form />
       <details>
         <summary>{{ t('login.forgotten') }}</summary>
@@ -46,6 +55,10 @@ import { LoginFormComponent } from './login-form.component';
       color: var(--color-text-muted);
     }
 
+    .login__notice {
+      margin: 0;
+    }
+
     .login__languages {
       display: flex;
       gap: 0.5rem;
@@ -71,7 +84,13 @@ import { LoginFormComponent } from './login-form.component';
   `,
 })
 export class LoginPageComponent {
+  private readonly session = inject(SessionService);
+  private readonly reset = inject(FactoryReset);
   protected readonly texts = inject(TextService);
   protected readonly t = this.texts.t;
   protected readonly languages = LANGUAGES;
+  /** Only until the first login: whoever logs out later knows. */
+  protected readonly afterRestart = computed(
+    () => this.reset.restarted && this.session.logins() === 0,
+  );
 }

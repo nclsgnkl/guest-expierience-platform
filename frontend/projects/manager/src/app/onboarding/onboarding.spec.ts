@@ -17,6 +17,7 @@ import { Box, PROPERTY, provideApp, tokenOf } from '../testing/box';
 import { stepsOf } from './steps';
 
 const ONBOARDING = '/api/manager/onboarding';
+const RESET = '/api/manager/factory-reset';
 const NEW: OnboardingDto = { state: 'new', steps: {} };
 
 describe('initial setup', () => {
@@ -42,9 +43,13 @@ describe('initial setup', () => {
   }
 
   /** Logged in on a box that has got this far. */
-  async function begin(progress: OnboardingDto, address = '/'): Promise<void> {
+  async function begin(progress: OnboardingDto, address = '/', reset = 'none'): Promise<void> {
     await logIn(address);
+    box.open(RESET); // of the overview, which Welcome replaces
     box.answer(await box.request('GET', ONBOARDING), progress);
+    if (progress.state === 'new') {
+      box.answer(await box.request('GET', RESET), { state: reset });
+    }
     await box.settled(fixture);
   }
 
@@ -97,6 +102,15 @@ describe('initial setup', () => {
     await open('/');
     expect(url()).toBe('/');
     expect(strip()).toBeUndefined();
+  });
+
+  it('does not welcome when the box is only as new as before because a reset failed', async () => {
+    await begin(NEW, '/', 'failed');
+    expect(url()).toBe('/');
+
+    await open('/log');
+    await open('/');
+    expect(url()).toBe('/');
   });
 
   it('does not come back after "Später" either when the box did not save it', async () => {

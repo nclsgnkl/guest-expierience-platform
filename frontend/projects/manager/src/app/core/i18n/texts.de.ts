@@ -124,6 +124,43 @@ export const de = {
   'setup.everydayStays': 'Gäste eintragen, auch am Handy',
   'setup.everydayLog': 'wer was geändert hat',
 
+  'reset.name': 'Auf Werkseinstellungen zurücksetzen',
+  'reset.deleted': 'Das wird gelöscht',
+  'reset.deletedHouse': 'Unterkunft, Zimmer und Aufenthalte',
+  'reset.deletedLook': 'Texte, Bilder und Farben',
+  'reset.deletedSections': 'WLAN und alle anderen Bereiche',
+  'reset.deletedScreens': 'Alle gekoppelten Bildschirme',
+  'reset.deletedLog': 'Protokoll und andere Konten',
+  'reset.kept': 'Das bleibt',
+  'reset.keptAccount': 'Dein Konto „{user}“ mit seinem Passwort',
+  'reset.keptCertificate': 'Das Zertifikat: Tablets und PCs vertrauen der Box weiter',
+  'reset.keptPi': 'Der Raspberry Pi selbst',
+  'reset.guest': 'Gerade da: {guests}. Ihr Bildschirm zeigt danach nur noch einen Kopplungscode.',
+  'reset.guests':
+    'Gerade da: {guests}. Ihre Bildschirme zeigen danach nur noch einen Kopplungscode.',
+  'reset.guestsUnknown': 'Ob gerade Gäste da sind, ließ sich nicht prüfen.',
+  'reset.understood': 'Ich weiß, dass sich das nicht rückgängig machen lässt.',
+  'reset.password': 'Dein Passwort',
+  'reset.submit': 'Alles löschen und neu beginnen',
+  'reset.wrong': 'Das Passwort stimmt nicht.',
+  'reset.onSiteOnly': 'Zurücksetzen geht nur im WLAN der Unterkunft, nicht von außerhalb.',
+  'reset.inProgress': 'Die Box wird gerade schon zurückgesetzt und startet gleich neu.',
+  'reset.loginEnded':
+    'Deine Sitzung war beendet, das Zurücksetzen hat nicht begonnen. Gib dein Passwort noch einmal ein.',
+  'reset.notBegun':
+    'Das Zurücksetzen hat nicht begonnen. Es ist nichts gelöscht. Versuche es noch einmal.',
+  'reset.waiting': 'Die Box wird zurückgesetzt und startet neu.',
+  'reset.waitingText':
+    'Lass sie am Strom. Danach meldest du dich mit deinem bisherigen Passwort an.',
+  'reset.noAnswer': 'Die Box antwortet gerade nicht.',
+  'reset.noAnswerText':
+    'Vielleicht wird sie schon zurückgesetzt. Lass sie am Strom und diese Seite offen: Sie prüft das und macht von selbst weiter.',
+  'reset.long':
+    'Das dauert länger als üblich. Trenne die Box kurz vom Strom; sie macht dann von selbst weiter.',
+  'reset.restarted': 'Die Box ist neu gestartet. Melde dich mit deinem bisherigen Passwort an.',
+  'reset.failed': 'Das Zurücksetzen hat nicht geklappt. Es ist nichts gelöscht.',
+  'reset.dismiss': 'Ausblenden',
+
   'overview.loading': 'Wird geladen …',
   'overview.retry': 'Noch einmal versuchen',
   'overview.asOf': 'Stand {time}',
@@ -672,6 +709,7 @@ export const de = {
   'log.factorConfirmed': 'Zweiten Faktor eingeschaltet',
   'log.factorDisabled': 'Zweiten Faktor ausgeschaltet',
   'log.codesRenewed': 'Neue Wiederherstellungscodes erstellt',
+  'log.factoryReset': 'Auf Werkseinstellungen zurückgesetzt',
   'log.propertyChanged': 'Unterkunft geändert',
   'log.roomCreated': 'Zimmer angelegt',
   'log.roomChanged': 'Zimmer geändert',

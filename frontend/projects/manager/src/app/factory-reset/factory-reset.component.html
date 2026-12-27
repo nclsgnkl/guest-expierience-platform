@@ -1,0 +1,88 @@
+<article class="reset">
+  <h1>{{ t('reset.name') }}</h1>
+
+  <div class="lists">
+    <section>
+      <h2>{{ t('reset.deleted') }}</h2>
+      <ul>
+        @for (text of deleted; track text) {
+          <li>{{ t(text) }}</li>
+        }
+      </ul>
+    </section>
+    <section>
+      <h2>{{ t('reset.kept') }}</h2>
+      <ul>
+        <li>{{ t('reset.keptAccount', { user: session.user() ?? '' }) }}</li>
+        <li>{{ t('reset.keptCertificate') }}</li>
+        <li>{{ t('reset.keptPi') }}</li>
+      </ul>
+    </section>
+  </div>
+
+  <div role="status">
+    @if (warning(); as text) {
+      <p class="notice notice--warning">
+        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+        <span>{{ text }}</span>
+      </p>
+    }
+    @if (reading.problem()) {
+      <p class="notice notice--warning">
+        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+        <span>{{ t('reset.guestsUnknown') }}</span>
+        <button
+          type="button"
+          class="button button--plain"
+          [disabled]="reading.loading()"
+          (click)="reading.load()"
+        >
+          {{ t('overview.retry') }}
+        </button>
+      </p>
+    }
+  </div>
+
+  <form
+    class="form"
+    novalidate
+    (submit)="submit($event)"
+    (input)="ready.set(isReady())"
+    (change)="ready.set(isReady())"
+  >
+    <label class="check">
+      <input #understood type="checkbox" name="understood" />
+      {{ t('reset.understood') }}
+    </label>
+    <label class="field password">
+      <span class="field__label">{{ t('reset.password') }}</span>
+      <!-- not to be filled in by a browser that somebody left open -->
+      <input
+        #password
+        class="field__input"
+        type="password"
+        name="password"
+        autocomplete="off"
+        aria-describedby="reset-password-note"
+        [attr.aria-invalid]="attempt.problem() === 'reset.wrong'"
+      />
+      <span class="field__note" id="reset-password-note">
+        <span class="problem" role="alert">{{ atField() }}</span>
+        @if (attempt.seconds() > 0) {
+          <span class="problem">{{ t('problem.wait', { time: attempt.waitTime() }) }}</span>
+        }
+      </span>
+    </label>
+    <p class="problem" role="alert">{{ besides() }}</p>
+    <div class="actions">
+      <button
+        type="submit"
+        class="button button--warning"
+        [disabled]="!ready() || attempt.busy() || attempt.seconds() > 0"
+      >
+        {{ t('reset.submit') }}
+      </button>
+      <a class="button" routerLink="/">{{ t('password.cancel') }}</a>
+    </div>
+  </form>
+</article>

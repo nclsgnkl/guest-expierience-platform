@@ -90,6 +90,12 @@ export const routes: Routes = [
     loadComponent: () => import('./onboarding/setup.component').then((file) => file.SetupComponent),
   },
   {
+    path: 'factory-reset',
+    data: { name: 'reset.name' satisfies TextKey },
+    loadComponent: () =>
+      import('./factory-reset/factory-reset.component').then((file) => file.FactoryResetComponent),
+  },
+  {
     path: 'log',
     loadComponent: () => import('./audit-log/log.component').then((file) => file.LogComponent),
   },
