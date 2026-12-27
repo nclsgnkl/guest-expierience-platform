@@ -12,6 +12,8 @@ export * from './auditPageDto';
 export * from './confirmPairingRequest';
 export * from './deviceDto';
 export * from './deviceUpdateRequest';
+export * from './factoryResetDto';
+export * from './factoryResetState';
 export * from './guestActionCard';
 export * from './guestBrand';
 export * from './guestContent';

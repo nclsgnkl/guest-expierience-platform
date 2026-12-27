@@ -8,6 +8,7 @@ api/managerAssets.service.ts
 api/managerAudit.service.ts
 api/managerAuth.service.ts
 api/managerDevices.service.ts
+api/managerFactoryReset.service.ts
 api/managerMenu.service.ts
 api/managerModuleInfo.service.ts
 api/managerModuleSurroundings.service.ts
@@ -40,6 +41,8 @@ model/auditPageDto.ts
 model/confirmPairingRequest.ts
 model/deviceDto.ts
 model/deviceUpdateRequest.ts
+model/factoryResetDto.ts
+model/factoryResetState.ts
 model/guestActionCard.ts
 model/guestBrand.ts
 model/guestContent.ts

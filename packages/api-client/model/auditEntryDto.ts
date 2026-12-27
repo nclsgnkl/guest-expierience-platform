@@ -25,7 +25,7 @@ export interface AuditEntryDto {
     address: string;
     viaProxy: boolean;
     /**
-     * login-success, login-failure, create, update, delete, replace, confirm, rename, revoke, user-create, user-deactivate, user-reactivate, password-reset, password-change, second-factor-reset, second-factor-enroll, second-factor-confirm, second-factor-disable, recovery-codes-regenerate.
+     * login-success, login-failure, create, update, delete, replace, confirm, rename, revoke, user-create, user-deactivate, user-reactivate, password-reset, password-change, second-factor-reset, second-factor-enroll, second-factor-confirm, second-factor-disable, recovery-codes-regenerate, factory-reset (the first entry of a box that was reset).
      */
     action: string;
     /**

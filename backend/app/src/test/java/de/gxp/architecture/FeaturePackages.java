@@ -72,7 +72,7 @@ final class FeaturePackages {
     /** Holds one feature per module; a module has an entity only when it owns a table. */
     private static final String MODULES = "modules";
 
-    private static final List<String> FEATURES_WITHOUT_ENTITIES = List.of("text", "guest", "auth", "factoryreset");
+    private static final List<String> FEATURES_WITHOUT_ENTITIES = List.of("text", "guest", "auth");
 
     /**
      * Feature packages that legitimately have NO {@code .boundary} package.
@@ -80,7 +80,7 @@ final class FeaturePackages {
      * exposes no HTTP surface at all, so it has no {@code *Resource} to hold.
      * Every other feature answers the contract.
      */
-    private static final List<String> FEATURES_WITHOUT_BOUNDARIES = List.of("text", "modulehost", "factoryreset");
+    private static final List<String> FEATURES_WITHOUT_BOUNDARIES = List.of("text", "modulehost");
 
     /** The three sub-packages a feature may hold — nothing else (spec §4). */
     static final List<String> LAYOUT = List.of("boundary", "control", "entity");

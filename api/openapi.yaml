@@ -49,6 +49,10 @@ tags:
       Control.
   - name: manager-onboarding
     description: How far the box's initial setup has got, shared by all managers.
+  - name: manager-factory-reset
+    description: >-
+      Resets the box to factory settings. Only the account that asks for it
+      stays; the box restarts to do it.
   - name: manager-property
     description: >-
       The single property (invariant 4 — exactly one row, no create/delete).
@@ -691,6 +695,105 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "401":
           description: Missing, unknown or expired token.
+  /api/manager/factory-reset:
+    get:
+      tags: [manager-factory-reset]
+      operationId: getFactoryReset
+      summary: Read whether a reset is under way or has failed
+      description: >-
+        After a reset that succeeded the state is `none`, as on a box that was
+        never reset.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactoryResetDto"
+        "401":
+          description: Missing, unknown or expired token.
+    post:
+      tags: [manager-factory-reset]
+      operationId: requestFactoryReset
+      summary: Reset the box to factory settings — requires the current password
+      description: >-
+        Deletes everything but the caller's account with its password and second
+        factor. The box restarts right after the answer and resets itself while
+        it starts, all or nothing. Every session ends: once the box answers the
+        old token with 401, the reset is done or has failed. Asking again before
+        the restart changes nothing.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordConfirmationRequest"
+      responses:
+        "202":
+          description: The reset is noted durably; the box restarts now. The state is `requested`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactoryResetDto"
+        "400":
+          description: Current password mismatch (code `current-password-mismatch`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+        "403":
+          description: >-
+            The request came through the trusted proxy (code
+            `factory-reset-on-site-only`); the password was not verified.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: >-
+            Another account has just asked for a reset, which is under way (code
+            `factory-reset-in-progress`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            The caller's address has exhausted its login budget (the
+            current-password check shares it; code `too-many-attempts`).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      tags: [manager-factory-reset]
+      operationId: dismissFactoryReset
+      summary: Dismiss the note about a reset that has failed
+      description: Idempotent.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: The state is `none`.
+        "401":
+          description: Missing, unknown or expired token.
+        "409":
+          description: >-
+            A reset is under way and cannot be stopped any more (code
+            `factory-reset-in-progress`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/manager/property:
     get:
       tags: [manager-property]
@@ -3072,6 +3175,18 @@ components:
             In no particular order.
           additionalProperties:
             $ref: "#/components/schemas/OnboardingStepState"
+    FactoryResetState:
+      type: string
+      enum: [none, requested, failed]
+      description: >-
+        `requested`: the box is about to restart. `failed`: nothing was deleted;
+        stays until it is dismissed or a new reset is asked for.
+    FactoryResetDto:
+      type: object
+      required: [state]
+      properties:
+        state:
+          $ref: "#/components/schemas/FactoryResetState"
     StayStatus:
       type: string
       description: Stored state; "active" is derived (BOOKED and check-in ≤ now < check-out).
@@ -3490,7 +3605,8 @@ components:
             user-deactivate, user-reactivate, password-reset,
             password-change, second-factor-reset, second-factor-enroll,
             second-factor-confirm, second-factor-disable,
-            recovery-codes-regenerate.
+            recovery-codes-regenerate, factory-reset (the first entry of a box
+            that was reset).
         entity:
           type: string
           description: >-
