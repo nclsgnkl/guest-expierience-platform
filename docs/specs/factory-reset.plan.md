@@ -46,9 +46,9 @@ von selbst weiter.“
 
 ## Blöcke
 **1 Zurücksetzen beim Start** (Backend)
-- [ ] Zuerst belegen, dass Flyway mit der Konfiguration von Quarkus auch aus dem gepackten Jar in ein zweites Schema migriert
-- [ ] Migration für die Vormerkung; Ablauf 2 und 3 mit wählbaren Schemanamen, damit Tests nicht die gemeinsame Datenbank leeren
-- [ ] Tests: Ergebnis gleicht einer frischen Datenbank bis auf Konto und Protokolleintrag; unbekannte Zusatztabelle ist weg; Fehler in
+- [x] Zuerst belegen, dass Flyway mit der Konfiguration von Quarkus auch aus dem gepackten Jar in ein zweites Schema migriert
+- [x] Migration für die Vormerkung; Ablauf 2 und 3 mit Tests in eigenen Datenbanken, damit sie nicht die gemeinsame leeren
+- [x] Tests: Ergebnis gleicht einer frischen Datenbank bis auf Konto und Protokolleintrag; unbekannte Zusatztabelle ist weg; Fehler in
       Migration oder Tausch → alles alt, „misslungen“, Start gelingt; Rest eines Abbruchs stört nicht; dritter Versuch ist der letzte;
       Start ohne `GXP_ADMIN_PASSWORD` gelingt
 
