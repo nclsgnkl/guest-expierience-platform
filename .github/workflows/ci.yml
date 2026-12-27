@@ -113,14 +113,17 @@ jobs:
           GXP_DB_PASSWORD: only-for-this-run
           GXP_ADMIN_PASSWORD: only-for-this-run
           GXP_TLS_HOST: localhost
+          COMPOSE_FILE: compose.yaml:${{ runner.temp }}/port.yaml
         run: |
+          # Port 443 is taken on GitHub's runners.
+          echo 'services: { app: { ports: !override ["9443:8443"] } }' > "$RUNNER_TEMP/port.yaml"
           if ! docker compose up -d --no-build --wait --wait-timeout 180; then
             docker compose logs --tail 200
             exit 1
           fi
-          curl -fsSk https://localhost/api/system/ready
-          curl -fsSk -o /dev/null https://localhost/
-          curl -fsSk -o /dev/null https://localhost/manage/
+          curl -fsSk https://localhost:9443/api/system/ready
+          curl -fsSk -o /dev/null https://localhost:9443/
+          curl -fsSk -o /dev/null https://localhost:9443/manage/
           docker compose logs app | grep -F 'exec ' || true
           docker stats --no-stream
       - uses: actions/upload-artifact@v4
