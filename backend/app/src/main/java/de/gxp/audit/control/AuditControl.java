@@ -61,6 +61,9 @@ public class AuditControl {
     public static final String ACTION_SECOND_FACTOR_DISABLE = "second-factor-disable";
     public static final String ACTION_RECOVERY_CODES_REGENERATE = "recovery-codes-regenerate";
     public static final String ACTION_FACTORY_RESET = "factory-reset";
+    /** A manual apply-now / check-now (the settings change reuses {@link #ACTION_UPDATE}). */
+    public static final String ACTION_UPDATE_APPLY = "update-apply";
+    public static final String ACTION_UPDATE_CHECK = "update-check";
 
     // entities
     public static final String ENTITY_USER = "user";
@@ -73,6 +76,8 @@ public class AuditControl {
     public static final String ENTITY_WIDGETS = "widgets";
     public static final String ENTITY_DEVICE = "device";
     public static final String ENTITY_MODULE_CONTENT = "module-content";
+    public static final String ENTITY_UPDATE = "update";
+    public static final String ENTITY_UPDATE_SETTINGS = "update-settings";
     /**
      * The entity id of the property scope for {@code menu-config} / {@code action-cards} / {@code widgets} (rooms
      * use their id).

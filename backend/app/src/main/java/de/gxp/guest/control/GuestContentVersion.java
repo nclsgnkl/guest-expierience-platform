@@ -16,7 +16,7 @@ import de.gxp.audit.control.AuditControl;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * Control collaborator (package-private, REQ-946/REQ-947) — the guest
+ * Control collaborator (package-private) — the guest
  * content version stamp: a 64-hex value that changes whenever what THIS room
  * renders could have changed, computed WITHOUT composing or serializing the
  * payload. That is the whole point: the retired response filter that used to
@@ -27,14 +27,12 @@ import jakarta.enterprise.context.ApplicationScoped;
  * <ul>
  * <li><b>bootId</b> — a {@link UUID} fixed at construction. Covers everything
  * that changes content without writing a row: migrations, seeders, the
- * server-side settings-chrome constants, and any release that used to be
- * delivered by the signed update channel (dormant in
- * {@code attic/update-channel/}).</li>
+ * server-side settings-chrome constants, and any other change a release brings.</li>
  * <li><b>audit sequence</b> — {@link AuditControl#latestSequence()}. Every
- * manager mutation writes an audit row (constitution v1.8.1) and
+ * manager mutation writes an audit row and
  * {@code AuditCoverageTest} enforces it, so this is a write counter for
  * content with no second counter to keep in step.</li>
- * <li><b>roomId</b> — two rooms must never share a stamp (REQ-947), even when
+ * <li><b>roomId</b> — two rooms must never share a stamp, even when
  * their content is identical.</li>
  * <li><b>stay fingerprint</b> — covers the two invalidations that write
  * nothing at all: the CLOCK-driven occupancy transitions (check-in and
@@ -70,7 +68,7 @@ class GuestContentVersion {
      *
      * <p>Bucketing turns both from unbounded silent staleness into at most
      * five minutes of latency. At the kiosk's 30 s poll that is nine 304s and
-     * one 200 — REQ-946 wins ~90% of polls rather than 100%, and REQ-947 is
+     * one 200: the 304 wins ~90% of polls rather than 100%, and the stamp is
      * robust instead of exhaustive-by-inspection. <b>Do not delete this term.</b>
      */
     static final long STAMP_REFRESH_SECONDS = 300;

@@ -54,8 +54,7 @@ The Javadoc in `de.gxp.modulespi` is the contract; the kiosk's half is in
 - No SQL, bind-parameter or request-body logging.
 
 ## Database, scheduling, config
-- Flyway only. Nothing is deployed yet; from the first deployment on, **never
-  edit an applied migration**, comments included
+- Flyway only. **Never edit an applied migration**, comments included
   (checksum).
 - `@Scheduled` only in `de.gxp.infrastructure.scheduler`, never on a Boundary:
   one delegating call, cron (not `every`), `concurrentExecution = SKIP`, catch

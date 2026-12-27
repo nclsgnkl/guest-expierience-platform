@@ -16,11 +16,11 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 
 ## PR 1 Backend
 **1a Zurückholen**
-- [ ] Dateien per `git mv` nach `RESTORE.md`, auch `backend/updater/` und `tools/update/`; Fragmente (Contract, Properties, Audit, Dockerfile, Compose,
+- [x] Dateien per `git mv` nach `RESTORE.md`, auch `backend/updater/` und `tools/update/`; Fragmente (Contract, Properties, Audit, Dockerfile, Compose,
       `.gitignore`) einsetzen, alte Verweise (REQ, D, review) raus. `signing-public-keys.pem` löschen
-- [ ] Nur `V8__update_channel.sql` kommt zurück, als `V29`; keine V30, kein Feld für Schlüssel, V1 bis V28 unberührt (entgegen `RESTORE.md`).
+- [x] Nur `V8__update_channel.sql` kommt zurück, als `V29`; keine V30, kein Feld für Schlüssel, V1 bis V28 unberührt (entgegen `RESTORE.md`).
       `backend/CLAUDE.md`: statt „Nothing is deployed yet“ gilt, dass angewandte Migrationen nie mehr geändert werden
-- [ ] Tests: `MigrationTest` (29), `AuditCoverageTest` (32), `ContractSecuredOperationsDeniedTest` (71/65), `ScheduledJobInventoryTest`, alle aus dem Attic
+- [x] Tests: `MigrationTest` (29), `AuditCoverageTest` (32), `ContractSecuredOperationsDeniedTest` (71/65), `ScheduledJobInventoryTest`, alle aus dem Attic
 **1b Kanal, Schlüssel, Ablage**
 - [ ] Schlüssel je Kanal, Rotation aus der App entfernen. Tests: int-Signatur auf `stable` abgelehnt, auch wenn das Manifest „stable“ sagt; unbekannter Kanal
       startet nicht; fehlende Datei → `no-trusted-keys`, App bereit; `SigningKeyResourceTest`: je Datei zwei Schlüssel, keiner in beiden, kein privater im Repo

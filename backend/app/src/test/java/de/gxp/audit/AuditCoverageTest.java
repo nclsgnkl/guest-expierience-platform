@@ -91,10 +91,11 @@ class AuditCoverageTest {
 
     /**
      * Audited methods WITHOUT {@code @Transactional} — the login path commits
-     * inside {@code verifyLogin}.
+     * inside {@code verifyLogin}, the update check talks HTTP.
      */
     private static final Map<String, List<String>> EXPLICIT_ENTRIES = Map.of(
-            "de/gxp/auth/control/AuthControl.java", List.of("login"));
+            "de/gxp/auth/control/AuthControl.java", List.of("login"),
+            "de/gxp/update/control/UpdateControl.java", List.of("checkNow"));
 
     private static final String AUDIT_CALL = "auditControl.record";
 
@@ -144,13 +145,11 @@ class AuditCoverageTest {
                 }
             }
         }
-        // 28 -> 25 (remove-update-channel, 2026-12-22): de.gxp.update left the
-        // active build with its three audited mutations (UpdateControl's
-        // updateSettings, applyUpdate and the checkNow explicit entry above).
         // 25 -> 26: ModuleContentControl#write, the one write path of every module
         // 26 -> 27: MenuControl#putWidgets
         // 27 -> 29: MenuControl#putOwnCards and #putOwnWidgets
-        assertEquals(29, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
+        // 29 -> 32: UpdateControl#updateSettings, #applyNow and #checkNow
+        assertEquals(32, audited.size(), "the audited set changed — a mutation was added or dropped:\n"
                 + String.join("\n", audited));
         assertTrue(missing.isEmpty(), "@Transactional public Control methods without an explicit " + AUDIT_CALL
                 + " call (no interceptor, every call site greppable); either add the call"
