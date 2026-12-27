@@ -15,7 +15,7 @@ eine frische Datenbank „neu“ sagt. Keine neue Abhängigkeit, keine Änderung
   (die vorhandene Rückfrage bei Ungespeichertem gilt) und speichert den Stand erst, wenn das gelungen ist.
 - Schritte 11 und 12 führen auf die Listen `/rooms` und `/stays`, nicht direkt in deren Fenster, die den Streifen verdeckten.
 
-## Screens (Vorlage für das Mockup, je 1280 und 390 px)
+## Screens (Vorgabe für die Umsetzung, je 1280 und 390 px)
 **A Willkommen** (`/welcome`, in der Shell). „Willkommen in deiner Verwaltung“. „Wir gehen einmal zusammen durch alles.
 Danach weißt du, wo du was einstellst, und dein Gästebildschirm ist fertig.“ Vier Zeilen mit Symbol: „Dein Haus –
 Unterkunft, Zimmer, Begrüßung“, „Was Gäste finden – {Bereiche}“, „Der Gästebildschirm – Menü und Startseite“, „Los geht’s –
@@ -45,21 +45,17 @@ und „Öffnen“. Am Ende darüber: „Geschafft!“ bzw. „Fast fertig. Das h
 **D Hinweis auf der Übersicht.** „Einrichtung: 4 von 12 Schritten erledigt.“ mit „Fortsetzen“ und „Einrichtung beenden“.
 
 ## Blöcke
-**0 Mockup** (vor jedem Schritt an der Oberfläche)
-- [ ] A bis D als Mockup, mit dem Nutzer verfeinern, **Freigabe abwarten**; Bilder nach `docs/design/assets/manager/`, was
-      sie nicht sagen nach `screens-manager.md`; englische Texte dazu
-
-**1 Stand auf der Box** (Backend; geht vor der Freigabe)
+**1 Stand auf der Box** (Backend)
 - [ ] Vertrag, Migration, Feature, `MigrationTest`-Stand; `./mvnw verify`, Client mit einchecken
 - [ ] Tests: frisch → `new`; umbenannt, mit Aufenthalt oder mit Bildschirm → `finished`; speichern und lesen; ungültige oder zu
       viele Schlüssel → 400; ohne Anmeldung, mit Geräte- und mit Vorschau-Token abgelehnt
 
-**2 Willkommen und Streifen** (nach 0 und 1)
-- [ ] Schrittliste samt Satz je Editor; A und B; Weiterleitung nur von der Übersicht und nur bei `new`
+**2 Willkommen und Streifen** (nach 1)
+- [ ] Schrittliste samt Satz je Editor; A und B, auch auf Englisch; Weiterleitung nur von der Übersicht und nur bei `new`
 - [ ] Tests: „Später“ öffnet nicht wieder; Ungespeichertes hält den Schritt; woanders und zurück; neues Modul bekommt einen
       Schritt; Lesen oder Speichern des Stands scheitert → Verwaltung normal; Sitzung läuft mittendrin ab
 
 **3 Liste, Abschluss, Übersicht** (nach 2)
-- [ ] C, D, Kontomenü; Hinweise der Übersicht erst nach dem Ende
+- [ ] C, D, auch auf Englisch; Kontomenü; Hinweise der Übersicht erst nach dem Ende
 - [ ] Tests: Fortsetzen am zweiten Browser; erneutes Öffnen ändert nichts; Tastatur und Vorleser
 - [ ] Echter Browser, PC und Handy: frische Box bis zum fertigen Bildschirm nur über die Einrichtung, einmal ohne Internet

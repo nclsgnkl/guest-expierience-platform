@@ -30,7 +30,7 @@ Gelöscht wird also ohne Liste: Was eine Migration anlegt, auch künftiger Modul
 **Sicherheit:** nur `admin`, Passwort wie beim Passwortwechsel gebremst, über den Proxy 403. CSRF greift nicht: Das Token steht nur
 im Speicher der Seite und reist als Kopfzeile, es gibt keine Cookies und kein CORS. Logs nennen nur Schritt und Fehlerklasse.
 
-## Screens (Vorlage für das Mockup, je 1280 und 390 px)
+## Screens (Vorgabe für die Umsetzung, je 1280 und 390 px)
 **E Seite** (`/factory-reset`, letzter Eintrag im Kontomenü vor „abmelden“). „Auf Werkseinstellungen zurücksetzen“. Zwei Listen:
 „Das wird gelöscht“ (Unterkunft, Zimmer und Aufenthalte · Texte, Bilder und Farben · WLAN und alle anderen Bereiche · alle
 gekoppelten Bildschirme · Protokoll und andere Konten) und „Das bleibt“ (dein Konto „{user}“ mit seinem Passwort · das Zertifikat:
@@ -45,9 +45,7 @@ von selbst weiter.“
 **H Übersicht, misslungen:** „Das Zurücksetzen hat nicht geklappt. Es ist nichts gelöscht.“ mit „Noch einmal versuchen“, „Ausblenden“.
 
 ## Blöcke
-**0 Mockup** – [ ] E bis H zusammen mit A bis D (`manager-onboarding.plan.md`), **Freigabe abwarten**
-
-**1 Zurücksetzen beim Start** (Backend, geht vor der Freigabe)
+**1 Zurücksetzen beim Start** (Backend)
 - [ ] Zuerst belegen, dass Flyway mit der Konfiguration von Quarkus auch aus dem gepackten Jar in ein zweites Schema migriert
 - [ ] Migration für die Vormerkung; Ablauf 2 und 3 mit wählbaren Schemanamen, damit Tests nicht die gemeinsame Datenbank leeren
 - [ ] Tests: Ergebnis gleicht einer frischen Datenbank bis auf Konto und Protokolleintrag; unbekannte Zusatztabelle ist weg; Fehler in
@@ -61,7 +59,7 @@ von selbst weiter.“
 - [ ] Probe im Container: zurücksetzen während ein Fahrplan lädt; `kill -9` beim Tausch; volle Platte; CA danach dieselbe
 - [ ] `backend/README.md`, `manager-auth.md` (erstes Konto), `instance-identity-and-certs.md`
 
-**3 Oberfläche** (nach 0 und 2)
-- [ ] E bis H. Warten fragt mit dem alten Token: 200 = noch alt, keine Antwort = Neustart, 401 = fertig; dann Seite neu laden
+**3 Oberfläche** (nach 2)
+- [ ] E bis H, auch auf Englisch. Warten fragt mit dem alten Token: 200 = noch alt, keine Antwort = Neustart, 401 = fertig; dann Seite neu laden
 - [ ] Tests: Häkchen und Passwort nötig; Warnung bei Gästen; alle drei Antworten; Box kommt nicht wieder; misslungen
 - [ ] Echter Browser und ein gekoppeltes Tablet: zurücksetzen, anmelden, Willkommen erscheint, Tablet zeigt neuen Code
