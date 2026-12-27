@@ -53,13 +53,13 @@ von selbst weiter.“
       Start ohne `GXP_ADMIN_PASSWORD` gelingt
 
 **2 Auslösen** (Backend, nach 1)
-- [ ] Vertrag, Passwortprüfung, Neustart hinter einer austauschbaren Stelle, Ergebnis lesen und ausblenden; Wort fürs Protokoll
-- [ ] Tests: falsches Passwort → 400 und zählt; gebremst → 429; ohne Token, Geräte-, Vorschau-Token und Proxy abgelehnt; doppelt
+- [x] Vertrag, Passwortprüfung, Neustart hinter einer austauschbaren Stelle, Ergebnis lesen und ausblenden; Wort fürs Protokoll
+- [x] Tests: falsches Passwort → 400 und zählt; gebremst → 429; ohne Token, Geräte-, Vorschau-Token und Proxy abgelehnt; doppelt
       ausgelöst → einmal; Passwort nie im Log (`LogSweep`)
-- [ ] Probe im Container: zurücksetzen während ein Fahrplan lädt; `kill -9` beim Tausch; volle Platte; CA danach dieselbe
-- [ ] `backend/README.md`, `manager-auth.md` (erstes Konto), `instance-identity-and-certs.md`
+- [x] Probe im Container: zurücksetzen während ein Fahrplan lädt; `kill -9` beim Tausch; volle Platte; CA danach dieselbe
+- [x] `backend/README.md`, `manager-auth.md` (erstes Konto), `instance-identity-and-certs.md`
 
 **3 Oberfläche** (nach 2)
-- [ ] E bis H, auch auf Englisch. Warten fragt mit dem alten Token: 200 = noch alt, keine Antwort = Neustart, 401 = fertig; dann Seite neu laden
+- [ ] E bis H, auch auf Englisch; das Protokoll kennt `factory-reset`. Warten fragt mit dem alten Token: 200 = noch alt, keine Antwort = Neustart, 401 = fertig; dann Seite neu laden
 - [ ] Tests: Häkchen und Passwort nötig; Warnung bei Gästen; alle drei Antworten; Box kommt nicht wieder; misslungen
 - [ ] Echter Browser und ein gekoppeltes Tablet: zurücksetzen, anmelden, Willkommen erscheint, Tablet zeigt neuen Code

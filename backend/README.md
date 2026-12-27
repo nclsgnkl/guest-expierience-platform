@@ -131,6 +131,8 @@ re-install the CA on every kiosk at the next visit. The box never does that by
 itself: if the passphrase file is lost while the keystores are there, it refuses to
 start (`FATAL` in the log) and changes nothing; restore the volume from its backup.
 
+A factory reset does not touch the volume: CA and server certificate stay.
+
 The host's own PC and phone warn about the certificate too, until the CA is
 installed there; `https://<GXP_TLS_HOST>/manage/certificate` explains how. Since the
 download comes over the still untrusted connection, compare the fingerprint the
@@ -311,7 +313,8 @@ curl -s -X PUT https://<host>/api/manager/password \
   carries the refreshed expiry in the **`GXP-Token-Expires`** header
   (ISO-8601 instant) so a client can warn before idle-out.
 - **Per-address login throttle (auth-hardening, reopening the 2026-08-24
-  decision):** login and the own-password change are throttled **per
+  decision):** login, the own-password change and the password of a factory
+  reset are throttled **per
   attributed client address, never globally and never per account**:
   5 failures within 15 minutes block that address for 60 s, doubling on
   every further exhaustion up to 900 s, answered `429 too-many-attempts` +
@@ -366,6 +369,30 @@ records it with `console` as the address. The second factor stays as it is.
 Whoever can run this has Docker access and with it the database; there is no
 endpoint for it. After many failed attempts the login may still ask to wait
 up to 15 minutes; `docker compose restart app` ends that as well.
+
+### Factory reset
+
+What goes and what stays is in `docs/specs/factory-reset.md`. The manager app offers it; the
+calls behind it, for an admin on the LAN (through the trusted proxy the `POST` is a `403`):
+
+```bash
+# noted, answered with 202, then the app ends itself; Docker starts it again
+curl -s -X POST https://<host>/api/manager/factory-reset -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' -d '{"password":"…"}'
+# none | requested | failed
+curl -s https://<host>/api/manager/factory-reset -H 'Authorization: Bearer <token>'
+# dismiss a failure
+curl -s -X DELETE https://<host>/api/manager/factory-reset -H 'Authorization: Bearer <token>'
+```
+
+- It takes place while the app starts, before it answers anything, and depends on
+  `restart: unless-stopped`. In dev mode nothing starts the app again: do it by hand.
+- `docker compose logs app` names its steps (`Factory reset: …`) and, for a failure, the
+  step and the kind of error. After a failure the old data is there unchanged.
+- The database holds old and new for a moment: with the disk full it fails. With not a byte
+  left, PostgreSQL refuses connections and the app cannot start until there is space; then
+  it carries out the reset.
+- Dumps made before stay where they are, with everything that was reset.
 
 ### Second factor (TOTP + recovery codes) — required through the proxy only
 
