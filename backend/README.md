@@ -114,6 +114,14 @@ The same last line updates the box; take a backup first.
   "Weather".
 - `GXP_SURROUNDINGS_BUILDS_URL`, `GXP_SURROUNDINGS_MAP_URL`, `GXP_SURROUNDINGS_EXTRACTS_URL` —
   optional; see "Surroundings".
+- `GXP_UPDATE_BASE_URL` — optional, `https://` only; where signed releases are
+  announced. Empty means no update checks.
+- `GXP_UPDATE_CHANNEL` — optional, `stable` (default) or `int`; the app refuses
+  to start with any other value.
+- `GXP_UPDATE_TOKEN` — optional, only for a private store on GitHub: a token that
+  may read the contents of that one repository and nothing else. The base URL is
+  then `https://api.github.com/repos/<account>/<repo>/contents`; with any other
+  address the app sends no request at all.
 - Check the box: `curl -k https://<GXP_TLS_HOST>/api/system/ready` →
   `{"status":"READY"}` (`-k` only until the CA is installed, see the pairing
   workflow); `/api/system/health` answers whenever the process serves HTTPS.

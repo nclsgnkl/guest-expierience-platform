@@ -13,6 +13,7 @@ import java.security.PublicKey;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -46,6 +47,7 @@ import jakarta.transaction.Transactional;
 public class UpdateControl {
 
     private static final Logger LOG = Logger.getLogger(UpdateControl.class);
+    private static final Set<String> CHANNELS = Set.of("int", "stable");
     static final Duration APPLY_WINDOW = Duration.ofSeconds(ExchangeFiles.APPLY_WINDOW_SECONDS);
 
     private final UpdateStateStore store;
@@ -91,10 +93,10 @@ public class UpdateControl {
         this.allowPlainHttp = allowPlainHttp;
     }
 
-    /** The channel name is validated at startup, so a bad value refuses to boot rather than to 404 hourly. */
+    /** An unknown channel refuses to boot rather than to 404 on every check. */
     void onStart(@Observes StartupEvent event) {
-        if (!ManifestParser.CHANNEL.matcher(channel).matches()) {
-            throw new IllegalStateException("gxp.update.channel does not match ^[a-z0-9-]{1,32}$");
+        if (!CHANNELS.contains(channel)) {
+            throw new IllegalStateException("GXP_UPDATE_CHANNEL must be int or stable");
         }
     }
 
@@ -231,8 +233,11 @@ public class UpdateControl {
     private UpdateCheckOutcome fetchAndDecide() {
         String base = baseUrl;
         List<PublicKey> trusted = keys.keys();
-        if (base == null || trusted.isEmpty()) {
+        if (base == null) {
             return record(UpdateCheckOutcome.NOT_CONFIGURED, null);
+        }
+        if (trusted.isEmpty()) {
+            return record(UpdateCheckOutcome.NO_TRUSTED_KEYS, null);
         }
         if (!base.startsWith("https://") && !allowPlainHttp) {
             return record(UpdateCheckOutcome.INSECURE_BASE_URL, null);
@@ -282,6 +287,8 @@ public class UpdateControl {
     private static UpdateCheckOutcome failureOf(ManifestClient.Fetched fetched) {
         return switch (fetched.kind()) {
             case HTTP_ERROR -> UpdateCheckOutcome.HTTP_ERROR;
+            case TOKEN_REJECTED -> UpdateCheckOutcome.TOKEN_REJECTED;
+            case TOKEN_WITHHELD -> UpdateCheckOutcome.INSECURE_BASE_URL;
             case TOO_LARGE -> UpdateCheckOutcome.TOO_LARGE;
             case UNREACHABLE -> UpdateCheckOutcome.UNREACHABLE;
         };

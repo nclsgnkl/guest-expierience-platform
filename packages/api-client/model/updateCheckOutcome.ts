@@ -10,14 +10,16 @@
 
 
 /**
- * Outcome of the last manifest check. never-checked = no check since install; not-configured = no base URL or no trusted keys in the image; insecure-base-url = plain http outside a test profile; unreachable / http-error / too-large = the fetch failed; invalid-signature / malformed / wrong-schema-version / wrong-channel = the manifest was rejected; no-update = a valid manifest at or below the running version; minimum-from-version-not-met = the running version is too old for the offered one; update-available = a verified, newer manifest is stored.
+ * Outcome of the last manifest check. never-checked = no check since install; not-configured = no base URL; no-trusted-keys = the image carries no keys for the box\'s channel; insecure-base-url = plain http, or an access token is set and the base URL is not one it may be sent to (in these three cases no request is made); unreachable / http-error / too-large = the fetch failed; token-rejected = the server refused the access token, expired or lacking rights; invalid-signature / malformed / wrong-schema-version / wrong-channel = the manifest was rejected; no-update = a valid manifest at or below the running version; minimum-from-version-not-met = the running version is too old for the offered one; update-available = a verified, newer manifest is stored.
  */
 export const UpdateCheckOutcome = {
     NeverChecked: 'never-checked',
     NotConfigured: 'not-configured',
+    NoTrustedKeys: 'no-trusted-keys',
     InsecureBaseUrl: 'insecure-base-url',
     Unreachable: 'unreachable',
     HttpError: 'http-error',
+    TokenRejected: 'token-rejected',
     TooLarge: 'too-large',
     InvalidSignature: 'invalid-signature',
     Malformed: 'malformed',

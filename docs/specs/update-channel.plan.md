@@ -22,12 +22,12 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
       `backend/CLAUDE.md`: statt „Nothing is deployed yet“ gilt, dass angewandte Migrationen nie mehr geändert werden
 - [x] Tests: `MigrationTest` (29), `AuditCoverageTest` (32), `ContractSecuredOperationsDeniedTest` (71/65), `ScheduledJobInventoryTest`, alle aus dem Attic
 **1b Kanal, Schlüssel, Ablage**
-- [ ] Schlüssel je Kanal, Rotation aus der App entfernen. Tests: int-Signatur auf `stable` abgelehnt, auch wenn das Manifest „stable“ sagt; unbekannter Kanal
+- [x] Schlüssel je Kanal, Rotation aus der App entfernen. Tests: int-Signatur auf `stable` abgelehnt, auch wenn das Manifest „stable“ sagt; unbekannter Kanal
       startet nicht; fehlende Datei → `no-trusted-keys`, App bereit; `SigningKeyResourceTest`: je Datei zwei Schlüssel, keiner in beiden, kein privater im Repo
-- [ ] `GXP_UPDATE_TOKEN` (optional). Mit Token ist `GXP_UPDATE_BASE_URL` = `https://api.github.com/repos/<konto>/<repo>/contents`, Header `Authorization: Bearer`
+- [x] `GXP_UPDATE_TOKEN` (optional). Mit Token ist `GXP_UPDATE_BASE_URL` = `https://api.github.com/repos/<konto>/<repo>/contents`, Header `Authorization: Bearer`
       und `Accept: application/vnd.github.raw+json`. Gesendet nur per https an den festen Host `api.github.com` (Property, im Test Loopback), sonst gar keine
       Anfrage; Umleitungen nie folgen. 401 und 403 → `token-rejected`, 403/429 wegen Limit und 404 → `http-error`. Ohne Token wie bisher
-- [ ] Tests (`ManifestClientTest`, `UpdateApiTest`): Umleitung auf zweiten Server bekommt nichts; Token fehlt in Log, Antwort und Protokoll, auch bei Fehlern
+- [x] Tests (`ManifestClientTest`, `UpdateApiTest`): Umleitung auf zweiten Server bekommt nichts; Token fehlt in Log, Antwort und Protokoll, auch bei Fehlern
 **1c Ablauf**
 - [ ] Kanal `int` prüft jede Minute ohne Zufallspause und fordert sofort an; `stable` wie bisher. Log nur, wenn sich das Ergebnis ändert
 - [ ] Nur ein geprüftes Manifest ändert das vorgemerkte; `unreachable`, `http-error`, `token-rejected`, `too-large`, `invalid-signature` lassen es stehen.

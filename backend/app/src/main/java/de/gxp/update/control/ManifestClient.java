@@ -17,7 +17,11 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import io.smallrye.config.Secret;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * <b>The outbound HTTP convention</b> of this application:
@@ -39,10 +43,15 @@ import jakarta.enterprise.context.ApplicationScoped;
  * thrown outward, not even a {@code RuntimeException} from the JDK client.</li>
  * <li>Fixed request headers: {@code User-Agent: gxp-update/1} (no JDK or
  * application version — the box's software level is not telemetry) and
- * {@code Accept: application/json}.</li>
+ * {@code Accept: application/json}, or GitHub's raw media type with a token.</li>
  * <li>{@code https://} only outside a test profile — enforced by the caller
- * before this class is reached (the client itself is scheme-agnostic so a
- * test can point it at a loopback {@code http://} server).</li>
+ * before this class is reached (without a token the client itself is
+ * scheme-agnostic so a test can point it at a loopback {@code http://}
+ * server).</li>
+ * <li>With an access token this class checks the very URI it is about to
+ * request: {@code https} and exactly {@code gxp.update.token-host}, no other
+ * port, no user info. Anything else is no request at all, not one without the
+ * token. The token is never part of a result, an exception or a log line.</li>
  * <li>Imports nothing from {@code de.gxp.auth}, {@code de.gxp.user} or any
  * identity-related type: an outbound call carries no instance identity.</li>
  * </ul>
@@ -56,10 +65,17 @@ class ManifestClient {
     /** Headers AND body, measured from the send; the budget of a whole tick. */
     static final Duration TOTAL_DEADLINE = Duration.ofSeconds(15);
     static final String USER_AGENT = "gxp-update/1";
+    private static final String ACCEPT = "application/json";
+    /** GitHub's contents API answers with the file itself instead of base64 in JSON. */
+    private static final String ACCEPT_WITH_TOKEN = "application/vnd.github.raw+json";
 
     enum FailureKind {
-        /** Non-2xx status, including a redirect (never followed). */
+        /** Non-2xx status, including a redirect (never followed) and a used-up rate limit. */
         HTTP_ERROR,
+        /** The server refused the token (expired, revoked, lacking rights). */
+        TOKEN_REJECTED,
+        /** A token is set, but the address is not one it may be sent to; no request was made. */
+        TOKEN_WITHHELD,
         /** Declared or streamed body above {@link #MAX_BODY_BYTES}. */
         TOO_LARGE,
         /** Connect/read failure, timeout (headers or body), interruption, malformed URI. */
@@ -94,6 +110,28 @@ class ManifestClient {
             .proxy(java.net.ProxySelector.of(null))
             .build();
 
+    private final String tokenHost;
+    private final boolean allowPlainHttp;
+    private volatile String token;
+
+    @Inject
+    ManifestClient(UpdateToken token, @ConfigProperty(name = "gxp.update.token-host") String tokenHost,
+            @ConfigProperty(name = "gxp.update.allow-plain-http") boolean allowPlainHttp) {
+        this(token.value().map(Secret::get).orElse(null), tokenHost, allowPlainHttp);
+    }
+
+    /** {@code token} may be {@code null} or blank: requests then carry none. */
+    ManifestClient(String token, String tokenHost, boolean allowPlainHttp) {
+        this.tokenHost = tokenHost;
+        this.allowPlainHttp = allowPlainHttp;
+        useToken(token);
+    }
+
+    /** Also the seam for tests that share the application's instance. */
+    void useToken(String token) {
+        this.token = token == null || token.isBlank() ? null : token.strip();
+    }
+
     /** One fetch with the full {@link #TOTAL_DEADLINE}. */
     Fetched get(String url) {
         return get(url, TOTAL_DEADLINE);
@@ -101,14 +139,22 @@ class ManifestClient {
 
     /** One fetch bounded by {@code budget} (headers by the 10 s request timeout, the whole exchange by the budget); an exhausted budget fails at once. */
     Fetched get(String url, Duration budget) {
+        String credential = token;
         HttpRequest request;
         try {
-            request = HttpRequest.newBuilder(URI.create(url)).GET()
+            URI uri = URI.create(url);
+            if (credential != null && !mayReceiveToken(uri)) {
+                return Fetched.failure(FailureKind.TOKEN_WITHHELD, null);
+            }
+            HttpRequest.Builder builder = HttpRequest.newBuilder(uri).GET()
                     .timeout(REQUEST_TIMEOUT)
                     .header("User-Agent", USER_AGENT)
-                    .header("Accept", "application/json")
-                    .build();
-        } catch (IllegalArgumentException e) {
+                    .header("Accept", credential == null ? ACCEPT : ACCEPT_WITH_TOKEN);
+            if (credential != null) {
+                builder.header("Authorization", "Bearer " + credential);
+            }
+            request = builder.build();
+        } catch (IllegalArgumentException e) { // its message may quote the header
             return Fetched.failure(FailureKind.UNREACHABLE, e.getClass().getName());
         }
         CompletableFuture<HttpResponse<byte[]>> exchange = null;
@@ -116,7 +162,8 @@ class ManifestClient {
             exchange = client.sendAsync(request, ManifestClient::bodyHandler);
             HttpResponse<byte[]> response = exchange.get(Math.max(0, budget.toMillis()), TimeUnit.MILLISECONDS);
             if (response.statusCode() / 100 != 2) {
-                return Fetched.failure(FailureKind.HTTP_ERROR, null);
+                return Fetched.failure(credential != null && refusesToken(response)
+                        ? FailureKind.TOKEN_REJECTED : FailureKind.HTTP_ERROR, null);
             }
             if (response.body() == null) {
                 return Fetched.failure(FailureKind.TOO_LARGE, null); // declared Content-Length above the cap
@@ -140,6 +187,18 @@ class ManifestClient {
         } catch (RuntimeException e) {
             return Fetched.failure(FailureKind.UNREACHABLE, e.getClass().getName());
         }
+    }
+
+    private boolean mayReceiveToken(URI uri) {
+        return ("https".equalsIgnoreCase(uri.getScheme()) || allowPlainHttp)
+                && tokenHost.equalsIgnoreCase(uri.getRawAuthority());
+    }
+
+    /** GitHub also answers 403 when a rate limit is used up, and says so in one of these headers. */
+    private static boolean refusesToken(HttpResponse<?> response) {
+        boolean limited = response.headers().firstValue("X-RateLimit-Remaining").filter("0"::equals).isPresent()
+                || response.headers().firstValue("Retry-After").isPresent();
+        return response.statusCode() == 401 || response.statusCode() == 403 && !limited;
     }
 
     /**

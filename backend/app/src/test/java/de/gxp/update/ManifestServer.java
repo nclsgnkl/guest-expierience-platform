@@ -18,7 +18,7 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
  * The manifest server every {@code @QuarkusTest} sees:
  * a JDK {@link HttpServer} on an ephemeral loopback port, registered
  * suite-wide (no extra Quarkus boot) and handed to the app as
- * {@code gxp.update.base-url}. Serves {@code /manifest/stable.json} and
+ * {@code gxp.update.base-url} (and as the only host a token may go to). Serves {@code /manifest/stable.json} and
  * {@code .sig} from whatever a test last {@link #serve}d — nothing by
  * default (404), so the unrelated tests never see an update.
  */
@@ -30,6 +30,10 @@ public class ManifestServer implements QuarkusTestResourceLifecycleManager {
     /** Seconds each endpoint drips one byte per second (chunked, no Content-Length) before completing; 0 = answer at once. */
     private static volatile int manifestDripSeconds;
     private static volatile int signatureDripSeconds;
+    /** Not 0: every request is answered with this status and these headers. */
+    private static volatile int refusalStatus;
+    private static volatile Map<String, String> refusalHeaders = Map.of();
+    private static final AtomicReference<String> SEEN_AUTHORIZATION = new AtomicReference<>();
     private static volatile String url;
     private HttpServer server;
 
@@ -43,7 +47,13 @@ public class ManifestServer implements QuarkusTestResourceLifecycleManager {
         server.createContext("/manifest/stable.json", exchange -> {
             boolean signature = exchange.getRequestURI().getPath().endsWith(".sig");
             int drip = signature ? signatureDripSeconds : manifestDripSeconds;
-            if (drip > 0) {
+            SEEN_AUTHORIZATION.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            if (refusalStatus != 0) {
+                HITS.incrementAndGet();
+                refusalHeaders.forEach(exchange.getResponseHeaders()::set);
+                exchange.sendResponseHeaders(refusalStatus, -1);
+                exchange.close();
+            } else if (drip > 0) {
                 drip(exchange, drip);
             } else {
                 respond(exchange, signature ? SIGNATURE.get() : MANIFEST.get());
@@ -52,7 +62,7 @@ public class ManifestServer implements QuarkusTestResourceLifecycleManager {
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
         url = "http://127.0.0.1:" + server.getAddress().getPort();
-        return Map.of("gxp.update.base-url", url);
+        return Map.of("gxp.update.base-url", url, "gxp.update.token-host", url.substring("http://".length()));
     }
 
     @Override
@@ -105,6 +115,18 @@ public class ManifestServer implements QuarkusTestResourceLifecycleManager {
         serve(null, null);
         manifestDripSeconds = 0;
         signatureDripSeconds = 0;
+        refuse(0, Map.of());
+    }
+
+    /** Answer every request with this status and these headers, until {@link #serveNothing()}. */
+    public static void refuse(int status, Map<String, String> headers) {
+        refusalHeaders = headers;
+        refusalStatus = status;
+    }
+
+    /** The {@code Authorization} header of the last request; {@code null} if it had none. */
+    public static String seenAuthorization() {
+        return SEEN_AUTHORIZATION.get();
     }
 
     /** Both endpoints answer their headers at once and then drip one byte per second for the given number of seconds. */

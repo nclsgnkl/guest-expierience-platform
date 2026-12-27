@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 
 /**
@@ -34,15 +35,21 @@ class ManifestClientTest {
 
     private static HttpServer server;
     private static String base;
+    /** Stands for any other machine: what arrives here with a token has leaked it. */
+    private static HttpServer foreign;
+    private static final AtomicInteger FOREIGN_HITS = new AtomicInteger();
+    private static final String TOKEN = "github_pat_CLIENT-MARKER";
+    private static final java.util.concurrent.atomic.AtomicReference<Headers> SEEN = new java.util.concurrent.atomic.AtomicReference<>();
     private static final AtomicInteger REDIRECT_TARGET_HITS = new AtomicInteger();
     private static final java.util.concurrent.atomic.AtomicReference<String> SEEN_USER_AGENT = new java.util.concurrent.atomic.AtomicReference<>();
-    private final ManifestClient client = new ManifestClient();
+    private final ManifestClient client = new ManifestClient("", "api.github.com", true);
 
     @BeforeAll
     static void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/ok", exchange -> {
+            SEEN.set(exchange.getRequestHeaders());
             SEEN_USER_AGENT.set(exchange.getRequestHeaders().getFirst("User-Agent"));
             respond(exchange, 200, "{\"schemaVersion\": 1}\n".getBytes(StandardCharsets.UTF_8));
         });
@@ -85,6 +92,26 @@ class ManifestClientTest {
             REDIRECT_TARGET_HITS.incrementAndGet();
             respond(exchange, 200, new byte[1]);
         });
+        foreign = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        foreign.createContext("/", exchange -> {
+            FOREIGN_HITS.incrementAndGet();
+            respond(exchange, 200, new byte[1]);
+        });
+        foreign.start();
+        // /status/<status>[/<header>/<value>]
+        server.createContext("/status/", exchange -> {
+            String[] path = exchange.getRequestURI().getPath().split("/");
+            if (path.length > 3) {
+                exchange.getResponseHeaders().set(path[3], path[4]);
+            }
+            respond(exchange, Integer.parseInt(path[2]), new byte[0]);
+        });
+        for (int status : new int[] {301, 302, 303, 307, 308}) {
+            server.createContext("/away/" + status, exchange -> {
+                exchange.getResponseHeaders().set("Location", "http://" + authority(foreign) + "/manifest/int.json");
+                respond(exchange, status, new byte[0]);
+            });
+        }
         server.start();
         base = "http://127.0.0.1:" + server.getAddress().getPort();
     }
@@ -92,6 +119,15 @@ class ManifestClientTest {
     @AfterAll
     static void stopServer() {
         server.stop(0);
+        foreign.stop(0);
+    }
+
+    private static String authority(HttpServer server) {
+        return "127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    private static ManifestClient withToken() {
+        return new ManifestClient(TOKEN, authority(server), true);
     }
 
     private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, byte[] body) throws IOException {
@@ -181,6 +217,65 @@ class ManifestClientTest {
     @Test
     void aMalformedUrlIsUnreachableWithoutARequest() {
         assertEquals(ManifestClient.FailureKind.UNREACHABLE, client.get("not a url").kind());
+    }
+
+    @Test
+    void theTokenIsSentWithGitHubsRawMediaType() {
+        assertTrue(withToken().get(base + "/ok").ok());
+        assertEquals("Bearer " + TOKEN, SEEN.get().getFirst("Authorization"));
+        assertEquals("application/vnd.github.raw+json", SEEN.get().getFirst("Accept"));
+    }
+
+    @Test
+    void withoutATokenOrWithAnEmptyOneNoneIsSentAndAnyHostWillDo() {
+        for (String none : new String[] {null, "", "  "}) {
+            assertTrue(new ManifestClient(none, "api.github.com", true).get(base + "/ok").ok());
+            assertNull(SEEN.get().getFirst("Authorization"));
+            assertEquals("application/json", SEEN.get().getFirst("Accept"));
+        }
+    }
+
+    @Test
+    void aRedirectToAnotherServerGetsNothing() {
+        for (int status : new int[] {301, 302, 303, 307, 308}) {
+            assertEquals(ManifestClient.FailureKind.HTTP_ERROR, withToken().get(base + "/away/" + status).kind());
+        }
+        assertEquals(0, FOREIGN_HITS.get());
+    }
+
+    @Test
+    void withATokenAnyOtherAddressGetsNoRequestAtAll() {
+        for (String url : new String[] {
+                "http://" + authority(foreign) + "/x", // another port is another server
+                "http://" + authority(server) + "@" + authority(foreign) + "/x",
+                "http://user@" + authority(server) + "/ok",
+                "http://localhost:" + server.getAddress().getPort() + "/ok"}) {
+            assertEquals(ManifestClient.FailureKind.TOKEN_WITHHELD, withToken().get(url).kind(), url);
+        }
+        assertEquals(0, FOREIGN_HITS.get());
+
+        ManifestClient box = new ManifestClient(TOKEN, authority(server), false);
+        assertEquals(ManifestClient.FailureKind.TOKEN_WITHHELD, box.get(base + "/ok").kind(), "plain http");
+    }
+
+    @Test
+    void aRefusedTokenIsToldApartFromALimitAndAMissingFile() {
+        assertEquals(ManifestClient.FailureKind.TOKEN_REJECTED, withToken().get(base + "/status/401").kind());
+        assertEquals(ManifestClient.FailureKind.TOKEN_REJECTED, withToken().get(base + "/status/403").kind());
+        assertEquals(ManifestClient.FailureKind.TOKEN_REJECTED,
+                withToken().get(base + "/status/403/X-RateLimit-Remaining/4999").kind());
+        for (String other : new String[] {"403/X-RateLimit-Remaining/0", "403/Retry-After/60", "429", "404", "500"}) {
+            assertEquals(ManifestClient.FailureKind.HTTP_ERROR, withToken().get(base + "/status/" + other).kind(), other);
+        }
+        assertEquals(ManifestClient.FailureKind.HTTP_ERROR, client.get(base + "/status/401").kind(), "no token, none refused");
+        assertEquals(ManifestClient.FailureKind.HTTP_ERROR, client.get(base + "/status/403").kind(), "no token, none refused");
+    }
+
+    @Test
+    void aTokenThatIsNoHeaderValueNeitherThrowsNorShowsUp() {
+        ManifestClient.Fetched fetched = new ManifestClient("CLIENT\nMARKER", authority(server), true).get(base + "/ok");
+        assertFalse(fetched.ok());
+        assertFalse(fetched.toString().contains("MARKER"), "the JDK's message quotes the value");
     }
 
     @Test

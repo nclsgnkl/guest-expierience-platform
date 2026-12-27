@@ -2,9 +2,11 @@ package de.gxp.update.control;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -16,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -242,12 +245,42 @@ class UpdateCheckTest {
         assertEquals("1.0.1", store.load().availableVersion);
     }
 
+    // ------------------------------------------------------------ channel and keys
+
+    /** A stolen int key must not reach a customer's box, whatever the manifest says about itself. */
+    @Test
+    void aManifestSignedWithTheIntKeyIsRefusedOnStableEvenIfItSaysStable() throws IOException {
+        String intKeys = TestSigningKeys.PUBLIC_RESOURCE;
+        String stableKeys = TestSigningKeys.PUBLIC_RESOURCE_2;
+        byte[] manifest = ManifestServer.fixture("manifest.json");
+        assertTrue(new String(manifest, StandardCharsets.UTF_8).contains("\"channel\": \"stable\""));
+        ManifestServer.serve(manifest, Base64.getEncoder().encode(TestSigningKeys.sign(manifest, TestSigningKeys.privateKey())));
+
+        assertEquals(UpdateCheckOutcome.INVALID_SIGNATURE, box("stable", stableKeys).runCheck());
+        assertNull(store.load().availableVersion);
+        assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, box("stable", intKeys).runCheck(), "only the key made the difference");
+    }
+
+    @Test
+    void onlyIntAndStableStart() {
+        for (String channel : List.of("int", "stable")) {
+            assertDoesNotThrow(() -> box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE).onStart(null));
+        }
+        for (String channel : List.of("beta", "INT", "stable ", "")) {
+            assertThrows(IllegalStateException.class, () -> box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE).onStart(null), channel);
+        }
+    }
+
+    private UpdateControl box(String channel, String keyResource) {
+        return new UpdateControl(store, files, client, verifier, new SigningKeyLoader(keyResource),
+                propertyControl, auditControl, "1.0.0", Optional.of(ManifestServer.url()), channel, 0, true);
+    }
+
     @Test
     void withoutKeysInTheImageUpdatesAreOffAndNoRequestIsMade() {
-        UpdateControl withoutKeys = new UpdateControl(store, files, client, verifier, new SigningKeyLoader("update/does-not-exist.pem"),
-                propertyControl, auditControl, "1.0.0", Optional.of(ManifestServer.url()), "stable", 0, true);
+        UpdateControl withoutKeys = box("stable", "update/does-not-exist.pem");
         int before = ManifestServer.hits();
-        assertEquals(UpdateCheckOutcome.NOT_CONFIGURED, withoutKeys.runCheck());
+        assertEquals(UpdateCheckOutcome.NO_TRUSTED_KEYS, withoutKeys.runCheck());
         assertFalse(withoutKeys.status().getConfigured());
         assertEquals(before, ManifestServer.hits());
     }

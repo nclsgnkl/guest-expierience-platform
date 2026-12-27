@@ -89,8 +89,11 @@ services:
       # channel is off; the status API says `configured: false`. Plain http://
       # is refused outside tests.
       GXP_UPDATE_BASE_URL: ${GXP_UPDATE_BASE_URL:-}
-      # Optional: the update channel's name, default "stable".
+      # Optional: "stable" (default) or "int"; anything else refuses to start.
       GXP_UPDATE_CHANNEL: ${GXP_UPDATE_CHANNEL:-stable}
+      # Optional: read-only access token for a private manifest store on GitHub.
+      # Sent over https to api.github.com only (see README, "Variables").
+      GXP_UPDATE_TOKEN: ${GXP_UPDATE_TOKEN:-}
     volumes:
       - gxp-tls:/tls
       - gxp-updates:/updates   # app ↔ host updater exchange (two files, no secrets)

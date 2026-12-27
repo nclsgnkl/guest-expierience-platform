@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,12 +17,17 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.sun.net.httpserver.HttpServer;
+
+import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.update.control.UpdateTestSupport;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -49,12 +55,15 @@ class UpdateApiTest {
     void arrange() throws IOException {
         resetRowAndFiles();
         ManifestServer.serveNothing();
+        UpdateTestSupport.useToken(null);
         token = ManagerFixtures.login();
         auditMark = maxAuditId();
     }
 
     @AfterEach
     void cleanUp() throws IOException {
+        UpdateTestSupport.useToken(null);
+        ManifestServer.serveNothing();
         resetRowAndFiles();
         long mark = auditMark;
         QuarkusTransaction.requiringNew().run(() -> entityManager
@@ -186,7 +195,64 @@ class UpdateApiTest {
                 .body("updater.attemptedVersion", equalTo("1.0.1"));
     }
 
+    @Test
+    void theAccessTokenShowsUpInNoAnswerNoLogAndNoAuditEntry() throws IOException {
+        String marker = "API-MARKER";
+        String accessToken = "github_pat_" + marker;
+        AtomicInteger leaked = new AtomicInteger();
+        HttpServer elsewhere = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        elsewhere.createContext("/", exchange -> {
+            leaked.incrementAndGet();
+            exchange.close();
+        });
+        elsewhere.start();
+        LogSweep log = new LogSweep(List.of(""));
+        StringBuilder answers = new StringBuilder();
+        log.start();
+        try {
+            UpdateTestSupport.useToken(accessToken);
+            ManifestServer.serveFixture();
+            answers.append(check("update-available"));
+            assertEquals("Bearer " + accessToken, ManifestServer.seenAuthorization());
+
+            ManifestServer.refuse(401, Map.of());
+            answers.append(check("token-rejected"));
+            ManifestServer.refuse(403, Map.of());
+            answers.append(check("token-rejected"));
+            ManifestServer.refuse(403, Map.of("X-RateLimit-Remaining", "0"));
+            answers.append(check("http-error"));
+            ManifestServer.refuse(302, Map.of("Location", "http://127.0.0.1:" + elsewhere.getAddress().getPort() + "/"));
+            answers.append(check("http-error"));
+            assertEquals(0, leaked.get(), "a redirect is not followed");
+
+            UpdateTestSupport.useToken(marker + "\n" + marker); // the JDK refuses it with a message that quotes it
+            answers.append(check("unreachable"));
+        } finally {
+            log.stop();
+            elsewhere.stop(0);
+        }
+        assertFalse(answers.toString().contains(marker));
+        assertTrue(log.fullText().contains("Update check failed: token-rejected"), "the log was captured");
+        assertFalse(log.fullText().contains(marker));
+        assertEquals(6, auditShapes().size());
+        assertFalse(rowsOf("audit_entry").contains(marker));
+        assertFalse(rowsOf("update_channel").contains(marker));
+    }
+
     // ------------------------------------------------------------ helpers
+
+    /** Checks now and returns that answer and the status read afterwards. */
+    private String check(String outcome) {
+        String checked = given().header("Authorization", "Bearer " + token)
+                .when().post("/api/manager/updates/check").then().statusCode(200)
+                .body("lastCheckOutcome", equalTo(outcome)).extract().asString();
+        return checked + given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/updates").then().statusCode(200).extract().asString();
+    }
+
+    private String rowsOf(String table) {
+        return entityManager.createNativeQuery("select cast(t as text) from " + table + " t").getResultList().toString();
+    }
 
     private long maxAuditId() {
         return ((Number) entityManager.createNativeQuery("select coalesce(max(id), 0) from audit_entry").getSingleResult()).longValue();

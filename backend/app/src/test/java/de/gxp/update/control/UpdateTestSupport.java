@@ -6,11 +6,12 @@ import java.nio.file.Path;
 import java.time.Clock;
 
 import de.gxp.update.ManifestServer;
+import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.persistence.EntityManager;
 
 /** Shared arrangement for the update channel's {@code @QuarkusTest}s: seeded row, empty exchange dir, default seams. */
-final class UpdateTestSupport {
+public final class UpdateTestSupport {
 
     static final Path EXCHANGE = Path.of("target/update-exchange");
 
@@ -30,7 +31,13 @@ final class UpdateTestSupport {
         Files.deleteIfExists(EXCHANGE.resolve(ExchangeFiles.STATE_FILE));
         control.useClock(Clock.systemUTC());
         control.useBaseUrl(ManifestServer.url(), true);
+        useToken(null);
         ManifestServer.serveNothing();
+    }
+
+    /** The token the running application sends from now on; {@code null} for none. */
+    public static void useToken(String token) {
+        Arc.container().instance(ManifestClient.class).get().useToken(token);
     }
 
     static void plantState(String fixtureName) throws IOException {
