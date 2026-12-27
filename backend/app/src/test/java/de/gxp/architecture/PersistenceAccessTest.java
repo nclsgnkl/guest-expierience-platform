@@ -112,7 +112,8 @@ class PersistenceAccessTest {
 
     /**
      * The named exemptions. {@code ResetPassword} is a program of its own that runs
-     * without Quarkus, so there is no repository it could use.
+     * without Quarkus, so there is no repository it could use. {@code FactoryReset}
+     * exchanges the whole schema before the repositories are in use.
      *
      * <p>{@code DevDataSeeder} writes the
      * developer fixture with native SQL against tables owned by six different
@@ -128,7 +129,8 @@ class PersistenceAccessTest {
      */
     private static final List<String> FILES_THAT_MAY_USE_PERSISTENCE_DIRECTLY =
             List.of("src/main/java/de/gxp/infrastructure/devseed/DevDataSeeder.java",
-                    "src/main/java/de/gxp/user/control/ResetPassword.java");
+                    "src/main/java/de/gxp/user/control/ResetPassword.java",
+                    "src/main/java/de/gxp/factoryreset/control/FactoryReset.java");
 
     /**
      * Non-vacuity floor: a scan pointed at the wrong directory finds no files
