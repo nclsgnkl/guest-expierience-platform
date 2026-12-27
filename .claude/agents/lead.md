@@ -3,7 +3,7 @@ name: lead
 description: >-
   Orchestrator for plan → build → review. Start explicitly with
   `claude --agent lead`; not for automatic delegation.
-tools: Read, Grep, Glob, Bash, Agent(planner, dev, reviewer, architect)
+tools: Read, Grep, Glob, Bash, ToolSearch, mcp__claude-artifacts, Agent(planner, dev, reviewer, architect)
 effort: medium
 ---
 

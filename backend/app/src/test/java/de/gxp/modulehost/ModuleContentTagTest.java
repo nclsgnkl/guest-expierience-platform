@@ -53,7 +53,7 @@ class ModuleContentTagTest {
     /** None of it makes the box load anything. */
     static Stream<Arguments> contents() {
         return Stream.of(
-                Arguments.of("info", rows("Parken", "Im Hof"), rows("Müll", "Hinter dem Haus")),
+                Arguments.of("info", topic("Parken", "Im Hof"), topic("Müll", "Hinter dem Haus")),
                 Arguments.of("wlan", wifi(" Gäste ", "geheim 123 "), wifi("Gäste", "geheim 123")),
                 Arguments.of("weather", weather("Pentling"), weather("Regensburg")),
                 Arguments.of("transit", Map.of("region", "Regensburg"), Map.of("region", "Pentling")),
@@ -111,8 +111,9 @@ class ModuleContentTagTest {
         read(module);
     }
 
-    private static Map<String, Object> rows(String label, String value) {
-        return Map.of("rows", List.of(Map.of("label", Map.of("de", label), "value", Map.of("de", value))));
+    private static Map<String, Object> topic(String title, String lede) {
+        return Map.of("topics", List.of(Map.of("id", "a", "title", Map.of("de", title),
+                "lede", Map.of("de", lede), "rows", List.of(), "links", List.of())));
     }
 
     private static Map<String, Object> wifi(String name, String password) {

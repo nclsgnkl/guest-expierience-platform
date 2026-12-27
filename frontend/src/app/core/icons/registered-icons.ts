@@ -85,16 +85,11 @@ import { phosphorHeartFill, phosphorSparkleFill } from '@ng-icons/phosphor-icons
  *   - `phosphorCircle` — the neutral fallback for unknown wire icon names.
  *
  * Additions for the full section catalogue:
- *   - the `default_icon` of every row `V10__catalogue_expansion.sql` adds —
- *     `phosphorWifiHigh`, `phosphorClock`, `phosphorRecycle`,
+ *   - `phosphorWifiHigh`, `phosphorClock`, `phosphorRecycle`,
  *     `phosphorFirstAid`, `phosphorCar`, `phosphorForkKnife`,
- *     `phosphorPersonSimpleHike` (`phosphorFileText` was already here).
- *     Registering them is what makes those names valid WIRE content: an
- *     unregistered name renders `CONTENT_FALLBACK_ICON` rather than failing,
- *     so a popover full of identical neutral glyphs would look like a design
- *     problem instead of a missing registration. Those rows are disposable
- *     fixtures — removing them is that migration reversed plus these seven
- *     lines, and nothing else.
+ *     `phosphorPersonSimpleHike`. Registering them is what makes those names
+ *     valid WIRE content: an unregistered name renders
+ *     `CONTENT_FALLBACK_ICON` rather than failing.
  *   - `phosphorDotsThree` — the sidebar's overflow trigger, app chrome rather
  *     than wire content.
  *

@@ -4,6 +4,13 @@
   flex-direction: column;
 }
 
+.notice,
+h2,
+.hint,
+.problem {
+  margin: 0;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -13,17 +20,11 @@
 }
 
 .head h2 {
-  margin: 0;
+  outline: none;
 }
 
-.row {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+.count {
+  margin-inline-start: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
