@@ -68,6 +68,10 @@ describe('OverviewComponent', () => {
     box.answer(await box.request('GET', '/api/manager/menu-config'), menu);
     box.answer(await box.request('GET', '/api/manager/property'), { ...property, timezone });
     box.answer(await box.request('GET', '/api/manager/rooms'), rooms);
+    box.answer(await box.request('GET', '/api/manager/onboarding'), {
+      state: 'finished',
+      steps: {},
+    });
     await shown();
   }
 

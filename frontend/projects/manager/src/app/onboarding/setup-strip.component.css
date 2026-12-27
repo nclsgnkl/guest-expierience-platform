@@ -96,6 +96,11 @@
     flex-basis: 100%;
   }
 
+  .title--waiting {
+    flex-basis: 100%;
+  }
+
+  .title--waiting ~ .pause,
   .about ~ .pause {
     margin-inline-start: auto;
   }

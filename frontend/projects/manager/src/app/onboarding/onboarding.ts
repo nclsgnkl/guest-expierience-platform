@@ -10,8 +10,9 @@ import {
 } from '@gxp/api-client';
 import { filter, firstValueFrom, map } from 'rxjs';
 
-import { TextService } from '../core/i18n/text.service';
+import { TextKey, TextService } from '../core/i18n/text.service';
 import { EDITORS } from '../core/modules/module-editor';
+import { problemOf } from '../core/session/attempt';
 import { SAVES_NOTHING } from '../core/session/session.service';
 import { SetupStep, stepsOf } from './steps';
 
@@ -31,6 +32,13 @@ export class Onboarding {
   private readonly stored = signal<OnboardingDto | undefined>(undefined);
   /** As the box had it last; undefined as long as it could not be read. */
   readonly progress = this.stored.asReadonly();
+  /** Whether nobody has ended it yet; false as long as that is not known. */
+  readonly isUnderWay = computed(() => {
+    const state = this.stored()?.state;
+    return state !== undefined && state !== OnboardingState.Finished;
+  });
+  /** Why it could not be read or saved the last time. */
+  readonly problem = signal<TextKey | undefined>(undefined);
 
   private readonly runningKey = signal<string | undefined>(undefined);
   /** The step that the strip shows; without one there is no strip. */
@@ -50,7 +58,9 @@ export class Onboarding {
   });
 
   private readonly welcomed = signal(false);
-  private saving: Promise<void> = Promise.resolve();
+  /** Reads and saves, one after the other. */
+  private queue: Promise<void> = Promise.resolve();
+  private reading: Promise<void> | undefined;
 
   constructor() {
     effect(() => {
@@ -71,15 +81,31 @@ export class Onboarding {
     this.runningKey.set(undefined);
     this.stored.set(undefined);
     this.welcomed.set(false);
-    firstValueFrom(this.box.getOnboarding()).then(
-      (progress) => this.stored.set(progress),
-      () => undefined,
-    );
+    this.problem.set(undefined);
+    void this.reload();
+  }
+
+  /**
+   * Reads it again: somebody may have gone on with another device. Never fails, and waits for what
+   * is still being saved, like the step that somebody has just left.
+   */
+  reload(): Promise<void> {
+    return (this.reading ??= this.enqueue(async () => {
+      try {
+        this.stored.set(await firstValueFrom(this.box.getOnboarding()));
+        this.problem.set(undefined);
+      } catch (error) {
+        this.stored.set(undefined);
+        this.failed(error);
+      }
+      this.reading = undefined;
+    }));
   }
 
   /** Begins, or goes on with the first step that is open. */
   async start(): Promise<void> {
-    if (await this.run(this.steps().find((step) => this.isOpen(step)) ?? this.steps()[0]!)) {
+    const next = this.steps().find((step) => this.isOpen(step));
+    if (next ? await this.run(next) : await this.go('/setup')) {
       this.welcomed.set(true);
       await this.save({});
     }
@@ -94,7 +120,7 @@ export class Onboarding {
     return isThere;
   }
 
-  /** On to the next open step; nothing happens when somebody stays with what is not saved. */
+  /** On to the next open step, after the last to the list; nothing happens when somebody stays with what is not saved. */
   async leave(outcome: OnboardingStepState): Promise<void> {
     const step = this.running();
     if (!step) {
@@ -102,7 +128,7 @@ export class Onboarding {
     }
     const steps = this.steps();
     const next = steps.slice(steps.indexOf(step) + 1).find((other) => this.isOpen(other));
-    if (next ? await this.run(next) : await this.go('/')) {
+    if (next ? await this.run(next) : await this.go('/setup')) {
       if (!next) {
         this.pause();
       }
@@ -123,8 +149,18 @@ export class Onboarding {
     }
   }
 
-  private isOpen({ key }: SetupStep): boolean {
-    return !this.stored()?.steps[key];
+  /** For good: opening a step again later does not begin it anew. */
+  async finish(): Promise<void> {
+    await this.save({}, true);
+  }
+
+  /** Undefined for a step that is open. */
+  stateOf({ key }: SetupStep): OnboardingStepState | undefined {
+    return this.stored()?.steps[key];
+  }
+
+  private isOpen(step: SetupStep): boolean {
+    return !this.stateOf(step);
   }
 
   private currentPath(): string {
@@ -140,13 +176,17 @@ export class Onboarding {
    * One after the other, and each on top of what the box has by now: somebody may have gone on
    * with another device. What is done stays done.
    */
-  private save(outcome: OnboardingDto['steps']): Promise<void> {
-    this.saving = this.saving.then(async () => {
+  private save(outcome: OnboardingDto['steps'], isOver = false): Promise<void> {
+    return this.enqueue(async () => {
       try {
         const { state, steps } = await firstValueFrom(this.box.getOnboarding());
         const done = Object.entries(steps).filter(([, was]) => was === OnboardingStepState.Done);
         const progress = {
-          state: state === OnboardingState.New ? OnboardingState.Started : state,
+          state: isOver
+            ? OnboardingState.Finished
+            : state === OnboardingState.New
+              ? OnboardingState.Started
+              : state,
           steps: { ...steps, ...outcome, ...Object.fromEntries(done) },
         };
         // nothing of what somebody entered, so the login must not promise to save that
@@ -154,10 +194,23 @@ export class Onboarding {
         this.stored.set(
           await firstValueFrom(this.box.updateOnboarding(progress, 'body', false, { context })),
         );
-      } catch {
-        this.pause();
+        this.problem.set(undefined);
+        if (isOver) {
+          this.pause();
+        }
+      } catch (error) {
+        this.failed(error);
       }
     });
-    return this.saving;
+  }
+
+  private failed(error: unknown): void {
+    this.pause();
+    this.problem.set(problemOf(error));
+  }
+
+  /** Nothing that is put in here may fail. */
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    return (this.queue = this.queue.then(task));
   }
 }

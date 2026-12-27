@@ -1,0 +1,83 @@
+.setup {
+  max-width: 42rem;
+}
+
+section {
+  margin-top: 1.75rem;
+}
+
+.progress {
+  display: block;
+  margin-top: 1.25rem;
+}
+
+.outcome {
+  margin: 1rem 0;
+}
+
+.skipped,
+.everyday,
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skipped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.end {
+  display: flex;
+  margin-top: 0.75rem;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.step:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.step__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.step__state {
+  flex: none;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.step__state--done {
+  color: var(--color-ok);
+  background: var(--color-ok-surface);
+}
+
+.step__state--skipped {
+  color: var(--color-text-muted);
+  background: var(--color-neutral-surface);
+}
+
+.step__state--open {
+  color: var(--color-accent);
+  background: var(--color-accent-tint);
+}
+
+@media (max-width: 47.99rem) {
+  .end > .button {
+    width: 100%;
+  }
+}

@@ -56,6 +56,7 @@
   @if (underMore().length > 0) {
     <mat-divider />
   }
+  <a mat-menu-item routerLink="/setup">{{ t('setup.name') }}</a>
   <button mat-menu-item (click)="changePassword()">{{ t('account.password') }}</button>
   <a mat-menu-item routerLink="/certificate">{{ t('account.certificate') }}</a>
   <mat-divider />

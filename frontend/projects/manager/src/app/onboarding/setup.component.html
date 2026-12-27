@@ -1,0 +1,97 @@
+<article class="setup">
+  <h1>{{ t('setup.name') }}</h1>
+
+  <!-- there from the beginning, so that a screen reader says how it ended -->
+  <div role="status">
+    @if (isRead()) {
+      @if (!hasOpen()) {
+        <h2 class="outcome">{{ t(skipped().length > 0 ? 'setup.nearly' : 'setup.made') }}</h2>
+      }
+    } @else if (!onboarding.problem()) {
+      <p class="hint">{{ t('overview.loading') }}</p>
+    }
+  </div>
+
+  @if (isRead()) {
+    @if (onboarding.isUnderWay() && hasOpen()) {
+      <app-setup-progress class="progress" />
+    } @else {
+      @if (!hasOpen() && skipped().length > 0) {
+        <ul class="skipped">
+          @for (step of skipped(); track step.key) {
+            <li>
+              <button
+                type="button"
+                class="button"
+                [attr.aria-label]="t('overview.open') + ': ' + step.name"
+                (click)="onboarding.run(step)"
+              >
+                {{ step.name }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <app-preview-button />
+
+      <section>
+        <h2>{{ t('setup.everyday') }}</h2>
+        <ul class="everyday">
+          @for (page of everyday; track page.path) {
+            <li>
+              <a class="link" [routerLink]="page.path">{{ t(page.name) }}</a
+              >: {{ t(page.about) }}
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (onboarding.problem(); as problem) {
+        <p class="notice notice--warning" role="alert">{{ t(problem) }}</p>
+      }
+      <p class="hint" role="status">
+        @if (!onboarding.isUnderWay()) {
+          {{ t('setup.finished') }}
+        }
+      </p>
+      <div class="end">
+        @if (onboarding.isUnderWay()) {
+          <button type="button" class="button button--primary" (click)="onboarding.finish()">
+            {{ t('setup.finish') }}
+          </button>
+        } @else {
+          <a class="button button--primary" routerLink="/">{{ t('setup.toOverview') }}</a>
+        }
+      </div>
+    }
+
+    @for (group of groups(); track group.group) {
+      <section>
+        <h2>{{ group.name }}</h2>
+        <ul class="steps">
+          @for (entry of group.steps; track entry.step.key) {
+            <li class="step">
+              <span class="step__name">{{ entry.step.name }}</span>
+              <span class="step__state" [class]="'step__state--' + entry.state">{{
+                t(stateTexts[entry.state])
+              }}</span>
+              <button
+                type="button"
+                class="button button--plain"
+                [attr.aria-label]="t('overview.open') + ': ' + entry.step.name"
+                (click)="onboarding.run(entry.step)"
+              >
+                {{ t('overview.open') }}
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  } @else if (onboarding.problem(); as problem) {
+    <p class="notice notice--warning" role="alert">{{ t(problem) }}</p>
+    <button type="button" class="button" [disabled]="reading.loading()" (click)="reading.load()">
+      {{ t('overview.retry') }}
+    </button>
+  }
+</article>

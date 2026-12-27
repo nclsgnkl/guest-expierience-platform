@@ -85,6 +85,11 @@ export const routes: Routes = [
       import('./onboarding/welcome.component').then((file) => file.WelcomeComponent),
   },
   {
+    path: 'setup',
+    data: { name: 'setup.name' satisfies TextKey },
+    loadComponent: () => import('./onboarding/setup.component').then((file) => file.SetupComponent),
+  },
+  {
     path: 'log',
     loadComponent: () => import('./audit-log/log.component').then((file) => file.LogComponent),
   },

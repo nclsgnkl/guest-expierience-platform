@@ -1,6 +1,8 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 import { Router } from '@angular/router';
 import type { OnboardingDto } from '@gxp/api-client';
 import { BehaviorSubject } from 'rxjs';
@@ -175,7 +177,7 @@ describe('initial setup', () => {
     await press('Überspringen');
     const last = await accept({ state: 'started', steps: { ...then, screen: 'done' } });
     expect(last.steps['screen']).toBe('done');
-    expect(url()).toBe('/');
+    expect(url()).toBe('/setup');
     expect(strip()).toBeUndefined();
   });
 
@@ -259,6 +261,224 @@ describe('initial setup', () => {
     expect(strip()).toBeUndefined();
     expect(url()).toBe('/rooms');
     expect(page.querySelector('app-rooms')).not.toBeNull();
+  });
+
+  describe('its list', () => {
+    const KEYS = [
+      ...['property', 'rooms', 'greeting'],
+      ...['wlan', 'info', 'transit', 'weather', 'surroundings'].map((key) => `section-${key}`),
+      ...['menu', 'home', 'screen', 'stay'],
+    ];
+    /** All steps done, but for these. */
+    const allBut = (others: OnboardingDto['steps'] = {}): OnboardingDto['steps'] => ({
+      ...Object.fromEntries(KEYS.map((key) => [key, 'done' as const])),
+      ...others,
+    });
+    const list = () => page.querySelector('app-setup')!;
+    const text = () => list().textContent!.replace(/\s+/g, ' ').trim();
+    const states = () =>
+      [...list().querySelectorAll('.step__state')].map((state) => state.textContent);
+
+    /** Opens it with what the box has, asked at the login. */
+    async function show(progress: OnboardingDto): Promise<void> {
+      await begin(progress, '/setup');
+    }
+
+    it('has every step in its group with its state', async () => {
+      await show({ state: 'started', steps: { property: 'done', rooms: 'skipped' } });
+
+      expect(document.title).toBe('Einrichtung · Verwaltung');
+      expect([...list().querySelectorAll('h2')].map((group) => group.textContent)).toEqual([
+        'Dein Haus',
+        'Was Gäste finden',
+        'Der Gästebildschirm',
+        'Los geht’s',
+      ]);
+      expect(states()).toEqual(['Erledigt', 'Übersprungen', ...Array(10).fill('Offen')]);
+      expect(text()).toContain('Einrichtung: 1 von 12 Schritten erledigt.');
+      expect(text()).not.toContain('Im Alltag');
+      const names = [...list().querySelectorAll('.step button')].map((button) =>
+        button.getAttribute('aria-label'),
+      );
+      expect(names[3]).toBe('Öffnen: WLAN');
+      expect(new Set(names).size).toBe(12);
+    });
+
+    it('comes after the last step, with what was skipped and the way there', async () => {
+      const before = allBut({ 'section-weather': 'skipped' });
+      delete before['stay'];
+      await begin({ state: 'started', steps: before }, '/welcome');
+      await press('Einrichtung starten');
+      await accept({ state: 'started', steps: before });
+      expect(url()).toBe('/stays');
+
+      await press('Weiter');
+      expect(url()).toBe('/setup');
+      // not a word about the step that is still being saved
+      expect(text()).toBe('EinrichtungWird geladen …');
+      const now = await accept({ state: 'started', steps: before });
+      box.answer(await box.request('GET', ONBOARDING), now);
+      await box.settled(fixture);
+
+      expect(list().querySelector('[role=status]')!.textContent).toBe(
+        'Fast fertig. Das hast du übersprungen:',
+      );
+      expect(text()).toContain('Im Alltag');
+      const skipped = list().querySelector<HTMLElement>('.skipped button')!;
+      expect(skipped.textContent!.trim()).toBe('Wetter');
+      skipped.click();
+      await box.settled(fixture);
+      expect(url()).toBe('/sections/weather');
+      expect(strip()).toContain('Schritt 7 von 12 · Wetter');
+    });
+
+    it('does not call it finished while an earlier step is open', async () => {
+      const steps = allBut();
+      delete steps['rooms'];
+      await show({ state: 'started', steps });
+
+      expect(text()).not.toContain('Geschafft!');
+      expect(states().indexOf('Offen')).toBe(1);
+      await press('Fortsetzen');
+      expect(url()).toBe('/rooms');
+      expect(strip()).toContain('Schritt 2 von 12');
+    });
+
+    it('ends the setup, and nothing begins it anew', async () => {
+      await show({ state: 'started', steps: allBut() });
+      expect(text()).toContain('Geschafft!');
+      await press('Einrichtung beenden');
+      const later = allBut({ later: 'done' });
+      expect(await accept({ state: 'started', steps: later })).toEqual({
+        state: 'finished',
+        steps: later,
+      });
+      expect(text()).toContain('Die Einrichtung ist beendet.');
+
+      await press('Öffnen: WLAN');
+      expect(url()).toBe('/sections/wlan');
+      expect(strip()).toContain('Schritt 4 von 12 · WLAN');
+      expect(box.open(ONBOARDING)).toBe(0);
+      await press('Weiter');
+      expect(await accept({ state: 'finished', steps: later })).toEqual({
+        state: 'finished',
+        steps: later,
+      });
+      expect(url()).toBe('/setup');
+      box.answer(await box.request('GET', ONBOARDING), { state: 'finished', steps: later });
+      await box.settled(fixture);
+
+      await press('Zur Übersicht');
+      expect(url()).toBe('/');
+      expect(strip()).toBeUndefined();
+    });
+
+    it('says when ending it was not saved, and it can be tried again', async () => {
+      await show({ state: 'started', steps: allBut() });
+      await press('Einrichtung beenden');
+      box.refuse(await saved({ state: 'started', steps: allBut() }), 500);
+      await box.settled(fixture);
+      expect(list().querySelector('[role=alert]')).not.toBeNull();
+
+      await press('Einrichtung beenden');
+      await accept({ state: 'started', steps: allBut() });
+      expect(list().querySelector('[role=alert]')).toBeNull();
+      expect(text()).toContain('Die Einrichtung ist beendet.');
+    });
+
+    it('offers to try again when it cannot be read', async () => {
+      await logIn('/setup');
+      box.refuse(await box.request('GET', ONBOARDING), 500);
+      await box.settled(fixture);
+      expect(list().querySelector('[role=alert]')).not.toBeNull();
+      expect(states()).toEqual([]);
+
+      await press('Noch einmal versuchen');
+      box.answer(await box.request('GET', ONBOARDING), { state: 'finished', steps: {} });
+      await box.settled(fixture);
+      expect(states()).toHaveLength(12);
+    });
+
+    it('is under the account and in English too', async () => {
+      TestBed.inject(TextService).choose('en');
+      await begin({ state: 'finished', steps: allBut({ menu: 'skipped' }) }, '/log');
+      const account = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+      await account.open();
+      await account.clickItem({ text: 'Setup' });
+      await box.settled(fixture);
+      expect(url()).toBe('/setup');
+      box.answer(await box.request('GET', ONBOARDING), {
+        state: 'finished',
+        steps: allBut({ menu: 'skipped' }),
+      });
+      await box.settled(fixture);
+
+      expect(text()).toContain('Almost done. This is what you skipped: Menu');
+      expect(text()).toContain('The setup has ended.');
+    });
+  });
+
+  describe('on the overview', () => {
+    /** What the page itself asks for, without a screen in the only room. */
+    async function answerOverview(): Promise<void> {
+      const room = { id: 1, code: '1', displayName: 'Zimmer 1' };
+      for (const [address, body] of [
+        ['stays', []],
+        ['devices', []],
+        ['menu/catalogue', []],
+        ['menu-config', []],
+        ['property', PROPERTY],
+        ['rooms', [room]],
+      ] as const) {
+        box.answer(await box.request('GET', `/api/manager/${address}`), body);
+      }
+      await box.settled(fixture);
+    }
+    const hints = () =>
+      [...page.querySelectorAll('app-overview .notice > span')].map((hint) => hint.textContent);
+
+    it('goes on in another browser where the box has got to', async () => {
+      const steps = { property: 'done', rooms: 'skipped', greeting: 'done' } as const;
+      await begin({ state: 'started', steps });
+      await answerOverview();
+      expect(hints()).toEqual(['Einrichtung: 2 von 12 Schritten erledigt.']);
+
+      await press('Fortsetzen');
+      expect(url()).toBe('/sections/wlan');
+      expect(strip()).toContain('Schritt 4 von 12 · WLAN');
+    });
+
+    it('leads to the list when no step is open', async () => {
+      const keys = stepsOf(MODULE_EDITORS, 'de', TestBed.inject(TextService).t);
+      const steps = Object.fromEntries(keys.map(({ key }) => [key, 'done' as const]));
+      await begin({ state: 'started', steps });
+      await answerOverview();
+      await press('Fortsetzen');
+
+      expect(url()).toBe('/setup');
+      expect(strip()).toBeUndefined();
+    });
+
+    it('names what is missing one by one after the end', async () => {
+      await begin({ state: 'started', steps: { property: 'done' } });
+      await answerOverview();
+      await press('Einrichtung beenden');
+      expect(await accept({ state: 'started', steps: { property: 'done' } })).toEqual({
+        state: 'finished',
+        steps: { property: 'done' },
+      });
+
+      expect(hints()).toEqual(['In Zimmer 1 ist noch kein Bildschirm gekoppelt.']);
+    });
+
+    it('names it one by one as well when the state cannot be read', async () => {
+      await logIn('/');
+      box.refuse(await box.request('GET', ONBOARDING), 500);
+      await answerOverview();
+
+      expect(hints()).toEqual(['In Zimmer 1 ist noch kein Bildschirm gekoppelt.']);
+      expect(page.querySelector('app-overview [role=alert]')).toBeNull();
+    });
   });
 
   describe('when the session ends in the middle', () => {
