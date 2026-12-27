@@ -8,8 +8,8 @@ Schritten. Zweckmäßig vor schön, trotzdem angenehm.
 - Läuft im Browser, ausgeliefert von der Box, ohne Internet. Eingerichtet wird am PC; Aufenthalte und das Koppeln eines
   Bildschirms gehen ebenso gut am Handy. Oberfläche in Deutsch und Englisch, auch mit Tastatur und Vorleser bedienbar.
 - Navigation: Übersicht, Aufenthalte, Zimmer & Bildschirme, Gästebildschirm (Startseite, Menü, Begrüßung & Aussehen),
-  Bereiche (WLAN, Hausinfos, Abfahrten, Wetter, Umgebung), Unterkunft, Protokoll. Passwort, Sprache und Abmelden liegen
-  im Kontomenü.
+  Bereiche (WLAN, Hausinfos, Abfahrten, Wetter, Umgebung), Unterkunft, Protokoll. Passwort, Sprache, Ersteinrichtung
+  (`manager-onboarding.md`), Zurücksetzen (`factory-reset.md`) und Abmelden liegen im Kontomenü.
 - Die Übersicht zeigt, wer da ist, wer als Nächstes kommt oder geht, welche Bildschirme sich nicht melden und was noch
   einzurichten ist, jeweils mit dem Weg dorthin.
 - Jede Seite hat einen Speichern-Knopf. Gespeichertes gilt sofort; der Bildschirm zeigt es meist binnen 30 Sekunden.
@@ -45,7 +45,7 @@ Schritten. Zweckmäßig vor schön, trotzdem angenehm.
   viele Zimmer abweichen, das Zimmer listet nur seine Abweichungen und führt jede „Zurück zum Hausstandard“.
 
 ## Nicht enthalten
-Einrichtungsassistent, Kontenverwaltung und zweiter Faktor, Entwürfe, Zugriff von außen, Kalender-Abgleich (Airbnb,
+Kontenverwaltung und zweiter Faktor, Entwürfe, Zugriff von außen, Kalender-Abgleich (Airbnb,
 Booking) und mit ihm das Stornieren, Inhalte der Bereiche je Zimmer oder Aufenthalt, eigene Bereiche oder Karten,
 Rechte je Konto, Übersetzung.
 
