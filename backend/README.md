@@ -563,8 +563,8 @@ provisions PostgreSQL. Production reads `GXP_DB_JDBC_URL` /
 ### The dev seed (`%dev` only)
 
 A fresh `quarkus:dev` database is seeded by `de.gxp.infrastructure.devseed.DevDataSeeder`
-with the example-property content, extra test menu entries (so the sidebar
-overflows), the departure screen for three stops in Pentling, the weather there, twelve
+with the example-property content, a few house info topics, the guest Wi-Fi,
+the departure screen for three stops in Pentling, the weather there, twelve
 invented places in Regensburg for the surroundings, an active stay on room `1` and one paired device whose bearer token is the
 **public, dev-only** literal:
 

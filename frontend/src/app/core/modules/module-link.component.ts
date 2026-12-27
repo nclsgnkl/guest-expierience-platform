@@ -21,8 +21,16 @@ import { jumpIn, jumpWith, type JumpParams } from './jump';
   imports: [NgIcon],
   template: `
     @if (target(); as target) {
-      <button type="button" class="module-link" (click)="open(target.route)">
-        {{ label() }}
+      <button
+        type="button"
+        class="module-link"
+        [class.module-link--named]="label() === null"
+        (click)="open(target.route)"
+      >
+        @if (label() === null) {
+          <ng-icon [name]="target.icon" size="1.25rem" aria-hidden="true" />
+        }
+        {{ label() ?? target.label }}
         <ng-icon name="phosphorArrowRight" size="1.25rem" aria-hidden="true" />
       </button>
     }
@@ -51,6 +59,11 @@ import { jumpIn, jumpWith, type JumpParams } from './jump';
       cursor: pointer;
     }
 
+    .module-link--named {
+      padding-left: var(--space-5);
+      font-size: var(--text-body);
+    }
+
     /* The touch target, where the pill is lower. */
     .module-link::after {
       content: '';
@@ -64,7 +77,8 @@ export class ModuleLinkComponent<K extends keyof JumpParams> {
   readonly to = input.required<K>();
   /** What to choose there; the target opens as usual when it cannot use it. */
   readonly params = input<JumpParams[K] | null>(null);
-  readonly label = input.required<string>();
+  /** Without one: the target's name and symbol, as the menu has them. */
+  readonly label = input<string | null>(null);
   /** What this section has to be opened with to show again, on the way back, what it shows now. */
   readonly here = input<JumpParams[keyof JumpParams] | null>(null);
 

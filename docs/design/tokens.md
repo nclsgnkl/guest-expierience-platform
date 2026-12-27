@@ -448,8 +448,8 @@ Normalised first (see the half-pixel note under "Scale"), then converted.
 >
 > **Why.** `Einstellungen` is the label that puts up the tightest cell at the
 > 1024 × 768 floor, and a standard module — it is on screen on every route.
-> *(Corrected 2026-08-29: it is **not** the longest label in the catalogue.
-> Measured at 1280 × 832, `Hausordnung` is wider — 78px inactive / 79px active
+> *(Corrected 2026-08-29: it is **not** the widest possible label.
+> Measured at 1280 × 832, for instance, `Hausordnung` is wider — 78px inactive / 79px active
 > against `Einstellungen`'s 77/77 — and is therefore that viewport's tightest
 > cell at 4.0 / 3.5px per side against 4.5px. At the 1024 × 768 floor the order
 > reverses: `Hausordnung` 64/64 in the 68.81px box (2.41px per side) against

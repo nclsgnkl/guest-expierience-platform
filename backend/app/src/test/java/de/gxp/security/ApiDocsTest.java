@@ -37,7 +37,7 @@ class ApiDocsTest {
                 .body("paths.'/api/manager/modules/info'.put.operationId",
                         equalTo("updateInfoModuleContent"))
                 // the 3.1 types survive the bundling
-                .body("components.schemas.InfoModuleContentDto.properties.rows.type", equalTo("array"))
+                .body("components.schemas.InfoModuleContentDto.properties.topics.type", equalTo("array"))
                 .body("components.schemas.GuestMenuItem.properties.key.type", equalTo("string"))
                 .body("components.schemas.InfoModuleRowDto", notNullValue());
     }

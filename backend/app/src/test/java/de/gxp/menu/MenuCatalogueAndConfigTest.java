@@ -95,8 +95,9 @@ class MenuCatalogueAndConfigTest {
         int room = given().spec(manager).body(Map.of("code", "use", "displayName", "Suite"))
                 .when().post("/api/manager/rooms").then().statusCode(201).extract().path("id");
         List<Map<String, String>> checkOut = List.of(Map.of("module", "info", "card", "check-out"));
-        Map<String, Object> rows = Map.of("rows", List.of(Map.of(
-                "label", Map.of("de", "Müll", "en", "Waste"), "value", Map.of("de", "Hof", "en", "Yard"))));
+        Map<String, Object> topics = Map.of("topics", List.of(Map.of(
+                "id", "muell", "title", Map.of("de", "Müll", "en", "Waste"),
+                "lede", Map.of("de", "Im Hof", "en", "In the yard"), "rows", List.of(), "links", List.of())));
         String info = "find { it.key == 'info' }";
         try {
             given().spec(manager).when().get("/api/manager/menu/catalogue").then().statusCode(200)
@@ -106,7 +107,7 @@ class MenuCatalogueAndConfigTest {
                     .body(info + ".content", equalTo("missing"))
                     .body(info + ".usedBy", hasSize(0));
 
-            given().spec(manager).body(rows).when().put("/api/manager/modules/info").then().statusCode(200);
+            given().spec(manager).body(topics).when().put("/api/manager/modules/info").then().statusCode(200);
             given().spec(manager).body(checkOut).when().put("/api/manager/action-cards").then().statusCode(200);
             given().spec(manager).body(checkOut).when().put("/api/manager/rooms/" + room + "/action-cards")
                     .then().statusCode(200);

@@ -159,11 +159,13 @@ export class ModulePageComponent {
   protected readonly name = computed(
     () => this.editors.find(({ key }) => key === this.edit().key)?.name[this.texts.language()],
   );
-  /** Undefined until it is known, and when the box doesn't say. */
-  protected readonly section = computed(() => {
+  /**
+   * All sections as the menu of the property has them; a module that points to others names them
+   * so. Undefined until it is known, and when the box doesn't say.
+   */
+  readonly sections = computed(() => {
     const read = this.reading.current()?.value;
-    return (
-      read && sectionsOf(read.catalogue, read.config, this.texts.language()).get(this.edit().key)
-    );
+    return read && sectionsOf(read.catalogue, read.config, this.texts.language());
   });
+  protected readonly section = computed(() => this.sections()?.get(this.edit().key));
 }

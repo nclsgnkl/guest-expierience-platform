@@ -18,5 +18,17 @@ export interface InfoModuleRowDto {
      * Language-keyed map (keys are LanguageCode values).
      */
     value: { [key: string]: string; };
+    /**
+     * A short fact shown large, or running text.
+     */
+    style: InfoModuleRowDto.StyleEnum;
 }
+export namespace InfoModuleRowDto {
+    export const StyleEnum = {
+        Fact: 'FACT',
+        Text: 'TEXT'
+    } as const;
+    export type StyleEnum = typeof StyleEnum[keyof typeof StyleEnum];
+}
+
 

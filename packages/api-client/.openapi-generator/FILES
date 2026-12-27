@@ -64,6 +64,7 @@ model/homeCatalogueDto.ts
 model/homeWidgetDto.ts
 model/infoModuleContentDto.ts
 model/infoModuleRowDto.ts
+model/infoModuleTopicDto.ts
 model/languageCode.ts
 model/languageOptionDto.ts
 model/loginRequest.ts

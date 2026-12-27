@@ -7,6 +7,10 @@ import type { Navigation } from '@angular/router';
  * `ModuleDefinition.parseParams` checks it.
  */
 export interface JumpParams {
+  /** The id of a topic, for the way back to it. */
+  readonly info: { readonly topic: string };
+  readonly wlan: null;
+  readonly weather: null;
   /** The keys of stored stops. */
   readonly transit: {
     readonly stops: readonly string[];

@@ -1,7 +1,7 @@
 import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { MenuItemConfigEntryDto } from '@gxp/api-client';
+import type { MenuItemConfigEntryDto, MenuItemDefinitionDto } from '@gxp/api-client';
 
 import { HouseStore } from '../core/house/house.store';
 import { TextService } from '../core/i18n/text.service';
@@ -35,10 +35,14 @@ export class ModulePage extends Panel {
   }
 
   /** Opens it; what the module itself asks for is still unanswered. */
-  async open(menu: MenuItemConfigEntryDto[] = []): Promise<void> {
+  async open(
+    menu: MenuItemConfigEntryDto[] = [],
+    others: MenuItemDefinitionDto[] = [],
+  ): Promise<void> {
     await this.harness.navigateByUrl(`/sections/${this.key}`);
     this.box.answer(await this.box.request('GET', '/api/manager/menu/catalogue'), [
       section(this.key, 'Bereich', 1),
+      ...others,
     ]);
     this.box.answer(await this.box.request('GET', '/api/manager/menu-config'), menu);
   }

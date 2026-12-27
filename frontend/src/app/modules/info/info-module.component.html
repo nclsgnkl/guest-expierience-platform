@@ -1,10 +1,49 @@
-<dl class="info-module">
-  <!-- The delivered array order IS the order and there is no wire row id, so
-       the index is the honest track key (info.md, Decision 3). -->
-  @for (row of content().rows; track $index) {
-    <div class="info-module__row">
-      <dt class="info-module__label">{{ row.label }}</dt>
-      <dd class="info-module__value">{{ row.value }}</dd>
-    </div>
-  }
-</dl>
+<div class="info-module">
+  <div class="info-module__index" #index>
+    @for (topic of content().topics; track topic.id) {
+      <button
+        type="button"
+        class="info-module__topic"
+        [attr.aria-current]="topic.id === selected().id ? 'true' : null"
+        (click)="chosen.set(topic.id)"
+      >
+        <span class="info-module__pill"></span>
+        <span class="info-module__name">{{ topic.title }}</span>
+      </button>
+    }
+  </div>
+  <article class="info-module__detail">
+    <!-- A view of its own for every topic, so that each one starts at its top. -->
+    @for (topic of [selected()]; track topic.id) {
+      <div class="info-module__body">
+        <h2 class="info-module__title">{{ topic.title }}</h2>
+        @if (topic.lede) {
+          <p class="info-module__lede">{{ topic.lede }}</p>
+        }
+        @if (topic.rows.length) {
+          <dl class="info-module__rows">
+            @for (row of topic.rows; track $index) {
+              <div>
+                <dt class="info-module__label">{{ row.label }}</dt>
+                <dd
+                  class="info-module__value"
+                  [class.info-module__value--fact]="row.style === 'FACT'"
+                >
+                  {{ row.value }}
+                </dd>
+              </div>
+            }
+          </dl>
+        }
+      </div>
+      @if (topic.links.length) {
+        <footer class="info-module__related">
+          <span>{{ content().texts.related }}</span>
+          @for (link of topic.links; track link) {
+            <app-module-link [to]="link" [here]="{ topic: topic.id }" />
+          }
+        </footer>
+      }
+    }
+  </article>
+</div>
