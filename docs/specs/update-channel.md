@@ -1,11 +1,49 @@
 # Update-Kanal
 
-**Gebaut, aber stillgelegt.** Liegt in `attic/update-channel/`, Wiederherstellung: `RESTORE.md` dort. Bis dahin wird die Box von Hand vor Ort aktualisiert.
-
 ## Ziel
-Boxen ohne Fernzugriff erhalten Updates, sobald es mehr als eine gibt.
+Eine Box aktualisiert sich selbst, ohne Fernzugriff und ohne Handgriff vor Ort. Ein kaputtes Release macht sie von selbst
+rückgängig.
 
 ## Verhalten
-- Die Box fragt selbst nach; nichts verbindet sich zur Box.
-- Nur signierte Releases werden angewendet, im Nachtfenster, mit Datensicherung und automatischem Rollback.
-- Der Manager kann Updates abschalten, verschieben oder sofort starten.
+- Die Box fragt selbst nach einer neuen Version; nichts verbindet sich zu ihr. Die Anfrage nennt weder Haus noch Version.
+  Ohne Internet läuft die Box unverändert weiter; eine schon gefundene neue Version bleibt vorgemerkt.
+- Jede Box gehört zu einem Kanal: **int** für die eigene Testbox, **stable** für Kundenboxen. Er wird bei der Installation
+  festgelegt und lässt sich weder in der App noch über das Netz ändern.
+- **int** bekommt jeden Stand, der auf einen Release-Zweig gelangt, und installiert ihn sofort: höchstens 10 Minuten nach der
+  Veröffentlichung läuft er, auch tagsüber. **stable** bekommt nur, was von Hand freigegeben ist, und installiert es nachts
+  zur eingestellten Uhrzeit (ab Werk 4:00 Uhr Ortszeit).
+- Installiert wird nur, was mit einem Schlüssel des eigenen Kanals signiert und neuer als die laufende Version ist. App und
+  Installationsdienst prüfen das unabhängig voneinander; im Zweifel gilt der Dienst. Ohne Schlüssel gibt es keine Updates.
+- Ablauf: herunterladen, Datenbank sichern, neue Version starten, prüfen. Die Gästebildschirme sind dabei etwa eine Minute ohne
+  Verbindung und zeigen den letzten Stand.
+- Wird die neue Version nicht gesund, kehrt die Box zur vorigen zurück. Hat das Release die Datenbank schon umgebaut, spielt sie
+  auch die Sicherung zurück. Fällt mittendrin der Strom aus, bringt sie das nach dem Start zu Ende. Stürzt eine Version erst
+  ab, nachdem sie eine halbe Minute gesund lief, kehrt die Box nicht mehr von selbst zurück.
+- Beim Zurückspielen geht verloren, was in den wenigen Minuten seit der Sicherung geändert wurde. Fahrplan und Karte sind nicht
+  in der Sicherung; die Box lädt sie neu, bis dahin fehlen Abfahrten und Kartenbild. Wer das automatische Laden der Karte
+  abgeschaltet hat, stößt es selbst an.
+- Eine zurückgerollte Version versucht die Box nicht noch einmal von selbst; die nächste höhere schon. Kam es gar nicht erst zum
+  Wechsel (Download, Speicherplatz, Sicherung), versucht sie es wieder: int nach 15 Minuten, stable in der nächsten Nacht.
+- Der Manager kann automatische Updates abschalten, die Uhrzeit ändern, sofort suchen und sofort installieren. Er sieht die
+  laufende und die verfügbare Version, wie der letzte Versuch ausging und ob der Zugang zur Ablage abgelaufen oder abgelehnt ist.
+  Was er ändert oder anstößt, steht im Protokoll.
+- Sicherungen enthalten Gastnamen und das WLAN-Passwort. Es bleiben höchstens fünf, keine länger als 30 Tage; die für ein
+  laufendes Zurückspielen löscht die Box nie. Von den Versionen bleiben die laufende und die vorige. Anderes auf demselben Gerät
+  fasst sie nicht an.
+- Beim Zurücksetzen auf Werkseinstellungen gelten wieder „automatisch“ und 4:00 Uhr. Kanal, Schlüssel, Version und Sicherungen
+  bleiben. Wer die Box weitergibt, löscht die Sicherungen von Hand.
+- Weder Schlüssel noch Zugangsdaten erscheinen in einem Log, einer Antwort oder dem Protokoll.
+
+## Nicht enthalten
+Oberfläche in der Manager-App (die Funktionen gibt es nur als Schnittstelle), Benachrichtigung über ein gescheitertes Update,
+Updates des Betriebssystems, der Datenbanksoftware, des Installationsdienstes und der Container-Beschreibung (alle von Hand),
+Wechsel auf eine ältere Version, Wechsel des Kanals ohne Neuinstallation des Dienstes.
+
+## Entscheidungen
+- Getrennte Schlüssel und Ablagen je Kanal: Der Schlüssel von int liegt in der CI. Wer ihn stiehlt, kann eigene Software auf die
+  Testbox bringen und steht damit im Heimnetz des Besitzers, aber nie bei einem Kunden. Der von stable kommt nie in die CI.
+- Die Ablage von int ist privat und mit einem Zugang lesbar, der nur für sie gilt: Neues ist dort schneller sichtbar.
+- Dasselbe Image für beide Kanäle: Kunden bekommen genau das, was auf int lief. Den Kanal bestimmt deshalb die Box.
+- Je Kanal zwei Schlüssel, einer davon liegt offline: So lässt sich ein gestohlener ohne Besuch vor Ort sperren.
+- Nach einem Umbau der Datenbank immer die Sicherung: Die alte Version startet auf der umgebauten Datenbank nicht.
+- Die Container-Beschreibung kommt nicht über den Kanal: Sie bestimmt, was der Container auf dem Gerät darf.
