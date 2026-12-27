@@ -70,13 +70,6 @@ const ROUTES = [
   '/wlan',
   '/transit',
   '/weather',
-  '/anreise',
-  '/hausordnung',
-  '/muell',
-  '/aerztliches',
-  '/parken',
-  '/gastronomie',
-  '/aktivitaeten',
 ];
 const VIEWPORTS = [
   [1024, 768],
@@ -86,7 +79,7 @@ const VIEWPORTS = [
 /**
  * Playwright's 30 s default is a *cold-compile* timeout here, not a health
  * check: against a freshly started `ng serve` the first hit on a lazy route
- * pays for its compile — `/aktivitaeten` alone has been measured at 13 s —
+ * pays for its compile — a single route has been measured at 13 s —
  * and one expiry inside `applyPreferences` took all 168 cells of a grid run
  * down with it (Part A review 12, Part B round 1 finding 6, round 3 finding
  * 4: three recorded occurrences of the same class). Raised so that a slow

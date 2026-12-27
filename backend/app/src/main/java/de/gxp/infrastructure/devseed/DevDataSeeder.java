@@ -66,23 +66,6 @@ public class DevDataSeeder {
                     "standby_headline", "{property.name}",
                     "standby_message", "Welcome"));
 
-    private record TestMenuEntry(String key, String icon, int sortIndex, String labelDe, String labelEn) {
-    }
-
-    /**
-     * Menu entries without a module, so that a dev kiosk has enough of them for
-     * the sidebar to overflow. No release ships them: nothing may depend on a
-     * particular key or label.
-     */
-    private static final List<TestMenuEntry> TEST_MENU_ENTRIES = List.of(
-            new TestMenuEntry("anreise", "phosphorClock", 6, "Anreise & Abreise", "Arrival & departure"),
-            new TestMenuEntry("hausordnung", "phosphorFileText", 7, "Hausordnung", "House rules"),
-            new TestMenuEntry("muell", "phosphorRecycle", 8, "Müll & Recycling", "Waste & recycling"),
-            new TestMenuEntry("aerztliches", "phosphorFirstAid", 9, "Ärztliche Versorgung", "Medical care"),
-            new TestMenuEntry("parken", "phosphorCar", 10, "Parken", "Parking"),
-            new TestMenuEntry("gastronomie", "phosphorForkKnife", 11, "Essen & Trinken", "Food & drink"),
-            new TestMenuEntry("aktivitaeten", "phosphorPersonSimpleHike", 12, "Aktivitäten", "Things to do"));
-
     private record Card(String module, String card) {
     }
 
@@ -96,33 +79,76 @@ public class DevDataSeeder {
     private static final String INFO_CONTENT = """
             {"topics": [
               {"id": "check-out",
-               "title": {"de": "Check-out", "en": "Check-out"},
-               "lede": {"de": "Schön, dass ihr da wart. So hinterlasst ihr die Wohnung.",
-                        "en": "Thank you for staying. This is how to leave the flat."},
+               "title": {"de": "Anreise & Abreise", "en": "Arrival & departure"},
+               "lede": {"de": "So kommt ihr rein, und so hinterlasst ihr die Wohnung.",
+                        "en": "How to get in, and how to leave the flat."},
                "rows": [
                  {"label": {"de": "Check-out", "en": "Check-out"}, "style": "FACT",
                   "value": {"de": "{stay.checkOut|date}, {stay.checkOut|time} Uhr",
                             "en": "{stay.checkOut|date}, {stay.checkOut|time}"}},
                  {"label": {"de": "Schlüssel", "en": "Keys"}, "style": "TEXT",
                   "value": {"de": "Legt ihn bitte auf den Küchentisch und zieht die Tür zu.",
-                            "en": "Please leave them on the kitchen table and pull the door shut."}}
-               ],
-               "links": ["transit"]},
-              {"id": "ankommen",
-               "title": {"de": "Ankommen", "en": "Arriving"},
-               "rows": [
+                            "en": "Please leave them on the kitchen table and pull the door shut."}},
+                 {"label": {"de": "Vor dem Gehen", "en": "Before you leave"}, "style": "TEXT",
+                  "value": {"de": "Fenster schließen, Licht aus, Geschirr in die Spülmaschine.",
+                            "en": "Close the windows, switch off the lights, put the dishes in the dishwasher."}},
+                 {"label": {"de": "Check-in", "en": "Check-in"}, "style": "FACT",
+                  "value": {"de": "Ab 15:00 Uhr", "en": "From 15:00"}},
                  {"label": {"de": "Schlüsselkasten", "en": "Key box"}, "style": "FACT",
                   "value": {"de": "2580", "en": "2580"}},
                  {"label": {"de": "Internet", "en": "Internet"}, "style": "TEXT",
                   "value": {"de": "Die Zugangsdaten stehen beim Gäste-WLAN.",
                             "en": "You will find the access data under guest Wi-Fi."}}
                ],
-               "links": ["wlan", "surroundings", "weather"]},
+               "links": ["wlan", "transit", "weather"]},
+              {"id": "hausordnung",
+               "title": {"de": "Hausordnung", "en": "House rules"},
+               "lede": {"de": "Damit sich alle im Haus wohlfühlen.",
+                        "en": "So that everyone in the house feels at home."},
+               "rows": [
+                 {"label": {"de": "Nachtruhe", "en": "Quiet hours"}, "style": "FACT",
+                  "value": {"de": "22 bis 7 Uhr", "en": "22:00 to 7:00"}},
+                 {"label": {"de": "Rauchen", "en": "Smoking"}, "style": "TEXT",
+                  "value": {"de": "Bitte nur draußen.", "en": "Outside only, please."}},
+                 {"label": {"de": "Haustiere", "en": "Pets"}, "style": "TEXT",
+                  "value": {"de": "Nach Absprache mit uns.", "en": "Please ask us first."}},
+                 {"label": {"de": "Feiern", "en": "Parties"}, "style": "TEXT",
+                  "value": {"de": "In der Wohnung bitte keine Partys.", "en": "No parties in the flat, please."}}
+               ],
+               "links": []},
+              {"id": "parken",
+               "title": {"de": "Parken", "en": "Parking"},
+               "rows": [
+                 {"label": {"de": "Stellplatz", "en": "Space"}, "style": "FACT",
+                  "value": {"de": "Nr. 3", "en": "No. 3"}},
+                 {"label": {"de": "Zufahrt", "en": "Access"}, "style": "TEXT",
+                  "value": {"de": "Im Hof, die Einfahrt ist links neben dem Haus.",
+                            "en": "In the yard, the entrance is to the left of the house."}}
+               ],
+               "links": ["transit", "surroundings"]},
               {"id": "muell",
                "title": {"de": "Müll & Recycling", "en": "Waste & recycling"},
                "lede": {"de": "Die Tonnen stehen im Hof hinter dem Fahrradschuppen.",
                         "en": "The bins are in the yard behind the bike shed."},
-               "rows": [],
+               "rows": [
+                 {"label": {"de": "Restmüll", "en": "General waste"}, "style": "TEXT",
+                  "value": {"de": "Graue Tonne", "en": "Grey bin"}},
+                 {"label": {"de": "Papier", "en": "Paper"}, "style": "TEXT",
+                  "value": {"de": "Blaue Tonne", "en": "Blue bin"}},
+                 {"label": {"de": "Verpackungen", "en": "Packaging"}, "style": "TEXT",
+                  "value": {"de": "Gelbe Tonne", "en": "Yellow bin"}}
+               ],
+               "links": []},
+              {"id": "notfall",
+               "title": {"de": "Notfall", "en": "Emergency"},
+               "lede": {"de": "Bei Gefahr zuerst den Notruf wählen.",
+                        "en": "In danger, call the emergency number first."},
+               "rows": [
+                 {"label": {"de": "Feuerwehr & Rettung", "en": "Fire & ambulance"}, "style": "FACT",
+                  "value": {"de": "112", "en": "112"}},
+                 {"label": {"de": "Polizei", "en": "Police"}, "style": "FACT",
+                  "value": {"de": "110", "en": "110"}}
+               ],
                "links": []}
             ]}
             """;
@@ -320,7 +346,6 @@ public class DevDataSeeder {
                     .setParameter("standbyMessage", fields.get("standby_message"))
                     .executeUpdate();
         }
-        seedTestMenuEntries();
         enableEntry("wlan");
         enableEntry("transit");
         enableEntry("weather");
@@ -331,31 +356,6 @@ public class DevDataSeeder {
         seedModuleContent("weather", 1, WEATHER_CONTENT);
         seedModuleContent("surroundings", 1, SURROUNDINGS_CONTENT);
         seedWidgets();
-    }
-
-    /** No config row: absence means enabled. */
-    private void seedTestMenuEntries() {
-        for (TestMenuEntry entry : TEST_MENU_ENTRIES) {
-            entityManager.createNativeQuery("insert into menu_item_definition"
-                    + " (key, default_icon, route, default_sort_index, introduced_release)"
-                    + " values (:key, :icon, :route, :sortIndex, '1.1.0') on conflict (key) do nothing")
-                    .setParameter("key", entry.key())
-                    .setParameter("icon", entry.icon())
-                    .setParameter("route", "/" + entry.key())
-                    .setParameter("sortIndex", entry.sortIndex())
-                    .executeUpdate();
-            seedMenuLabel(entry.key(), "de", entry.labelDe());
-            seedMenuLabel(entry.key(), "en", entry.labelEn());
-        }
-    }
-
-    private void seedMenuLabel(String key, String language, String label) {
-        entityManager.createNativeQuery("insert into menu_item_definition_translation (key, language, label)"
-                + " values (:key, :language, :label) on conflict (key, language) do nothing")
-                .setParameter("key", key)
-                .setParameter("language", language)
-                .setParameter("label", label)
-                .executeUpdate();
     }
 
     /** For entries a migration ships disabled; a dev kiosk shows them. */

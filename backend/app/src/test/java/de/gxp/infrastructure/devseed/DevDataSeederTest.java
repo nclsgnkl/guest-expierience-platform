@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -93,10 +94,9 @@ class DevDataSeederTest {
                 .body("property.brand.primary", equalTo("#f45aa8"))
                 .body("property.brand.primaryDeep", equalTo("#cc49af"))
                 .body("property.brand.secondary", equalTo("#8a5cf6"))
-                // the release catalogue plus the seed's test entries, wlan,
-                // transit and weather switched on: overflow and the popover are the
-                // default dev experience
-                .body("menu.items", hasSize(15))
+                // the release catalogue with wlan, transit and weather switched on:
+                // enough for the sidebar to overflow in dev
+                .body("menu.items", hasSize(8))
                 .body("standby.headline.de", equalTo("Meine Unterkunft"));
 
         given().header("Authorization", "Bearer " + DevDataSeeder.DEV_DEVICE_TOKEN)
@@ -143,7 +143,9 @@ class DevDataSeederTest {
                 .extract().body().jsonPath();
 
         assertEquals("check-out", body.getString(INFO_MODULE + ".topics[0].id"), "check-out comes first");
-        assertFalse(body.getList(INFO_MODULE + ".topics[1].links").isEmpty(), "a topic with links");
+        assertEquals(List.of("Anreise & Abreise", "Hausordnung", "Parken", "Müll & Recycling", "Notfall"),
+                body.getList(INFO_MODULE + ".topics.title.de"));
+        assertFalse(body.getList(INFO_MODULE + ".topics[0].links").isEmpty(), "a topic with links");
 
         String checkOutDe = body.getString(INFO_MODULE + ".topics[0].rows[0].value.de");
         String checkOutEn = body.getString(INFO_MODULE + ".topics[0].rows[0].value.en");
@@ -156,6 +158,20 @@ class DevDataSeederTest {
         assertEquals("Bis " + time.group() + " Uhr am Abreisetag",
                 body.getString("home.actionCards[1].description.de"),
                 "the check-out time is stored ONCE, in the stay, and rendered twice");
+    }
+
+    /** The seed writes SQL, so nothing else holds its topics to the module's limits. */
+    @Test
+    void storesTopicsTheManagerApiAccepts() {
+        String token = ManagerFixtures.login(ManagerFixtures.USERNAME, "dev-seed-test-password-1");
+        Map<String, Object> content = given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/modules/info")
+                .then().statusCode(200)
+                .extract().path("$");
+        given().header("Authorization", "Bearer " + token).contentType("application/json").body(content)
+                .when().put("/api/manager/modules/info")
+                .then().statusCode(200)
+                .body("$", equalTo(content));
     }
 
     /** The seed writes SQL, so its content must still be what the module can read. */
