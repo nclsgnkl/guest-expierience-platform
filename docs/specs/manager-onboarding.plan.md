@@ -56,6 +56,6 @@ und „Öffnen“. Am Ende darüber: „Geschafft!“ bzw. „Fast fertig. Das h
       Schritt; Lesen oder Speichern des Stands scheitert → Verwaltung normal; Sitzung läuft mittendrin ab
 
 **3 Liste, Abschluss, Übersicht** (nach 2)
-- [ ] C, D, auch auf Englisch; Kontomenü; Hinweise der Übersicht erst nach dem Ende
-- [ ] Tests: Fortsetzen am zweiten Browser; erneutes Öffnen ändert nichts; Tastatur und Vorleser
-- [ ] Echter Browser, PC und Handy: frische Box bis zum fertigen Bildschirm nur über die Einrichtung, einmal ohne Internet
+- [x] C, D, auch auf Englisch; Kontomenü; Hinweise der Übersicht erst nach dem Ende
+- [x] Tests: Fortsetzen am zweiten Browser; erneutes Öffnen ändert nichts; Tastatur und Vorleser
+- [x] Echter Browser, PC und Handy: frische Box bis zum fertigen Bildschirm nur über die Einrichtung, einmal ohne Internet
