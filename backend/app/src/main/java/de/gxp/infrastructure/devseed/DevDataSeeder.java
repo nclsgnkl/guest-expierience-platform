@@ -91,15 +91,39 @@ public class DevDataSeeder {
             new Card("info", "check-out"));
 
     /**
-     * The {@code info} section's content: the check-out row of
-     * {@code docs/design/screens-inhouse/info.md}'s copy table. It is a raw
-     * template; the English column carries no "Uhr" on purpose.
+     * Raw templates; the English check-out carries no "Uhr" on purpose.
      */
     private static final String INFO_CONTENT = """
-            {"rows": [
-              {"label": {"de": "Check-out", "en": "Check-out"},
-               "value": {"de": "{stay.checkOut|date}, {stay.checkOut|time} Uhr",
-                         "en": "{stay.checkOut|date}, {stay.checkOut|time}"}}
+            {"topics": [
+              {"id": "check-out",
+               "title": {"de": "Check-out", "en": "Check-out"},
+               "lede": {"de": "Schön, dass ihr da wart. So hinterlasst ihr die Wohnung.",
+                        "en": "Thank you for staying. This is how to leave the flat."},
+               "rows": [
+                 {"label": {"de": "Check-out", "en": "Check-out"}, "style": "FACT",
+                  "value": {"de": "{stay.checkOut|date}, {stay.checkOut|time} Uhr",
+                            "en": "{stay.checkOut|date}, {stay.checkOut|time}"}},
+                 {"label": {"de": "Schlüssel", "en": "Keys"}, "style": "TEXT",
+                  "value": {"de": "Legt ihn bitte auf den Küchentisch und zieht die Tür zu.",
+                            "en": "Please leave them on the kitchen table and pull the door shut."}}
+               ],
+               "links": ["transit"]},
+              {"id": "ankommen",
+               "title": {"de": "Ankommen", "en": "Arriving"},
+               "rows": [
+                 {"label": {"de": "Schlüsselkasten", "en": "Key box"}, "style": "FACT",
+                  "value": {"de": "2580", "en": "2580"}},
+                 {"label": {"de": "Internet", "en": "Internet"}, "style": "TEXT",
+                  "value": {"de": "Die Zugangsdaten stehen beim Gäste-WLAN.",
+                            "en": "You will find the access data under guest Wi-Fi."}}
+               ],
+               "links": ["wlan", "surroundings", "weather"]},
+              {"id": "muell",
+               "title": {"de": "Müll & Recycling", "en": "Waste & recycling"},
+               "lede": {"de": "Die Tonnen stehen im Hof hinter dem Fahrradschuppen.",
+                        "en": "The bins are in the yard behind the bike shed."},
+               "rows": [],
+               "links": []}
             ]}
             """;
 
@@ -301,11 +325,11 @@ public class DevDataSeeder {
         enableEntry("transit");
         enableEntry("weather");
         seedActionCards();
-        seedModuleContent("info", INFO_CONTENT);
-        seedModuleContent("wlan", WLAN_CONTENT);
-        seedModuleContent("transit", TRANSIT_CONTENT);
-        seedModuleContent("weather", WEATHER_CONTENT);
-        seedModuleContent("surroundings", SURROUNDINGS_CONTENT);
+        seedModuleContent("info", 2, INFO_CONTENT);
+        seedModuleContent("wlan", 1, WLAN_CONTENT);
+        seedModuleContent("transit", 1, TRANSIT_CONTENT);
+        seedModuleContent("weather", 1, WEATHER_CONTENT);
+        seedModuleContent("surroundings", 1, SURROUNDINGS_CONTENT);
         seedWidgets();
     }
 
@@ -371,10 +395,11 @@ public class DevDataSeeder {
     }
 
     /** Keeps content that is already there. */
-    private void seedModuleContent(String key, String content) {
+    private void seedModuleContent(String key, int schemaVersion, String content) {
         entityManager.createNativeQuery("insert into module_content (menu_item_key, schema_version, content)"
-                + " values (:key, 1, cast(:content as jsonb)) on conflict (menu_item_key) do nothing")
+                + " values (:key, :version, cast(:content as jsonb)) on conflict (menu_item_key) do nothing")
                 .setParameter("key", key)
+                .setParameter("version", schemaVersion)
                 .setParameter("content", content)
                 .executeUpdate();
     }

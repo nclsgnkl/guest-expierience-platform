@@ -130,7 +130,7 @@ class DevDataSeederTest {
 
     /**
      * Two facts together, because they are the same fact seen twice.
-     * The {@code %dev} seed authors the check-out row against the
+     * The {@code %dev} seed authors the check-out topic against the
      * {@code info} key, and its value is RESOLVED server-side per offered
      * language — so the check-out time it renders must be the very
      * time Home's check-out card renders, both read from the one stay.
@@ -142,14 +142,14 @@ class DevDataSeederTest {
                 .then().statusCode(200)
                 .extract().body().jsonPath();
 
-        assertEquals(1, body.getList(INFO_MODULE + ".rows").size(), "the seed authors the check-out row");
-        assertEquals("Check-out", body.getString(INFO_MODULE + ".rows[0].label.de"));
+        assertEquals("check-out", body.getString(INFO_MODULE + ".topics[0].id"), "check-out comes first");
+        assertFalse(body.getList(INFO_MODULE + ".topics[1].links").isEmpty(), "a topic with links");
 
-        String checkOutDe = body.getString(INFO_MODULE + ".rows[0].value.de");
-        String checkOutEn = body.getString(INFO_MODULE + ".rows[0].value.en");
+        String checkOutDe = body.getString(INFO_MODULE + ".topics[0].rows[0].value.de");
+        String checkOutEn = body.getString(INFO_MODULE + ".topics[0].rows[0].value.en");
         assertFalse(checkOutDe.contains("{"), "an occupied room's module carries no raw template");
         assertFalse(checkOutEn.contains("{"), "an occupied room's module carries no raw template");
-        assertFalse(checkOutEn.contains("Uhr"), "the English column carries no \"Uhr\" — info.md's copy table");
+        assertFalse(checkOutEn.contains("Uhr"), "the English column carries no \"Uhr\"");
 
         Matcher time = Pattern.compile("\\d{1,2}:\\d{2}").matcher(checkOutDe);
         assertTrue(time.find(), "row 1 must render a resolved check-out time, not a placeholder");

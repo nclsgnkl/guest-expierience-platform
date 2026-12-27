@@ -35,6 +35,7 @@ export * from './homeCatalogueDto';
 export * from './homeWidgetDto';
 export * from './infoModuleContentDto';
 export * from './infoModuleRowDto';
+export * from './infoModuleTopicDto';
 export * from './languageCode';
 export * from './languageOptionDto';
 export * from './loginRequest';

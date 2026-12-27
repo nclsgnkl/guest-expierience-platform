@@ -37,7 +37,7 @@ export class ManagerModuleInfoService extends BaseService {
 
     /**
      * Read the info section\&#39;s content with raw templates
-     * Nothing stored yet answers an empty row list.
+     * Nothing stored yet answers an empty topic list.
      * @endpoint get /api/manager/modules/info
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -93,7 +93,7 @@ export class ManagerModuleInfoService extends BaseService {
 
     /**
      * Replace the info section\&#39;s content
-     * Every label and value needs a non-blank text in the property\&#39;s main language; other languages fall back to it. Texts may use the placeholders {property.name}, {stay.displayName}, {stay.checkOut|time} and {stay.checkOut|date}. An empty row list shows the placeholder screen.
+     * Every title, label and value needs a non-blank text in the property\&#39;s main language, and so does a lede that is given; other languages fall back to it. Texts may use the placeholders {property.name}, {stay.displayName}, {stay.checkOut|time} and {stay.checkOut|date}. A topic needs a lede or at least one row; topic ids and the links of one topic do not repeat. An empty topic list shows the placeholder screen.
      * @endpoint put /api/manager/modules/info
      * @param infoModuleContentDto 
      * @param ifMatch The ETag of the state the change is based on. If that is no longer the stored one, the answer is 412 and nothing is written. Without the header the change replaces whatever is stored.

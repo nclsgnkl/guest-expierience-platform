@@ -82,11 +82,17 @@ class GuestModuleContentTest {
     private void authorInfo() {
         given().header("Authorization", "Bearer " + ManagerFixtures.login())
                 .contentType("application/json")
-                .body(Map.of("rows", List.of(
-                        Map.of("label", Map.of("de", "Check-out"),
-                                "value", Map.of("de", CHECK_OUT_DE, "en", CHECK_OUT_EN)),
-                        Map.of("label", Map.of("de", "WLAN-Passwort", "en", "Wi-Fi password"),
-                                "value", Map.of("de", SECRET)))))
+                .body(Map.of("topics", List.of(
+                        Map.of("id", "check-out", "title", Map.of("de", "Abreise"),
+                                "lede", Map.of("de", "Bis {stay.checkOut|time} Uhr"),
+                                "rows", List.of(
+                                        Map.of("label", Map.of("de", "Check-out"), "style", "FACT",
+                                                "value", Map.of("de", CHECK_OUT_DE, "en", CHECK_OUT_EN)),
+                                        Map.of("label", Map.of("de", "Tresor", "en", "Safe"), "style", "TEXT",
+                                                "value", Map.of("de", SECRET))),
+                                "links", List.of("wlan", "transit")),
+                        Map.of("id", "muell", "title", Map.of("de", "Müll", "en", "Waste"),
+                                "lede", Map.of("de", "Im Hof"), "rows", List.of(), "links", List.of()))))
                 .when().put("/api/manager/modules/info")
                 .then().statusCode(200);
     }
@@ -129,17 +135,21 @@ class GuestModuleContentTest {
     }
 
     @Test
-    void anOccupiedRoomGetsEveryRowResolvedPerOfferedLanguageInAuthoredOrder() {
+    void anOccupiedRoomGetsEveryTextResolvedPerOfferedLanguageInAuthoredOrder() {
         authorInfo();
         OffsetDateTime checkOut = createActiveStay();
 
         String body = content()
-                .body(INFO + ".rows.label.de", equalTo(List.of("Check-out", "WLAN-Passwort")))
+                .body(INFO + ".topics.id", equalTo(List.of("check-out", "muell")))
+                .body(INFO + ".topics[0].rows.label.de", equalTo(List.of("Check-out", "Tresor")))
+                .body(INFO + ".topics[0].rows.style", equalTo(List.of("FACT", "TEXT")))
+                .body(INFO + ".topics[0].links", equalTo(List.of("wlan", "transit")))
+                .body(INFO + ".topics[0].title.en", equalTo("Abreise"))
                 // no English label authored: the main language stands in
-                .body(INFO + ".rows[0].label.en", equalTo("Check-out"))
-                .body(INFO + ".rows[0].value.de", equalTo(localized(checkOut, "de-DE") + " Uhr"))
-                .body(INFO + ".rows[0].value.en", equalTo(localized(checkOut, "en-GB")))
-                .body(INFO + ".rows[1].value.en", equalTo(SECRET))
+                .body(INFO + ".topics[0].rows[0].label.en", equalTo("Check-out"))
+                .body(INFO + ".topics[0].rows[0].value.de", equalTo(localized(checkOut, "de-DE") + " Uhr"))
+                .body(INFO + ".topics[0].rows[0].value.en", equalTo(localized(checkOut, "en-GB")))
+                .body(INFO + ".topics[0].rows[1].value.en", equalTo(SECRET))
                 // an entry without a module carries none
                 .body("menu.items.find { it.key == 'surroundings' }.module", nullValue())
                 .extract().asString();
@@ -155,9 +165,9 @@ class GuestModuleContentTest {
         content()
                 .body("occupancy", equalTo("VACANT"))
                 .body("home", nullValue())
-                .body(INFO + ".rows[1].value.de", equalTo(SECRET))
-                .body(INFO + ".rows[0].value.de", equalTo(CHECK_OUT_DE))
-                .body(INFO + ".rows[0].value.en", equalTo(CHECK_OUT_EN));
+                .body(INFO + ".topics[0].rows[1].value.de", equalTo(SECRET))
+                .body(INFO + ".topics[0].rows[0].value.de", equalTo(CHECK_OUT_DE))
+                .body(INFO + ".topics[0].rows[0].value.en", equalTo(CHECK_OUT_EN));
     }
 
     @Test
@@ -178,7 +188,7 @@ class GuestModuleContentTest {
     @Test
     void aSectionWithNothingToShowCarriesNoModule() {
         content().body(INFO, nullValue());
-        store("info", 1, "{\"rows\": []}");
+        store("info", 2, "{\"topics\": []}");
         content().body(INFO, nullValue());
     }
 
@@ -197,18 +207,18 @@ class GuestModuleContentTest {
 
     @Test
     void contentThatDoesNotParseLeavesOnlyThatModuleOutAndLogsNoContent() {
-        assertLeftOutAndLoggedWithoutContent(1, "{\"rows\": \"" + SECRET + "\"}");
+        assertLeftOutAndLoggedWithoutContent(2, "{\"topics\": \"" + SECRET + "\"}");
     }
 
     @Test
     void contentOfAnotherSchemaVersionIsLeftOut() {
-        assertLeftOutAndLoggedWithoutContent(2, "{\"rows\": [{\"label\": {\"de\": \"" + SECRET + "\"},"
+        assertLeftOutAndLoggedWithoutContent(1, "{\"rows\": [{\"label\": {\"de\": \"" + SECRET + "\"},"
                 + " \"value\": {\"de\": \"x\"}}]}");
     }
 
     @Test
     void aModuleFailingToBuildItsViewIsLeftOut() {
-        assertLeftOutAndLoggedWithoutContent(1, "{\"rows\": [null]}");
+        assertLeftOutAndLoggedWithoutContent(2, "{\"topics\": [null]}");
     }
 
     /** The section then shows its placeholder. */
@@ -217,7 +227,7 @@ class GuestModuleContentTest {
         createActiveStay();
         chooseCards("('info', 'check-out')");
 
-        for (String content : new String[] { null, "{\"rows\": \"unreadable\"}" }) {
+        for (String content : new String[] { null, "{\"topics\": \"unreadable\"}" }) {
             if (content != null) {
                 store("info", 1, content);
             }
