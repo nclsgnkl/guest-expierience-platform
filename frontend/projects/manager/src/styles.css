@@ -82,6 +82,11 @@ strong {
   scroll-margin-bottom: 6rem;
 }
 
+/* nor behind the strip of the setup */
+.page:has(app-setup-strip) :is(a, button, input, select, textarea, summary) {
+  scroll-margin-top: 8rem;
+}
+
 .hint {
   margin: 0;
   color: var(--color-text-muted);
@@ -426,6 +431,11 @@ strong {
   /* and the bar with the pages below that */
   .page :is(a, button, input, select, textarea, summary) {
     scroll-margin-bottom: 10rem;
+  }
+
+  .page:has(app-setup-strip [aria-expanded='true'])
+    :is(a, button, input, select, textarea, summary) {
+    scroll-margin-top: 14rem;
   }
 
   .panel__body {

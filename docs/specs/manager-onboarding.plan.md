@@ -51,8 +51,8 @@ und „Öffnen“. Am Ende darüber: „Geschafft!“ bzw. „Fast fertig. Das h
       viele Schlüssel → 400; ohne Anmeldung, mit Geräte- und mit Vorschau-Token abgelehnt
 
 **2 Willkommen und Streifen** (nach 1)
-- [ ] Schrittliste samt Satz je Editor; A und B, auch auf Englisch; Weiterleitung nur von der Übersicht und nur bei `new`
-- [ ] Tests: „Später“ öffnet nicht wieder; Ungespeichertes hält den Schritt; woanders und zurück; neues Modul bekommt einen
+- [x] Schrittliste samt Satz je Editor; A und B, auch auf Englisch; Weiterleitung nur von der Übersicht und nur bei `new`
+- [x] Tests: „Später“ öffnet nicht wieder; Ungespeichertes hält den Schritt; woanders und zurück; neues Modul bekommt einen
       Schritt; Lesen oder Speichern des Stands scheitert → Verwaltung normal; Sitzung läuft mittendrin ab
 
 **3 Liste, Abschluss, Übersicht** (nach 2)

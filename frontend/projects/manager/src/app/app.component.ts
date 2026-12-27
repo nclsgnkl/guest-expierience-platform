@@ -5,7 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
-import { TextService } from './core/i18n/text.service';
+import { TextKey, TextService } from './core/i18n/text.service';
 import { EDITORS, ModuleEditor } from './core/modules/module-editor';
 import { KeptFocus } from './core/page/kept-focus';
 import { SessionService } from './core/session/session.service';
@@ -13,6 +13,13 @@ import { LoginAgainComponent } from './session/login-again.component';
 import { LoginPageComponent } from './session/login-page.component';
 import { entryOf, navigationOf } from './shell/navigation';
 import { ShellComponent } from './shell/shell.component';
+
+/** What a route says about its page. */
+interface PageData {
+  readonly withoutLogin?: boolean;
+  /** For a page without an entry in the navigation. */
+  readonly name?: TextKey;
+}
 
 @Component({
   selector: 'app-root',
@@ -40,7 +47,7 @@ export class App {
       filter((event) => event instanceof NavigationEnd),
       map(({ urlAfterRedirects: url }) => ({
         url,
-        withoutLogin: this.router.routerState.snapshot.root.firstChild?.data['withoutLogin'],
+        ...(this.router.routerState.snapshot.root.firstChild?.data as PageData | undefined),
       })),
     ),
   );
@@ -88,6 +95,10 @@ export class App {
     }
     if (!this.session.signedIn()) {
       return [t('login.title')];
+    }
+    const name = this.page()?.name;
+    if (name) {
+      return [t(name)];
     }
     const entry = entryOf(this.page()?.url ?? '/', navigationOf(editors, language(), t));
     return entry ? [entry.label] : [];

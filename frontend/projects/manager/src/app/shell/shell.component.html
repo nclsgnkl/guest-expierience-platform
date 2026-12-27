@@ -80,16 +80,21 @@
 </mat-menu>
 
 <main #main class="page" tabindex="-1">
-  <div class="ending" role="status">
-    @if (session.minutesLeft(); as minutes) {
-      <p class="notice notice--warning">
-        <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
-        <span>{{ minutes === 1 ? t('warning.minute') : t('warning.minutes', { minutes }) }}</span>
-        <button type="button" class="button button--plain" (click)="session.stay()">
-          {{ t('warning.stay') }}
-        </button>
-      </p>
+  <div class="top" [class.top--setup]="onboarding.running()">
+    @if (onboarding.running()) {
+      <app-setup-strip [narrow]="narrow()" />
     }
+    <div role="status">
+      @if (session.minutesLeft(); as minutes) {
+        <p class="notice notice--warning">
+          <ng-icon name="phosphorWarning" size="1.25rem" aria-hidden="true" />
+          <span>{{ minutes === 1 ? t('warning.minute') : t('warning.minutes', { minutes }) }}</span>
+          <button type="button" class="button button--plain" (click)="session.stay()">
+            {{ t('warning.stay') }}
+          </button>
+        </p>
+      }
+    </div>
   </div>
   <router-outlet />
 </main>

@@ -1,0 +1,31 @@
+<article class="welcome">
+  <h1>{{ t('welcome.title') }}</h1>
+  <p>{{ t('welcome.intro') }}</p>
+  <ul class="parts">
+    @for (part of parts(); track part.group) {
+      <li class="part">
+        <ng-icon class="part__icon" [svg]="part.icon" size="1.5rem" aria-hidden="true" />
+        <span class="part__text">
+          <strong>{{ part.name }}</strong> – {{ part.about }}
+        </span>
+      </li>
+    }
+  </ul>
+  <p>{{ t('welcome.free') }}</p>
+  <p class="hint on-phone">{{ t('welcome.onPhone') }}</p>
+  <div class="actions">
+    <button type="button" class="button button--primary" (click)="onboarding.start()">
+      {{ t('welcome.begin') }}
+    </button>
+    <button type="button" class="button" (click)="onboarding.later()">
+      {{ t('welcome.later') }}
+    </button>
+  </div>
+  <p class="notice notice--info password">
+    <ng-icon name="phosphorInfo" size="1.25rem" aria-hidden="true" />
+    <span>{{ t('welcome.password') }}</span>
+    <button type="button" class="button button--plain" (click)="changePassword()">
+      {{ t('account.password') }}
+    </button>
+  </p>
+</article>

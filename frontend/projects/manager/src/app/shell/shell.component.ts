@@ -20,13 +20,23 @@ import { LANGUAGES, TextService } from '../core/i18n/text.service';
 import { EDITORS } from '../core/modules/module-editor';
 import { UnsavedChanges } from '../core/page/unsaved-changes';
 import { SessionService } from '../core/session/session.service';
+import { Onboarding } from '../onboarding/onboarding';
+import { SetupStripComponent } from '../onboarding/setup-strip.component';
 import { ChangePasswordComponent } from '../session/change-password.component';
 import { IN_BOTTOM_BAR, navigationOf } from './navigation';
 
 /** The frame around every page: a side bar on the PC, the same as a bottom bar on the phone. */
 @Component({
   selector: 'app-shell',
-  imports: [MatDividerModule, MatMenuModule, NgIcon, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    MatDividerModule,
+    MatMenuModule,
+    NgIcon,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    SetupStripComponent,
+  ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.css',
 })
@@ -38,6 +48,7 @@ export class ShellComponent {
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   protected readonly session = inject(SessionService);
   protected readonly house = inject(HouseStore);
+  protected readonly onboarding = inject(Onboarding);
   protected readonly texts = inject(TextService);
   protected readonly t = this.texts.t;
   /** As in the media queries of the CSS. */
@@ -71,6 +82,7 @@ export class ShellComponent {
   constructor() {
     // for the name in the side bar; a page that needs more reports its own failure
     this.house.load().catch(() => undefined);
+    this.onboarding.open();
 
     // another page begins at its top, also for the keyboard; a panel only lies over its page
     const page = () => this.router.routerState.snapshot.root.firstChild?.url.join('/');
