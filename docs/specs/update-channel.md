@@ -31,8 +31,7 @@ rückgängig.
 - Sicherungen enthalten Gastnamen und das WLAN-Passwort. Es bleiben höchstens fünf, keine länger als 30 Tage; die für ein
   laufendes Zurückspielen löscht die Box nie. Von den Versionen bleiben die laufende und die vorige. Anderes auf demselben Gerät
   fasst sie nicht an.
-- Beim Zurücksetzen auf Werkseinstellungen gelten wieder „automatisch“ und 4:00 Uhr. Kanal, Schlüssel, Version und Sicherungen
-  bleiben. Wer die Box weitergibt, löscht die Sicherungen von Hand.
+- Was beim Zurücksetzen auf Werkseinstellungen gilt, steht in `factory-reset.md`.
 - Weder Schlüssel noch Zugangsdaten erscheinen in einem Log, einer Antwort oder dem Protokoll.
 
 ## Nicht enthalten

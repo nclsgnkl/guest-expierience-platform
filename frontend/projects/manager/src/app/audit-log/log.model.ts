@@ -1,4 +1,10 @@
-import type { AuditEntryDto, PropertyDto, RoomDto, StayDto } from '@gxp/api-client';
+import type {
+  AuditEntryDto,
+  PropertyDto,
+  RoomDto,
+  StayDto,
+  UpdateSettingsRequest,
+} from '@gxp/api-client';
 
 import type { Language } from '../core/i18n/language';
 import type { TextKey, TextService } from '../core/i18n/text.service';
@@ -37,6 +43,8 @@ export const ACTION_TEXTS: Readonly<Record<string, Texts>> = {
   'action-cards': { replace: 'log.cardsChanged' },
   widgets: { replace: 'log.widgetsChanged' },
   'module-content': { replace: 'log.sectionChanged' },
+  update: { 'update-check': 'log.updateChecked', 'update-apply': 'log.updateRequested' },
+  'update-settings': { update: 'log.updateSettingsChanged' },
 };
 
 /** The same of a single room, whose id the entry has in place of `property`. */
@@ -85,6 +93,10 @@ export const FIELD_TEXTS: Readonly<Record<string, Texts>> = {
     appearance: 'start.appearance',
     status: 'stays.state',
   } satisfies Record<Exclude<keyof StayDto, 'id'>, TextKey>,
+  'update-settings': {
+    autoUpdateEnabled: 'log.updateAutomatic',
+    applyAt: 'log.updateTime',
+  } satisfies Record<keyof UpdateSettingsRequest, TextKey>,
 };
 
 /** What an entry can be about, by its id, as it is called now. */
@@ -136,6 +148,12 @@ function about(
   // the entry has only its id, and nothing has that any more
   if (entityId == null || action === 'delete' || entity === 'property') {
     return t(text);
+  }
+  if (entity === 'update-settings') {
+    return t(text);
+  }
+  if (entity === 'update') {
+    return named(text, entityId); // the version
   }
   if (entity === 'user') {
     return entityId === actor ? t(text) : named(text, entityId);

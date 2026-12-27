@@ -97,6 +97,21 @@ describe('the log in words', () => {
     });
   });
 
+  it('names the version that was requested and the settings for updates', () => {
+    expect(line({ entity: 'update', action: 'update-check' }).what).toBe(
+      'Nach einer neuen Version gesucht',
+    );
+    expect(line({ entity: 'update', action: 'update-apply', entityId: '1.0.7' }).what).toBe(
+      'Neue Version sofort angefordert: 1.0.7',
+    );
+    expect(
+      line({ entity: 'update-settings', entityId: '1', fields: ['applyAt', 'autoUpdateEnabled'] }),
+    ).toMatchObject({
+      what: 'Einstellungen für Updates geändert',
+      details: 'Uhrzeit für Updates, Automatische Updates',
+    });
+  });
+
   it('tells logins from others, and who was not logged in', () => {
     const login = { entity: 'user', entityId: 'lisa' };
 

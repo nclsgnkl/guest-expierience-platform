@@ -35,9 +35,9 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 - [x] Nach `pull-failed`, `disk-full`, `backup-failed`, `interrupted` neuer Auftrag: int nach 15 min, stable nächste Nacht; nie nach Rollback. Ein Auftrag von Hand ist
       erledigt, wenn `lastRequestedAt` gleich ist, und wird dann gelöscht (heute sperrt eine Zeit in der Zukunft). Tests: `ReconcileTest`, `UpdateCheckTest`
 **1d Drumherum**
-- [ ] `FactoryResetTest`: danach „automatisch“ und 4:00. `factory-reset.md`: Sicherungen des Update-Kanals bleiben, enthalten Gastnamen und WLAN-Passwort,
+- [x] `FactoryResetTest`: danach „automatisch“ und 4:00. `factory-reset.md`: Sicherungen des Update-Kanals bleiben, enthalten Gastnamen und WLAN-Passwort,
       vor der Weitergabe von Hand löschen. Neue Einträge im Protokoll der Manager-App benennen (`log.model.spec.ts`)
-- [ ] `backend/README.md` („Updating this box“), `docs/backend/specification.md`, `remote-operations.md`: nicht mehr stillgelegt
+- [x] `backend/README.md` („Updating this box“), `docs/backend/specification.md`, `remote-operations.md`: nicht mehr stillgelegt
 - [ ] **[Besitzer]** PR 1 mergen; geht ohne Schlüssel, der Kanal bleibt aus
 
 ## PR 2 CI
@@ -66,8 +66,13 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 **3a Proben in der CI** (zuerst: sie brauchen root, das hat `dev` lokal nicht)
 - [ ] Eigener Job mit dem Image aus `package`: `parse.sh` immer, die vier Proben (`rehearse-*`, `smoke-apply`) nur bei Änderungen in `backend/updater/`; alle grün
 **3b Zustand und Auftrag**
-- [ ] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt`. Eine zurückgerollte Version
-      merkt er sich selbst und lehnt sie bei `auto` ab. Fehler beim Spiegeln von `state.json` (etwa ein Verzeichnis dort) beenden den Lauf nie
+- [ ] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
+      eine Datei mit neuem `applyNotBefore` und gleichem, noch nicht erledigtem `requestedAt` gilt und läuft einmal. Eine zurückgerollte Version merkt er
+      sich selbst und lehnt sie bei `auto` ab, mit `attemptedVersion` und einem Code außerhalb der vier unten. Fehler beim Spiegeln von `state.json`
+      (etwa ein Verzeichnis dort) beenden den Lauf nie
+- [ ] `state.json` bei jedem Versuch, auch `disk-full` und `interrupted`: `lastRequestedAt` (genaue Kopie), `attemptedVersion`, `updatedAt` (ab da zählt
+      die App die 15 min). `pull-failed`, `disk-full`, `backup-failed`, `interrupted` nur, wenn nie getauscht wurde; jeder andere Code heißt: kein neuer
+      Versuch von selbst. Neu: `rolledBackVersion` (Version oder `null`), bleibt über spätere Versuche und `config-failed`; auch in Fixtures und `parse.sh`
 - [ ] Kanal im Manifest muss der eigene sein. `sync` vor jedem Umbenennen, auch der `.env`. Tests: `parse.sh`, `smoke-apply.sh` je Fall
 **3c Sichern und Zurückspielen**
 - [ ] Platz prüfen (3 GB, sonst `disk-full`), laden, dann sichern: ohne Daten von `transit_*` und `surroundings_tile`, unter vorläufigem Namen, ganz lesen
@@ -81,7 +86,8 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
       App wird nicht gesund → Daten da, `transit_*` leer, App bereit; bei 30 und 70 % abgeschnittene Sicherung → Datenbank unverändert
 **3d Fortsetzen**
 - [ ] Vor dem Tausch und vor jedem weiteren Schritt speichern: Phase, voriges Image, Name der Sicherung, Schema-Historie. Vor dem Tausch abgebrochen → `interrupted`;
-      danach ab der Phase weiter, ein Zurückspielen von vorn. Voriges Image aus dem Zustand, nicht aus der `.env`. Am Ende ist die App immer gestartet
+      danach ab der Phase weiter, ein Zurückspielen von vorn. Geht ohne `desired-update.json` (die App löscht sie bei `in-progress`) und ersetzt ein
+      liegen gebliebenes `in-progress`. Voriges Image aus dem Zustand, nicht aus der `.env`. Am Ende ist die App immer gestartet
 - [ ] Proben D (`kill -9` nach dem Tausch) und E (`kill -9` im Zurückspielen, große Tabelle): nächster Lauf bringt es zu Ende, Daten vollständig, App bereit
 **3e Installation**
 - [ ] Timer `OnBootSec=30s`, `OnUnitInactiveSec=30s`, `AccuracySec=1s`, keine Path-Unit; `LogLevelMax=notice`, eigene Zeilen mit `<5>`. `rehearse-systemd.sh`: Leerläufe ohne Journalzeile

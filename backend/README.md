@@ -774,16 +774,25 @@ five-digit year that still formats but is not what this convention intends.
 
 ## Updating this box
 
-There is no central patching: a single-apartment deployment is updated by
-hand, on site. Pull or build a new image, then `docker compose up -d
---build` — compose's `GXP_IMAGE` variable can pin a specific build by hand
-if you are not building from the working tree. Take a backup first (see
-"Backup & restore", above); the deployment carries no automatic rollback.
+By hand for now: with a published image as in "From a published image", from the
+sources with `docker compose up -d --build`. `GXP_IMAGE` in `.env` pins one build.
+Take a backup first; nothing is rolled back automatically.
 
-An automatic, signed update channel was built and architect-reviewed for a
-fleet of boxes (`docs/specs/update-channel.md`), then **dormanted**
-2026-12-22 when the project scaled back to a small core for one apartment
-(`remove-update-channel`). It still exists, intact, in
-`attic/update-channel/`, restorable by following
-`attic/update-channel/RESTORE.md` — mechanically, not by archaeology — the
-moment there is more than one box to patch.
+### Update channel
+
+`docs/specs/update-channel.md` says how a box is to update itself. So far only the
+app's half works: with `GXP_UPDATE_BASE_URL` set it looks for signed releases, and
+`GET /api/manager/updates` shows what it found. It installs nothing itself but leaves
+a request in the `gxp-updates` volume for the updater on the host
+(`backend/updater/`), which is not ready for use yet. There are no signed releases
+yet either, nor keys in the image; until then every check ends in `no-trusted-keys`.
+
+- **Switch it off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then
+  `docker compose up -d`. The app stops looking for updates and drops a waiting
+  request, one made by hand included.
+- **`GXP_UPDATE_TOKEN` expires:** note the date when you create it. From then on the
+  checks end in `token-rejected`; put a new one into `.env`, then
+  `docker compose up -d`. An update found before stays on offer.
+- **Before you hand a box on**, delete the updater's database backups in
+  `/var/lib/gxp/backups` (`GXP_BACKUP_DIR`) by hand. They hold guest names and the
+  WiFi password, and a factory reset leaves them there.

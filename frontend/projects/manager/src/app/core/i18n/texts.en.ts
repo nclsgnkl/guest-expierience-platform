@@ -720,6 +720,11 @@ export const en: Texts = {
   'log.paragraph': 'Text below the headline',
   'log.arrivalTime': 'Usual arrival time',
   'log.departureTime': 'Usual departure time',
+  'log.updateChecked': 'Searched for a new version',
+  'log.updateRequested': 'New version requested at once',
+  'log.updateSettingsChanged': 'Update settings changed',
+  'log.updateAutomatic': 'Automatic updates',
+  'log.updateTime': 'Time for updates',
 
   'certificate.title': 'Stop the browser warning',
   'certificate.why':
