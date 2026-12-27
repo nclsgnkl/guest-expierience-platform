@@ -46,8 +46,8 @@ und „Öffnen“. Am Ende darüber: „Geschafft!“ bzw. „Fast fertig. Das h
 
 ## Blöcke
 **1 Stand auf der Box** (Backend)
-- [ ] Vertrag, Migration, Feature, `MigrationTest`-Stand; `./mvnw verify`, Client mit einchecken
-- [ ] Tests: frisch → `new`; umbenannt, mit Aufenthalt oder mit Bildschirm → `finished`; speichern und lesen; ungültige oder zu
+- [x] Vertrag, Migration, Feature, `MigrationTest`-Stand; `./mvnw verify`, Client mit einchecken
+- [x] Tests: frisch → `new`; umbenannt, mit Aufenthalt oder mit Bildschirm → `finished`; speichern und lesen; ungültige oder zu
       viele Schlüssel → 400; ohne Anmeldung, mit Geräte- und mit Vorschau-Token abgelehnt
 
 **2 Willkommen und Streifen** (nach 1)

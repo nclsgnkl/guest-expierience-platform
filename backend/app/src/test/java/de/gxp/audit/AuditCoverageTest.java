@@ -84,6 +84,8 @@ class AuditCoverageTest {
             "verifyLogin",
             // reads; thumbnail may keep the small copy it made of a stored image
             "isCurrent", "offered", "thumbnail", "lockProperty", "keysWithContent",
+            // how far the guided setup has got is no change of the configuration
+            "saveProgress",
             // the audit feature's own writers and the retention job
             "record", "recordLoginSuccess", "recordLoginFailure", "pruneOlderThan");
 

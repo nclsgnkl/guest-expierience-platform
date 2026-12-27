@@ -47,6 +47,8 @@ tags:
       there is no update or delete operation; retention (365 days) is the
       only deletion. One Boundary (AuditResource) over the de.gxp.audit
       Control.
+  - name: manager-onboarding
+    description: How far the box's initial setup has got, shared by all managers.
   - name: manager-property
     description: >-
       The single property (invariant 4 — exactly one row, no create/delete).
@@ -635,6 +637,54 @@ paths:
                 $ref: "#/components/schemas/AuditPageDto"
         "400":
           description: Validation failure (size outside 1–200, negative page).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, unknown or expired token.
+  /api/manager/onboarding:
+    get:
+      tags: [manager-onboarding]
+      operationId: getOnboarding
+      summary: Read how far the initial setup has got
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingDto"
+        "401":
+          description: Missing, unknown or expired token.
+    put:
+      tags: [manager-onboarding]
+      operationId: updateOnboarding
+      summary: Replace the progress of the initial setup
+      description: >-
+        Replaces the state and all steps; the last one to save wins. Changes
+        nothing that is set up and leaves no audit entry.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingDto"
+      responses:
+        "200":
+          description: The stored progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingDto"
+        "400":
+          description: >-
+            Unknown state, too many steps or a step key of the wrong shape (code
+            `invalid-step-key`).
           content:
             application/json:
               schema:
@@ -2997,6 +3047,31 @@ components:
           $ref: "#/components/schemas/LocalizedText"
         standbyMessage:
           $ref: "#/components/schemas/LocalizedText"
+    OnboardingState:
+      type: string
+      enum: [new, started, finished]
+      description: >-
+        `new` on a box nobody has set up yet. The box never changes the state by
+        itself.
+    OnboardingStepState:
+      type: string
+      enum: [done, skipped]
+    OnboardingDto:
+      type: object
+      required: [state, steps]
+      properties:
+        state:
+          $ref: "#/components/schemas/OnboardingState"
+        steps:
+          type: object
+          maxProperties: 64
+          description: >-
+            The steps that are done or skipped, by a key the manager app
+            chooses: at most 64, each 1 to 64 lowercase letters, digits and
+            hyphens, not starting with a hyphen. A step that is absent is open.
+            In no particular order.
+          additionalProperties:
+            $ref: "#/components/schemas/OnboardingStepState"
     StayStatus:
       type: string
       description: Stored state; "active" is derived (BOOKED and check-in ≤ now < check-out).

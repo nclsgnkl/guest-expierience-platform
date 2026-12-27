@@ -14,6 +14,7 @@ api/managerModuleSurroundings.service.ts
 api/managerModuleTransit.service.ts
 api/managerModuleWeather.service.ts
 api/managerModuleWlan.service.ts
+api/managerOnboarding.service.ts
 api/managerPreview.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
@@ -69,6 +70,9 @@ model/menuItemDefinitionDto.ts
 model/menuItemUseDto.ts
 model/models.ts
 model/occupancyState.ts
+model/onboardingDto.ts
+model/onboardingState.ts
+model/onboardingStepState.ts
 model/pairingCompleted.ts
 model/pairingRequestCreated.ts
 model/passwordChangeRequest.ts
