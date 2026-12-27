@@ -60,6 +60,7 @@ von selbst weiter.“
 - [x] `backend/README.md`, `manager-auth.md` (erstes Konto), `instance-identity-and-certs.md`
 
 **3 Oberfläche** (nach 2)
-- [ ] E bis H, auch auf Englisch; das Protokoll kennt `factory-reset`. Warten fragt mit dem alten Token: 200 = noch alt, keine Antwort = Neustart, 401 = fertig; dann Seite neu laden
-- [ ] Tests: Häkchen und Passwort nötig; Warnung bei Gästen; alle drei Antworten; Box kommt nicht wieder; misslungen
-- [ ] Echter Browser und ein gekoppeltes Tablet: zurücksetzen, anmelden, Willkommen erscheint, Tablet zeigt neuen Code
+- [x] E bis H, auch auf Englisch; das Protokoll kennt `factory-reset`. Warten fragt mit dem alten Token: 200 = noch alt, keine Antwort = Neustart, 401 = fertig; dann Seite neu laden
+- [x] Tests: Häkchen und Passwort nötig; Warnung bei Gästen; alle drei Antworten; Box kommt nicht wieder; misslungen
+- [x] Echter Browser, Gästebildschirm in einem zweiten Fenster: zurücksetzen, anmelden, Willkommen erscheint, neuer Code
+- [ ] Dasselbe mit einem echten gekoppelten Tablet
