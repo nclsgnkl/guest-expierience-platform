@@ -46,6 +46,10 @@ export class Onboarding {
   /** The step that the strip shows; without one there is no strip. */
   readonly running = computed(() => this.steps().find(({ key }) => key === this.runningKey()));
 
+  private readonly leaving = signal(false);
+  /** Whether a step is being left: the next one can only be left after that. */
+  readonly isLeaving = this.leaving.asReadonly();
+
   private readonly path = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
@@ -134,16 +138,21 @@ export class Onboarding {
   /** On to the next open step, after the last to the list; nothing happens when somebody stays with what is not saved. */
   async leave(outcome: OnboardingStepState): Promise<void> {
     const step = this.running();
-    if (!step) {
+    if (!step || this.leaving()) {
       return;
     }
-    const steps = this.steps();
-    const next = steps.slice(steps.indexOf(step) + 1).find((other) => this.isOpen(other));
-    if (next ? await this.run(next) : await this.go('/setup')) {
-      if (!next) {
-        this.pause();
+    this.leaving.set(true);
+    try {
+      const steps = this.steps();
+      const next = steps.slice(steps.indexOf(step) + 1).find((other) => this.isOpen(other));
+      if (next ? await this.run(next) : await this.go('/setup')) {
+        if (!next) {
+          this.pause();
+        }
+        await this.save({ [step.key]: outcome });
       }
-      await this.save({ [step.key]: outcome });
+    } finally {
+      this.leaving.set(false);
     }
   }
 

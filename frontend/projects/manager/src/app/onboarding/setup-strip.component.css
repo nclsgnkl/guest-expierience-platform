@@ -13,6 +13,12 @@
   flex: none;
 }
 
+/* not `disabled`, which would take the focus away from them */
+.button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .about {
   display: flex;
   flex: 1;

@@ -7,6 +7,9 @@ import { NgIcon } from '@ng-icons/core';
 import { TextService } from '../core/i18n/text.service';
 import { Onboarding } from './onboarding';
 
+/** As long as the second click of a double click may take. */
+const DOUBLE_CLICK_MS = 500;
+
 /** Above every page while the setup runs: which step it is, what to do, and on to the next. */
 @Component({
   selector: 'app-setup-strip',
@@ -38,9 +41,22 @@ export class SetupStripComponent {
       : this.t('setup.waiting', { step: step.name });
   });
 
+  private leftAt = -Infinity;
+
   constructor() {
     // the focus goes to the new page, past the strip
     const announcer = inject(LiveAnnouncer);
     effect(() => void announcer.announce(this.title()));
+  }
+
+  /**
+   * The box is often faster than the second click of a double click, which would then leave a step
+   * that nobody has seen. The keyboard, which has no such clicks (`detail` is 0), need not wait.
+   */
+  protected leave(outcome: OnboardingStepState, { detail, timeStamp }: MouseEvent): void {
+    if (detail === 0 || timeStamp - this.leftAt >= DOUBLE_CLICK_MS) {
+      this.leftAt = timeStamp;
+      void this.onboarding.leave(outcome);
+    }
   }
 }

@@ -82,6 +82,12 @@ describe('initial setup', () => {
     return request.request.body;
   }
 
+  const button = (text: string) =>
+    [...page.querySelectorAll<HTMLElement>('app-setup-strip button')].find(
+      (control) => control.textContent!.trim() === text,
+    )!;
+  const isLocked = () =>
+    ['Überspringen', 'Weiter'].map((text) => button(text).getAttribute('aria-disabled') === 'true');
   const url = () => TestBed.inject(Router).url;
   const strip = () =>
     page.querySelector('app-setup-strip')?.textContent!.replace(/\s+/g, ' ').trim();
@@ -165,8 +171,10 @@ describe('initial setup', () => {
     await begin({ state: 'started', steps: {} }, '/welcome');
     await press('Einrichtung starten');
     expect(strip()).not.toContain('Braucht Internet');
+    await accept({ state: 'started', steps: {} });
     for (let step = 1; step < 6; step++) {
       await press('Weiter');
+      await accept({ state: 'started', steps: {} });
     }
 
     expect(strip()).toContain('Schritt 6 von 12 · Abfahrten');
@@ -212,11 +220,66 @@ describe('initial setup', () => {
     expect(url()).toBe('/property');
     expect(strip()).toContain('Schritt 1 von 12');
     expect(box.open(ONBOARDING)).toBe(0);
+    expect(isLocked()).toEqual([false, false]);
 
     await press('Weiter');
     await press('Verwerfen');
     expect(strip()).toContain('Schritt 2 von 12');
     expect((await accept(NEW)).steps).toEqual({ property: 'done' });
+  });
+
+  it('goes on only after the step before is saved, and keeps the focus', async () => {
+    const steps = { property: 'done', greeting: 'done' } as const;
+    const others = ['wlan', 'info', 'transit', 'weather', 'surroundings'].map((key) => [
+      `section-${key}`,
+      'done' as const,
+    ]);
+    // then the same page has the next step, too
+    const started: OnboardingDto = {
+      state: 'started',
+      steps: { ...steps, ...Object.fromEntries(others), menu: 'done', home: 'done' },
+    };
+    await begin(started, '/welcome');
+    document.body.append(fixture.nativeElement);
+    await press('Einrichtung starten');
+    await accept(started);
+    const next = button('Weiter');
+    next.focus();
+
+    next.click();
+    next.click();
+    await box.settled(fixture);
+    expect(strip()).toContain('Schritt 11 von 12');
+    expect(isLocked()).toEqual([true, true]);
+    await press('Überspringen');
+    await press('Weiter');
+    expect(strip()).toContain('Schritt 11 von 12');
+
+    expect((await accept(started)).steps).toEqual({ ...started.steps, rooms: 'done' });
+    expect(box.open(ONBOARDING)).toBe(0);
+    expect(isLocked()).toEqual([false, false]);
+    expect(document.activeElement).toBe(next);
+  });
+
+  it('takes a double click for one, also when the box is faster than the finger', async () => {
+    await begin({ state: 'started', steps: {} }, '/welcome');
+    await press('Einrichtung starten');
+    await accept({ state: 'started', steps: {} });
+    const tap = () =>
+      button('Weiter').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+    tap();
+    await box.settled(fixture);
+    await accept({ state: 'started', steps: {} });
+    expect(isLocked()).toEqual([false, false]);
+    tap();
+    await box.settled(fixture);
+    expect(strip()).toContain('Schritt 2 von 12');
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    tap();
+    await box.settled(fixture);
+    expect(strip()).toContain('Schritt 3 von 12');
   });
 
   it('waits while somebody is elsewhere, leads back and can be paused', async () => {
@@ -275,6 +338,14 @@ describe('initial setup', () => {
     expect(strip()).toBeUndefined();
     expect(url()).toBe('/rooms');
     expect(page.querySelector('app-rooms')).not.toBeNull();
+
+    await open('/setup');
+    box.answer(await box.request('GET', ONBOARDING), { state: 'started', steps: {} });
+    await box.settled(fixture);
+    await press('Öffnen: Zimmer');
+    expect(isLocked()).toEqual([false, false]);
+    await press('Weiter');
+    expect(strip()).toContain('Schritt 3 von 12');
   });
 
   describe('its list', () => {
