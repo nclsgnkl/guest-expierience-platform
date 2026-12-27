@@ -7,13 +7,13 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
-import { InfoModuleRowDto } from './infoModuleRowDto';
+import { InfoModuleTopicDto } from './infoModuleTopicDto';
 
 
 /**
- * Label/value rows in display order. The manager reads and writes raw templates; the guest content carries the same shape, resolved per offered language. The maxLength of a label or value bounds the raw template only: the resolved guest text can be longer.
+ * Topics in display order. The manager reads and writes raw templates; the guest content carries the same shape, resolved per offered language. The maxLength of a text bounds the raw template only: the resolved guest text can be longer.
  */
 export interface InfoModuleContentDto { 
-    rows: Array<InfoModuleRowDto>;
+    topics: Array<InfoModuleTopicDto>;
 }
 

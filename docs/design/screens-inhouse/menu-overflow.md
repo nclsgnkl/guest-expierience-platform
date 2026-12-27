@@ -103,7 +103,9 @@ extra work:
 
 ## Tile grid
 
-**5 columns, row-major**, wrapping into as many rows as needed.
+**5 columns, row-major**, wrapping into as many rows as needed. With fewer than 5
+entries there are only as many columns as entries, so the panel is no wider than
+them.
 
 ```
 grid-template-columns: repeat(5, calc(var(--size-sidebar) - 2 * var(--space-3)));
@@ -152,7 +154,7 @@ Each tile:
 - flex column, `gap: var(--space-1)`, centred — the sidebar item's internals;
 - glyph `--size-icon-md`, the section's own configured icon;
 - label `--text-label`, **wrapping to at most 2 lines** and clamped
-  (`-webkit-line-clamp: 2`) — the longest fixture labels ("Anreise & Abreise",
+  (`-webkit-line-clamp: 2`) — long labels ("Anreise & Abreise",
   "Ärztliche Versorgung") need two lines at 5.5rem. *(Until 2026-08-28 this
   was "the one place the panel diverges from the sidebar, which sets
   `white-space: nowrap` and lets a long label overflow". The rail now carries
@@ -284,7 +286,7 @@ overrides it already applies to `--color-surface-glass`,
 
 None, deliberately. There are no breakpoints in this UI: the root font size is
 viewport-proportional, so the panel, its tiles and its type scale together from
-1024×768 upward. The column count is **fixed at 5** on every viewport, and the
+1024×768 upward. The column limit is **5** on every viewport, and the
 sidebar's slot count is fixed at 5 — a measured, per-viewport slot count would be
 a second layout in all but name.
 

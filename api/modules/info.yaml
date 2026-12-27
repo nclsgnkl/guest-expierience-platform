@@ -6,7 +6,7 @@ endpoint:
     tags: [manager-module-info]
     operationId: getInfoModuleContent
     summary: Read the info section's content with raw templates
-    description: Nothing stored yet answers an empty row list.
+    description: Nothing stored yet answers an empty topic list.
     security:
       - bearerAuth: []
     responses:
@@ -30,10 +30,12 @@ endpoint:
     operationId: updateInfoModuleContent
     summary: Replace the info section's content
     description: >-
-      Every label and value needs a non-blank text in the property's main
-      language; other languages fall back to it. Texts may use the
-      placeholders {property.name}, {stay.displayName}, {stay.checkOut|time}
-      and {stay.checkOut|date}. An empty row list shows the placeholder screen.
+      Every title, label and value needs a non-blank text in the property's
+      main language, and so does a lede that is given; other languages fall
+      back to it. Texts may use the placeholders {property.name},
+      {stay.displayName}, {stay.checkOut|time} and {stay.checkOut|date}. A
+      topic needs a lede or at least one row; topic ids and the links of one
+      topic do not repeat. An empty topic list shows the placeholder screen.
     security:
       - bearerAuth: []
     parameters:
@@ -57,7 +59,8 @@ endpoint:
       "400":
         description: >-
           ApiError: validation-failed, invalid-language-key,
-          missing-main-language, invalid-text or unknown-placeholder.
+          missing-main-language, invalid-text, unknown-placeholder, or
+          malformed-request-body (also a link or style outside its values).
       "401":
         description: Missing, unknown or expired token.
       "412":
@@ -71,21 +74,58 @@ components:
       title: InfoModuleContentDto
       type: object
       description: >-
-        Label/value rows in display order. The manager reads and writes raw
-        templates; the guest content carries the same shape, resolved per
-        offered language. The maxLength of a label or value bounds the raw
-        template only: the resolved guest text can be longer.
-      required: [rows]
+        Topics in display order. The manager reads and writes raw templates;
+        the guest content carries the same shape, resolved per offered
+        language. The maxLength of a text bounds the raw template only: the
+        resolved guest text can be longer.
+      required: [topics]
       properties:
+        topics:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/InfoModuleTopicDto"
+    InfoModuleTopicDto:
+      title: InfoModuleTopicDto
+      type: object
+      required: [id, title, rows, links]
+      properties:
+        id:
+          type: string
+          description: >-
+            Chosen by the manager's client when the topic is created and kept
+            from then on, e.g. a UUID. Never holds anything secret.
+          pattern: "^[a-z0-9-]{1,36}$"
+        title:
+          type: object
+          description: Language-keyed map (keys are LanguageCode values).
+          additionalProperties:
+            type: string
+            maxLength: 40
+        lede:
+          type: object
+          description: >-
+            Language-keyed map (keys are LanguageCode values). Absent or empty
+            for none.
+          additionalProperties:
+            type: string
+            maxLength: 240
         rows:
           type: array
           maxItems: 10
           items:
             $ref: "#/components/schemas/InfoModuleRowDto"
+        links:
+          type: array
+          description: The keys of other sections this topic points to.
+          maxItems: 3
+          items:
+            type: string
+            enum: [wlan, surroundings, transit, weather]
     InfoModuleRowDto:
       title: InfoModuleRowDto
       type: object
-      required: [label, value]
+      required: [label, value, style]
       properties:
         label:
           type: object
@@ -99,3 +139,7 @@ components:
           additionalProperties:
             type: string
             maxLength: 240
+        style:
+          type: string
+          description: A short fact shown large, or running text.
+          enum: [FACT, TEXT]

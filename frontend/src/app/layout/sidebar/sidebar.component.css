@@ -115,12 +115,9 @@
      column on one line) in full knowledge of the price, which is recorded in
      01-prd.md -> REQ-007: WHEN TWO ITEMS TAKE A DIFFERENT NUMBER OF LINES,
      THEIR ICONS NO LONGER SHARE A LINE (measured 7.79px apart at 1280x832,
-     6.23px at 1024x768). The rail as it renders today is not affected — all
-     six labels it shows are one-liners — but 6 of the 26 seeded catalogue
-     labels DO take two lines in a rail item ("Anreise & Abreise",
-     "Müll & Recycling", "Ärztliche Versorgung", "Essen & Trinken",
-     "Arrival & departure", "Waste & recycling"), so enabling one of them into
-     a sidebar slot is enough to show it. Measured, not assumed.
+     6.23px at 1024x768). Short labels are one-liners, but a
+     menu label is manager-configurable and a longer one ("Arrival &
+     departure") takes two lines in a rail item.
 
      `-webkit-line-clamp: 2` is a CAP here, not a reservation: a third line is
      clamped with an ellipsis, never clipped and never rendered. Both layout
@@ -166,8 +163,8 @@
   text-align: center;
   /* A menu label is manager-configurable, so its width is not ours to
      control (frontend/CLAUDE.md -> Layout): an unbroken compound noun —
-     "Einstellungen", "Hausordnung" — breaks inside the word rather than
-     running out of the item. */
+     "Einstellungen" — breaks inside the word rather than running out of
+     the item. */
   overflow-wrap: anywhere;
   font-size: var(--text-label);
   font-weight: var(--text-label-weight);
@@ -232,6 +229,13 @@
      menu's linear keyboard model walk it in reading order (REQ-919). */
   gap: var(--space-2);
   overflow-y: auto;
+}
+
+/* Fewer entries than columns: no empty tracks, the panel is as wide as they are. */
+.sidebar-overflow__grid:not(:has(> :nth-child(5))) {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(var(--size-sidebar) - 2 * var(--space-3));
 }
 
 .sidebar-overflow__tile {

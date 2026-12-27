@@ -1,64 +1,166 @@
-/* The panel is what `.section-host` lays out, not the host
+/* `.info-module` is what `.section-host` lays out, not the host
    (frontend/CLAUDE.md -> Layout). */
 :host {
   display: contents;
 }
 
-/* Width is derived, not a new token: exactly three action cards plus their two
-   gaps, so the screen lines up with Home's grid instead of introducing an
-   arbitrary measurement — the same derivation `.settings__panel` uses. The
-   glass recipe is the existing one, so dark mode needs nothing extra.
-   ONE panel holding every row, not one panel per row: the rows are one topic
-   (info.md -> Layout). */
 .info-module {
-  margin: 0;
-  width: calc(3 * var(--size-panel) + 2 * var(--space-4));
-  padding: var(--space-6);
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.info-module__index,
+.info-module__detail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--color-surface-glass);
   border: var(--border-glass);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-panel);
   backdrop-filter: var(--blur-glass);
+}
 
-  /* More rows than fit scroll in here; the page never does. */
+.info-module__index {
+  /* also what the offset of a row counts from */
+  position: relative;
+  gap: 0.125rem;
+  padding: var(--space-4);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-text-secondary) transparent;
-
-  display: flex;
-  flex-direction: column;
-  /* No divider between rows — `--color-divider`'s documented role is the
-     status bar's hairline, and two rows do not need one. A module with many
-     rows probably will; that is the token for it when that day comes. */
-  gap: var(--space-6);
 }
 
-.info-module__row {
+.info-module__topic {
+  flex: none;
+  min-height: max(var(--size-touch-min), 44px);
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* Label is wayfinding, value is what the guest is scanning for — so the value
-   is the heavier of the two (info.md -> The row). */
-.info-module__label {
-  font-size: var(--text-body);
-  font-weight: var(--text-body-weight);
-  line-height: var(--text-body-line-height);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
   color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line-height);
+  text-align: left;
+  cursor: pointer;
+}
+
+.info-module__topic[aria-current] {
+  background: var(--gradient-menu-active);
+  color: var(--color-text-primary);
+  font-weight: var(--text-title-weight);
+}
+
+.info-module__pill {
+  flex: none;
+  width: 0.25rem;
+  height: 1.125rem;
+  border-radius: 999px;
+}
+
+[aria-current] > .info-module__pill {
+  background: var(--gradient-icon-active);
+}
+
+.info-module__name {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.info-module__value {
+.info-module__detail {
+  padding: var(--space-6);
+}
+
+.info-module__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.info-module__title {
   margin: 0;
   font-size: var(--text-title);
   font-weight: var(--text-title-weight);
   line-height: var(--text-title-line-height);
-  color: var(--color-text-primary);
-  /* A value is property-authored and its length is not ours to assume: an
-     unbroken 60-character password must wrap inside the panel rather than pass
-     through its right edge (frontend/CLAUDE.md -> Layout). No `text-transform`,
-     no `letter-spacing`, no `font-variant` — a password renders
-     character-for-character exactly as it was authored. */
   overflow-wrap: anywhere;
+}
+
+.info-module__lede,
+.info-module__label,
+.info-module__value,
+.info-module__related {
+  font-size: var(--text-body);
+  font-weight: var(--text-body-weight);
+  line-height: var(--text-body-line-height);
+}
+
+.info-module__lede {
+  max-width: 60ch;
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.info-module__rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-7);
+  margin: var(--space-6) 0 0;
+}
+
+.info-module__label {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* A code shows character for character: no transform, no letter spacing. */
+.info-module__value {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.info-module__value--fact {
+  font-size: var(--text-title);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line-height);
+}
+
+.info-module__related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-text-secondary);
+}
+
+/* The room may have none of the sections the topic points to. */
+.info-module__related:not(:has(button)) {
+  display: none;
+}
+
+.info-module__index::-webkit-scrollbar,
+.info-module__body::-webkit-scrollbar {
+  width: 0.375rem;
+}
+
+.info-module__index::-webkit-scrollbar-thumb,
+.info-module__body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+}
+
+/* Clear of the rounded corners. */
+.info-module__index::-webkit-scrollbar-track {
+  margin-block: var(--space-6);
 }

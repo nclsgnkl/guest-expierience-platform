@@ -258,8 +258,8 @@ value, derived from the surrounding Figma box; see the warning under
 >    because `Einstellungen` — the label that puts up the tightest cell at the
 >    1024 × 768 floor, and a standard module — needs **77px** on one line at
 >    1280 × 832 and broke mid-compound inside the 68px content box.
->    *(Corrected 2026-08-29 after review: it is **not** the longest label in
->    the catalogue. `Hausordnung` measures wider at 1280 × 832 — 78px inactive
+>    *(Corrected 2026-08-29 after review: it is **not** the widest possible
+>    label. `Hausordnung`, for instance, measures wider at 1280 × 832 — 78px inactive
 >    / 79px active against 77/77 — and is that viewport's tightest cell, 4.0 /
 >    3.5px per side against 4.5px. At the floor the order reverses and
 >    `Einstellungen` is the worst case at **1.41px** active, which is the cell
