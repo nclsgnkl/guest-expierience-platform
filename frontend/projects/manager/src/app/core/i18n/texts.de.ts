@@ -69,6 +69,47 @@ export const de = {
   'problem.offline': 'Die Box ist nicht erreichbar. Prüfe, ob du im WLAN der Unterkunft bist.',
   'problem.unexpected': 'Das hat nicht geklappt. Versuche es noch einmal.',
 
+  'welcome.name': 'Willkommen',
+  'welcome.title': 'Willkommen in deiner Verwaltung',
+  'welcome.intro':
+    'Wir gehen einmal zusammen durch alles. Danach weißt du, wo du was einstellst, und dein Gästebildschirm ist fertig.',
+  'welcome.house': 'Unterkunft, Zimmer, Begrüßung',
+  'welcome.guestScreen': 'Menü und Startseite',
+  'welcome.start': 'Tablet koppeln, erster Aufenthalt',
+  'welcome.free': 'Du kannst alles überspringen, unterbrechen und später ändern.',
+  'welcome.onPhone': 'Am PC geht es bequemer. Du kannst dort jederzeit weitermachen.',
+  'welcome.begin': 'Einrichtung starten',
+  'welcome.later': 'Später',
+  'welcome.password': 'Hat jemand anderes die Box installiert? Ändere zuerst dein Passwort.',
+
+  'setup.name': 'Einrichtung',
+  'setup.house': 'Dein Haus',
+  'setup.sections': 'Was Gäste finden',
+  'setup.guestScreen': 'Der Gästebildschirm',
+  'setup.start': 'Los geht’s',
+  'setup.position': 'Schritt {number} von {count} · {step}',
+  'setup.needed': 'Nötig für den ersten Gast',
+  'setup.internet': 'Braucht Internet. Fehlt es, hole den Schritt später nach.',
+  'setup.skip': 'Überspringen',
+  'setup.next': 'Weiter',
+  'setup.pause': 'Pausieren',
+  'setup.waiting': 'Die Einrichtung wartet bei: {step}',
+  'setup.back': 'Zurück zum Schritt',
+  'setup.screen': 'Bildschirm',
+  'setup.stay': 'Aufenthalt',
+  'setup.propertyText':
+    'Gib deiner Unterkunft ihren Namen und prüfe Zeitzone und übliche Uhrzeiten.',
+  'setup.roomsText':
+    'Ab Werk gibt es „Zimmer 1“. Benenne es um und lege für jede Einheit eines an.',
+  'setup.greetingText':
+    'So begrüßt der Bildschirm deine Gäste. Ersetze den Text ab Werk, ergänze Englisch, Logo, Bild und Farben.',
+  'setup.menuText':
+    'Schalte ein, was du eingerichtet hast. WLAN, Abfahrten und Wetter sind ab Werk aus.',
+  'setup.homeText': 'Wähle Karten und Widgets für die erste Seite. Möglich ist, was im Menü ist.',
+  'setup.screenText':
+    'Tippe auf „Bildschirm koppeln“. Dort steht auch, wie du ein neues Tablet vorbereitest.',
+  'setup.stayText': 'Lege den ersten Aufenthalt an. Vorher zeigt der Bildschirm Standby.',
+
   'overview.loading': 'Wird geladen …',
   'overview.retry': 'Noch einmal versuchen',
   'overview.asOf': 'Stand {time}',
