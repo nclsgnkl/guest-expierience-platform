@@ -2,21 +2,18 @@ package de.gxp.modules.surroundings.control;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+
+import de.gxp.infrastructure.testsupport.LoopbackServer;
 
 /** Stands in for the sources of the map and the places on a loopback port; no test asks the real ones. */
 final class FakeMapServer implements AutoCloseable {
@@ -44,8 +41,7 @@ final class FakeMapServer implements AutoCloseable {
     /** What was sent as a whole, not only asked about. */
     final List<String> sent = new CopyOnWriteArrayList<>();
     private volatile Whole whole = FakeMapServer::answer;
-    private final ExecutorService executor = Executors.newCachedThreadPool();
-    private final HttpServer server;
+    private final LoopbackServer server;
     private volatile CountDownLatch gate;
     private volatile String builds = "[]";
     private volatile Ranges ranges = FakeMapServer::answer;
@@ -55,14 +51,11 @@ final class FakeMapServer implements AutoCloseable {
     }
 
     FakeMapServer(int port) throws IOException {
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
-        server.setExecutor(executor);
-        server.createContext("/", exchange -> {
+        server = LoopbackServer.open(port, exchange -> {
             try (exchange) {
                 handle(exchange);
             }
         });
-        server.start();
     }
 
     private void handle(HttpExchange exchange) throws IOException {
@@ -131,7 +124,7 @@ final class FakeMapServer implements AutoCloseable {
     }
 
     String url() {
-        return "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+        return "http://127.0.0.1:" + server.port() + "/";
     }
 
     void builds(String json) {
@@ -187,7 +180,6 @@ final class FakeMapServer implements AutoCloseable {
     @Override
     public void close() {
         release();
-        server.stop(0);
-        executor.shutdownNow();
+        server.close();
     }
 }

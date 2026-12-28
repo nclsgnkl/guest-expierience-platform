@@ -10,9 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -31,6 +28,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
+import de.gxp.infrastructure.testsupport.LoopbackServer;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -50,13 +48,9 @@ class WeatherModuleTest {
     public static class FakeSource implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-                String source = "http://127.0.0.1:" + free.getLocalPort();
-                return Map.of("gxp.weather.stations-url", source + "/stations.cfg",
-                        "gxp.weather.forecast-url", source + "/forecast/{station}.kmz");
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            String source = "http://127.0.0.1:" + LoopbackServer.hold();
+            return Map.of("gxp.weather.stations-url", source + "/stations.cfg",
+                    "gxp.weather.forecast-url", source + "/forecast/{station}.kmz");
         }
     }
 

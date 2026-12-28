@@ -4,15 +4,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
+
+import de.gxp.infrastructure.testsupport.LoopbackServer;
 
 /** Stands in for the Deutscher Wetterdienst on a loopback port; no test asks the real one. */
 final class FakeWeatherServer implements AutoCloseable {
@@ -23,33 +21,31 @@ final class FakeWeatherServer implements AutoCloseable {
     final List<String> forecastRequests = new CopyOnWriteArrayList<>();
     /** The same for the runs before it. */
     final List<String> earlierRequests = new CopyOnWriteArrayList<>();
-    private final ExecutorService executor = Executors.newCachedThreadPool();
-    private final HttpServer server;
+    private final LoopbackServer server;
     private volatile HttpHandler handler;
     private volatile HttpHandler forecastHandler;
     private volatile HttpHandler earlierHandler;
 
     FakeWeatherServer(int port) throws IOException {
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
-        server.setExecutor(executor);
-        server.createContext("/", exchange -> {
-            requests.add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
-            handler.handle(exchange);
-        });
-        server.createContext("/forecast/", exchange -> {
-            forecastRequests.add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
-            forecastHandler.handle(exchange);
-        });
-        server.createContext("/runs/", exchange -> {
-            boolean latest = exchange.getRequestURI().getPath().endsWith("/LATEST.kmz");
-            (latest ? forecastRequests : earlierRequests)
-                    .add(exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet());
-            (latest ? forecastHandler : earlierHandler).handle(exchange);
-        });
         serve(stations());
         failEarlier(404);
         failForecast(404);
-        server.start();
+        server = LoopbackServer.open(port, this::answer);
+    }
+
+    private void answer(HttpExchange exchange) throws IOException {
+        String path = exchange.getRequestURI().getPath();
+        String request = exchange.getRequestURI() + " " + exchange.getRequestHeaders().entrySet();
+        if (path.startsWith("/forecast/") || path.startsWith("/runs/") && path.endsWith("/LATEST.kmz")) {
+            forecastRequests.add(request);
+            forecastHandler.handle(exchange);
+        } else if (path.startsWith("/runs/")) {
+            earlierRequests.add(request);
+            earlierHandler.handle(exchange);
+        } else {
+            requests.add(request);
+            handler.handle(exchange);
+        }
     }
 
     /** Rows of the real list. */
@@ -62,7 +58,7 @@ final class FakeWeatherServer implements AutoCloseable {
     }
 
     String url() {
-        return "http://127.0.0.1:" + server.getAddress().getPort() + "/stations.cfg";
+        return "http://127.0.0.1:" + server.port() + "/stations.cfg";
     }
 
     void handle(HttpHandler next) {
@@ -78,12 +74,12 @@ final class FakeWeatherServer implements AutoCloseable {
     }
 
     String forecastUrl() {
-        return "http://127.0.0.1:" + server.getAddress().getPort() + "/forecast/{station}.kmz";
+        return "http://127.0.0.1:" + server.port() + "/forecast/{station}.kmz";
     }
 
     /** The address of a source that keeps its earlier runs. */
     String runsUrl() {
-        return "http://127.0.0.1:" + server.getAddress().getPort() + "/runs/{station}/{run}.kmz";
+        return "http://127.0.0.1:" + server.port() + "/runs/{station}/{run}.kmz";
     }
 
     void handleEarlier(HttpHandler next) {
@@ -136,7 +132,6 @@ final class FakeWeatherServer implements AutoCloseable {
 
     @Override
     public void close() {
-        server.stop(0);
-        executor.shutdownNow();
+        server.close();
     }
 }
