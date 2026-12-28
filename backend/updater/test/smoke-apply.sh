@@ -191,12 +191,12 @@ assert_eq "exit code" 0 "$UPDATER_RC"
 assert_eq "state.outcome (signed by key 1 after rotation)" invalid-signature "$(state outcome)"
 assert_eq "shadow.trustedKeys unchanged" "$T2" "$(shadow trustedKeys)"
 
-say "…a replayed OLDER set (9.9.10 again with {key 1, key 2}, signed by key 2) is ignored: the set stays {key 2}"
+say "…a replayed OLDER set (9.9.10 again with {key 1, key 2}, signed by key 2) is refused: the set stays {key 2}"
 { cat "$TEST_PUBLIC_KEY_1"; cat "$TEST_PUBLIC_KEY_2"; } > "$WORK/both.pem"
 SIGN_KEY="$TEST_PRIVATE_KEY_2" TRUSTED_KEYS_PEM="$WORK/both.pem" write_desired 9.9.10 gxp-backend:does-not-exist "$ID" "$(utc -60)" "$(utc 40)"
 run_updater
 assert_eq "exit code" 0 "$UPDATER_RC"
-assert_eq "state.outcome" pull-failed "$(state outcome)"
+assert_eq "state.outcome and message" "malformed keys-outdated" "$(state outcome) $(state message)"
 assert_eq "shadow.trustedKeys still {key 2}" "$T2" "$(shadow trustedKeys)"
 
 say "…and a NEWER set signed by key 2 (9.9.12: {key 1, key 2}) re-admits key 1 — a rotation is any signed newer set"
@@ -211,7 +211,7 @@ say "the ACTIVE key 1 signs 9.9.14 with {key 1} (retiring the dormant key 2) →
 SIGN_KEY="$TEST_PRIVATE_KEY" TRUSTED_KEYS_PEM="$TEST_PUBLIC_KEY_1" write_desired 9.9.14 gxp-backend:does-not-exist "$ID" "$(utc -60)" "$(utc 70)"
 run_updater
 assert_eq "exit code" 0 "$UPDATER_RC"
-assert_eq "state.outcome" malformed "$(state outcome)"
+assert_eq "state.outcome and message" "malformed keys-refused" "$(state outcome) $(state message)"
 assert_eq "shadow.trustedKeys still {key 1, key 2}" "$T1,$T2" "$(shadow trustedKeys)"
 assert_eq "shadow.trustedKeysVersion still 9.9.12" 9.9.12 "$(shadow trustedKeysVersion)"
 
