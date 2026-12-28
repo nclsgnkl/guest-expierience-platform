@@ -2,7 +2,8 @@
 [Unit]
 Description=Guest Experience Platform updater (one run)
 After=docker.service
-Requires=docker.service
+# Not Requires=: every run would start Docker again after somebody has stopped it.
+Requisite=docker.service
 
 [Service]
 Type=oneshot

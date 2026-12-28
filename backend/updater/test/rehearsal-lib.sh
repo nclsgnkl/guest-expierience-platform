@@ -224,6 +224,7 @@ annotate_events() {
 start_event_stream() {
     EVENTS_LOG="$WORK/app-events.log"
     : > "$EVENTS_LOG"
+    rm -f -- "$WORK/app-events.fifo"
     mkfifo -- "$WORK/app-events.fifo"
     docker events --filter type=container --filter event=create --filter event=start --filter event=die --filter event=stop \
         --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=app \

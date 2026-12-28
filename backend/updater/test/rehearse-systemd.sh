@@ -12,11 +12,13 @@
 # install.sh refuses → the TEST key set beside the copy, where a release has
 # the real one → `install.sh --channel stable --current-version 1.0.0` → timer
 # enabled, shadow seeded → the timer runs it again and again without a line in
-# the journal → run 1: no request → exit 0 → run 2: a rehearsal
+# the journal → Docker is stopped: it stays stopped, and the updater carries on once it is
+# back, also when it was not there since the boot → run 1: no request → exit 0 → run 2: a rehearsal
 # seam in the conf → refused (exit 2, journal line) → run 3: a real request
 # for an image in a local registry:2 that wants a login → pull-failed, which names the
 # login → run 4: the login of the unit's DOCKER_CONFIG → the digest-pull branch under
-# systemd → applied → install.sh again → state, login and dump are kept →
+# systemd → applied; meanwhile the commands of backend/README.md that stop the updater wait
+# for it → install.sh again → state, login and dump are kept →
 # `install.sh --uninstall` → no unit, no timer, no
 # file left. Cleans up the registry and the project.
 # What else install.sh refuses: run-install.sh.
@@ -97,7 +99,54 @@ done
 assert_ok "at least three runs in 80 s: $(wc -w <<< "$runs")" test "$(wc -w <<< "$runs")" -ge 3
 assert_eq "all of them ended well" "Result=success ExecMainStatus=0" "$(unit_result)"
 assert_eq "not a line, neither from the script nor from systemd" "" "$(unit_journal "$T0")"
+
+docker_stays_stopped() { # SECONDS — sets TRIGGERS: how often the timer has fired meanwhile
+    local deadline=$((SECONDS + $1)) seen last
+    seen="$(systemctl show -P LastTriggerUSecMonotonic gxp-updater.timer)" TRIGGERS=0
+    while (( SECONDS < deadline )); do
+        [[ "$(systemctl is-active docker.service)" == inactive ]] || return 1
+        last="$(systemctl show -P LastTriggerUSecMonotonic gxp-updater.timer)"
+        [[ "$last" == "$seen" ]] || { seen="$last"; TRIGGERS=$((TRIGGERS + 1)); }
+        sleep 1
+    done
+}
+updater_carries_on() { # within 60 s a new run ends well
+    local before deadline=$((SECONDS + 60))
+    before="$(systemctl show -P InvocationID gxp-updater.service)"
+    while (( SECONDS < deadline )); do
+        if [[ "$(systemctl show -P InvocationID gxp-updater.service)" != "$before" \
+            && "$(systemctl is-active gxp-updater.service)" == inactive && "$(unit_result)" == "Result=success ExecMainStatus=0" ]]; then return 0; fi
+        sleep 1
+    done
+    systemctl status --no-pager gxp-updater.timer gxp-updater.service | sed 's/^/     /'
+    return 1
+}
+docker_is_stopped() { # LABEL
+    if docker_stays_stopped 100; then pass "$1: Docker stays stopped"; else miss "$1: Docker was started again"; fi
+    assert_ok "...while the timer fired $TRIGGERS times" test "$TRIGGERS" -ge 2
+    systemctl start docker.service
+    if updater_carries_on; then pass "...and the updater carries on once it is back"; else miss "...the updater does not carry on"; fi
+}
+say "Docker is stopped by hand"
+stop_event_stream
+T0="$(date +%s)"; sleep 1
+systemctl stop docker.service 2>/dev/null
+docker_is_stopped "over several runs of the timer"
+unit_journal "$T0" | sort | uniq -c | sed 's/^/     journal: /'
+say "...and does not run when the box boots"
+systemctl stop gxp-updater.timer
+systemctl stop docker.service 2>/dev/null
+mkdir -p -- "$WORK/units"       # systemd forgets a unit whose file is gone
+mv -- /etc/systemd/system/gxp-updater.{service,timer} "$WORK/units/"
+systemctl daemon-reload
+cp -- "$WORK/units/"* /etc/systemd/system/
+systemctl daemon-reload
+assert_eq "as after a boot: systemd knows of no run" 0 "$(systemctl show -P InactiveEnterTimestampMonotonic gxp-updater.service)"
+systemctl start gxp-updater.timer
+docker_is_stopped "no Docker since the boot"
 systemctl disable --now gxp-updater.timer >/dev/null 2>&1   # the rest is driven by hand
+wait_ready 180 || miss "the app is not back after Docker's restart"
+start_event_stream
 
 say "run 1 under systemd: no request → exit 0 (hardening lines in effect)"
 T1="$(date +%s)"; sleep 1
@@ -147,9 +196,13 @@ assert_eq "the login is for root only" "700 600" "$(stat -c %a /etc/gxp/docker /
 write_desired 9.9.9 "$REGISTRY_REF:9.9.9" "$DIGEST" "$(utc -60)" "$(utc 5)"
 sleep 1
 T3="$(date +%s)"
-systemctl start gxp-updater.service && rc=0 || rc=$?
+stop_updater="$(sed -n '/^sudo systemctl stop gxp-updater.timer$/,/^```$/p' "$BACKEND_DIR/README.md" | sed "\$d; s/^sudo //; s|/var/lib/gxp-updater/state.json|$SHADOW|")"
+systemctl start --no-block gxp-updater.service
+for _ in $(seq 1 60); do [[ "$(shadow outcome)" != in-progress ]] || break; sleep 1; done
+assert_eq "an update is running" in-progress "$(shadow outcome)"
+assert_eq "backend/README.md: its commands to stop the updater wait until it has ended" '  "outcome": "applied",' "$(eval "$stop_updater")"
+for _ in $(seq 1 30); do [[ "$(systemctl is-active gxp-updater.service)" == activating ]] || break; sleep 1; done
 journal_since "$T3" | sed 's/^/     journal: /'
-assert_eq "systemctl start exit code" 0 "$rc"
 assert_eq "unit result" "Result=success ExecMainStatus=0" "$(unit_result)"
 assert_eq "journal: applying" 1 "$(journal_since "$T3" | grep -c 'applying version=9.9.9')"
 assert_eq "journal: outcome=applied" 1 "$(journal_since "$T3" | grep -c 'outcome=applied version=9.9.9')"
