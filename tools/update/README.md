@@ -236,6 +236,8 @@ working?". With the times correct the calculation in `docs/specs/update-channel.
 
 ## 8. Rehearse the way back
 
+First back up the database of the box as in section 7, step 2 (without copying the two files).
+
 The box now installs a **broken release on purpose**, twice. Each time the guest screens are without
 a connection for six to eight minutes. Only one release branch may be active: all branches count the
 same version number up, and the box takes the highest. So merge nothing into the real release branch

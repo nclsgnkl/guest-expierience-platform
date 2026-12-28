@@ -701,11 +701,23 @@ restore_dump() {
 }
 ```
 
+If the updater is installed, stop it. Stopping the timer does not end an update that is running;
+the second command waits for it, which can take several minutes:
+
+```bash
+sudo systemctl stop gxp-updater.timer
+sudo flock /run/lock/gxp-updater.lock true
+sudo grep '"outcome"' /var/lib/gxp-updater/state.json
+```
+
+If the last one says `in-progress`, an update was cut off, and only the updater can finish it:
+`sudo systemctl start gxp-updater.timer`, wait until it says something else, then stop it again
+with all three. A restart of the box starts the timer, too.
+
 Then, with your dump in the last line:
 
 ```bash
 cd /opt/gxp/backend
-sudo systemctl stop gxp-updater.timer     # only if the updater is installed: no update in between
 sudo docker compose stop app
 sudo docker compose up -d --wait db
 sudo cat ~/gxp-backup.dump | restore_dump && echo RESTORED || echo "NOT RESTORED, the database is as it was"
@@ -849,6 +861,7 @@ sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why th
 | `downgrade-refused` | Not newer than the version that runs. |
 | `invalid-signature` | Signed with a key this box does not trust. Nobody but you should publish: find out who did. |
 | `wrong-channel` | A release of the other channel. |
+| `minimum-from-version-not-met` | The version that runs is too old for this release. Install one in between first. |
 | `artifact-mismatch`, `malformed` | The release or the request is damaged. Publish again. |
 | `config-failed` | `.env` lacks something `compose.yaml` requires: `sudo docker compose config -q` names it. Only the app shows this one; the journal says more. |
 
@@ -858,7 +871,8 @@ an image without keys for this channel, `unreachable` no internet, `http-error` 
 
 #### After `rollback-failed`
 
-1. No further update meanwhile: `sudo systemctl stop gxp-updater.timer`
+1. No further update meanwhile: stop the updater with the three commands in "Backup & restore",
+   and go on only when it does not say `in-progress`.
 2. Save the backup of this attempt (`backupFile` in `state.json`) from being deleted as one of the old ones:
    `sudo cp /var/lib/gxp/backups/<backupFile> ~/`
 3. See what `message` says:
@@ -888,13 +902,16 @@ Note both dates when you create them.
 #### Switch it off, uninstall, hand the box on
 
 - **Off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then `sudo docker compose up -d --no-build`. The app
-  stops looking for updates and drops a waiting request, one made by hand included.
+  stops looking for updates and drops a waiting request, one made by hand included. An update that is
+  already running still comes to its end.
 - **Uninstall the updater:** `sudo bash ~/gxp-release/backend/updater/install.sh --uninstall`. That also
   removes its state and the login for the registry; the app goes on running. The release directory
-  comes from `tools/update/README.md`, "Copy the files".
-- **Before you hand a box on**, uninstall, remove `GXP_UPDATE_TOKEN` from `.env` as well, and delete the
-  database backups. They hold guest names and the WiFi password; neither uninstalling nor a factory reset
-  deletes them. Remember copies of your own, such as `~/gxp-backup.dump`.
+  comes from `tools/update/README.md`, "Copy the files". `STOPPED` means that an update is running or was
+  cut off: wait as it says, with the timer running, and repeat it.
+- **Before you hand a box on**, uninstall and go on only after `Uninstalled`: a running update still needs
+  its backup. Remove `GXP_UPDATE_TOKEN` from `.env` as well, and delete the database backups. They hold
+  guest names and the WiFi password; neither uninstalling nor a factory reset deletes them. Remember copies
+  of your own, such as `~/gxp-backup.dump`.
   ```bash
   sudo rm -rf /var/lib/gxp/backups
   ```
