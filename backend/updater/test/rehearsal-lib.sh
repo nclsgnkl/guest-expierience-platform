@@ -108,6 +108,7 @@ services:
       QUARKUS_SCHEDULER_START_MODE: halted
 EOF
     start_event_stream
+    compose pull -q --policy missing db   # the updater itself never fetches it
     compose up -d --no-build --pull never >/dev/null
     wait_ready 360 || { echo "the base image never became ready within 360 s" >&2; exit 2; }
     EXCHANGE="$(docker volume inspect -f '{{.Mountpoint}}' -- "${PROJECT}_gxp-updates")"
