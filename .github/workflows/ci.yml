@@ -90,6 +90,8 @@ jobs:
             exit 1
           fi
           echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
+      - name: Rehearse publishing a manifest
+        run: bash tools/update/rehearse-publish.sh
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -134,13 +136,26 @@ jobs:
           GXP_TLS_HOST: localhost
           COMPOSE_FILE: compose.yaml:${{ runner.temp }}/port.yaml
           VERSION: ${{ steps.version.outputs.version }}
+          INT_CHECK: ${{ vars.INT_MANIFEST_CHECK }}
+          INT_REPOSITORY: ${{ vars.INT_MANIFEST_REPOSITORY }}
+          INT_TOKEN: ${{ vars.INT_MANIFEST_CHECK == 'true' && secrets.INT_MANIFEST_READ_TOKEN || '' }}
         run: |
           # Port 443 is taken on GitHub's runners.
           echo 'services: { app: { ports: !override ["9443:8443"] } }' > "$RUNNER_TEMP/port.yaml"
-          if ! docker compose up -d --no-build --wait --wait-timeout 180; then
-            docker compose logs --tail 200
-            exit 1
-          fi
+          start() {
+            if ! docker compose up -d --no-build --wait --wait-timeout 180; then
+              docker compose logs --tail 200
+              exit 1
+            fi
+          }
+          check_for_update() {
+            local token
+            token="$(jq -n '{username: "admin", password: env.GXP_ADMIN_PASSWORD}' |
+              curl -fsSk -H 'Content-Type: application/json' -d @- https://localhost:9443/api/manager/login | jq -er .token)"
+            curl -fsSk -X POST -H "Authorization: Bearer $token" \
+              https://localhost:9443/api/manager/updates/check | jq -r .lastCheckOutcome
+          }
+          start
           curl -fsSk https://localhost:9443/api/system/ready
           curl -fsSk -o /dev/null https://localhost:9443/
           curl -fsSk -o /dev/null https://localhost:9443/manage/
@@ -148,16 +163,47 @@ jobs:
             echo "::error::The start line does not name version $VERSION"
             exit 1
           fi
-          token="$(jq -n '{username: "admin", password: env.GXP_ADMIN_PASSWORD}' |
-            curl -fsSk -H 'Content-Type: application/json' -d @- https://localhost:9443/api/manager/login | jq -er .token)"
-          outcome="$(curl -fsSk -X POST -H "Authorization: Bearer $token" \
-            https://localhost:9443/api/manager/updates/check | jq -r .lastCheckOutcome)"
+          outcome="$(check_for_update)"
           if [ "$outcome" != not-configured ]; then
             echo "::error::The update check of a new box answered $outcome, not not-configured"
             exit 1
           fi
           docker compose logs app | grep -F 'exec ' || true
           docker stats --no-stream
+
+          # The same box on int: the keys in the image must fit what is published there.
+          if [ "$INT_CHECK" != true ]; then
+            exit 0
+          fi
+          if [ -z "$INT_TOKEN" ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "::warning::Int manifest not checked: this pull request gets no secrets"
+            exit 0
+          fi
+          export GXP_UPDATE_CHANNEL=int GXP_UPDATE_TOKEN="${INT_TOKEN:?secret INT_MANIFEST_READ_TOKEN is missing}"
+          export GXP_UPDATE_BASE_URL="https://api.github.com/repos/${INT_REPOSITORY:?variable INT_MANIFEST_REPOSITORY is missing}/contents"
+          start
+          for _ in 1 2 3 4 5 6; do
+            outcome="$(check_for_update)"
+            case "$outcome" in
+              # not-configured: the app's own check is still running and this is the answer from before
+              not-configured | unreachable | http-error) sleep 10 ;;
+              *) break ;;
+            esac
+          done
+          case "$GITHUB_REF:$outcome" in
+            *:no-update) ;;
+            refs/heads/release/*:update-available)
+              echo "::error::A higher version is already published for int"
+              exit 1
+              ;;
+            # a later run may have published by now
+            *:update-available) ;;
+            *)
+              echo "::error::The check of the int manifest answered $outcome"
+              exit 1
+              ;;
+          esac
+          echo "Check of the int manifest: $outcome"
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
@@ -175,6 +221,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
@@ -203,6 +252,7 @@ jobs:
             *) channel=main ;;
           esac
           {
+            echo "image=$image"
             echo "tags<<END"
             echo "$image:$VERSION"
             echo "$image:sha-${GITHUB_SHA::12}"
@@ -227,3 +277,44 @@ jobs:
           TAGS: ${{ steps.image.outputs.tags }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: printf '%s\n\n`%s`\n' "$TAGS" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  manifest:
+    # Tells the int box about the image. Off until the owner has set it up: tools/update/README.md
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && vars.INT_MANIFEST_PUBLISH == 'true'
+    needs: [package, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment: int-release
+    concurrency:
+      group: int-manifest
+      cancel-in-progress: false
+      queue: max
+    steps:
+      # This job holds the signing key: no other action, and nothing that is downloaded and run.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sign and publish the manifest
+        env:
+          SIGNING_KEY: ${{ secrets.INT_SIGNING_KEY }}
+          DEPLOY_KEY: ${{ secrets.INT_MANIFEST_DEPLOY_KEY }}
+          STORE: ${{ vars.INT_MANIFEST_REPOSITORY }}
+          VERSION: ${{ needs.package.outputs.version }}
+          IMAGE: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+        run: |
+          : "${SIGNING_KEY:?secret INT_SIGNING_KEY is missing}" "${DEPLOY_KEY:?secret INT_MANIFEST_DEPLOY_KEY is missing}"
+          : "${STORE:?variable INT_MANIFEST_REPOSITORY is missing}"
+          umask 077
+          keys="$(mktemp -d)"
+          trap 'rm -rf -- "$keys"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$keys/signing.pem"
+          printf '%s\n' "$DEPLOY_KEY" > "$keys/deploy"
+          unset SIGNING_KEY DEPLOY_KEY
+          export GIT_SSH_COMMAND="ssh -F /dev/null -i $keys/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o UserKnownHostsFile=$GITHUB_WORKSPACE/tools/update/github-known-hosts"
+          bash tools/update/publish-manifest.sh "$keys/signing.pem" \
+            backend/app/src/main/resources/update/int-public-keys.pem "git@github.com:$STORE.git" "$VERSION" "$IMAGE"

@@ -46,20 +46,21 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
       nicht umbenennen, ohne die mittlere Zahl zu erhöhen; nur ein aktiver `release/**`-Zweig. Prüfung: Startzeile der frischen Box nennt sie
 - [x] „A new box starts with it“ meldet sich als Manager an und verlangt `not-configured`
 **2b Manifest-Job** (Probe mit Testschlüssel und lokalem Git-Ziel, ohne echte Zugänge)
-- [ ] `tools/update/publish-manifest.sh`: nutzt `sign-manifest.sh`, ein Commit mit Manifest und Signatur. Bricht ab, wenn der Schlüssel nicht in `int-public-keys.pem`
+- [x] `tools/update/publish-manifest.sh`: nutzt `sign-manifest.sh`, ein Commit mit Manifest und Signatur. Bricht ab, wenn der Schlüssel nicht in `int-public-keys.pem`
       steht oder die veröffentlichte Version gleich oder höher ist. Probe in der CI: höher geht; gleich, niedriger, fremder Schlüssel nicht
-- [ ] Job nur für `release/**`, erst mit Repo-Variable `INT_MANIFEST_PUBLISH`: `contents: read`, Environment `int-release`, eigene Concurrency-Gruppe über alle Zweige, nie
+- [x] Job nur für `release/**`, erst mit Repo-Variable `INT_MANIFEST_PUBLISH`: `contents: read`, Environment `int-release`, eigene Concurrency-Gruppe über alle Zweige, nie
       abbrechen; außer `actions/checkout` keine Action; Schlüssel nur in Temp-Datei; Deploy-Key; GitHubs Host-Key fest im Repo. Digest aus `publish`
-- [ ] Zusammenfassung warnt, wenn sich `backend/compose.yaml` oder `backend/updater/` geändert hat: von Hand auf die Box
+- [x] Zusammenfassung warnt, wenn sich `backend/compose.yaml` oder `backend/updater/` geändert hat: von Hand auf die Box
 **2c Selbstprüfung und Anleitung**
-- [ ] Schritt aus 2a mit Repo-Variable `INT_MANIFEST_CHECK` gegen das echte Int-Manifest: `release/**` verlangt `no-update`; ein PR lässt auch
+- [x] Schritt aus 2a mit Repo-Variable `INT_MANIFEST_CHECK` gegen das echte Int-Manifest: `release/**` verlangt `no-update`; ein PR lässt auch
       `update-available` zu, weil inzwischen ein höherer Lauf veröffentlicht haben kann. Braucht einen eigenen Lesetoken als Secret
-- [ ] README für den Besitzer: alle Schritte aus 2d und 3e; Ablaufdaten beider Token; Registry-Token nur „classic“, `read:packages` gilt fürs ganze Konto; nach einer
+- [x] README für den Besitzer: alle Schritte aus 2d und 3e; Ablaufdaten beider Token; Registry-Token nur „classic“, `read:packages` gilt fürs ganze Konto; nach einer
       Erneuerung mit dem Offline-Schlüssel signieren, bis jede Box den neuen Satz hat; Umbau von Daten immer als Flyway-Migration; Sicherungen vor Weitergabe löschen
-**2d [Besitzer]**
+**2d [Besitzer]** (Befehle: `tools/update/README.md`)
 - [ ] Je Kanal zwei Schlüsselpaare auf dem eigenen Rechner (`gen-signing-key.sh`), öffentliche Hälften ins Repo; privates Repo nur für das Int-Manifest, Deploy-Key
       mit Schreibrecht, zwei Lesetoken (Box, CI: nur dieses Repo, nur Inhalte lesen); Secrets und Environment auf `release/**` beschränkt
-- [ ] Offen: Erlaubt der GitHub-Tarif Environments in privaten Repos? Wenn nicht, kann jeder gepushte Zweig den Int-Schlüssel lesen; das Risiko nimmt er dann bewusst an
+- [ ] Offen: Bleibt das Repo öffentlich (Stand 28.12.2026, das Image ist es auch)? Öffentlich geht das Environment in jedem Tarif, privat erst ab GitHub Pro. Sonst kann
+      jeder gepushte Zweig den Int-Schlüssel lesen; das Risiko nimmt er dann bewusst an
 - [ ] Datei ändern und alle 10 s über die API lesen: Cache messen, Zeitrechnung oben berichtigen. Mergen, `INT_MANIFEST_PUBLISH`, nach dem ersten Manifest `INT_MANIFEST_CHECK`
 
 ## PR 3 Updater (`backend/updater/gxp-updater.sh`)
