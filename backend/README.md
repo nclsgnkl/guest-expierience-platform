@@ -771,17 +771,26 @@ The certificates stay, so every tablet goes on trusting the box.
    ```
 3. **Look at the name of the database volume.** This must print `gxp_gxp-pgdata /var/lib/postgresql/data`; if not, stop here:
    ```bash
+   cd /opt/gxp/backend
    sudo docker inspect -f '{{range .Mounts}}{{.Name}} {{.Destination}}{{end}}' "$(sudo docker compose ps -aq db)"
    ```
 4. **Delete it**, and nothing else. Never use `down -v` or `prune` for this: they also take the certificates, or
-   what belongs to other services on the box.
+   what belongs to other services on the box. Put the new image, the `artifactRef` from step 2, in the place of
+   `<artifactRef>`; the command deletes only if Compose is going to start exactly this one.
    ```bash
-   sudo docker compose rm -sf app db
-   sudo docker volume rm gxp_gxp-pgdata
-   sudo docker volume ls -q --filter name=gxp_     # gxp_gxp-tls and gxp_gxp-updates are still there
+   if cd /opt/gxp/backend && sudo docker compose config --images | grep -qxF '<artifactRef>'; then
+     sudo docker compose rm -sf app db && sudo docker volume rm gxp_gxp-pgdata > /dev/null
+     sudo docker volume ls -q --filter name=gxp_
+   else
+     echo 'STOP, nothing was deleted: Compose would not start this image.'
+   fi
    ```
+   After `STOP` go back to step 2: `GXP_IMAGE` in `/opt/gxp/backend/.env` is not the new image. Otherwise the list
+   still has `gxp_gxp-tls`, and `gxp_gxp-updates` if the box had it: a version from `main` (migrations up to `V28`)
+   never did, and step 5 creates it.
 5. **Start.** When `app` is `healthy`, log in as `admin` and take the password out of `.env` again:
    ```bash
+   cd /opt/gxp/backend
    sudo docker compose up -d --no-build
    sudo docker compose ps                          # again until app is healthy; a Pi 4 takes up to 5 minutes
    sudo sed -i '/^GXP_ADMIN_PASSWORD=/d' .env && sudo docker compose up -d --no-build

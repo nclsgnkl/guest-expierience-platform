@@ -152,6 +152,7 @@ sudo docker compose ps             # app and db: healthy
 after `the dump is complete`. Also keep the two files you are about to change:
 
 ```bash
+cd /opt/gxp/backend
 sudo cp -p compose.yaml compose.yaml.before
 sudo cp -p .env .env.before
 ```
@@ -195,6 +196,7 @@ Keep `version` and `artifactRef` from the output of the second command for the n
 changed `compose.yaml` yourself, do that again in the new one.
 
 ```bash
+cd /opt/gxp/backend
 diff compose.yaml ~/gxp-release/backend/compose.yaml
 sudo cp ~/gxp-release/backend/compose.yaml compose.yaml
 sudo nano .env
@@ -224,6 +226,7 @@ sudo docker --config /etc/gxp/docker login ghcr.io -u nclsgnkl
 its step 2 on. It ends with the updater installed; then go on here with "Afterwards" in step 7.
 
 ```bash
+cd /opt/gxp/backend
 sudo docker --config /etc/gxp/docker compose pull app
 sudo docker compose up -d --no-build
 sudo docker compose ps             # again until app is healthy; a Pi 4 takes up to 5 minutes
@@ -245,6 +248,7 @@ If something is missing it changes nothing and says what to do.
 Afterwards:
 
 ```bash
+cd /opt/gxp/backend
 systemctl list-timers gxp-updater.timer      # LAST is never more than half a minute ago
 sudo docker compose logs app | grep 'Update check failed'     # nothing
 sudo rm .env.before                          # it holds the passwords
