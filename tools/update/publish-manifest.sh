@@ -39,8 +39,8 @@ if [[ -e "$manifest" ]]; then
     published="$(checked "$manifest" version "$RE_VERSION")" || fail "the published manifest has no readable version"
     if version_le "$version" "$published"; then
         fail "$published is already published, $version is not higher. After a repeated run that is right. Otherwise the number
-of the build has fallen (force push, fast-forward to another branch, an old version in the pom): raise the version in backend/app/pom.xml,
-or merge into the release branch with a merge commit"
+of the build has fallen (force push, fast-forward to another branch, a new release branch cut from main, an old version in the pom):
+raise the version in backend/app/pom.xml, or merge into the release branch with a merge commit"
     fi
     previous_source="$(git -C "$store" log -1 --grep='^Source: [0-9a-f]' --format='%(trailers:key=Source,valueonly)')"
 fi

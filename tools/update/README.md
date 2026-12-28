@@ -178,8 +178,12 @@ fi
 ```
 
 After `STOP` because of the version: do not install this image. It was built before the present form, and `1.0.66`
-is higher than every `1.0.0-<n>`: the box would refuse all releases to come. Delete the directory `manifest` in the
-manifest repository, merge something into the release branch and repeat this step when CI has published.
+is higher than every `1.0.0-<n>`: the box would refuse all releases to come. On your own computer:
+
+1. `gh variable delete INT_MANIFEST_CHECK --repo "$repo"`. Without a manifest this check fails, and CI would never
+   publish a new one.
+2. Delete the directory `manifest` in the manifest repository and merge something into the release branch.
+3. When CI has published: `gh variable set INT_MANIFEST_CHECK --repo "$repo" --body true`, and repeat this step.
 
 After `STOP` with no line: `gh run list --branch <release branch>` lists the runs; the summary of the one that built this
 `version` names the commit, behind `sha-`. Set `commit` by hand as in "Key 1 is stolen or lost", step 4, and repeat
@@ -345,8 +349,8 @@ images itself; the two backups go like all others.
   first part when you want to (all three numbers count); the merge that does is build 1, `1.1.0-1`, and every later
   merge or push to the release branch adds 1. Boxes on `stable` react to the first part only: even a small fix for
   them, or new keys, needs a new patch version (`1.0.1-1`). The number falls or repeats only after a force push, a
-  fast-forward to another branch, or when an old version is set again; CI then refuses to publish until you raise the
-  version in the pom, or merge with a merge commit.
+  fast-forward to another branch, on a new release branch cut from `main`, or when an old version is set again; CI
+  then refuses to publish until you raise the version in the pom, or merge with a merge commit.
 - **A token expires.** CI: every run fails with `token-rejected`; create a new one and repeat its
   `gh secret set`. Box: see `backend/README.md`, "A token expires".
 - **Repeat a run** with "Re-run failed jobs". After a successful release "Re-run all jobs" fails,
