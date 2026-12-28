@@ -788,11 +788,16 @@ The certificates stay, so every tablet goes on trusting the box.
    After `STOP` go back to step 2: `GXP_IMAGE` in `/opt/gxp/backend/.env` is not the new image. Otherwise the list
    still has `gxp_gxp-tls`, and `gxp_gxp-updates` if the box had it: a version from `main` (migrations up to `V28`)
    never did, and step 5 creates it.
-5. **Start.** When `app` is `healthy`, log in as `admin` and take the password out of `.env` again:
+5. **Start:**
    ```bash
    cd /opt/gxp/backend
    sudo docker compose up -d --no-build
    sudo docker compose ps                          # again until app is healthy; a Pi 4 takes up to 5 minutes
+   ```
+   **Only when `app` is `healthy` and you could log in as `admin`**, take the password out of `.env` again; that starts
+   the app once more, and before its first start is done there may be no account yet:
+   ```bash
+   cd /opt/gxp/backend
    sudo sed -i '/^GXP_ADMIN_PASSWORD=/d' .env && sudo docker compose up -d --no-build
    ```
 6. **Install the updater, or install it again**; that starts its timer. Its old state names the old version and would be
