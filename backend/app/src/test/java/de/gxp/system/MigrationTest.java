@@ -82,6 +82,23 @@ class MigrationTest {
         assertEquals(0L, devices.longValue(), "V4 ships no seeds — a fresh instance has zero devices");
     }
 
+    /**
+     * The backups leave out the rows of {@code transit_*} and {@code surroundings_tile}
+     * (gxp-updater.sh, backend/README.md). A foreign key from anywhere else to one of them
+     * would be violated when a backup is restored.
+     */
+    @Test
+    void nothingInABackupPointsToATableThatIsLeftOut() {
+        String leftOut = "(%1$s LIKE 'transit\\_%%' OR %1$s = 'surroundings_tile')";
+        java.util.List<?> broken = entityManager
+                .createNativeQuery("SELECT source.relname || '.' || c.conname || ' -> ' || target.relname"
+                        + " FROM pg_constraint c JOIN pg_class source ON source.oid = c.conrelid"
+                        + " JOIN pg_class target ON target.oid = c.confrelid WHERE c.contype = 'f'"
+                        + " AND " + leftOut.formatted("target.relname") + " AND NOT " + leftOut.formatted("source.relname"))
+                .getResultList();
+        assertEquals(java.util.List.of(), broken, "a restore would fail on these foreign keys");
+    }
+
     @Test
     void updateChannelHoldsTheOneSeededRowWithItsDefaults() {
         Object[] row = (Object[]) entityManager

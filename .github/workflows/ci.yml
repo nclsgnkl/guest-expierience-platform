@@ -91,15 +91,17 @@ jobs:
             exit 1
           fi
           echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
-      - name: Does this touch the updater?
-        # When in doubt (a new branch, started by hand) it does.
+      - name: Do the updater's rehearsals have to run?
+        # They start a box with compose.yaml, dump its database and restore it. When in
+        # doubt (a new branch, started by hand) they run.
         id: updater
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           changed=true
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" &&
-            git diff --quiet "$BASE" HEAD -- backend/updater; then
+            git diff --quiet "$BASE" HEAD -- backend/updater backend/compose.yaml \
+              backend/app/src/main/resources/db/migration; then
             changed=false
           fi
           echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
