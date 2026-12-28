@@ -71,6 +71,9 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read     # which push passed last
     outputs:
       version: ${{ steps.version.outputs.version }}
       updater-changed: ${{ steps.updater.outputs.changed }}
@@ -93,12 +96,20 @@ jobs:
           echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
       - name: Do the updater's tests have to run?
         # The rehearsals start a box with compose.yaml, dump its database and restore it. When in
-        # doubt (a new branch, started by hand) all of them run.
+        # doubt (a new branch, started by hand) all of them run. A push is compared with the last
+        # one that passed: compared with the one before, a change whose tests failed would be
+        # published by the next push.
         id: updater
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           changed=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            BASE="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f branch="$GITHUB_REF_NAME" -f event=push -f status=success -f per_page=1 \
+              --jq '.workflow_runs[0].head_sha // empty')" || BASE=""
+          fi
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" &&
             git diff --quiet "$BASE" HEAD -- backend/updater backend/compose.yaml \
               backend/app/src/main/resources/db/migration; then
@@ -287,8 +298,14 @@ jobs:
 
   publish:
     # The only job that may write, and only for the state of a shared branch.
-    if: github.event_name == 'push'
-    needs: [backend, frontend, package]
+    # Any status function in `if` switches off the check that all needed jobs succeeded, and without
+    # one a skipped updater would skip this job, too. So every result is asked for here.
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      needs.backend.result == 'success' && needs.frontend.result == 'success' && needs.package.result == 'success' &&
+      (needs.updater.result == 'success' ||
+      needs.updater.result == 'skipped' && needs.package.outputs.updater-changed == 'false')
+    needs: [backend, frontend, package, updater]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -353,7 +370,10 @@ jobs:
 
   manifest:
     # Tells the int box about the image. Off until the owner has set it up: tools/update/README.md
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && vars.INT_MANIFEST_PUBLISH == 'true'
+    # A skipped updater would skip this job as well: the implicit check looks at all jobs before it.
+    if: >-
+      !cancelled() && needs.package.result == 'success' && needs.publish.result == 'success' &&
+      github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && vars.INT_MANIFEST_PUBLISH == 'true'
     needs: [package, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
