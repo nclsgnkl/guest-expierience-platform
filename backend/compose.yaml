@@ -13,7 +13,7 @@
 # Updates: the app polls a signed manifest (outbound only,
 # GXP_UPDATE_BASE_URL) and writes desired-update.json into the gxp-updates
 # volume; the host-side updater (backend/updater/, a systemd timer) verifies it
-# again, dumps the database, pulls the image, writes the GXP_IMAGE= line of THIS
+# again, pulls the image, dumps the database, writes the GXP_IMAGE= line of THIS
 # directory's `.env` and restarts `app` once. That line is the updater's, not a
 # person's.
 #

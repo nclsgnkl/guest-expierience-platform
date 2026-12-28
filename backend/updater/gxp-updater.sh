@@ -25,17 +25,26 @@
 #      an optional `trustedKeys` line (signed, must contain the signer, newer
 #      than the shadow's set) ROTATES the set — persisted in the shadow
 #   5  state: in-progress (BEFORE any side effect — a crash never re-attempts)
-#   6  pg_dump --format=custom into GXP_BACKUP_DIR → backup-failed; prune to GXP_KEEP_BACKUPS
+#   6  less than 3 GB free where Docker keeps its data or the backups lie → disk-full
 #   7  docker pull <artifactRef>@sha256:<manifest.sha256> — Docker itself enforces the
 #      registry manifest digest → pull-failed | artifact-mismatch; the local image ID is recorded
-#   8  rewrite GXP_IMAGE= in <compose dir>/.env (temp + mv); compose up app   [restart #1]
-#   9  healthy? ready 200 + newest flyway_schema_history row success + not
+#   8  the schema history, then pg_dump --format=custom into GXP_BACKUP_DIR, read back
+#      whole → backup-failed; its name goes into the state. Up to here the running app
+#      is not touched
+#   9  rewrite GXP_IMAGE= in <compose dir>/.env (temp + mv); compose up app   [start #1]
+#  10  healthy? ready 200 + newest flyway_schema_history row success + not
 #      restarting, ≤ GXP_HEALTH_TIMEOUT s, then GXP_HEALTH_HOLD s and once more → applied
-#  10  rollback: previous image, compose up app [restart #2], healthy? → rolled-back
-#  11  restore: stop app; if `pg_restore --list` can read the dump: DROP SCHEMA
-#      public CASCADE + CREATE SCHEMA (objects a succeeded migration created
-#      must not survive), pg_restore the dump; up, healthy?
-#      → rolled-back-with-restore, else rollback-failed (old image left as is)
+#  11  rollback: stop the new app, wait until its database sessions are gone; is the
+#      schema history the one of step 8? Then the previous image [start #2], healthy?
+#      → rolled-back
+#  12  history changed or unknown, or the previous image not healthy: restore the dump
+#      in ONE transaction, start the previous image, healthy? → rolled-back-with-restore.
+#      Anything that goes wrong → rollback-failed; the database is then as it was before
+#      the restore, and the previous image is started if it can be read
+#
+# Dumps hold guest names and the WiFi password: 0600 in a 0700 directory, and the
+# output of psql, pg_dump and pg_restore never reaches a log. Every run first
+# deletes dumps that are too old or too many (prune_backups).
 #
 # Every outcome is written to the updater's OWN state file first
 # (GXP_STATE_FILE, root 0600 — the only memory of handled requests, the
@@ -69,17 +78,17 @@
 #   GXP_PUBLIC_KEYS      the host copy of the trust set (PEM, 1..4 keys) (/etc/gxp/update-signing-public-keys.pem)
 #   GXP_HEALTH_TIMEOUT   seconds to wait for a healthy app        (180)
 #   GXP_HEALTH_HOLD      seconds to hold before the re-check      (30)
-#   GXP_KEEP_BACKUPS     newest dumps kept                        (5)
+#   GXP_KEEP_BACKUPS     newest dumps kept, 5 at most; none is kept longer than 30 days (5)
 #   GXP_DB_USER / GXP_DB_NAME   what compose.yaml gives Postgres  (gxp / gxp)
 #   GXP_LOCK_FILE        flock path                               (/run/lock/gxp-updater.lock)
 #   GXP_PULL_TIMEOUT     seconds for `docker pull`                (1800) → pull-failed
-#   GXP_DUMP_TIMEOUT     seconds for pg_dump                      (600)  → backup-failed
-#   GXP_RESTORE_TIMEOUT  seconds for pg_restore (and its --list)  (600)  → the rung's health decides
+#   GXP_DUMP_TIMEOUT     seconds for pg_dump, and again for reading the dump back (600) → backup-failed
+#   GXP_RESTORE_TIMEOUT  seconds for the restore                  (600)  → rollback-failed
 #
 # Every step that is not bounded by its own deadline runs under `timeout`:
 # the three above, plus COMPOSE_TIMEOUT for `compose
-# config/up/stop` and the schema wipe and PROBE_TIMEOUT for each health probe
-# (`psql`, `curl` inside a container). A run therefore always ends, and the
+# config/up/stop` and PROBE_TIMEOUT for each question to a container (`psql`,
+# `curl`). A run therefore always ends, and the
 # unit's TimeoutStartSec is sized ABOVE the sum of these bounds (see
 # gxp-updater.service) — a kill by systemd mid-ladder would leave the box on
 # the unhealthy image with the request marked handled.
@@ -94,8 +103,8 @@
 # REFUSED when the script runs under systemd — INVOCATION_ID set):
 #   GXP_UPDATER_LIBRARY_ONLY=1   define the functions and return — test/parse.sh
 #   GXP_REHEARSAL_AFTER_DUMP     path of a script run right AFTER the dump
-#                                (test/rehearse-rollback.sh scenario B plants a
-#                                failed flyway row); must be root-owned and not
+#                                (test/rehearse-rollback.sh plays a migration
+#                                with it); must be root-owned and not
 #                                group/world-writable; ignored unless set
 #   GXP_REHEARSAL_LOCAL_IMAGE=1  rehearsal-only: the artifact is a LOCAL image
 #                                without a registry digest — no pull by digest,
@@ -126,6 +135,10 @@ GXP_REHEARSAL_LOCAL_IMAGE="${GXP_REHEARSAL_LOCAL_IMAGE:-}"
 readonly COMPOSE_TIMEOUT=300
 readonly PROBE_TIMEOUT=30
 readonly KILL_AFTER=30
+readonly SESSION_TIMEOUT=60          # for the database sessions of a stopped app
+readonly MIN_FREE_KIB=$((3 * 1024 * 1024))
+readonly MAX_BACKUPS=5
+readonly MAX_BACKUP_DAYS=30
 
 # ---------------------------------------------------------------- the regex table
 readonly RE_VERSION='^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]{1,32})?$'
@@ -134,6 +147,7 @@ readonly RE_SHA256='^[0-9a-f]{64}$'
 readonly RE_INSTANT='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 readonly RE_CHANNEL='^[a-z0-9-]{1,32}$'
 readonly RE_BACKUP='^pre-update-[0-9A-Za-z.-]+-[0-9]{8}T[0-9]{6}Z\.dump$'
+readonly RE_PARTIAL='^pre-update-[0-9A-Za-z.-]+-[0-9]{8}T[0-9]{6}Z\.dump\.partial$'
 readonly RE_BASE64='^[A-Za-z0-9+/]+={0,2}$'
 readonly RE_CODE='^[a-z0-9-]{1,32}$'
 readonly RE_INT='^(0|[1-9][0-9]{0,8})$'   # no leading zero: bash would read it as octal
@@ -484,15 +498,126 @@ pull_image() {
     bounded "$GXP_PULL_TIMEOUT" docker pull -q -- "$1" >/dev/null 2>&1
 }
 
-# dump_database OUT — pg_dump --format=custom into OUT within GXP_DUMP_TIMEOUT; a failed,
-# timed-out or empty dump removes OUT and returns 1
+# ---------------------------------------------------------------- the database and its dumps
+# enough_space DIR → 0 when MIN_FREE_KIB are free where DIR lies
+enough_space() {
+    local free
+    free="$(df --output=avail -k -- "$1" 2>/dev/null | tail -n 1 | tr -d ' ')"
+    [[ "$free" =~ ^[0-9]+$ ]] && (( free >= MIN_FREE_KIB ))
+}
+
+# db_query SQL → its rows, one line each; 1 when the database does not answer
+db_query() {
+    compose_t "$PROBE_TIMEOUT" exec -T db psql -X -U "$GXP_DB_USER" -d "$GXP_DB_NAME" -v ON_ERROR_STOP=1 -tAc "$1" 2>/dev/null </dev/null
+}
+
+# schema_history → what Flyway has applied; 1 when that cannot be read or is
+# nothing. Without installed_on: a factory reset applies the same again later.
+schema_history() {
+    local rows
+    rows="$(db_query 'SELECT version, checksum, success FROM flyway_schema_history ORDER BY 1, 2, 3')" || return 1
+    [[ -n "$rows" ]] || return 1
+    printf '%s' "$rows"
+}
+
+# history_unchanged → 0 when the schema history is HISTORY_BEFORE, 1 also when nobody knows
+history_unchanged() {
+    local now
+    now="$(schema_history)" || return 1
+    [[ "$now" == "$HISTORY_BEFORE" ]]
+}
+
+# end_database_sessions — to be called with the app stopped. PostgreSQL finishes the
+# statement of a client that is gone, a migration for example, and may still
+# commit it: give it SESSION_TIMEOUT s, then end it. 1 when sessions remain or
+# the database does not answer.
+end_database_sessions() {
+    local others="FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()"
+    local deadline=$((SECONDS + SESSION_TIMEOUT)) round
+    for (( round = 0; round < SESSION_TIMEOUT / 2 && SECONDS < deadline; round++ )); do
+        [[ "$(db_query "SELECT count(*) $others")" != 0 ]] || return 0
+        sleep 2
+    done
+    log "database sessions still open after $SESSION_TIMEOUT s, ending them"
+    db_query "SELECT pg_terminate_backend(pid, 5000) $others" >/dev/null || true
+    [[ "$(db_query "SELECT count(*) $others")" == 0 ]]
+}
+
+# dump_database OUT — OUT appears only once the dump has been read back whole
+# (`pg_restore --list` reads the head only and accepts a dump that was cut off)
+# and is on the disk; otherwise nothing is left and 1 is returned. What the box
+# loads again by itself is left out.
 dump_database() {
-    local out="$1"
-    if ! compose_t "$GXP_DUMP_TIMEOUT" exec -T db pg_dump -U "$GXP_DB_USER" -d "$GXP_DB_NAME" --format=custom > "$out" 2>/dev/null \
-        || [[ ! -s "$out" ]]; then
-        rm -f -- "$out"
-        return 1
+    local out="$1" partial="$1.partial"
+    if (umask 077 && : > "$partial") 2>/dev/null \
+        && compose_t "$GXP_DUMP_TIMEOUT" exec -T db pg_dump -U "$GXP_DB_USER" -d "$GXP_DB_NAME" --format=custom \
+            --exclude-table-data='transit_*' --exclude-table-data=surroundings_tile > "$partial" 2>/dev/null </dev/null \
+        && [[ -s "$partial" ]] \
+        && compose_t "$GXP_DUMP_TIMEOUT" exec -T db pg_restore -f /dev/null < "$partial" >/dev/null 2>&1 \
+        && sync -- "$partial" && mv -fT -- "$partial" "$out" && sync -- "$(dirname -- "$out")"; then
+        return 0
     fi
+    rm -f -- "$partial" "$out"
+    return 1
+}
+
+# Runs inside the database container: $1 user, $2 database, stdin the dump.
+# COMMIT is sent only after pg_restore has read the dump to its end. `psql -1`
+# would commit whatever arrived before the input broke off. The other branch
+# first ends a COPY that was cut off, then fails on purpose; an input that just
+# ends leaves the transaction open, and that is a rollback, too.
+# log_min_messages: PostgreSQL quotes the row it stumbles over in its own log.
+# A new `public` looks as in a new database; if it looked different, the dump says so.
+readonly RESTORE_SCRIPT='
+{
+    echo "SET log_min_messages = panic;"
+    echo "BEGIN;"
+    echo "DROP SCHEMA IF EXISTS gxp_factory_reset, public CASCADE;"
+    echo "CREATE SCHEMA public AUTHORIZATION pg_database_owner;"
+    echo "GRANT USAGE ON SCHEMA public TO PUBLIC;"
+    if pg_restore -f -; then
+        echo "COMMIT;"
+        echo "\\echo committed"
+    else
+        echo
+        echo "\\."
+        echo "SELECT 1/0;"
+    fi
+} | psql -X -q -tA -v ON_ERROR_STOP=1 -U "$1" -d "$2"'
+
+# restore_database DUMP — puts the dump in the place of everything there is, or
+# changes nothing and returns 1. Only psql's word after the COMMIT counts.
+restore_database() {
+    local answer
+    answer="$(compose_t "$GXP_RESTORE_TIMEOUT" exec -T db bash -o pipefail -c "$RESTORE_SCRIPT" restore "$GXP_DB_USER" "$GXP_DB_NAME" < "$1" 2>/dev/null)" || return 1
+    [[ "${answer##*$'\n'}" == committed ]]
+}
+
+# prune_backups RUNNING — deletes dumps older than MAX_BACKUP_DAYS, all but the
+# newest GXP_KEEP_BACKUPS and what a run that was cut off left half written.
+# RUNNING (may be empty), the dump of an attempt that has not ended, is counted
+# but never deleted. Age and order come from the name; no other file is touched.
+prune_backups() {
+    local running="$1" oldest path name stamp kept=0
+    oldest="$(date -u -d "-$MAX_BACKUP_DAYS days" +%Y%m%dT%H%M%SZ)" || return 0
+    [[ -z "$running" ]] || kept=1
+    while read -r stamp name; do
+        kept=$((kept + 1))
+        if (( kept > GXP_KEEP_BACKUPS )) || [[ "$stamp" < "$oldest" ]]; then
+            rm -f -- "$GXP_BACKUP_DIR/$name" || true
+        fi
+    done < <(
+        for path in "$GXP_BACKUP_DIR"/pre-update-*; do
+            name="${path##*/}"
+            [[ -f "$path" && ! -L "$path" && -O "$path" && "$name" != "$running" ]] || continue
+            if [[ "$name" =~ $RE_PARTIAL ]]; then
+                rm -f -- "$path" || true
+            elif [[ "$name" =~ $RE_BACKUP ]]; then
+                stamp="${name%.dump}"
+                printf '%s %s\n' "${stamp##*-}" "$name"
+            fi
+        done | sort -r
+    )
 }
 
 # ---------------------------------------------------------------- the rotation rule
@@ -556,6 +681,7 @@ fail_config() {
 [[ "$GXP_CHANNEL" == "int" || "$GXP_CHANNEL" == "stable" ]] || fail_config "GXP_CHANNEL must be int or stable"
 [[ "$GXP_COMPOSE_PROJECT" =~ $RE_IDENT ]] || fail_config "GXP_COMPOSE_PROJECT"
 [[ "$GXP_HEALTH_TIMEOUT" =~ $RE_INT && "$GXP_HEALTH_HOLD" =~ $RE_INT && "$GXP_KEEP_BACKUPS" =~ $RE_INT ]] || fail_config "timeouts"
+(( GXP_KEEP_BACKUPS <= MAX_BACKUPS )) || fail_config "GXP_KEEP_BACKUPS must be $MAX_BACKUPS at most"
 [[ "$GXP_PULL_TIMEOUT" =~ $RE_INT && "$GXP_DUMP_TIMEOUT" =~ $RE_INT && "$GXP_RESTORE_TIMEOUT" =~ $RE_INT ]] || fail_config "step timeouts"
 [[ "$GXP_DB_USER" =~ $RE_IDENT && "$GXP_DB_NAME" =~ $RE_IDENT ]] || fail_config "database names"
 [[ -f "$GXP_COMPOSE_DIR/compose.yaml" ]] || fail_config "no compose.yaml in GXP_COMPOSE_DIR"
@@ -570,7 +696,7 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
     hook_mode="$(stat -c %a -- "$GXP_REHEARSAL_AFTER_DUMP")"
     [[ ! "${hook_mode: -2:1}" =~ [2367] && ! "${hook_mode: -1}" =~ [2367] ]] || fail_config "GXP_REHEARSAL_AFTER_DUMP must not be group/world-writable"
 fi
-for tool in docker openssl base64 flock date stat mktemp timeout dd sync; do
+for tool in docker openssl base64 flock date stat mktemp timeout dd sync df; do
     command -v -- "$tool" >/dev/null 2>&1 || fail_config "missing tool: $tool"
 done
 
@@ -597,7 +723,12 @@ CURRENT_VERSION=""
 PREVIOUS_IMAGE=""
 TRUSTED_KEYS=""
 TRUSTED_KEYS_VERSION=""
+RUNNING_BACKUP=""   # the dump of an attempt that was cut off
 if [[ -f "$GXP_STATE_FILE" ]]; then
+    if [[ "$(optional_string_field "$GXP_STATE_FILE" outcome 2>/dev/null || true)" == in-progress ]]; then
+        RUNNING_BACKUP="$(optional_string_field "$GXP_STATE_FILE" backupFile 2>/dev/null || true)"
+        [[ "$RUNNING_BACKUP" =~ $RE_BACKUP ]] || RUNNING_BACKUP=""
+    fi
     LAST_REQUESTED_AT="$(optional_string_field "$GXP_STATE_FILE" lastRequestedAt 2>/dev/null || true)"
     [[ "$LAST_REQUESTED_AT" =~ $RE_INSTANT ]] && to_epoch "$LAST_REQUESTED_AT" >/dev/null || LAST_REQUESTED_AT=""
     CURRENT_VERSION="$(optional_string_field "$GXP_STATE_FILE" currentVersion 2>/dev/null || true)"
@@ -617,6 +748,8 @@ if [[ -f "$GXP_STATE_FILE" ]]; then
         TRUSTED_KEYS_VERSION=""
     fi
 fi
+
+prune_backups "$RUNNING_BACKUP"
 
 # where the app gets to see the state. The staging directory for the mirror is
 # the volume's parent, which Docker owns as root; without a safe one nothing is
@@ -784,26 +917,11 @@ BACKUP_FILE=""
 write_state in-progress false ""
 log "applying version=$VERSION"
 
-# ---------------------------------------------------------------- 6  dump first
-mkdir -p -m 0700 -- "$GXP_BACKUP_DIR" || finish backup-failed false ""
-BACKUP_FILE="pre-update-$VERSION-$(date -u +%Y%m%dT%H%M%SZ).dump"
-[[ "$BACKUP_FILE" =~ $RE_BACKUP ]] || finish backup-failed false ""
-if ! dump_database "$GXP_BACKUP_DIR/$BACKUP_FILE"; then      # bounded by GXP_DUMP_TIMEOUT
-    BACKUP_FILE=""
-    finish backup-failed false ""
-fi
-chmod 0600 -- "$GXP_BACKUP_DIR/$BACKUP_FILE"
-# prune to the newest GXP_KEEP_BACKUPS (names are our own, matched by RE_BACKUP)
-kept=0
-while IFS= read -r old; do
-    kept=$((kept + 1))
-    if (( kept > GXP_KEEP_BACKUPS )); then
-        rm -f -- "$old"
-    fi
-done < <(find "$GXP_BACKUP_DIR" -maxdepth 1 -type f -name 'pre-update-*.dump' -printf '%T@ %p\n' | sort -rn | cut -d' ' -f2-)
-if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
-    bash -- "$GXP_REHEARSAL_AFTER_DUMP" || true
-fi
+# ---------------------------------------------------------------- 6  room for the image and the dump
+mkdir -p -m 0700 -- "$GXP_BACKUP_DIR" 2>/dev/null && chown root:root -- "$GXP_BACKUP_DIR" && chmod 0700 -- "$GXP_BACKUP_DIR" \
+    || finish backup-failed false ""
+# the exchange volume lies where Docker keeps its data
+enough_space "$EXCHANGE" && enough_space "$GXP_BACKUP_DIR" || finish disk-full false ""
 
 # ---------------------------------------------------------------- 7  pull by digest and pin
 # Production: the manifest's sha256 is the REGISTRY MANIFEST DIGEST; pulling
@@ -828,7 +946,20 @@ else
 fi
 log "image id=$IMAGE_ID"
 
-# ---------------------------------------------------------------- 8  swap
+# ---------------------------------------------------------------- 8  dump, as late as possible: what changes after it is lost in a restore
+HISTORY_BEFORE="$(schema_history)" || finish backup-failed false ""
+BACKUP_FILE="pre-update-$VERSION-$(date -u +%Y%m%dT%H%M%SZ).dump"
+if ! [[ "$BACKUP_FILE" =~ $RE_BACKUP ]] || ! dump_database "$GXP_BACKUP_DIR/$BACKUP_FILE"; then
+    BACKUP_FILE=""
+    finish backup-failed false ""
+fi
+write_state in-progress false ""      # from now on no run deletes this dump
+prune_backups "$BACKUP_FILE"
+if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
+    bash -- "$GXP_REHEARSAL_AFTER_DUMP" || true
+fi
+
+# ---------------------------------------------------------------- 9  swap
 # set_image REF — rewrite/append the GXP_IMAGE= line of the compose .env (temp + mv, mode AND owner kept)
 set_image() {
     local ref="$1" env_file="$GXP_COMPOSE_DIR/.env" tmp line
@@ -853,6 +984,10 @@ set_image() {
 
 start_app() {
     compose up -d --no-build --pull never app >/dev/null 2>&1
+}
+
+stop_app() {
+    compose stop app >/dev/null 2>&1
 }
 
 app_container() {
@@ -898,9 +1033,9 @@ healthy_and_held() {
 
 HEALTH_MESSAGE=""
 set_image "$PINNED"
-start_app || true                                                      # restart #1
+start_app || true                                                      # start #1
 
-# ---------------------------------------------------------------- 9  health
+# ---------------------------------------------------------------- 10  health
 if healthy_and_held; then
     CURRENT_IMAGE="$PINNED"
     CURRENT_IMAGE_ID="$IMAGE_ID"
@@ -911,36 +1046,41 @@ FAILURE="$HEALTH_MESSAGE"
 ROLLED_BACK_VERSION="$VERSION"
 log "new image unhealthy ($FAILURE), rolling back"
 
-# ---------------------------------------------------------------- 10  rollback to the previous image
+# ---------------------------------------------------------------- 11  rollback: the previous image, if the database is still the one it knows
 set_image "$PREVIOUS_IMAGE"
-start_app || true                                                      # restart #2
-if healthy_and_held; then
-    finish rolled-back true "$FAILURE"
-fi
-log "previous image unhealthy ($HEALTH_MESSAGE), restoring the dump"
-
-# ---------------------------------------------------------------- 11  restore, then the previous image again
-compose stop app >/dev/null 2>&1 || true
-# Objects a SUCCEEDED new migration created are not in the dump, so `--clean`
-# would leave them behind and the next attempt of a fixed release fails with
-# "already exists". Wipe `public` (the whole database: no
-# migration creates another schema or an extension) — but only for a dump
-# pg_restore can read; an unreadable dump is not one to wipe the schema for.
-restore_args=(exec -T db pg_restore -U "$GXP_DB_USER" -d "$GXP_DB_NAME")
-if compose_t "$GXP_RESTORE_TIMEOUT" exec -T db pg_restore --list < "$GXP_BACKUP_DIR/$BACKUP_FILE" >/dev/null 2>&1; then
-    wipe_rc=0
-    compose exec -T db psql -U "$GXP_DB_USER" -d "$GXP_DB_NAME" -v ON_ERROR_STOP=1 -q \
-        -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public; ALTER SCHEMA public OWNER TO $GXP_DB_USER;" >/dev/null 2>&1 || wipe_rc=$?
-    log "schema wipe exit=$wipe_rc"
+if stop_app && end_database_sessions && history_unchanged; then
+    start_app || true                                                  # start #2
+    if healthy_and_held; then
+        finish rolled-back true "$FAILURE"
+    fi
+    log "previous image unhealthy ($HEALTH_MESSAGE), restoring the dump"
 else
-    log "dump not listable, restoring without a schema wipe"
-    restore_args+=(--clean --if-exists)
+    log "schema history changed or unknown, restoring the dump"
 fi
-restore_rc=0
-compose_t "$GXP_RESTORE_TIMEOUT" "${restore_args[@]}" < "$GXP_BACKUP_DIR/$BACKUP_FILE" >/dev/null 2>&1 || restore_rc=$?
-log "pg_restore exit=$restore_rc"    # a number only (124 = GXP_RESTORE_TIMEOUT); health decides
+
+# ---------------------------------------------------------------- 12  restore, then the previous image
+# never under a running app: it would write into the restored database
+restored=0
+if stop_app; then
+    end_database_sessions || log "database sessions could not be ended"     # then the restore waits for their locks
+    if restore_database "$GXP_BACKUP_DIR/$BACKUP_FILE" && history_unchanged; then
+        restored=1
+    fi
+fi
+if [[ $restored -eq 0 ]]; then
+    log "restore failed"
+    end_database_sessions || true      # a restore that was cut off may still hold its locks
+    # on a database without its tables the app would set itself up as new
+    if schema_history >/dev/null; then
+        start_app || true
+    else
+        log "database not readable, the app is not started"
+    fi
+    finish rollback-failed true restore-failed
+fi
+log "dump restored"
 start_app || true
 if healthy_and_held; then
     finish rolled-back-with-restore true "$FAILURE"
 fi
-finish rollback-failed true restore-failed
+finish rollback-failed true "$HEALTH_MESSAGE"

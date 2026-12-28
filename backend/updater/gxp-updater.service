@@ -36,16 +36,19 @@ SystemCallArchitectures=native
 # sits ABOVE the sum of those bounds at the defaults (conf keys in
 # updater.conf; the fixed ones in the script):
 #   compose config                                          300 s
-#   pg_dump          GXP_DUMP_TIMEOUT    600 + 30 kill grace  630 s
 #   docker pull      GXP_PULL_TIMEOUT   1800 + 30 kill grace 1830 s
+#   pg_dump          GXP_DUMP_TIMEOUT    600 + 30 kill grace  630 s
+#   reading it back  GXP_DUMP_TIMEOUT    600 + 30 kill grace  630 s
 #   compose up ×3 (swap, rollback, restore) 3 × 300         900 s
-#   compose stop                                            300 s
-#   restore rung: pg_restore --list 600 + wipe 300 + restore 600  1500 s
+#   compose stop ×2                                         600 s
+#   database sessions ×3: each 60 + 3 probes × 30 = 150 s   450 s
+#   schema history ×4                                       120 s
+#   restore          GXP_RESTORE_TIMEOUT 600 + 30 kill grace  630 s
 #   health ×3: each 2 × (HEALTH_TIMEOUT 180 + 2 probes × 30 + 5) + HOLD 30
 #                  = 520 s, × 3                             1560 s
 #   volume/image inspect, prune, state writes                ~60 s
-#   sum                                                   ~7080 s ≈ 118 min
-# 3 h leaves ~60 min of margin. An operator raising GXP_PULL_TIMEOUT,
+#   sum                                                   ~7710 s ≈ 129 min
+# 3 h leaves ~50 min of margin. An operator raising GXP_PULL_TIMEOUT,
 # GXP_DUMP_TIMEOUT, GXP_RESTORE_TIMEOUT or GXP_HEALTH_TIMEOUT must keep the
 # sum below this value.
 TimeoutStartSec=3h

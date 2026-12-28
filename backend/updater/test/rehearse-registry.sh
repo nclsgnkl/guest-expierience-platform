@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# rehearse-registry.sh — scenario C: the PRODUCTION pull path against a local
+# rehearse-registry.sh — the PRODUCTION pull path against a local
 # registry. No rehearsal seam:
 # the updater pulls `ref@sha256:<digest>` exactly as it will on a box.
 #
@@ -84,9 +84,9 @@ assert_eq "no further app start" 1 "$(app_starts "$T0")"
 say "registry stopped: 9.9.11 = a DIFFERENT image that was pulled while the registry was up → pull fails, the pinned ref is found locally → applied"
 # a distinct image (one label on top of the base) pushed as 9.9.11 and pulled by digest while the registry answers —
 # the pre-loaded case; then the registry goes away and the updater must find the pinned ref locally
-mkdir -p -- "$WORK/context-c"
-printf 'FROM %s\nLABEL de.gxp.rehearsal=offline\n' "$BASE_IMAGE" > "$WORK/context-c/Dockerfile"
-docker build -q -t "$REGISTRY_REF:9.9.11" -- "$WORK/context-c" >/dev/null
+mkdir -p -- "$WORK/context-offline"
+printf 'FROM %s\nLABEL de.gxp.rehearsal=offline\n' "$BASE_IMAGE" > "$WORK/context-offline/Dockerfile"
+docker build -q -t "$REGISTRY_REF:9.9.11" -- "$WORK/context-offline" >/dev/null
 docker push -q -- "$REGISTRY_REF:9.9.11" >/dev/null
 DIGEST2="$(docker buildx imagetools inspect "$REGISTRY_REF:9.9.11" --format '{{println .Manifest.Digest}}' 2>/dev/null | sed 's/^sha256://')"
 assert_ok "second digest is 64 hex" bash -c '[[ "$1" =~ ^[0-9a-f]{64}$ ]]' _ "$DIGEST2"

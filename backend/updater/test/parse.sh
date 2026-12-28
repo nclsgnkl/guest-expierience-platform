@@ -410,8 +410,7 @@ started=$SECONDS
 assert_fails "dump_database ends by GXP_DUMP_TIMEOUT when pg_dump hangs" env PATH="$WORK/bin:$PATH" MOCK_HANG=20 GXP_DUMP_TIMEOUT=1 bash -c '
     GXP_UPDATER_LIBRARY_ONLY=1 source "$1"; dump_database "$2"' _ "$HERE/../gxp-updater.sh" "$WORK/hung.dump"
 assert_ok "…in about one second" bash -c '(( $1 < 10 ))' _ "$((SECONDS - started))"
-[[ -e "$WORK/hung.dump" ]] && left=yes || left=no
-assert_eq "…and the partial dump is removed" no "$left"
+assert_eq "…and nothing is left of the dump" "" "$(find "$WORK" -name 'hung.dump*')"
 assert_ok "dump_database succeeds with a non-empty dump" env PATH="$WORK/bin:$PATH" bash -c '
     GXP_UPDATER_LIBRARY_ONLY=1 source "$1"; dump_database "$2"' _ "$HERE/../gxp-updater.sh" "$WORK/good.dump"
 assert_eq "…dump content" "PGDMP-mock" "$(cat "$WORK/good.dump")"
@@ -419,13 +418,15 @@ assert_fails "dump_database refuses an EMPTY dump" env PATH="$WORK/bin:$PATH" MO
     GXP_UPDATER_LIBRARY_ONLY=1 source "$1"; dump_database "$2"' _ "$HERE/../gxp-updater.sh" "$WORK/empty.dump"
 assert_ok "the pull argument list carries the timeout (by construction)" bash -c 'grep -q "^pull_image() {" "$1" && sed -n "/^pull_image() {/,/^}/p" "$1" | grep -q "bounded \"\$GXP_PULL_TIMEOUT\" docker pull"' _ "$HERE/../gxp-updater.sh"
 assert_eq "docker pull appears in ONE command line (pull_image), nowhere else" 1 "$(grep -cE '^[^#]*[^ #]+.*docker pull ' "$HERE/../gxp-updater.sh" || true)"
-assert_eq "pg_dump appears in ONE command line (dump_database)" 1 "$(grep -cE '^ *(if !|compose_t).*pg_dump ' "$HERE/../gxp-updater.sh" || true)"
-assert_eq "both pg_restore command lines are bounded (compose_t GXP_RESTORE_TIMEOUT)" 2 "$(grep -c 'compose_t "\$GXP_RESTORE_TIMEOUT"' "$HERE/../gxp-updater.sh" || true)"
-# the unit's TimeoutStartSec is above the sum of the defaults (arithmetic in the unit file: ~7080 s)
+assert_eq "pg_dump appears in ONE command line (dump_database)" 1 "$(grep -cE '^[^#]*compose_t .*pg_dump ' "$HERE/../gxp-updater.sh" || true)"
+assert_eq "…and the dump is read back in ONE (whole, not --list)" 1 "$(grep -cE '^[^#]*compose_t "\$GXP_DUMP_TIMEOUT" .*pg_restore -f /dev/null ' "$HERE/../gxp-updater.sh" || true)"
+assert_eq "the restore is ONE bounded command line (restore_database)" 1 "$(grep -cE '^[^#]*compose_t "\$GXP_RESTORE_TIMEOUT"' "$HERE/../gxp-updater.sh" || true)"
+assert_eq "pg_restore runs nowhere else than there and to read the dump back" 2 "$(grep -cE '^[^#]*pg_restore -' "$HERE/../gxp-updater.sh" || true)"
+# the unit's TimeoutStartSec is above the sum of the defaults (arithmetic in the unit file: ~7710 s)
 unit_timeout="$(sed -n 's/^TimeoutStartSec=//p' "$HERE/../gxp-updater.service")"
 assert_eq "gxp-updater.service TimeoutStartSec" 3h "$unit_timeout"
-assert_ok "3 h (10800 s) > pull 1830 + dump 630 + config 300 + up 900 + stop 300 + restore 1500 + health 1560 + 60" \
-    bash -c '(( 10800 > 1830 + 630 + 300 + 900 + 300 + 1500 + 1560 + 60 ))'
+assert_ok "3 h (10800 s) > config 300 + pull 1830 + dump and reading it 1260 + up 900 + stop 600 + sessions 450 + history 120 + restore 630 + health 1560 + 60" \
+    bash -c '(( 10800 > 300 + 1830 + 1260 + 900 + 600 + 450 + 120 + 630 + 1560 + 60 ))'
 
 printf 'parse.sh: %d checks, %d failures\n' "$checks" "$failures"
 [[ $failures -eq 0 ]]

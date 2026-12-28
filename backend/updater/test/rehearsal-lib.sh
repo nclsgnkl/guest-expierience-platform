@@ -126,8 +126,8 @@ image_id() { # REF → 64 hex
 }
 
 # run_updater [ENV=VALUE ...] → exit code in UPDATER_RC, output in UPDATER_LOG.
-# GXP_REHEARSAL_LOCAL_IMAGE=1 (default; LOCAL_IMAGE_SEAM= disables it — scenario
-# C runs the PRODUCTION pull branch against a local registry): the rehearsal
+# GXP_REHEARSAL_LOCAL_IMAGE=1 (default; LOCAL_IMAGE_SEAM= disables it —
+# rehearse-registry.sh runs the PRODUCTION pull branch): the rehearsal
 # images are local tags without a registry digest, so the updater's
 # rehearsal-only path compares the local image ID instead of pulling by
 # digest (refused under systemd).
