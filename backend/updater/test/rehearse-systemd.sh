@@ -55,6 +55,7 @@ install -d -m 0755 /etc/gxp
 (
     umask 077
     {
+        printf 'GXP_CHANNEL=stable\n'
         printf 'GXP_COMPOSE_DIR=%s\n' "$COMPOSE_DIR"
         printf 'GXP_COMPOSE_PROJECT=%s\n' "$PROJECT"
         printf 'GXP_BACKUP_DIR=%s\n' "$BACKUPS"

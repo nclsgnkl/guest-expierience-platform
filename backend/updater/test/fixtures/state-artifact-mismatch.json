@@ -10,5 +10,6 @@
   "currentVersion": "1.0.0-SNAPSHOT",
   "previousImage": null,
   "backupFile": "pre-update-1.0.1-20260902T020004Z.dump",
-  "message": null
+  "message": null,
+  "rolledBackVersion": null
 }

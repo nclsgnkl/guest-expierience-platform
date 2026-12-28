@@ -113,7 +113,7 @@ class ExchangeFilesTest {
         try (Stream<Path> paths = Files.list(FIXTURES)) {
             fixtures = paths.filter(p -> p.getFileName().toString().startsWith("state-")).sorted().toList();
         }
-        assertEquals(14, fixtures.size(), "every outcome, in-progress, config-failed, and the future schema");
+        assertEquals(18, fixtures.size(), "every outcome, in-progress, config-failed, and the future schema");
         for (Path fixture : fixtures) {
             Files.copy(fixture, directory.resolve("state.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             String name = fixture.getFileName().toString().replace("state-", "").replace(".json", "");
@@ -134,9 +134,12 @@ class ExchangeFilesTest {
         assertEquals("gxp-backend:1.0.0-SNAPSHOT", applied.getPreviousImage());
         assertEquals("pre-update-1.0.1-20260902T020004Z.dump", applied.getBackupFile());
         assertNull(applied.getMessage());
+        assertNull(appliedState.rolledBackVersion());
 
         Files.copy(FIXTURES.resolve("state-rolled-back.json"), directory.resolve("state.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        UpdaterStateDto rolledBack = new ExchangeFiles(directory).readState().orElseThrow().dto();
+        ExchangeFiles.UpdaterState rolledBackState = new ExchangeFiles(directory).readState().orElseThrow();
+        assertEquals("1.0.1", rolledBackState.rolledBackVersion());
+        UpdaterStateDto rolledBack = rolledBackState.dto();
         assertEquals(true, rolledBack.getRolledBack());
         assertEquals("health-timeout", rolledBack.getMessage());
 

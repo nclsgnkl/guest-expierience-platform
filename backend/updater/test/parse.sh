@@ -65,6 +65,8 @@ assert_eq "desired signature = fixtures/manifest.json.sig" "$(cat "$FIXTURES/man
 assert_fails "desired: absent key" raw_field "$D" nope
 assert_fails "desired: a number is not a string" string_field "$D" schemaVersion
 assert_fails "desired: a string is not a number" number_field "$D" version
+sed 's|: 7200,|: 08,|' "$D" > "$WORK/desired-octal.json"
+assert_fails "desired: a leading zero is no number (bash would read octal)" number_field "$WORK/desired-octal.json" applyWindowSeconds
 
 # ---------------------------------------------------------------- the decoded manifest
 printf '%s' "$MANIFEST_B64" | base64 -d > "$WORK/manifest.json"
@@ -99,7 +101,7 @@ assert_fails "quote inside a value" string_field "$WORK/manifest-quote.json" cha
 assert_eq "extra line is counted" 9 "$(line_count "$WORK/manifest-dup.json")"
 
 # ---------------------------------------------------------------- state-*.json — every outcome (+ in-progress, + a future schema)
-expected_states="none in-progress applied rolled-back rolled-back-with-restore rollback-failed backup-failed pull-failed artifact-mismatch downgrade-refused invalid-signature malformed config-failed"
+expected_states="none in-progress applied rolled-back rolled-back-with-restore rollback-failed backup-failed pull-failed artifact-mismatch downgrade-refused invalid-signature malformed config-failed disk-full interrupted wrong-channel already-rolled-back"
 count=0
 for outcome in $expected_states; do
     S="$FIXTURES/state-$outcome.json"
@@ -110,11 +112,15 @@ for outcome in $expected_states; do
     assert_ok "state-$outcome updatedAt" checked "$S" updatedAt "$RE_INSTANT"
     assert_ok "state-$outcome currentImage" checked "$S" currentImage "$RE_ARTIFACT"
     assert_ok "state-$outcome rolledBack" bool_field "$S" rolledBack
-    for optional in lastAttemptAt lastRequestedAt attemptedVersion currentVersion previousImage backupFile message; do
+    for optional in lastAttemptAt lastRequestedAt attemptedVersion currentVersion previousImage backupFile message rolledBackVersion; do
         assert_ok "state-$outcome $optional readable" optional_string_field "$S" "$optional"
     done
 done
-assert_eq "thirteen outcome fixtures (+ config-failed)" 13 "$count"
+assert_eq "every outcome has a fixture" 17 "$count"
+for outcome in rolled-back rolled-back-with-restore rollback-failed already-rolled-back; do
+    assert_eq "state-$outcome rolledBackVersion" 1.0.1 "$(optional_string_field "$FIXTURES/state-$outcome.json" rolledBackVersion)"
+done
+assert_eq "state-applied rolledBackVersion is null" "" "$(optional_string_field "$FIXTURES/state-applied.json" rolledBackVersion)"
 assert_eq "state-future-schema still reads the known keys" 2 "$(number_field "$FIXTURES/state-future-schema.json" schemaVersion)"
 assert_ok "state-future-schema outcome" checked "$FIXTURES/state-future-schema.json" outcome "$RE_CODE"
 assert_eq "state-applied lastRequestedAt" "2026-09-01T10:00:00Z" "$(optional_string_field "$FIXTURES/state-applied.json" lastRequestedAt)"
@@ -135,7 +141,7 @@ CURRENT_IMAGE="ghcr.io/example/gxp-backend:1.0.1" CURRENT_VERSION="1.0.1" PREVIO
 BACKUP_FILE="pre-update-1.0.1-20260902T020004Z.dump"
 write_state applied false ""
 W="$EXCHANGE/state.json"
-assert_eq "written state: 14 lines" 14 "$(line_count "$W")"
+assert_eq "written state: 15 lines" 15 "$(line_count "$W")"
 assert_eq "written state mode 0644" 644 "$(stat -c %a -- "$W")"
 assert_eq "no leftover temp file in the exchange dir" "state.json" "$(ls -A -- "$EXCHANGE" | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "no leftover temp file in the staging dir either" "_data" "$(ls -A -- "$EXCHANGE_STAGE" | tr '\n' ' ' | sed 's/ $//')"
@@ -151,7 +157,7 @@ assert_eq "written state byte-equals state-applied.json (except updatedAt)" same
 S="$GXP_STATE_FILE"
 assert_eq "shadow state mode 0600" 600 "$(stat -c %a -- "$S")"
 assert_eq "shadow state dir mode 0700" 700 "$(stat -c %a -- "$WORK/shadow")"
-assert_eq "shadow state: 17 lines (+ trustedKeys, trustedKeysVersion)" 17 "$(line_count "$S")"
+assert_eq "shadow state: 18 lines (+ currentImageId, trustedKeys, trustedKeysVersion)" 18 "$(line_count "$S")"
 assert_eq "shadow trustedKeys is null before any rotation" "" "$(optional_string_field "$S" trustedKeys)"
 assert_eq "shadow trustedKeysVersion is null before any rotation" "" "$(optional_string_field "$S" trustedKeysVersion)"
 assert_eq "shadow currentImageId is null when unknown" "" "$(optional_string_field "$S" currentImageId)"
@@ -165,7 +171,7 @@ write_state applied false ""
 assert_eq "shadow records the rotated set" "$(pem_tokens "$TEST_PUBLIC_KEY_2")" "$(optional_string_field "$S" trustedKeys)"
 assert_eq "shadow records the set's version" "1.0.2" "$(optional_string_field "$S" trustedKeysVersion)"
 assert_fails "the mirror never carries the set" raw_field "$W" trustedKeys
-assert_eq "mirror still 14 lines" 14 "$(line_count "$W")"
+assert_eq "mirror still 15 lines" 15 "$(line_count "$W")"
 TRUSTED_KEYS="" TRUSTED_KEYS_VERSION=""
 # lastRequestedAt is carried forward when the current request has none (malformed)
 LAST_REQUESTED_AT="2026-09-01T10:00:00Z" REQUESTED_AT=""
@@ -210,9 +216,12 @@ assert_eq "both planted links (shadow + mirror temp names) are still links in th
 find "$EXCHANGE" -maxdepth 1 -type l -name '.state.json.*' -delete
 # (3) a directory planted at the destination → refused, nothing inside it
 rm -f -- "$EXCHANGE/state.json"; mkdir -- "$EXCHANGE/state.json"
-assert_fails "a directory at the destination is refused" write_state applied false ""
-assert_eq "…and nothing was moved into it" "" "$(ls -A -- "$EXCHANGE/state.json")"
-rmdir -- "$EXCHANGE/state.json"
+printf 'left\n' > "$EXCHANGE/state.json/inside"
+rm -f -- "$GXP_STATE_FILE"
+assert_ok "a directory in the way of the mirror does not end the run" write_state applied false ""
+assert_eq "…the updater's own state is written all the same" applied "$(checked "$GXP_STATE_FILE" outcome "$RE_CODE")"
+assert_eq "…and nothing was moved into it" inside "$(ls -A -- "$EXCHANGE/state.json")"
+rm -r -- "${EXCHANGE:?}/state.json"
 assert_eq "…and no temp file was left in the staging dir" "_data" "$(ls -A -- "$EXCHANGE_STAGE" | tr '\n' ' ' | sed 's/ $//')"
 # (4) STAGE on another device than DIR → nothing written (mv would copy through the destination path)
 mkdir -p -- "$WORK/other"
@@ -229,6 +238,23 @@ rm -f -- "$EXCHANGE/desired-update.json"
 mkdir -- "$EXCHANGE/desired-update.json"
 assert_fails "snapshot refuses a non-regular file" snapshot_file "$EXCHANGE/desired-update.json" "$WORK/snap.json"
 rmdir -- "$EXCHANGE/desired-update.json"
+mkfifo -- "$EXCHANGE/desired-update.json"
+assert_fails "snapshot refuses a FIFO" snapshot_file "$EXCHANGE/desired-update.json" "$WORK/snap.json"
+# the app swaps the entry after the check: [[ -f ]] saw a file, the open meets something else
+swapped() { # snapshot_file without its first check, on a FIFO or a symlink
+    timeout 5 bash -c 'GXP_UPDATER_LIBRARY_ONLY=1 source "$1"
+        eval "$(declare -f snapshot_file | sed "/! -L/d")"
+        snapshot_file "$2" "$3"' _ "$HERE/../gxp-updater.sh" "$EXCHANGE/desired-update.json" "$WORK/snap.json"
+}
+started=$SECONDS
+swapped >/dev/null 2>&1 || true
+assert_ok "a FIFO without a writer does not hang the open" bash -c '(( $1 < 4 ))' _ "$((SECONDS - started))"
+rm -f -- "$EXCHANGE/desired-update.json" "$WORK/snap.json"
+ln -s -- "$CANARY" "$EXCHANGE/desired-update.json"
+assert_fails "a symlink is not followed by the open either" swapped
+[[ -e "$WORK/snap.json" ]] && wrote=yes || wrote=no
+assert_eq "…nothing was copied" no "$wrote"
+rm -f -- "$EXCHANGE/desired-update.json"
 assert_fails "snapshot refuses a missing file" snapshot_file "$EXCHANGE/desired-update.json" "$WORK/snap.json"
 head -c 65537 /dev/zero | tr '\0' 'x' > "$EXCHANGE/desired-update.json"
 assert_fails "snapshot refuses 64 KiB + 1" snapshot_file "$EXCHANGE/desired-update.json" "$WORK/snap.json"
@@ -264,7 +290,7 @@ assert_eq "seeded shadow dir mode" 700 "$(stat -c %a -- "$WORK/seed")"
 assert_eq "seeded outcome" none "$(checked "$GXP_STATE_FILE" outcome "$RE_CODE")"
 assert_eq "seeded currentVersion" 1.2.3 "$(optional_string_field "$GXP_STATE_FILE" currentVersion)"
 assert_eq "seeded lastRequestedAt null (no request handled yet)" "" "$(optional_string_field "$GXP_STATE_FILE" lastRequestedAt)"
-assert_eq "seeded shadow has the full 17-line shadow layout" 17 "$(line_count "$GXP_STATE_FILE")"
+assert_eq "seeded shadow has the full 18-line shadow layout" 18 "$(line_count "$GXP_STATE_FILE")"
 assert_fails "seed_shadow never overwrites" seed_shadow 9.9.9 gxp-backend:9
 assert_eq "…still 1.2.3" 1.2.3 "$(optional_string_field "$GXP_STATE_FILE" currentVersion)"
 assert_fails "seed_shadow refuses a shell-shaped version" bash -c 'GXP_STATE_FILE="$1" seed_shadow "1.2.3; rm -rf /" x' _ "$WORK/seed2/state.json"

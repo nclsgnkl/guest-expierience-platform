@@ -45,6 +45,7 @@ scenario_a() {
     assert_eq "state.rolledBack" true "$(state_bool rolledBack)"
     assert_eq "state.message" health-timeout "$(state message)"
     assert_eq "state.attemptedVersion" 9.9.9 "$(state attemptedVersion)"
+    assert_eq "state.rolledBackVersion" 9.9.9 "$(state rolledBackVersion)"
     assert_eq "state.currentImage (the old one)" "$BASE_IMAGE" "$(state currentImage)"
     assert_eq "state.previousImage" "$BASE_IMAGE" "$(state previousImage)"
     assert_eq "state.currentVersion (unknown before the first applied update)" "" "$(state currentVersion)"
@@ -58,6 +59,13 @@ scenario_a() {
     before="$(cat "$EXCHANGE/state.json")"
     run_updater
     assert_eq "state unchanged" "$before" "$(cat "$EXCHANGE/state.json")"
+    assert_eq "still two app starts" 2 "$(app_starts "$T0")"
+    say "state.json cut off, so the app asks for the same version again → refused, state.json is whole again"
+    truncate -s 40 -- "$EXCHANGE/state.json"
+    DESIRED_BY=auto write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$(utc 5)"
+    run_updater
+    assert_eq "state.outcome" already-rolled-back "$(state outcome)"
+    assert_eq "state.rolledBackVersion" 9.9.9 "$(state rolledBackVersion)"
     assert_eq "still two app starts" 2 "$(app_starts "$T0")"
     cleanup
 }

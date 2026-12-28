@@ -10,5 +10,6 @@
   "currentVersion": "1.0.0-SNAPSHOT",
   "previousImage": null,
   "backupFile": null,
-  "message": "compose-config"
+  "message": "compose-config",
+  "rolledBackVersion": null
 }

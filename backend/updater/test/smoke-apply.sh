@@ -89,8 +89,47 @@ assert_eq "exit code" 0 "$UPDATER_RC"
 assert_eq "state unchanged" "$before" "$(cat "$EXCHANGE/state.json")"
 assert_eq "no further app start" 1 "$(app_starts "$T0")"
 
+say "...the same request with a new applyNotBefore still counts, and once"
+WAITING="$(utc 5)"
+write_desired 9.9.9 "$TAG" "$ID" "$(utc 3600)" "$WAITING"
+run_updater
+assert_eq "state unchanged" "$before" "$(cat "$EXCHANGE/state.json")"
+write_desired 9.9.9 "$TAG" "$ID" "$(utc -60)" "$WAITING"
+run_updater
+assert_eq "state.lastRequestedAt" "$WAITING" "$(state lastRequestedAt)"
+assert_eq "state.outcome (the version runs already)" downgrade-refused "$(state outcome)"
+before="$(cat "$EXCHANGE/state.json")"
+run_updater
+assert_eq "state unchanged by the run after it" "$before" "$(cat "$EXCHANGE/state.json")"
+REQUESTED="$WAITING"
+
+say "a release of the other channel → wrong-channel, although the key is trusted"
+DESIRED_CHANNEL=int write_desired 9.9.10 "$TAG" "$ID" "$(utc -60)" "$(utc 7)"
+REQUESTED="$(string_field "$EXCHANGE/desired-update.json" requestedAt)"
+run_updater
+assert_eq "exit code" 0 "$UPDATER_RC"
+assert_eq "state.outcome" wrong-channel "$(state outcome)"
+assert_eq "state.attemptedVersion" 9.9.10 "$(state attemptedVersion)"
+before="$(cat "$EXCHANGE/state.json")"
+
+say "a directory in place of state.json → the run ends all the same, the shadow has the outcome"
+rm -f -- "$EXCHANGE/state.json"
+mkdir -p -- "$EXCHANGE/state.json/x"
+write_desired 9.9.9 "$TAG" "$ID" "$(utc -60)" "$(utc 9)"
+REQUESTED="$(string_field "$EXCHANGE/desired-update.json" requestedAt)"
+run_updater
+assert_eq "exit code" 0 "$UPDATER_RC"
+assert_eq "shadow.lastRequestedAt" "$REQUESTED" "$(shadow lastRequestedAt)"
+rm -rf -- "${EXCHANGE:?}/state.json"
+write_desired 9.9.9 "$TAG" "$ID" "$(utc -60)" "$(utc 11)"
+REQUESTED="$(string_field "$EXCHANGE/desired-update.json" requestedAt)"
+run_updater
+assert_eq "state.json is back with the next attempt" downgrade-refused "$(state outcome)"
+before="$(cat "$EXCHANGE/state.json")"
+assert_eq "no further app start" 1 "$(app_starts "$T0")"
+
 say "window negative: applyNotBefore three hours behind (window of 2 h passed) → no action"
-write_desired 9.9.9 "$TAG" "$ID" "$(utc -10800)" "$(utc 10)"
+write_desired 9.9.9 "$TAG" "$ID" "$(utc -10800)" "$(utc 13)"
 run_updater
 assert_eq "exit code" 0 "$UPDATER_RC"
 assert_eq "state unchanged" "$before" "$(cat "$EXCHANGE/state.json")"
@@ -175,6 +214,7 @@ assert_eq "state.outcome (mirror)" config-failed "$(state outcome)"
 assert_eq "state.message (a fixed code)" compose-config "$(state message)"
 assert_eq "state.lastRequestedAt carried forward (the request is NOT marked handled)" "$(shadow lastRequestedAt)" "$(state lastRequestedAt)"
 assert_eq "state.currentImage = the shadow's" "$(shadow currentImage)" "$(state currentImage)"
+assert_eq "state.rolledBackVersion (nothing was)" "" "$(state rolledBackVersion)"
 assert_eq "shadow.outcome untouched" malformed "$(shadow outcome)"
 assert_eq "GET /api/manager/updates → updater.outcome" config-failed "$(manager_updater_outcome)"
 printf 'GXP_TLS_HOST=localhost\n' >> "$COMPOSE_DIR/.env"

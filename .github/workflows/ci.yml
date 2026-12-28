@@ -249,6 +249,9 @@ jobs:
           persist-credentials: false
       - name: Readers and file contract
         run: bash backend/updater/test/parse.sh
+      - name: Whole runs with a mocked docker
+        if: ${{ !cancelled() }}
+        run: bash backend/updater/test/run-mocked.sh
       - uses: actions/download-artifact@v4
         if: needs.package.outputs.updater-changed == 'true'
         with:

@@ -4,18 +4,24 @@
 # gxp-updater.timer every 5 minutes; applies at most ONE update per run and
 # at most one attempt per request.
 #
-#   0  flock (already running → exit 0)
-#   1  EXCHANGE = docker volume inspect <project>_gxp-updates; no desired file → exit 0;
-#      the desired file is snapshotted ONCE (symlink / non-regular / > 64 KiB → malformed)
+#   0  flock (already running → exit 0), then the updater's own state: it comes before
+#      anything that can fail outside the box's control (keys, exchange directory, request)
+#   1  the trust set; EXCHANGE = docker volume inspect <project>_gxp-updates;
+#      no desired file → exit 0; the desired file is snapshotted ONCE
+#      (symlink / non-regular / > 64 KiB → malformed)
 #   2  parse the snapshot (fixed layout, every value regex-checked);
-#      requestedAt ≤ shadow.lastRequestedAt → exit 0 (replay guard);
-#      outside [applyNotBefore, applyNotBefore + applyWindowSeconds) → exit 0
+#      requestedAt = own lastRequestedAt → exit 0 (already handled; only
+#      equality counts, the clock may jump either way);
+#      outside [applyNotBefore, applyNotBefore + applyWindowSeconds) → exit 0,
+#      the request stays open and may come back with another applyNotBefore
 #   3  base64-decode manifest + signature; OpenSSL Ed25519 verify against the
 #      TRUST SET (the updater is the trust root): the shadow's rotated set if
 #      one exists, else the PEM file GXP_PUBLIC_KEYS (1..4 keys — key 1
 #      active, key 2 dormant); any key of the set may verify → else invalid-signature
 #   4  parse the VERIFIED manifest → VERSION ARTIFACT SHA (malformed before any
-#      docker command); VERSION ≤ shadow.currentVersion → downgrade-refused;
+#      docker command); another channel than GXP_CHANNEL → wrong-channel;
+#      VERSION ≤ shadow.currentVersion → downgrade-refused; an `auto` request for
+#      the version last rolled back → already-rolled-back;
 #      an optional `trustedKeys` line (signed, must contain the signer, newer
 #      than the shadow's set) ROTATES the set — persisted in the shadow
 #   5  state: in-progress (BEFORE any side effect — a crash never re-attempts)
@@ -32,10 +38,13 @@
 #      → rolled-back-with-restore, else rollback-failed (old image left as is)
 #
 # Every outcome is written to the updater's OWN state file first
-# (GXP_STATE_FILE, root 0600 — the only memory of the replay guard and the
-# downgrade refusal) and then mirrored to state.json in the
-# exchange directory for the app (0644). The app may read or delete the
-# mirror; that never changes what the updater does next. Root NEVER opens a
+# (GXP_STATE_FILE, root 0600 — the only memory of handled requests, the
+# running version and the version rolled back) and then mirrored to state.json
+# in the exchange directory for the app (0644). The app may read, replace or
+# delete the mirror; that never changes what the updater does next, and a
+# mirror that cannot be written never ends a run. The app tries again by itself
+# after `pull-failed`, `disk-full`, `backup-failed` and `interrupted`: these
+# four only when the versions were never swapped. Root NEVER opens a
 # path inside the app-owned directory for writing: the mirror is built in
 # the volume's root-owned parent directory (same filesystem) and rename(2)d
 # into place; the only read there goes through
@@ -52,6 +61,7 @@
 # positional arguments.
 #
 # Configuration (EnvironmentFile /etc/gxp/updater.conf, see updater.conf.example):
+#   GXP_CHANNEL          int | stable; no default — nothing of another channel is installed
 #   GXP_COMPOSE_DIR      directory holding compose.yaml + .env   (/opt/gxp/backend)
 #   GXP_COMPOSE_PROJECT  compose project name                     (gxp)
 #   GXP_BACKUP_DIR       pre-update dumps, root 0700              (/var/lib/gxp/backups)
@@ -95,6 +105,7 @@ set -euo pipefail
 export LC_ALL=C   # bash =~ character classes are locale-dependent; pin them
 umask 022
 
+GXP_CHANNEL="${GXP_CHANNEL:-}"
 GXP_COMPOSE_DIR="${GXP_COMPOSE_DIR:-/opt/gxp/backend}"
 GXP_COMPOSE_PROJECT="${GXP_COMPOSE_PROJECT:-gxp}"
 GXP_BACKUP_DIR="${GXP_BACKUP_DIR:-/var/lib/gxp/backups}"
@@ -125,7 +136,7 @@ readonly RE_CHANNEL='^[a-z0-9-]{1,32}$'
 readonly RE_BACKUP='^pre-update-[0-9A-Za-z.-]+-[0-9]{8}T[0-9]{6}Z\.dump$'
 readonly RE_BASE64='^[A-Za-z0-9+/]+={0,2}$'
 readonly RE_CODE='^[a-z0-9-]{1,32}$'
-readonly RE_INT='^[0-9]{1,9}$'
+readonly RE_INT='^(0|[1-9][0-9]{0,8})$'   # no leading zero: bash would read it as octal
 readonly RE_IDENT='^[a-z0-9][a-z0-9_-]{0,62}$'
 # one key TOKEN = base64 of the 44-byte Ed25519 SubjectPublicKeyInfo DER (60 chars); a set = 1..4, comma-separated
 readonly RE_KEY_TOKEN='^[A-Za-z0-9+/]{59}=$'
@@ -216,26 +227,19 @@ to_epoch() {
 }
 
 # snapshot_file SRC DST — copy a HOSTILE file once, so every later read sees
-# the same bytes. Returns 1 (and writes nothing) unless SRC is a regular file
-# that is not a symlink and holds at most MAX_EXCHANGE_BYTES. The file is
-# opened first and then checked THROUGH the descriptor (device:inode equal to
-# the directory entry's, regular, size) — a symlink swapped in between the
-# test and the open cannot be followed.
+# the same bytes. Returns 1 (and leaves no DST) unless SRC is a regular file
+# that is not a symlink and holds at most MAX_EXCHANGE_BYTES. The app may swap
+# the entry after the test: nofollow refuses a symlink, nonblock keeps a FIFO
+# without a writer from hanging the run, count bounds an endless file.
 snapshot_file() {
-    local src="$1" dst="$2" entry_inode fd_inode fd_type fd_size
+    local src="$1" dst="$2"
     [[ ! -L "$src" && -f "$src" ]] || return 1
-    exec 8< "$src" || return 1
-    entry_inode="$(stat -c '%d:%i' -- "$src" 2>/dev/null || true)"
-    fd_inode="$(stat -L -c '%d:%i' /proc/self/fd/8 2>/dev/null || true)"
-    fd_type="$(stat -L -c %F /proc/self/fd/8 2>/dev/null || true)"
-    fd_size="$(stat -L -c %s /proc/self/fd/8 2>/dev/null || true)"
-    if [[ -z "$entry_inode" || "$entry_inode" != "$fd_inode" || "$fd_type" != "regular file" ]] \
-        || [[ ! "$fd_size" =~ $RE_INT ]] || (( fd_size > MAX_EXCHANGE_BYTES )); then
-        exec 8<&-
+    if ! timeout 10 dd if="$src" of="$dst" iflag=nofollow,nonblock,fullblock,count_bytes \
+            count=$((MAX_EXCHANGE_BYTES + 1)) status=none 2>/dev/null \
+        || (( $(stat -c %s -- "$dst") > MAX_EXCHANGE_BYTES )); then
+        rm -f -- "$dst"
         return 1
     fi
-    head -c "$MAX_EXCHANGE_BYTES" <&8 > "$dst"
-    exec 8<&-
 }
 
 # ---------------------------------------------------------------- the trust set
@@ -357,7 +361,8 @@ version_le() {
 # ---------------------------------------------------------------- state
 # Globals a run fills in before write_state: EXCHANGE, ATTEMPT_AT, REQUESTED_AT,
 # LAST_REQUESTED_AT, ATTEMPTED_VERSION, CURRENT_IMAGE, CURRENT_IMAGE_ID,
-# CURRENT_VERSION, PREVIOUS_IMAGE, BACKUP_FILE, TRUSTED_KEYS, TRUSTED_KEYS_VERSION.
+# CURRENT_VERSION, PREVIOUS_IMAGE, BACKUP_FILE, ROLLED_BACK_VERSION, TRUSTED_KEYS,
+# TRUSTED_KEYS_VERSION. EXCHANGE is empty while there is nowhere to mirror to.
 json_or_null() {
     if [[ -z "$1" ]]; then printf 'null'; else printf '"%s"' "$1"; fi
 }
@@ -367,7 +372,7 @@ json_or_null() {
 # request has no usable one (malformed) — the replay guard never forgets.
 # The updater's own copy additionally records the local image ID and
 # the rotated trust set with the version that introduced it; the
-# mirror keeps the app contract's 14-line layout.
+# mirror keeps the app contract's 15-line layout.
 state_json() {
     local outcome="$1" rolled_back="$2" message="$3" now="$4" with_image_id="$5"
     printf '{\n'
@@ -387,7 +392,8 @@ state_json() {
     printf '  "currentVersion": %s,\n' "$(json_or_null "${CURRENT_VERSION:-}")"
     printf '  "previousImage": %s,\n' "$(json_or_null "${PREVIOUS_IMAGE:-}")"
     printf '  "backupFile": %s,\n' "$(json_or_null "${BACKUP_FILE:-}")"
-    printf '  "message": %s\n' "$(json_or_null "$message")"
+    printf '  "message": %s,\n' "$(json_or_null "$message")"
+    printf '  "rolledBackVersion": %s\n' "$(json_or_null "${ROLLED_BACK_VERSION:-}")"
     printf '}\n'
 }
 
@@ -403,14 +409,22 @@ place_file() {
     local dir="$1" name="$2" mode="$3" stage="${4:-$1}" tmp
     [[ "$(stat -c %d -- "$stage" 2>/dev/null || true)" == "$(stat -c %d -- "$dir" 2>/dev/null || echo none)" ]] || return 1
     tmp="$(mktemp -p "$stage" ".$name.XXXXXX")" || return 1
-    if ! cat > "$tmp" || ! chmod "$mode" -- "$tmp"; then
+    # sync first: after a power cut the new name must not hold an empty file
+    if ! cat > "$tmp" || ! chmod "$mode" -- "$tmp" || ! sync -- "$tmp"; then
         rm -f -- "$tmp"
         return 1
     fi
-    if ! mv -fT -- "$tmp" "$dir/$name"; then
+    if ! mv -fT -- "$tmp" "$dir/$name" 2>/dev/null; then
         rm -f -- "$tmp"
         return 1
     fi
+}
+
+# mirror_state OUTCOME ROLLED_BACK MESSAGE NOW — tells the app; never fails, whatever the app put in the way
+mirror_state() {
+    [[ -n "${EXCHANGE:-}" ]] || return 0
+    state_json "$1" "$2" "$3" "$4" 0 | place_file "$EXCHANGE" "$STATE_FILE" 0644 "$EXCHANGE_STAGE" \
+        || log "state.json could not be written for the app"
 }
 
 # write_state OUTCOME ROLLED_BACK MESSAGE — the updater's own file first (0600), then the mirror (0644)
@@ -419,7 +433,7 @@ write_state() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     mkdir -p -m 0700 -- "$(dirname -- "$GXP_STATE_FILE")"
     state_json "$1" "$2" "$3" "$now" 1 | place_file "$(dirname -- "$GXP_STATE_FILE")" "$(basename -- "$GXP_STATE_FILE")" 0600
-    state_json "$1" "$2" "$3" "$now" 0 | place_file "$EXCHANGE" "$STATE_FILE" 0644 "$EXCHANGE_STAGE"
+    mirror_state "$1" "$2" "$3" "$now"
 }
 
 log() {
@@ -436,7 +450,7 @@ seed_shadow() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     mkdir -p -m 0700 -- "$(dirname -- "$GXP_STATE_FILE")"
     CURRENT_VERSION="$version" CURRENT_IMAGE="$image" ATTEMPT_AT="" REQUESTED_AT="" LAST_REQUESTED_AT="" ATTEMPTED_VERSION="" \
-        CURRENT_IMAGE_ID="" PREVIOUS_IMAGE="" BACKUP_FILE="" TRUSTED_KEYS="" TRUSTED_KEYS_VERSION="" \
+        CURRENT_IMAGE_ID="" PREVIOUS_IMAGE="" BACKUP_FILE="" ROLLED_BACK_VERSION="" TRUSTED_KEYS="" TRUSTED_KEYS_VERSION="" \
         state_json none false "" "$now" 1 | place_file "$(dirname -- "$GXP_STATE_FILE")" "$(basename -- "$GXP_STATE_FILE")" 0600
 }
 
@@ -519,10 +533,11 @@ fi
 
 # ---------------------------------------------------------------- configuration checks (exit non-zero, nothing touched)
 # fail_config [--code CODE] MESSAGE — logs, exits 2. Once the exchange directory
-# is known (EXCHANGE_STAGE validated), the error is also MIRRORED to the app as
+# is known, the error is also MIRRORED to the app as
 # outcome `config-failed` with CODE in `message` (a box whose
 # `.env` lacks a compose variable must not fail silently). Mirror only — the
-# updater's own state (guard memory) is never rewritten by a configuration error.
+# updater's own state is never rewritten by a configuration error, and the
+# request at hand stays open: neither its time nor its version is reported.
 fail_config() {
     local code=""
     if [[ "${1:-}" == "--code" ]]; then
@@ -530,24 +545,20 @@ fail_config() {
         shift 2
     fi
     log "configuration error: $*"
-    if [[ -n "${EXCHANGE_STAGE:-}" && -n "$code" ]]; then
-        local image
-        image="$(optional_string_field "$GXP_STATE_FILE" currentImage 2>/dev/null || true)"
-        [[ "$image" =~ $RE_ARTIFACT ]] || image="unknown"
-        CURRENT_IMAGE="$image" state_json config-failed false "$code" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 0 \
-            | place_file "$EXCHANGE" "$STATE_FILE" 0644 "$EXCHANGE_STAGE" || true
+    if [[ -n "$code" ]]; then
+        CURRENT_IMAGE="${STATE_IMAGE:-unknown}" REQUESTED_AT="" ATTEMPTED_VERSION="" \
+            mirror_state config-failed false "$code" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     fi
     exit 2
 }
 
 [[ $EUID -eq 0 ]] || fail_config "must run as root (the volume mountpoint is root-only)"
+[[ "$GXP_CHANNEL" == "int" || "$GXP_CHANNEL" == "stable" ]] || fail_config "GXP_CHANNEL must be int or stable"
 [[ "$GXP_COMPOSE_PROJECT" =~ $RE_IDENT ]] || fail_config "GXP_COMPOSE_PROJECT"
 [[ "$GXP_HEALTH_TIMEOUT" =~ $RE_INT && "$GXP_HEALTH_HOLD" =~ $RE_INT && "$GXP_KEEP_BACKUPS" =~ $RE_INT ]] || fail_config "timeouts"
 [[ "$GXP_PULL_TIMEOUT" =~ $RE_INT && "$GXP_DUMP_TIMEOUT" =~ $RE_INT && "$GXP_RESTORE_TIMEOUT" =~ $RE_INT ]] || fail_config "step timeouts"
 [[ "$GXP_DB_USER" =~ $RE_IDENT && "$GXP_DB_NAME" =~ $RE_IDENT ]] || fail_config "database names"
 [[ -f "$GXP_COMPOSE_DIR/compose.yaml" ]] || fail_config "no compose.yaml in GXP_COMPOSE_DIR"
-[[ -r "$GXP_PUBLIC_KEYS" ]] || fail_config "public key set not readable"
-FILE_KEYS="$(pem_tokens "$GXP_PUBLIC_KEYS")" || fail_config "public key set is not 1..$MAX_KEYS distinct Ed25519 PUBLIC KEY blocks"
 [[ "$GXP_STATE_FILE" == /* && ! -L "$GXP_STATE_FILE" && ( ! -e "$GXP_STATE_FILE" || -f "$GXP_STATE_FILE" ) ]] || fail_config "GXP_STATE_FILE"
 # the test seams are never honoured under systemd
 if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" || -n "$GXP_REHEARSAL_LOCAL_IMAGE" ]]; then
@@ -559,7 +570,7 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
     hook_mode="$(stat -c %a -- "$GXP_REHEARSAL_AFTER_DUMP")"
     [[ ! "${hook_mode: -2:1}" =~ [2367] && ! "${hook_mode: -1}" =~ [2367] ]] || fail_config "GXP_REHEARSAL_AFTER_DUMP must not be group/world-writable"
 fi
-for tool in docker openssl base64 flock date stat mktemp timeout; do
+for tool in docker openssl base64 flock date stat mktemp timeout dd sync; do
     command -v -- "$tool" >/dev/null 2>&1 || fail_config "missing tool: $tool"
 done
 
@@ -570,34 +581,18 @@ if ! flock -n 9; then
     exit 0
 fi
 
-# ---------------------------------------------------------------- 1  the exchange directory
-EXCHANGE="$(docker volume inspect -f '{{.Mountpoint}}' -- "${GXP_COMPOSE_PROJECT}_gxp-updates" 2>/dev/null || true)"
-if [[ -z "$EXCHANGE" || -L "$EXCHANGE" || ! -d "$EXCHANGE" ]]; then
-    log "volume ${GXP_COMPOSE_PROJECT}_gxp-updates not found — nothing to do"
-    exit 0
-fi
-# the staging directory for the mirror: the volume's parent, which Docker
-# owns as root — a mismatch is a configuration error, never a reason to open
-# a path inside the app-owned directory
-EXCHANGE_STAGE="$(dirname -- "$EXCHANGE")"
-[[ ! -L "$EXCHANGE_STAGE" && -d "$EXCHANGE_STAGE" && "$(stat -c %u -- "$EXCHANGE_STAGE")" == "0" ]] || fail_config "exchange parent directory is not a root-owned directory"
-stage_mode="$(stat -c %a -- "$EXCHANGE_STAGE")"
-[[ ! "${stage_mode: -2:1}" =~ [2367] && ! "${stage_mode: -1}" =~ [2367] ]] || fail_config "exchange parent directory is group/world-writable"
-[[ "$(stat -c %d -- "$EXCHANGE_STAGE")" == "$(stat -c %d -- "$EXCHANGE")" ]] || fail_config "exchange directory is a separate mount — cannot rename into it"
-DESIRED="$EXCHANGE/$DESIRED_FILE"
-if [[ ! -e "$DESIRED" && ! -L "$DESIRED" ]]; then
-    exit 0
-fi
-
+# ---------------------------------------------------------------- the updater's own state
 WORK="$(mktemp -d)"
 trap 'rm -rf -- "$WORK"' EXIT
 
 # what the updater's OWN previous state says (root 0600 — the exchange mirror is
 # never read back: the app could have replaced it). Tolerant: an
-# unreadable state is "no state".
+# unreadable value is "not known".
 LAST_REQUESTED_AT=""
 CURRENT_IMAGE=""
+STATE_IMAGE=""
 CURRENT_IMAGE_ID=""
+ROLLED_BACK_VERSION=""
 CURRENT_VERSION=""
 PREVIOUS_IMAGE=""
 TRUSTED_KEYS=""
@@ -607,6 +602,10 @@ if [[ -f "$GXP_STATE_FILE" ]]; then
     [[ "$LAST_REQUESTED_AT" =~ $RE_INSTANT ]] && to_epoch "$LAST_REQUESTED_AT" >/dev/null || LAST_REQUESTED_AT=""
     CURRENT_VERSION="$(optional_string_field "$GXP_STATE_FILE" currentVersion 2>/dev/null || true)"
     [[ "$CURRENT_VERSION" =~ $RE_VERSION ]] || CURRENT_VERSION=""
+    STATE_IMAGE="$(optional_string_field "$GXP_STATE_FILE" currentImage 2>/dev/null || true)"
+    [[ "$STATE_IMAGE" =~ $RE_ARTIFACT ]] || STATE_IMAGE=""
+    ROLLED_BACK_VERSION="$(optional_string_field "$GXP_STATE_FILE" rolledBackVersion 2>/dev/null || true)"
+    [[ "$ROLLED_BACK_VERSION" =~ $RE_VERSION ]] || ROLLED_BACK_VERSION=""
     PREVIOUS_IMAGE="$(optional_string_field "$GXP_STATE_FILE" previousImage 2>/dev/null || true)"
     [[ "$PREVIOUS_IMAGE" =~ $RE_ARTIFACT ]] || PREVIOUS_IMAGE=""
     # the rotated trust set: both lines or neither; an unreadable pair is "no rotation" (defensive — root wrote it)
@@ -618,36 +617,69 @@ if [[ -f "$GXP_STATE_FILE" ]]; then
         TRUSTED_KEYS_VERSION=""
     fi
 fi
+
+# where the app gets to see the state. The staging directory for the mirror is
+# the volume's parent, which Docker owns as root; without a safe one nothing is
+# mirrored, but only a request makes that an error.
+EXCHANGE="$(docker volume inspect -f '{{.Mountpoint}}' -- "${GXP_COMPOSE_PROJECT}_gxp-updates" 2>/dev/null || true)"
+EXCHANGE_STAGE=""
+exchange_error=""
+if [[ -z "$EXCHANGE" || -L "$EXCHANGE" || ! -d "$EXCHANGE" ]]; then
+    exchange_error=missing
+else
+    EXCHANGE_STAGE="$(dirname -- "$EXCHANGE")"
+    stage_mode="$(stat -c %a -- "$EXCHANGE_STAGE")"
+    if [[ -L "$EXCHANGE_STAGE" || ! -d "$EXCHANGE_STAGE" || "$(stat -c %u -- "$EXCHANGE_STAGE")" != "0" ]]; then
+        exchange_error="exchange parent directory is not a root-owned directory"
+    elif [[ "${stage_mode: -2:1}" =~ [2367] || "${stage_mode: -1}" =~ [2367] ]]; then
+        exchange_error="exchange parent directory is group/world-writable"
+    elif [[ "$(stat -c %d -- "$EXCHANGE_STAGE")" != "$(stat -c %d -- "$EXCHANGE")" ]]; then
+        exchange_error="exchange directory is a separate mount — cannot rename into it"
+    fi
+fi
+[[ -z "$exchange_error" ]] || EXCHANGE=""
+
+# ---------------------------------------------------------------- 1  the trust set, then the request
+[[ -r "$GXP_PUBLIC_KEYS" ]] || fail_config "public key set not readable"
+FILE_KEYS="$(pem_tokens "$GXP_PUBLIC_KEYS")" || fail_config "public key set is not 1..$MAX_KEYS distinct Ed25519 PUBLIC KEY blocks"
 # the effective trust set: a rotation the shadow remembers beats the installed file
 # (a retired key stays retired even after install.sh copied an older resource again)
 EFFECTIVE_KEYS="${TRUSTED_KEYS:-$FILE_KEYS}"
+if [[ "$exchange_error" == "missing" ]]; then
+    log "volume ${GXP_COMPOSE_PROJECT}_gxp-updates not found — nothing to do"
+    exit 0
+fi
+[[ -z "$exchange_error" ]] || fail_config "$exchange_error"
+DESIRED="$EXCHANGE/$DESIRED_FILE"
+if [[ ! -e "$DESIRED" && ! -L "$DESIRED" ]]; then
+    exit 0
+fi
 
 # ---------------------------------------------------------------- 2  the desired file (hostile), read exactly once
 ATTEMPT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 REQUESTED_AT=""
 ATTEMPTED_VERSION=""
 
-# the effective image right now = what a rollback returns to; read before any state is written
-CURRENT_IMAGE="$(compose config 2>/dev/null | awk '/^  app:$/ { in_app = 1; next } /^  [a-z]/ { in_app = 0 } in_app && /^    image: / { sub(/^    image: /, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }' || true)"
-[[ "$CURRENT_IMAGE" =~ $RE_ARTIFACT ]] || fail_config --code compose-config "cannot read the app image from compose (is every variable compose.yaml requires in $GXP_COMPOSE_DIR/.env?)"
-
+# a handled request ends here, before anything else is asked or written: known
+# by its requestedAt alone, and only equality counts. The state repeats the
+# very text of the request, so the app finds its own again.
 SNAPSHOT="$WORK/desired.json"
-if ! snapshot_file "$DESIRED" "$SNAPSHOT"; then
-    finish malformed false ""
-fi
-
-# the replay guard first, so an already-handled request never rewrites the state
-REQUESTED_AT="$(checked "$SNAPSHOT" requestedAt "$RE_INSTANT" || true)"
-REQUESTED_EPOCH=""
-if [[ -n "$REQUESTED_AT" ]]; then
-    REQUESTED_EPOCH="$(to_epoch "$REQUESTED_AT")" || REQUESTED_AT=""
-fi
-if [[ -n "$REQUESTED_AT" && -n "$LAST_REQUESTED_AT" ]]; then
-    LAST_EPOCH="$(to_epoch "$LAST_REQUESTED_AT")" || LAST_EPOCH=0
-    if (( REQUESTED_EPOCH <= LAST_EPOCH )); then
+snapshot_ok=1
+snapshot_file "$DESIRED" "$SNAPSHOT" || snapshot_ok=0
+if [[ $snapshot_ok -eq 1 ]]; then
+    REQUESTED_AT="$(checked "$SNAPSHOT" requestedAt "$RE_INSTANT" || true)"
+    if [[ -n "$REQUESTED_AT" ]] && ! to_epoch "$REQUESTED_AT" >/dev/null; then
+        REQUESTED_AT=""
+    fi
+    if [[ -n "$REQUESTED_AT" && "$REQUESTED_AT" == "$LAST_REQUESTED_AT" ]]; then
         exit 0
     fi
 fi
+
+# the effective image right now = what a rollback returns to; read before any state is written
+CURRENT_IMAGE="$(compose config 2>/dev/null | awk '/^  app:$/ { in_app = 1; next } /^  [a-z]/ { in_app = 0 } in_app && /^    image: / { sub(/^    image: /, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }' || true)"
+[[ "$CURRENT_IMAGE" =~ $RE_ARTIFACT ]] || fail_config --code compose-config "cannot read the app image from compose (is every variable compose.yaml requires in $GXP_COMPOSE_DIR/.env?)"
+[[ $snapshot_ok -eq 1 ]] || finish malformed false ""
 
 ATTEMPTED_VERSION="$(checked "$SNAPSHOT" version "$RE_VERSION" || true)"
 desired_ok=1
@@ -700,7 +732,7 @@ manifest_ok=1
 lines="$(line_count "$WORK/manifest.json")"
 [[ "$lines" == "8" || "$lines" == "9" || "$lines" == "10" ]] || manifest_ok=0
 [[ "$(number_field "$WORK/manifest.json" schemaVersion || true)" == "1" ]] || manifest_ok=0
-checked "$WORK/manifest.json" channel "$RE_CHANNEL" >/dev/null || manifest_ok=0
+CHANNEL="$(checked "$WORK/manifest.json" channel "$RE_CHANNEL" || true)"
 VERSION="$(checked "$WORK/manifest.json" version "$RE_VERSION" || true)"
 ARTIFACT="$(checked "$WORK/manifest.json" artifactRef "$RE_ARTIFACT" || true)"
 SHA="$(checked "$WORK/manifest.json" sha256 "$RE_SHA256" || true)"
@@ -720,13 +752,21 @@ if raw_field "$WORK/manifest.json" trustedKeys >/dev/null 2>&1; then
     [[ -n "$NEW_KEYS" ]] && valid_key_set "$NEW_KEYS" && rotation_allowed "$EFFECTIVE_KEYS" "$NEW_KEYS" "$SIGNER" || manifest_ok=0
 fi
 [[ "$optional_lines" == "$((lines - 8))" ]] || manifest_ok=0
-[[ -n "$VERSION" && -n "$ARTIFACT" && -n "$SHA" ]] || manifest_ok=0
+[[ -n "$CHANNEL" && -n "$VERSION" && -n "$ARTIFACT" && -n "$SHA" ]] || manifest_ok=0
 if [[ $manifest_ok -ne 1 ]]; then
     finish malformed false ""
 fi
 ATTEMPTED_VERSION="$VERSION"
+if [[ "$CHANNEL" != "$GXP_CHANNEL" ]]; then
+    finish wrong-channel false ""
+fi
 if [[ -n "$CURRENT_VERSION" ]] && version_le "$VERSION" "$CURRENT_VERSION"; then
     finish downgrade-refused false ""
+fi
+# the app does not ask for it again by itself either, unless it could not read
+# state.json; a person may
+if [[ "$REQUESTED_BY" == "auto" && "$VERSION" == "$ROLLED_BACK_VERSION" ]]; then
+    finish already-rolled-back false ""
 fi
 # rotation: a signed set NEWER than the remembered one replaces it — persisted with the next state write,
 # whatever the outcome of the apply (trust is not tied to the swap succeeding); an older set is ignored (replay)
@@ -745,7 +785,7 @@ write_state in-progress false ""
 log "applying version=$VERSION"
 
 # ---------------------------------------------------------------- 6  dump first
-mkdir -p -m 0700 -- "$GXP_BACKUP_DIR"
+mkdir -p -m 0700 -- "$GXP_BACKUP_DIR" || finish backup-failed false ""
 BACKUP_FILE="pre-update-$VERSION-$(date -u +%Y%m%dT%H%M%SZ).dump"
 [[ "$BACKUP_FILE" =~ $RE_BACKUP ]] || finish backup-failed false ""
 if ! dump_database "$GXP_BACKUP_DIR/$BACKUP_FILE"; then      # bounded by GXP_DUMP_TIMEOUT
@@ -807,6 +847,7 @@ set_image() {
         done < "$env_file"
     fi
     printf 'GXP_IMAGE=%s\n' "$ref" >> "$tmp"
+    sync -- "$tmp"
     mv -f -- "$tmp" "$env_file"
 }
 
@@ -867,6 +908,7 @@ if healthy_and_held; then
     finish applied false ""
 fi
 FAILURE="$HEALTH_MESSAGE"
+ROLLED_BACK_VERSION="$VERSION"
 log "new image unhealthy ($FAILURE), rolling back"
 
 # ---------------------------------------------------------------- 10  rollback to the previous image

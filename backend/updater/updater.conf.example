@@ -2,6 +2,9 @@
 # EnvironmentFile syntax: KEY=VALUE, no quotes needed, no shell expansion).
 # install.sh copies this file to /etc/gxp/updater.conf only if none exists.
 
+# The release channel of this box, int or stable. Must fit the key set in
+# GXP_PUBLIC_KEYS and GXP_UPDATE_CHANNEL in the .env of the deployment unit.
+GXP_CHANNEL=stable
 # The directory holding compose.yaml and .env of the deployment unit. The
 # updater rewrites the GXP_IMAGE= line of that .env.
 GXP_COMPOSE_DIR=/opt/gxp/backend
@@ -11,8 +14,8 @@ GXP_COMPOSE_PROJECT=gxp
 # Pre-update dumps (root, 0700); the newest GXP_KEEP_BACKUPS are kept.
 GXP_BACKUP_DIR=/var/lib/gxp/backups
 GXP_KEEP_BACKUPS=5
-# The updater's OWN state (root, 0600): the replay guard and the downgrade
-# refusal read only this file; state.json in the exchange volume is a mirror
+# The updater's OWN state (root, 0600): what was asked for, what runs and what
+# was rolled back is read only from this file; state.json in the exchange volume is a mirror
 # for the app.
 GXP_STATE_FILE=/var/lib/gxp-updater/state.json
 # The host copy of the release signing TRUST SET (one PEM, 2..4 public keys:

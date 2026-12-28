@@ -10,5 +10,6 @@
   "currentVersion": "1.0.1",
   "previousImage": null,
   "backupFile": null,
-  "message": null
+  "message": null,
+  "rolledBackVersion": null
 }
