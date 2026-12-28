@@ -80,9 +80,13 @@ public final class UpdateTestSupport {
     }
 
     static UpdateControl box(String channel, String keyResource, long jitterSeconds) {
+        return box(channel, keyResource, jitterSeconds, "1.0.0");
+    }
+
+    static UpdateControl box(String channel, String keyResource, long jitterSeconds, String runningVersion) {
         return new UpdateControl(bean(UpdateStateStore.class), bean(ExchangeFiles.class), bean(ManifestClient.class),
                 bean(ManifestVerifier.class), new SigningKeyLoader(keyResource), bean(PropertyControl.class),
-                bean(AuditControl.class), "1.0.0", Optional.of(ManifestServer.url()), channel, jitterSeconds, true);
+                bean(AuditControl.class), runningVersion, Optional.of(ManifestServer.url()), channel, jitterSeconds, true);
     }
 
     private static <T> T bean(Class<T> type) {

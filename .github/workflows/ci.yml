@@ -79,21 +79,18 @@ jobs:
       updater-changed: ${{ steps.updater.outputs.changed }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0     # the version is counted from the history
+          filter: blob:none
+      - name: Rehearse the version
+        run: bash tools/update/rehearse-version.sh
       - name: Version
-        # A box installs only what is higher than what it runs. The run number starts again
-        # at 1 when this file is renamed: raise the middle number in the pom with it. All
-        # branches share it, so with two active release/** branches a box would switch between
-        # them: keep only one active.
+        # A box installs only what is higher than what it runs. Two release/** branches count on
+        # their own and reach the same version with different content: keep only one active.
         id: version
-        env:
-          RUN: ${{ github.run_number }}
         run: |
-          base="$(sed -nE 's|^    <version>([0-9]+\.[0-9]+)\.[0-9]+(-SNAPSHOT)?</version>$|\1|p' backend/app/pom.xml)"
-          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::No version MAJOR.MINOR.PATCH in backend/app/pom.xml"
-            exit 1
-          fi
-          echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
+          version="$(bash tools/update/release-version.sh)"
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
       - name: Do the updater's tests have to run?
         # The rehearsals start a box with compose.yaml, dump its database and restore it; what they
         # install is signed by sign-manifest.sh. When in
@@ -111,7 +108,7 @@ jobs:
               -f branch="$GITHUB_REF_NAME" -f event=push -f status=success -f per_page=1 \
               --jq '.workflow_runs[0].head_sha // empty')" || BASE=""
           fi
-          if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" &&
+          if [ -n "$BASE" ] && git fetch -q origin "$BASE" &&
             git diff --quiet "$BASE" HEAD -- backend/updater backend/compose.yaml \
               backend/app/src/main/resources/db/migration tools/update/sign-manifest.sh; then
             changed=false
@@ -338,16 +335,15 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
         run: |
           image="ghcr.io/${REPOSITORY,,}/gxp-backend"
-          case "$BRANCH" in
-            release/*) channel=int ;;
-            *) channel=main ;;
-          esac
           {
             echo "image=$image"
             echo "tags<<END"
-            echo "$image:$VERSION"
             echo "$image:sha-${GITHUB_SHA::12}"
-            echo "$image:$channel"
+            case "$BRANCH" in
+              # Only here: main reaches the same version with different content.
+              release/*) printf '%s\n' "$image:$VERSION" "$image:int" ;;
+              *) echo "$image:main" ;;
+            esac
             echo "END"
           } >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6

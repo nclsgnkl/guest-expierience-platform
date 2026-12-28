@@ -10,7 +10,7 @@
 
 
 /**
- * Outcome of the last manifest check. never-checked = no check since install; not-configured = no base URL; no-trusted-keys = the image carries no keys for the box\'s channel; insecure-base-url = plain http, or an access token is set and the base URL is not one it may be sent to (in these three cases no request is made); unreachable / http-error / too-large = the fetch failed; token-rejected = the server refused the access token, expired or lacking rights; invalid-signature / malformed / wrong-schema-version / wrong-channel = the manifest was rejected; no-update = a valid manifest at or below the running version; minimum-from-version-not-met = the running version is too old for the offered one; update-available = a verified, newer manifest is stored.
+ * Outcome of the last manifest check. never-checked = no check since install; not-configured = no base URL; no-trusted-keys = the image carries no keys for the box\'s channel; insecure-base-url = plain http, or an access token is set and the base URL is not one it may be sent to (in these three cases no request is made); unreachable / http-error / too-large = the fetch failed; token-rejected = the server refused the access token, expired or lacking rights; invalid-signature / malformed / wrong-schema-version / wrong-channel = the manifest was rejected; no-update = a valid manifest at or below the running version, on stable also one that differs from it only behind MAJOR.MINOR.PATCH; minimum-from-version-not-met = the running version is too old for the offered one; update-available = a verified, newer manifest is stored.
  */
 export const UpdateCheckOutcome = {
     NeverChecked: 'never-checked',

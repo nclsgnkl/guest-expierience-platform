@@ -43,6 +43,7 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.ws.rs.WebApplicationException;
 
 /**
  * The check sequence end to end against the suite's {@link ManifestServer}, with the row and the exchange
@@ -401,6 +402,30 @@ class UpdateCheckTest {
             assertEquals("auto 1.0.2 " + due, request(files), channel);
             assertNull(store.load().manualRequestedAt, "the click has lapsed");
         }
+    }
+
+    @Test
+    void onStableAHigherNumberOfTheBuildAloneIsNeitherOfferedNorInstalled() throws IOException {
+        ExchangeFiles files = new ExchangeFiles(UpdateTestSupport.EXCHANGE);
+        for (String channel : List.of("int", "stable")) {
+            UpdateControl box = UpdateTestSupport.box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE, 0, "1.0.0-23");
+            box.useClock(FIXED);
+            boolean isInt = channel.equals("int");
+            UpdateTestSupport.serveSigned(UpdateTestSupport.manifest(channel, "1.0.0-24"));
+            assertEquals(isInt ? UpdateCheckOutcome.UPDATE_AVAILABLE : UpdateCheckOutcome.NO_UPDATE, box.runCheck(), channel);
+            assertEquals(isInt, box.status().getAvailable() != null, channel);
+            assertEquals(isInt, files.readDesired().isPresent(), channel);
+
+            UpdateTestSupport.serveSigned(UpdateTestSupport.manifest(channel, "1.0.1-1"));
+            assertEquals(UpdateCheckOutcome.UPDATE_AVAILABLE, box.runCheck(), channel);
+            assertEquals("1.0.1-1", files.readDesired().orElseThrow().version(), channel);
+        }
+        // the manifest found before: with 1.0.1-0 running, 1.0.1-1 is only a higher number of the build
+        UpdateControl later = UpdateTestSupport.box("stable", TestSigningKeys.PUBLIC_SET_RESOURCE, 0, "1.0.1-0");
+        assertNull(later.status().getAvailable());
+        assertThrows(WebApplicationException.class, later::applyNow);
+        later.reconcileDesiredUpdate();
+        assertTrue(files.readDesired().isEmpty());
     }
 
     private static String request(ExchangeFiles files) {

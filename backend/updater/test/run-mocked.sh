@@ -506,6 +506,35 @@ assert_eq "once the state is saved" yes "$([[ "$(grep -n 'image rm' "$BOX/calls"
 assert_eq "nothing is forced or pruned" 0 "$(calls 'prune\|image rm.* -f\|--force\|rmi')"
 run
 assert_eq "a run without a request removes nothing" "" "$(removed)"
+new_box "build numbers"
+GXP_STATE_FILE="$BOX/other/state.json" seed_shadow 1.0.0-9 "$REF:1.0.0-9"
+mv -f -- "$BOX/other/state.json" "$BOX/own/state.json"
+sed -i "s|^GXP_IMAGE=.*|GXP_IMAGE=$REF:1.0.0-9|" "$BOX/compose/.env"
+printf '%s' "$REF:1.0.0-9" > "$BOX/database/app"
+{ image_line "$REF" 1.0.0-8; echo; image_line "$REF" 1.0.0-9; echo; } > "$BOX/images"
+DESIRED_CHANNEL=int DESIRED_MINIMUM=1.0.0-10 ask 1.0.0-11 $R1
+run GXP_CHANNEL=int
+assert_eq "build 9 does not reach the minimum 10" "0 minimum-from-version-not-met" "$(starts) $(seen outcome)"
+DESIRED_CHANNEL=int DESIRED_MINIMUM=1.0.0-9 ask 1.0.0-10 $R2
+run GXP_CHANNEL=int
+assert_eq "10 follows 9" "applied 1.0.0-10" "$(seen outcome) $(seen currentVersion)"
+assert_eq "the dump names it" "yes $(backups)" "$([[ "$(backups)" =~ ^pre-update-1\.0\.0-10-[0-9]{8}T[0-9]{6}Z\.dump$ ]] && echo yes) $(seen backupFile)"
+assert_eq "only the image from before the previous one goes" "$REF:1.0.0-8 $REF@sha256:$SHA" "$(removed)"
+run LATER=40 GXP_CHANNEL=int
+assert_eq "its dump gets too old like any other" "" "$(backups)"
+DESIRED_CHANNEL=int ask 1.0.0-9 $R3
+run GXP_CHANNEL=int
+assert_eq "9 does not follow 10" "0 downgrade-refused 1.0.0-10" "$(starts) $(seen outcome) $(seen currentVersion)"
+for case in "stable 1.0.0-24 downgrade-refused" "stable 1.0.0 downgrade-refused" "stable 1.0.1-1 applied" "stable 1.1.0-1 applied" \
+    "int 1.0.0-24 applied" "int 1.0.0 applied" "int 1.0.0-22 downgrade-refused"; do
+    read -r channel version outcome <<< "$case"
+    new_box "1.0.0-23 on $channel, then $version"
+    sed -i 's/"currentVersion": .*/"currentVersion": "1.0.0-23",/' "$BOX/own/state.json"
+    DESIRED_CHANNEL="$channel" ask "$version" $R1          # by hand
+    run GXP_CHANNEL="$channel"
+    assert_eq "outcome" "$outcome" "$(seen outcome)"
+    [[ "$outcome" == applied ]] || assert_eq "nothing is even downloaded" "" "$(steps)"
+done
 new_box "old images after a rollback"
 { images; image_line "$REF" "<none>" "$REF:broken@sha256:$SHA"; echo; } > "$BOX/images"
 ask 1.0.1 $R1 "$REF:broken"
@@ -693,6 +722,12 @@ assert_eq "the keys it has already are no change" "applied $SET_32 1.0.5" "$(see
 rotate "$TEST_PRIVATE_KEY_2" "$(key_set 2 "$P2")" 1.0.3 $R3
 assert_eq "not newer than what runs: the log names the keys, too" "downgrade-refused $SET_32 1" \
     "$(seen outcome) $(own trustedKeys) $(grep -c 'were NOT taken' <<< "$LOG")"
+new_box "key 2 signs new keys on stable, only the number of the build is higher"
+sed -i 's/"currentVersion": .*/"currentVersion": "1.0.0-23",/' "$BOX/own/state.json"
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.0-24 $R1
+assert_eq "not taken, and the log says so" "downgrade-refused  1" "$(seen outcome) $(own trustedKeys) $(grep -c 'were NOT taken' <<< "$LOG")"
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.1-1 $R2
+assert_eq "a new patch version brings them" "applied $SET_32 1.0.1-1" "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
 new_box "the rotated keys cannot be checked"
 rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.1 $R1
 printf '#!/bin/sh\nexit 1\n' > "$BOX/openssl"

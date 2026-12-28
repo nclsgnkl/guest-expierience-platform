@@ -13,9 +13,12 @@ rückgängig.
 - **int** bekommt jeden Stand, der auf einen Release-Zweig gelangt, und installiert ihn sofort: höchstens 10 Minuten nach der
   Veröffentlichung läuft er, auch tagsüber. **stable** bekommt nur, was von Hand freigegeben ist, und installiert es nachts
   zur eingestellten Uhrzeit (ab Werk 4:00 Uhr Ortszeit).
-- Installiert wird nur, was mit einem Schlüssel des eigenen Kanals signiert und neuer als die laufende Version ist; verlangt es
-  eine Mindestversion, muss die laufende sie erreichen. App und Installationsdienst prüfen das unabhängig voneinander; im Zweifel
-  gilt der Dienst. Ohne Schlüssel oder ohne Adresse der Ablage gibt es keine Updates, auch kein schon gefundenes.
+- Eine Version wie `1.0.0-23` besteht aus der Produktversion, die nur der Besitzer ändert, und der Nummer des Stands, die mit
+  jeder neuen Produktversion wieder bei 1 beginnt. Installiert wird nur, was mit einem Schlüssel des eigenen Kanals signiert und
+  neuer als die laufende Version ist: für int genügt ein höherer Stand, stable braucht eine höhere Produktversion, auch wenn der
+  Manager es anstößt. Verlangt das Release eine Mindestversion, muss die laufende sie erreichen. App und Installationsdienst
+  prüfen das unabhängig voneinander; im Zweifel gilt der Dienst. Ohne Schlüssel oder ohne Adresse der Ablage gibt es keine
+  Updates, auch kein schon gefundenes.
 - Ablauf: herunterladen, Datenbank sichern, neue Version starten, prüfen. Die Gästebildschirme sind dabei etwa eine Minute ohne
   Verbindung und zeigen den letzten Stand.
 - Wird die neue Version nicht binnen 5 Minuten gesund, kehrt die Box zur vorigen zurück; so lange fehlt den Gästebildschirmen

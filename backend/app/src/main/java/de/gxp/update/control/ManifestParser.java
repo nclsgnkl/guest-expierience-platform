@@ -95,7 +95,7 @@ final class ManifestParser {
         if (!manifest.channel().equals(configuredChannel)) {
             return UpdateCheckOutcome.WRONG_CHANNEL;
         }
-        if (SemanticVersion.parse(manifest.version()).compareTo(running) <= 0) {
+        if (!isNewer(SemanticVersion.parse(manifest.version()), running, configuredChannel)) {
             return UpdateCheckOutcome.NO_UPDATE;
         }
         if (manifest.minimumFromVersion() != null
@@ -103,6 +103,12 @@ final class ManifestParser {
             return UpdateCheckOutcome.MINIMUM_FROM_VERSION_NOT_MET;
         }
         return null;
+    }
+
+    /** A box on int takes every higher build, any other one only a higher MAJOR.MINOR.PATCH; the updater decides the same. */
+    private static boolean isNewer(SemanticVersion offered, SemanticVersion running, String channel) {
+        return "int".equals(channel) ? offered.compareTo(running) > 0
+                : offered.withoutQualifier().compareTo(running.withoutQualifier()) > 0;
     }
 
     private static String require(String field, String value, Pattern pattern) {

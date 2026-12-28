@@ -93,21 +93,36 @@ assert_eq "…but the manifest inside names the real ref" "ghcr.io/example/gxp-b
 sed 's|^  "version": "1.0.1",$|  "version": "1.1.0; rm -rf /",|' "$M" > "$WORK/manifest-shell.json"
 assert_eq "shell version is still the raw string" "1.1.0; rm -rf /" "$(string_field "$WORK/manifest-shell.json" version)"
 assert_fails "shell version fails the version regex (malformed)" checked "$WORK/manifest-shell.json" version "$RE_VERSION"
-# nine digits a number, in the updater as in sign-manifest.sh (the app: SemanticVersionTest)
+# the versions both know and their order; the app reads the same table (SemanticVersionTest)
 signs() { # VERSION [MINIMUM]
     bash "$HERE/../../../tools/update/sign-manifest.sh" "$TEST_KEYS/test-signing-private-key.pem" "$WORK/signed" --channel stable --version "$1" \
         --artifact-ref "gxp-backend:x" --sha256 "$(printf 'b%.0s' {1..64})" --published-at 2026-09-01T10:00:00Z ${2:+--minimum-from-version "$2"}
 }
 reads() { [[ "$1" =~ $RE_VERSION ]]; }
-for version in 0.0.0 999999999.999999999.999999999 1.0.1-rc.1; do
-    assert_ok "$version is read" reads "$version"
-    assert_ok "$version is signed" signs "$version" "$version"
-done
-for version in 1000000000.0.0 1.1000000000.0 1.0.1000000000 1.0.18446744073709551617 1.0 1..1; do
-    assert_fails "$version is not read" reads "$version"
-    assert_fails "$version is not signed" signs "$version"
-    assert_fails "$version is not signed as minimumFromVersion" signs 1.0.1 "$version"
-done
+orders=0 refusals=0
+while read -r first sign second; do
+    case "$first $sign" in
+        '#'* | ' ') ;;
+        "refused "*)
+            refusals=$((refusals + 1))
+            assert_fails "$sign is not read" reads "$sign"
+            assert_fails "$sign is not signed" signs "$sign"
+            assert_fails "$sign is not signed as minimumFromVersion" signs 1.0.1 "$sign"
+            ;;
+        *' <')
+            orders=$((orders + 1))
+            for version in "$first" "$second"; do
+                assert_ok "$version is read" reads "$version"
+                assert_ok "$version is signed" signs "$version" "$version"
+                assert_ok "$version <= $version" version_le "$version" "$version"
+            done
+            assert_ok "$first <= $second" version_le "$first" "$second"
+            assert_fails "$second <= $first" version_le "$second" "$first"
+            ;;
+        *) assert_eq "a line of versions.txt" "A < B, or refused X" "$first $sign $second" ;;
+    esac
+done < "$FIXTURES/versions.txt"
+assert_ok "versions.txt was read" test "$orders" -gt 20 -a "$refusals" -gt 10
 # a duplicated key is malformed, a quote or backslash inside a value is malformed, an extra line changes the count
 { cat "$M"; printf '  "version": "9.9.9"\n'; } > "$WORK/manifest-dup.json"
 assert_fails "duplicated key" raw_field "$WORK/manifest-dup.json" version
@@ -311,22 +326,6 @@ assert_eq "…still 1.2.3" 1.2.3 "$(optional_string_field "$GXP_STATE_FILE" curr
 assert_fails "seed_shadow refuses a shell-shaped version" bash -c 'GXP_STATE_FILE="$1" seed_shadow "1.2.3; rm -rf /" x' _ "$WORK/seed2/state.json"
 assert_ok "1.0.0 ≤ 1.2.3 → a signed 1.0.0 is downgrade-refused against the seed" version_le 1.0.0 1.2.3
 GXP_STATE_FILE="$WORK/shadow/state.json"
-
-# ---------------------------------------------------------------- version_le (the table SemanticVersionTest pins)
-assert_ok    "1.0.0-SNAPSHOT <= 1.0.0"  version_le 1.0.0-SNAPSHOT 1.0.0
-assert_fails "1.0.0 <= 1.0.0-SNAPSHOT"  version_le 1.0.0 1.0.0-SNAPSHOT
-assert_ok    "1.0.0 <= 1.0.1"           version_le 1.0.0 1.0.1
-assert_fails "1.0.10 <= 1.0.9"          version_le 1.0.10 1.0.9
-assert_ok    "1.0.9 <= 1.0.10"          version_le 1.0.9 1.0.10
-assert_ok    "1.0.0-rc1 <= 1.0.0-rc2"   version_le 1.0.0-rc1 1.0.0-rc2
-assert_fails "1.0.0-rc2 <= 1.0.0-rc1"   version_le 1.0.0-rc2 1.0.0-rc1
-assert_ok    "1.0.0 <= 1.0.0"           version_le 1.0.0 1.0.0
-assert_ok    "1.0.1 <= 1.1.0"           version_le 1.0.1 1.1.0
-assert_ok    "1.1.0 <= 2.0.0"           version_le 1.1.0 2.0.0
-assert_fails "2.0.0 <= 1.99.99"         version_le 2.0.0 1.99.99
-assert_ok    "1.0.0-SNAPSHOT <= 1.0.0-rc1 (lexical)" version_le 1.0.0-SNAPSHOT 1.0.0-rc1
-assert_ok    "1.0.0-a <= 1.0.0-a"       version_le 1.0.0-a 1.0.0-a
-assert_ok    "1.0.0-SNAPSHOT <= 1.0.1-SNAPSHOT" version_le 1.0.0-SNAPSHOT 1.0.1-SNAPSHOT
 
 # ---------------------------------------------------------------- OpenSSL against the test public key (the updater's step 3)
 assert_eq ".sig has no trailing newline" 0 "$(wc -l < "$FIXTURES/manifest.json.sig")"

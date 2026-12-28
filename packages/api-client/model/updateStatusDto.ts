@@ -14,7 +14,7 @@ import { UpdateCheckOutcome } from './updateCheckOutcome';
 
 export interface UpdateStatusDto { 
     /**
-     * The running application version, e.g. 1.0.0-SNAPSHOT.
+     * The running application version, e.g. 1.0.0-23; 1.0.0-SNAPSHOT when built locally.
      */
     currentVersion: string;
     channel: string;
