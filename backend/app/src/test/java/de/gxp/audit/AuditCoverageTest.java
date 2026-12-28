@@ -118,7 +118,7 @@ class AuditCoverageTest {
         QuarkusTransaction.requiringNew().run(() -> entityManager
                 .createNativeQuery("delete from audit_entry where id > :mark").setParameter("mark", mark)
                 .executeUpdate());
-        // Replacing the property-scope menu config deletes V8's opt-out row.
+        // Replacing the property-scope menu config deletes the opt-out rows of the migrations.
         MenuFixtures.restoreCatalogueOptOut(entityManager);
     }
 

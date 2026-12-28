@@ -73,7 +73,7 @@ class GuestContentTest {
                     "delete from menu_item_config where menu_item_key in ('smart-home', 'home')").executeUpdate();
         });
         // card sets are cleared through the API in the tests that create them;
-        // a menu config replace also deletes V8's opt-out row
+        // a menu config replace also deletes the opt-out rows of the migrations
         MenuFixtures.restoreCatalogueOptOut(entityManager);
     }
 

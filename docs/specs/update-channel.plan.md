@@ -19,9 +19,9 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 **1a Zurückholen**
 - [x] Dateien per `git mv` nach `RESTORE.md`, auch `backend/updater/` und `tools/update/`; Fragmente (Contract, Properties, Audit, Dockerfile, Compose,
       `.gitignore`) einsetzen, alte Verweise (REQ, D, review) raus. `signing-public-keys.pem` löschen
-- [x] Nur `V8__update_channel.sql` kommt zurück, als `V29`; keine V30, kein Feld für Schlüssel, V1 bis V28 unberührt (entgegen `RESTORE.md`).
-      `backend/CLAUDE.md`: statt „Nothing is deployed yet“ gilt, dass angewandte Migrationen nie mehr geändert werden
-- [x] Tests: `MigrationTest` (29), `AuditCoverageTest` (32), `ContractSecuredOperationsDeniedTest` (71/65), `ScheduledJobInventoryTest`, alle aus dem Attic
+- [x] Eine Migration für den Update-Kanal, kein Feld für Schlüssel (entgegen `RESTORE.md`). Erst ab der ersten produktiven Version werden
+      ausgelieferte Migrationen nie mehr geändert (`update-channel.md`)
+- [x] Tests: `MigrationTest`, `AuditCoverageTest` (32), `ContractSecuredOperationsDeniedTest` (71/65), `ScheduledJobInventoryTest`, alle aus dem Attic
 **1b Kanal, Schlüssel, Ablage**
 - [x] Schlüssel je Kanal, Rotation aus der App entfernen. Tests: int-Signatur auf `stable` abgelehnt, auch wenn das Manifest „stable“ sagt; unbekannter Kanal
       startet nicht; fehlende Datei → `no-trusted-keys`, App bereit; `SigningKeyResourceTest`: je Datei zwei Schlüssel, keiner in beiden, kein privater im Repo

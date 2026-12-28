@@ -304,8 +304,7 @@ The auth model, as built:
 - **Named accounts, every one an admin** (`de.gxp.user`, `manager_user`). The
   first account is created on first start from `GXP_ADMIN_USERNAME`
   (default `admin`) and `GXP_ADMIN_PASSWORD` (≥ 8) and both variables are
-  ignored forever afterwards; an instance upgraded from the shared-password
-  schema keeps its credential as user `admin` (Flyway V5 carry-over).
+  ignored forever afterwards.
   Deactivating an account, resetting its password or its second factor drops
   that account's tokens (`UserControl.CredentialsInvalidated` → `AuthControl`).
   A command on the box resets a forgotten password from a process of its own

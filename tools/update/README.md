@@ -215,7 +215,9 @@ asked for the password. Docker warns that it is stored unencrypted; only root ca
 sudo docker --config /etc/gxp/docker login ghcr.io -u nclsgnkl
 ```
 
-**6. Start this version**, by hand for the last time:
+**6. Start this version**, by hand for the last time. If the box has a database from before the migrations were named
+`V1.0.0.001` and so on, this version does not start on it: do `backend/README.md`, "Set the database up anew", from
+its step 2 on. It ends with the updater installed; then go on here with "Afterwards" in step 7.
 
 ```bash
 sudo docker --config /etc/gxp/docker compose pull app
@@ -234,7 +236,9 @@ would refuse every `1.0.0-<n>` as older.
 sudo bash ~/gxp-release/backend/updater/install.sh --channel int --current-version <version>
 ```
 
-If something is missing it changes nothing and says what to do. Afterwards:
+If something is missing it changes nothing and says what to do.
+
+Afterwards:
 
 ```bash
 systemctl list-timers gxp-updater.timer      # LAST is never more than half a minute ago
@@ -295,14 +299,14 @@ removed old image …
 The screens come back, the room is there, `sudo docker compose logs app | grep 'on JVM' | tail -n 1`
 names the version from before.
 
-**With a migration.** On the same branch; CI expects the number of the newest migration in a test:
+**With a migration.** On the same branch; CI expects the version of the newest migration in a test:
 
 ```bash
-echo 'CREATE TABLE probe (id int);' > backend/app/src/main/resources/db/migration/V30__probe.sql
+echo 'CREATE TABLE probe (id int);' > backend/app/src/main/resources/db/migration/V1.0.0.013__probe.sql
 ```
 
-In `backend/app/src/test/java/de/gxp/system/MigrationTest.java` change `assertEquals("29", head` to `"30"`.
-(If there is a newer migration than V29 by now: one more than that, in both places.)
+In `backend/app/src/test/java/de/gxp/system/MigrationTest.java` change `"1.0.0.012"` to `"1.0.0.013"`.
+(If there is a newer migration by now: one more than that, in both places.)
 
 ```bash
 git add backend/app && git commit -m "probe: with a migration" && git push
@@ -360,7 +364,8 @@ images itself; the two backups go like all others.
   and `sudo docker compose up -d --no-build`; for the updater step 7. It keeps its state, keys,
   backups and login.
 - **Changes to stored data** are always Flyway migrations: by them the box recognises that it has
-  to restore the backup when it goes back.
+  to restore the backup when it goes back. A release that replaces migrations, possible during alpha only, is
+  rolled back until you have done `backend/README.md`, "Set the database up anew".
 - **Uninstall, or hand a box on:** `backend/README.md`, "Switch it off, uninstall, hand the box on".
 
 ### Key 1 is stolen or lost

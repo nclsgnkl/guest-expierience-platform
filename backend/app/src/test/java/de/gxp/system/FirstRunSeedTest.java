@@ -62,8 +62,7 @@ class FirstRunSeedTest {
                 .then().statusCode(200)
                 .body("findAll { it.code == '1' }", hasSize(1));
 
-        // 5. platform metadata (V1) is untouched by V2+;
-        //    authenticated since device-pairing-and-guest-api
+        // 5. platform metadata
         given().header("Authorization", "Bearer " + token)
                 .when().get("/api/system/info")
                 .then().statusCode(200)

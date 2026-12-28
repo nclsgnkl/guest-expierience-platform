@@ -10,10 +10,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * One audit row (auth-hardening A4, REQ-620): who, when, from which
+ * One audit row: who, when, from which
  * attributed address, which action on which entity, which field. There is
- * NO value column — by schema (V7), not by convention — so no guest-sensitive
- * value can ever be recorded here (constitution principle 3). Public only
+ * NO value column — by schema, not by convention — so no guest-sensitive
+ * value can ever be recorded here. Public only
  * because {@code de.gxp.audit.control} names it; a {@code de.gxp.audit}
  * internal.
  */

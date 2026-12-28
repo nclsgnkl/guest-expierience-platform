@@ -29,7 +29,7 @@ public final class UpdateTestSupport {
     private UpdateTestSupport() {
     }
 
-    /** Back to the V29 seed (tests share one database) and an empty exchange directory. */
+    /** Back to the seed (tests share one database) and an empty exchange directory. */
     static void reset(EntityManager entityManager, UpdateControl control) throws IOException {
         QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery(
                 "update update_channel set auto_update_enabled = true, apply_at = '04:00', last_check_at = null,"

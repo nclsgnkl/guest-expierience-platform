@@ -349,11 +349,6 @@ curl -s -X PUT https://<host>/api/manager/password \
   password answers are one generic `401 invalid-credentials` after the same
   PBKDF2 work (no wording or timing oracle). On the LAN the attributed
   address is the socket peer; see "Trusted proxy" for the remote case.
-- **Upgrading from an instance before V5** (single shared admin password):
-  the Flyway migration `V5` carries the existing credential over as the
-  active user **`admin`** with its hash unchanged — log in as `admin` with
-  the same password; `GXP_ADMIN_USERNAME`/`GXP_ADMIN_PASSWORD` are ignored
-  because an account exists.
 - The token store is in-memory: **a restart logs everyone out** (deliberate).
 
 ### User management (admin, `/api/manager/users`)
@@ -538,8 +533,11 @@ no multipart) and are strictly checked server-side:
 - Deleting an asset still referenced by the property, a room or a module's content is a
   `409` naming the referrer.
 
-No manual database setup, ever: Flyway migrations under
-`app/src/main/resources/db/migration/` run at startup.
+No manual database setup: Flyway migrations under
+`app/src/main/resources/db/migration/` run at startup. They are named
+`V<product version>.<number>__<topic>.sql`; the three-digit number starts again at `001` with
+each product version and has nothing to do with the number of the build. During alpha they may
+still be replaced: "Set the database up anew" below.
 
 ## Serving the apps (production)
 
@@ -745,6 +743,59 @@ expensive, stated honestly: the next start generates a **new CA** and a
 person must **re-install it in every kiosk's trust store** (device tokens
 live in PostgreSQL, so no re-pairing is needed).
 
+### Set the database up anew (alpha only)
+
+Until the first productive version a release may replace the migrations. It then does not start on
+the database of an earlier one, and changes nothing in it:
+
+- `app` starts again and again: `sudo docker compose ps` shows it as `Restarting` or `Up` for a few seconds,
+  never `healthy`, and `sudo docker compose logs app | grep 'failed validation'` finds something. The version
+  from before still runs on this database.
+- With the updater the box goes back by itself: `outcome=rolled-back` with `container-restarting` or
+  `health-timeout`. Every later release ends the same way, each time with some minutes without a
+  connection, until you have done this.
+
+**Lost for good:** property, rooms, stays, texts, images, accounts, paired screens, timetable, map,
+settings and the audit trail. A backup does not bring them back: it only fits the version it comes from.
+The certificates stay, so every tablet goes on trusting the box.
+
+1. **Updater installed?** Stop it with the three commands in "Backup & restore" and go on only when the last
+   one does not say `in-progress`.
+2. **Get the release:** `tools/update/README.md`, section 7, steps 3 and 4; without an updater so far steps 1 to 5.
+   Then `.env` names the new image in `GXP_IMAGE`, and you know its `<version>`. For the first account add
+   `GXP_ADMIN_PASSWORD=<at least 8 characters>` to `.env`, and download the image while the old version still runs:
+   ```bash
+   cd /opt/gxp/backend
+   sudo nano .env
+   sudo docker --config /etc/gxp/docker compose pull app
+   ```
+3. **Look at the name of the database volume.** This must print `gxp_gxp-pgdata /var/lib/postgresql/data`; if not, stop here:
+   ```bash
+   sudo docker inspect -f '{{range .Mounts}}{{.Name}} {{.Destination}}{{end}}' "$(sudo docker compose ps -aq db)"
+   ```
+4. **Delete it**, and nothing else. Never use `down -v` or `prune` for this: they also take the certificates, or
+   what belongs to other services on the box.
+   ```bash
+   sudo docker compose rm -sf app db
+   sudo docker volume rm gxp_gxp-pgdata
+   sudo docker volume ls -q --filter name=gxp_     # gxp_gxp-tls and gxp_gxp-updates are still there
+   ```
+5. **Start.** When `app` is `healthy`, log in as `admin` and take the password out of `.env` again:
+   ```bash
+   sudo docker compose up -d --no-build
+   sudo docker compose ps                          # again until app is healthy; a Pi 4 takes up to 5 minutes
+   sudo sed -i '/^GXP_ADMIN_PASSWORD=/d' .env && sudo docker compose up -d --no-build
+   ```
+6. **Install the updater, or install it again**; that starts its timer. Its old state names the old version and would be
+   kept, and the old backups fit no longer but hold guest names, so both go first:
+   ```bash
+   sudo rm -rf /var/lib/gxp-updater/state.json /var/lib/gxp/backups
+   sudo bash ~/gxp-release/backend/updater/install.sh --channel int --current-version <version>
+   ```
+   If it stops because the box trusts other keys, add `--replace-key`; the files from step 2 bring the current ones.
+7. Set up the property in the manager app, pair every screen again, and delete backups of your own, such as
+   `~/gxp-backup.dump`. Automatic updates are on again, whatever was set before.
+
 ## Permanent stays
 
 For a **single-apartment deployment** (one box, one property, a handful of
@@ -851,7 +902,7 @@ sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why th
 | `none` | No attempt yet. |
 | `in-progress` | Running, or cut off; the next run goes on by itself. If that does not change: see below. |
 | `applied` | The new version runs. |
-| `rolled-back` | The new version was not healthy (`message`), the previous one runs. Publish a repaired one. |
+| `rolled-back` | The new version was not healthy (`message`), the previous one runs. Publish a repaired one; during alpha see also "Set the database up anew". |
 | `rolled-back-with-restore` | The same, and the backup of the database was put back. |
 | `rollback-failed` | Needs you: see below. With `backup-too-old` the backup is more than a day old, or the clock was wrong; the box did not put it over newer data, and the app may be off. |
 | `pull-failed` | Download failed, the box tries again. With `registry-login`: the login below is missing or expired. |

@@ -9,11 +9,10 @@ import jakarta.persistence.Table;
 
 /**
  * Entity — state only, no persistence methods (Panache repository pattern).
- * Schema and seed come from Flyway {@code V1__foundation_baseline.sql}.
  *
  * <p>The TYPE is {@code public} only because Java has no sub-package
- * visibility and {@code de.gxp.system.control.InstanceInfoRepository} names it
- * (spec §4, constitution v1.6.0). Referencing it from outside
+ * visibility and {@code de.gxp.system.control.InstanceInfoRepository} names it.
+ * Referencing it from outside
  * {@code de.gxp.system} is a violation — caught by
  * {@code FeatureInternalsImportTest} and {@code EntityExposureTest}, not by the
  * compiler.

@@ -13,9 +13,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * One single-use recovery code of a manager account (auth-hardening REQ-616,
- * design D10): SHA-256-hex of the code at rest, never the code; {@code usedAt}
- * set = spent. Rows die with the user ({@code ON DELETE CASCADE}, V6).
+ * One single-use recovery code of a manager account:
+ * SHA-256-hex of the code at rest, never the code; {@code usedAt}
+ * set = spent. Rows die with the user ({@code ON DELETE CASCADE}).
  * Public only because {@code de.gxp.user.control} names it; a
  * {@code de.gxp.user} internal.
  */

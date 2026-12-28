@@ -31,7 +31,7 @@ class MenuDisableGuardTest {
     @Inject
     EntityManager entityManager;
 
-    /** Replacing the property-scope config deletes V8's opt-out row. */
+    /** Replacing the property-scope config deletes the seeded opt-out rows. */
     @AfterEach
     void restoreCatalogueOptOut() {
         MenuFixtures.resetPropertyConfig(entityManager);
@@ -89,8 +89,8 @@ class MenuDisableGuardTest {
                     .body("details[0].message", org.hamcrest.Matchers.containsString("info/check-out"));
             // Rejected atomically — the scope carries no row for the key the
             // PUT tried to write. (Asserted per key, not as an empty scope:
-            // the property scope legitimately holds V8's opt-out
-            // row. Naming the key under test proves the same atomicity.)
+            // the property scope legitimately holds the seeded
+            // opt-out rows. Naming the key under test proves the same atomicity.)
             given().header("Authorization", "Bearer " + token)
                     .when().get("/api/manager/menu-config")
                     .then().statusCode(200)

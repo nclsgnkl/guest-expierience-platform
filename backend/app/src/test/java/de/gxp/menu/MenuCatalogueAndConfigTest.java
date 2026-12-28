@@ -45,9 +45,9 @@ class MenuCatalogueAndConfigTest {
     }
 
     /**
-     * Every test here replaces the property-scope config, which deletes V8's
-     * opt-out row. Restore it so the shared database is handed on in the
-     * state the migration left it.
+     * Every test here replaces the property-scope config, which deletes the
+     * seeded opt-out rows. Restore them so the shared database is handed on in the
+     * state the migrations left it.
      */
     @AfterEach
     void restoreCatalogueOptOut() {

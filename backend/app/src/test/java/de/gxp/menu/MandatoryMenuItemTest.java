@@ -54,7 +54,7 @@ class MandatoryMenuItemTest {
 
     /**
      * One case below replaces the property-scope menu config, which also deletes
-     * V8's opt-out row. The native {@code home} row of the legacy case is
+     * the seeded opt-out rows. The native {@code home} row of the legacy case is
      * removed here too.
      */
     @AfterEach
@@ -131,8 +131,8 @@ class MandatoryMenuItemTest {
 
     @Test
     void anIconOrLabelOverrideOnHomeIsStillAllowed() {
-        // V9 takes away enablement and ordering ONLY — the two fields the
-        // guard covers. Everything else a manager can say about `home` stands.
+        // The guard covers enablement and ordering ONLY.
+        // Everything else a manager can say about `home` stands.
         given().header("Authorization", "Bearer " + adminToken)
                 .contentType("application/json")
                 .body(List.of(Map.of("menuItemKey", "home", "iconOverride", "phosphorHouseLine",
@@ -148,8 +148,8 @@ class MandatoryMenuItemTest {
 
     @Test
     void aLegacyDisabledAndReorderedRowIsInert() {
-        // The state V9 repairs and the guard now prevents: written before
-        // either existed, so it can only be arranged past the API. Resolution
+        // The guard prevents this state, so it can only be arranged past
+        // the API. Resolution
         // must ignore it entirely rather than honour it — that is what makes
         // the old 404 unreachable instead of merely handled.
         QuarkusTransaction.requiringNew().run(() -> entityManager
