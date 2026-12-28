@@ -36,7 +36,9 @@ import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.update.ManifestServer;
 import de.gxp.update.TestSigningKeys;
 import de.gxp.update.entity.UpdateChannel;
+import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -51,6 +53,9 @@ import jakarta.persistence.EntityManager;
 class UpdateCheckTest {
 
     private static final Clock FIXED = Clock.fixed(Instant.parse("2026-09-01T10:00:00Z"), ZoneOffset.UTC);
+
+    /** Seconds; the pause is random, so only a huge range makes a short one practically impossible. */
+    private static final long ENDLESS = 1_000_000_000L;
 
     @Inject
     UpdateControl control;
@@ -373,6 +378,29 @@ class UpdateCheckTest {
         box.checkEveryMinute();
         assertTrue(files.readDesired().isEmpty(), "automatic updates are off");
         assertEquals("1.0.2", box.status().getAvailable().getVersion());
+    }
+
+    @Test
+    void theHourlyCheckPausesFirstAndShutdownEndsThePauseWithoutACheck() throws Exception {
+        UpdateControl box = UpdateTestSupport.box("stable", TestSigningKeys.PUBLIC_SET_RESOURCE, ENDLESS);
+        int before = ManifestServer.hits();
+        CompletableFuture<Void> check = CompletableFuture.runAsync(box::checkForUpdate);
+        assertThrows(TimeoutException.class, () -> check.get(1, TimeUnit.SECONDS), "it pauses");
+
+        box.onStop(new ShutdownEvent());
+        check.get(5, TimeUnit.SECONDS);
+        assertEquals(before, ManifestServer.hits());
+        assertEquals("never-checked", store.load().lastCheckOutcome);
+        assertTrue(Arc.container().beanManager().resolveObserverMethods(new ShutdownEvent()).stream()
+                .anyMatch(observer -> observer.getBeanClass() == UpdateControl.class), "Quarkus calls it");
+    }
+
+    @Test
+    void theHourlyCheckDoesNotPauseWhileUpdatesAreOff() throws Exception {
+        UpdateControl box = UpdateTestSupport.box("stable", TestSigningKeys.PUBLIC_SET_RESOURCE, ENDLESS);
+        box.useBaseUrl(null, true);
+        CompletableFuture.runAsync(box::checkForUpdate).get(5, TimeUnit.SECONDS);
+        assertEquals("not-configured", store.load().lastCheckOutcome);
     }
 
     @Test

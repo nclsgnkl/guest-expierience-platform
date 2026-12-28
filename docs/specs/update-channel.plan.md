@@ -69,7 +69,8 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 - [ ] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
       eine Datei mit neuem `applyNotBefore` und gleichem, noch nicht erledigtem `requestedAt` gilt und läuft einmal. Eine zurückgerollte Version merkt er
       sich selbst und lehnt sie bei `auto` ab, mit `attemptedVersion` und einem Code außerhalb der vier unten. Fehler beim Spiegeln von `state.json`
-      (etwa ein Verzeichnis dort) beenden den Lauf nie
+      (etwa ein Verzeichnis dort) beenden den Lauf nie. Das Ablehnen ist Pflicht: Ist `state.json` unlesbar, fordert die App die zurückgerollte Version
+      wieder an. Test mit abgeschnittener `state.json`
 - [ ] `state.json` bei jedem Versuch, auch `disk-full` und `interrupted`: `lastRequestedAt` (genaue Kopie), `attemptedVersion`, `updatedAt` (ab da zählt
       die App die 15 min). `pull-failed`, `disk-full`, `backup-failed`, `interrupted` nur, wenn nie getauscht wurde; jeder andere Code heißt: kein neuer
       Versuch von selbst. Neu: `rolledBackVersion` (Version oder `null`), bleibt über spätere Versuche und `config-failed`; auch in Fixtures und `parse.sh`

@@ -78,6 +78,7 @@ class ExchangeFiles {
 
     private final Path directory;
     private final ObjectMapper lenient = new ObjectMapper(); // readTree only — nothing is bound
+    private volatile boolean stateUnreadable;
 
     @Inject
     ExchangeFiles(@ConfigProperty(name = "gxp.update.exchange-dir") String directory) {
@@ -161,10 +162,11 @@ class ExchangeFiles {
 
     // ------------------------------------------------------------ state.json (written by the updater)
 
-    /** Missing → empty; unreadable or any value outside its regex → empty + one class-name log line. */
+    /** Missing → empty; unreadable or any value outside its regex → empty, logged by class name when it starts. */
     Optional<UpdaterState> readState() {
         Path file = directory.resolve(STATE_FILE);
         if (!Files.isRegularFile(file)) {
+            stateUnreadable = false;
             return Optional.empty();
         }
         try {
@@ -173,7 +175,7 @@ class ExchangeFiles {
                 throw new IllegalArgumentException("state is not a JSON object");
             }
             Instant lastRequestedAt = instant(node, "lastRequestedAt", false);
-            return Optional.of(new UpdaterState(new UpdaterStateDto()
+            UpdaterState state = new UpdaterState(new UpdaterStateDto()
                     .updatedAt(instant(node, "updatedAt", true).atOffset(ZoneOffset.UTC))
                     .lastAttemptAt(offset(instant(node, "lastAttemptAt", false)))
                     .attemptedVersion(text(node, "attemptedVersion", SemanticVersion.PATTERN, false))
@@ -184,9 +186,14 @@ class ExchangeFiles {
                     .previousImage(text(node, "previousImage", ManifestParser.ARTIFACT_REF, false))
                     .backupFile(text(node, "backupFile", BACKUP_FILE, false))
                     .message(text(node, "message", CODE, false)), lastRequestedAt,
-                    text(node, "rolledBackVersion", SemanticVersion.PATTERN, false)));
+                    text(node, "rolledBackVersion", SemanticVersion.PATTERN, false));
+            stateUnreadable = false;
+            return Optional.of(state);
         } catch (IOException | RuntimeException e) {
-            LOG.warnf("Updater state file unreadable: %s", e.getClass().getName());
+            if (!stateUnreadable) {
+                stateUnreadable = true;
+                LOG.warnf("Updater state file unreadable: %s", e.getClass().getName());
+            }
             return Optional.empty();
         }
     }

@@ -7,13 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +66,7 @@ class UpdateApiTest {
 
     @AfterEach
     void cleanUp() throws IOException {
+        UpdateTestSupport.useClock(Clock.systemUTC());
         UpdateTestSupport.useToken(null);
         ManifestServer.serveNothing();
         resetRowAndFiles();
@@ -182,6 +187,62 @@ class UpdateApiTest {
                 .body("available.version", equalTo("1.0.1"))
                 .body("scheduledFor", nullValue());
         assertFalse(Files.exists(EXCHANGE.resolve("desired-update.json")));
+    }
+
+    @Test
+    void settingsAndCheckAnswerNormallyWhenTheExchangeDirectoryCannotBeWritten() throws IOException {
+        ManifestServer.serveFixture();
+        LogSweep log = new LogSweep();
+        log.start();
+        try (Closeable unwritable = UpdateTestSupport.unwritableExchange()) {
+            given().header("Authorization", "Bearer " + token)
+                    .when().post("/api/manager/updates/check").then().statusCode(200)
+                    .body("lastCheckOutcome", equalTo("update-available"))
+                    .body("available.version", equalTo("1.0.1"));
+            given().header("Authorization", "Bearer " + token).contentType("application/json")
+                    .body(Map.of("autoUpdateEnabled", true, "applyAt", "23:30"))
+                    .when().put("/api/manager/updates/settings").then().statusCode(200)
+                    .body("applyAt", equalTo("23:30"));
+        } finally {
+            log.stop();
+        }
+        assertEquals(List.of("update-check update null", "update update-settings 1 applyAt"), auditShapes());
+        assertEquals(2, log.fullText().split("Update reconcile failed", -1).length - 1, log.fullText());
+    }
+
+    @Test
+    void applyFailsWhenTheRequestCannotReachTheUpdater() throws IOException {
+        ManifestServer.serveFixture();
+        check("update-available");
+        try (Closeable unwritable = UpdateTestSupport.unwritableExchange()) {
+            given().header("Authorization", "Bearer " + token)
+                    .when().post("/api/manager/updates/apply").then().statusCode(500);
+        }
+        assertTrue(Files.readString(EXCHANGE.resolve("desired-update.json")).contains("\"requestedBy\": \"auto\""));
+        assertEquals(List.of("update-check update null", "update-apply update 1.0.1"), auditShapes());
+    }
+
+    @Test
+    void aCheckThatFailsIsAuditedAllTheSame() {
+        UpdateTestSupport.useClock(new Clock() {
+            @Override
+            public Instant instant() {
+                throw new IllegalStateException("no outcome can be recorded");
+            }
+
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+        });
+        given().header("Authorization", "Bearer " + token)
+                .when().post("/api/manager/updates/check").then().statusCode(500);
+        assertEquals(List.of("update-check update null"), auditShapes());
     }
 
     @Test

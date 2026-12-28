@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import de.gxp.api.model.UpdaterStateDto;
+import de.gxp.infrastructure.testsupport.LogSweep;
 
 /**
  * The app's half of the file contract against the SHARED fixture under
@@ -155,6 +156,38 @@ class ExchangeFilesTest {
         String newer = new String(fixture("state-applied.json"), StandardCharsets.UTF_8).replace("\"applied\"", "\"paused-by-operator\"");
         Files.writeString(directory.resolve("state.json"), newer);
         assertEquals("paused-by-operator", files.readState().orElseThrow().dto().getOutcome(), "a newer updater's code still renders");
+    }
+
+    @Test
+    void anUnreadableStateIsLoggedWhenItStartsNotAtEveryRead() throws IOException {
+        ExchangeFiles files = new ExchangeFiles(directory);
+        Path state = directory.resolve("state.json");
+        LogSweep log = new LogSweep();
+        log.start();
+        try {
+            Files.writeString(state, "{\"schemaVersion\": 1, \"upd");
+            files.readState();
+            files.readState();
+            assertEquals(1, warnings(log));
+
+            Files.write(state, fixture("state-applied.json"));
+            files.readState();
+            Files.writeString(state, "");
+            files.readState();
+            assertEquals(2, warnings(log), "it was readable in between");
+
+            Files.delete(state);
+            files.readState();
+            Files.writeString(state, "");
+            files.readState();
+            assertEquals(3, warnings(log), "it was gone in between");
+        } finally {
+            log.stop();
+        }
+    }
+
+    private static int warnings(LogSweep log) {
+        return log.fullText().split("Updater state file unreadable", -1).length - 1;
     }
 
     @Test

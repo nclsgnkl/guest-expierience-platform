@@ -15,7 +15,9 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -30,6 +32,7 @@ import de.gxp.property.control.PropertyControl;
 import de.gxp.update.entity.UpdateChannel;
 import de.gxp.update.entity.UpdateChannelMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -67,6 +70,7 @@ public class UpdateControl {
     private final String channel;
     private final long jitterSeconds;
     private final ReentrantLock checkLock = new ReentrantLock();
+    private final CountDownLatch stopping = new CountDownLatch(1);
 
     /** Read per check; a package-private override exists for the test cases that need another value. */
     private volatile String baseUrl;
@@ -106,27 +110,32 @@ public class UpdateControl {
         if (!CHANNELS.contains(channel)) {
             throw new IllegalStateException("GXP_UPDATE_CHANNEL must be int or stable");
         }
-        try {
-            reconcileDesiredUpdate();
-        } catch (RuntimeException e) { // updates never keep the box from starting
-            LOG.warnf("Update reconcile at start failed: %s", e.getClass().getName());
-        }
+        tryReconcile(); // updates never keep the box from starting
+    }
+
+    /** Quarkus sends this before it waits for the worker threads; a check still in its pause would outlast {@code docker stop}. */
+    void onStop(@Observes ShutdownEvent event) {
+        stopping.countDown();
     }
 
     // ------------------------------------------------------------ scheduler entry points
 
-    /** Hourly, for stable: sleeps 0..jitter seconds (a fleet must not hit the server in one second), then checks. */
+    /**
+     * Hourly, for stable: pauses 0..jitter seconds (a fleet must not hit the server in one second), then checks.
+     * No pause while updates are off, and no check once the app is stopping.
+     */
     public void checkForUpdate() {
         if (installsAtOnce()) {
             return; // checkEveryMinute does it
         }
-        if (jitterSeconds > 0) {
-            try {
-                Thread.sleep(Duration.ofSeconds(ThreadLocalRandom.current().nextLong(jitterSeconds + 1)));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+        long pause = whyOff() == null ? ThreadLocalRandom.current().nextLong(jitterSeconds + 1) : 0;
+        try {
+            if (stopping.await(pause, TimeUnit.SECONDS)) {
                 return;
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
         }
         runCheck();
     }
@@ -188,6 +197,15 @@ public class UpdateControl {
             return;
         }
         files.writeDesired(desired(row, newRequestTime(now, handled), ExchangeFiles.REQUESTED_BY_AUTO, next));
+    }
+
+    /** For callers whose own work is done without it; the scheduler tries again within 15 minutes. */
+    private void tryReconcile() {
+        try {
+            reconcileDesiredUpdate();
+        } catch (RuntimeException e) {
+            LOG.warnf("Update reconcile failed: %s", e.getClass().getName());
+        }
     }
 
     /** One automatic attempt per version, unless it failed before the versions were swapped. */
@@ -287,7 +305,7 @@ public class UpdateControl {
             auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_UPDATE_SETTINGS, "1",
                     AuditControl.changedFields(before, request));
         });
-        reconcileDesiredUpdate();
+        tryReconcile();
         return status();
     }
 
@@ -303,20 +321,23 @@ public class UpdateControl {
             store.recordManualRequest(row.availableVersion, requestedAt);
             auditControl.record(AuditControl.ACTION_UPDATE_APPLY, AuditControl.ENTITY_UPDATE, row.availableVersion, null);
         });
-        reconcileDesiredUpdate();
+        reconcileDesiredUpdate(); // a failure reaches the manager: without the file the updater knows of no request
         return status();
     }
 
     /**
      * NOT transactional: the check talks HTTP for up to ~15 s; the audit
      * row opens its own transaction afterwards. The row is written even when
-     * a concurrent check held the lock and this call only returned its
+     * the check fails or a concurrent check held the lock and this call only returned its
      * outcome: what is audited is that the manager ASKED, and
      * the returned status carries the outcome of the check that ran.
      */
     public UpdateStatusDto checkNow() {
-        runCheck();
-        auditControl.record(AuditControl.ACTION_UPDATE_CHECK, AuditControl.ENTITY_UPDATE, null, null);
+        try {
+            runCheck();
+        } finally {
+            auditControl.record(AuditControl.ACTION_UPDATE_CHECK, AuditControl.ENTITY_UPDATE, null, null);
+        }
         return status();
     }
 
@@ -329,7 +350,7 @@ public class UpdateControl {
         }
         try {
             UpdateCheckOutcome outcome = fetchAndDecide();
-            reconcileDesiredUpdate();
+            tryReconcile();
             return outcome;
         } finally {
             checkLock.unlock();

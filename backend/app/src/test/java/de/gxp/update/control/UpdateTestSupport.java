@@ -1,5 +1,6 @@
 package de.gxp.update.control;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,11 +48,31 @@ public final class UpdateTestSupport {
         Arc.container().instance(ManifestClient.class).get().useToken(token);
     }
 
+    /** The clock the running application goes by from now on. */
+    public static void useClock(Clock clock) {
+        Arc.container().instance(UpdateControl.class).get().useClock(clock);
+    }
+
+    /** Puts a file where the exchange directory belongs, so that nothing can be written there, until closed. */
+    public static Closeable unwritableExchange() throws IOException {
+        Path aside = EXCHANGE.resolveSibling("update-exchange-aside");
+        Files.move(EXCHANGE, aside);
+        Files.createFile(EXCHANGE);
+        return () -> {
+            Files.delete(EXCHANGE);
+            Files.move(aside, EXCHANGE);
+        };
+    }
+
     /** The control of a box on {@code channel}, running 1.0.0; row, files and server are the shared ones. */
     static UpdateControl box(String channel, String keyResource) {
+        return box(channel, keyResource, 0);
+    }
+
+    static UpdateControl box(String channel, String keyResource, long jitterSeconds) {
         return new UpdateControl(bean(UpdateStateStore.class), bean(ExchangeFiles.class), bean(ManifestClient.class),
                 bean(ManifestVerifier.class), new SigningKeyLoader(keyResource), bean(PropertyControl.class),
-                bean(AuditControl.class), "1.0.0", Optional.of(ManifestServer.url()), channel, 0, true);
+                bean(AuditControl.class), "1.0.0", Optional.of(ManifestServer.url()), channel, jitterSeconds, true);
     }
 
     private static <T> T bean(Class<T> type) {
