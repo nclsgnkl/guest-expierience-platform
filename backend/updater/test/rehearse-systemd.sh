@@ -165,7 +165,7 @@ assert_eq "GET /api/manager/updates → updater.outcome" applied "$(manager_upda
 assert_eq "journal: every line is the script's own, and a notice" "" "$(unit_journal "$T3" | grep -v '^gxp-updater: ' || true)"
 
 say "install.sh again → nothing is lost, the timer runs"
-kept() { cat -- "$SHADOW" /etc/gxp/updater.conf /etc/gxp/docker/config.json; ls -- "$BACKUPS"; }
+kept() { (cd -- "$BACKUPS" && sha256sum -- "$SHADOW" /etc/gxp/updater.conf /etc/gxp/docker/config.json *) | cut -c1-12 | tr '\n' ' '; }
 before="$(kept)"
 install_out="$("${INSTALL[@]}" 2>&1)" && install_rc=0 || install_rc=$?
 printf '%s\n' "$install_out" | sed 's/^/     install: /'

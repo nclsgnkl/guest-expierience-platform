@@ -115,7 +115,7 @@ EOF
     assert_eq "state.outcome" rolled-back-with-restore "$(state outcome)"
     assert_eq "state.rolledBack" true "$(state_bool rolledBack)"
     assert_eq "state.message (why the new image failed)" flyway-failed "$(state message)"
-    assert_eq "updater log names the one failed boot" 1 "$(printf '%s\n' "$UPDATER_LOG" | grep -c 'flyway-failed')"
+    assert_eq "updater log names the one failed boot" 1 "$(printf '%s\n' "$UPDATER_LOG" | grep -c 'unhealthy (flyway-failed)')"
     assert_eq "state.currentImage (the old one)" "$BASE_IMAGE" "$(state currentImage)"
     assert_eq ".env GXP_IMAGE back to the old image" "$BASE_IMAGE" "$(env_image)"
     assert_eq "running container image" "$BASE_IMAGE" "$(docker inspect -f '{{.Config.Image}}' -- "$(compose ps -q app)")"
@@ -237,6 +237,7 @@ EOF
     say "...the restore by hand, as backend/README.md has it"
     by_hand="$(sed -n '/^restore_dump() {$/,/^}$/p' "$BACKEND_DIR/README.md" | sed 's/sudo //')"
     assert_ok "found there" test -n "$by_hand"
+    dumped="$(database_sum)"
     restore_by_hand() { (cd -- "$COMPOSE_DIR" && export COMPOSE_PROJECT_NAME="$PROJECT" && eval "$by_hand" && restore_dump) < "$1"; }
     sql "CREATE TABLE after_the_dump(v int); UPDATE rehearsal_marker SET v = 'after the dump'" >/dev/null
     before="$(database_sum)"
@@ -248,7 +249,7 @@ EOF
     assert_eq "no cut dump counts as restored" "" "$restored"
     assert_eq "not a byte of the database has changed" "$before" "$(database_sum)"
     assert_ok "the whole one is restored" restore_by_hand "$WORK/whole.dump"
-    assert_eq "...and it is the one from the dump" "written-before-the-update " "$(marker) $(sql "SELECT to_regclass('after_the_dump')")"
+    assert_eq "...to the same database as the updater's own restore" "$dumped" "$(database_sum)"
     assert_eq "no guest's name in PostgreSQL's log" 0 "$(compose logs db 2>&1 | grep -c Geheim || true)"
     cleanup
 }
