@@ -31,10 +31,12 @@ import com.sun.net.httpserver.HttpServer;
 
 import de.gxp.infrastructure.testsupport.LogSweep;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
+import de.gxp.update.control.UpdateControl;
 import de.gxp.update.control.UpdateTestSupport;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
@@ -51,6 +53,8 @@ class UpdateApiTest {
 
     @Inject
     EntityManager entityManager;
+    @Inject
+    UpdateControl updates;
 
     private String token;
     private long auditMark;
@@ -208,6 +212,50 @@ class UpdateApiTest {
         }
         assertEquals(List.of("update-check update null", "update update-settings 1 applyAt"), auditShapes());
         assertEquals(2, log.fullText().split("Update reconcile failed", -1).length - 1, log.fullText());
+    }
+
+    @Test
+    void settingsFailWhileAnOlderRequestCannotBeReplacedButAreSavedAndCorrectTheFileLater() throws IOException {
+        ManifestServer.serveFixture();
+        check("update-available");
+        Path desired = EXCHANGE.resolve("desired-update.json");
+        String old = Files.readString(desired);
+        try (Closeable readOnly = UpdateTestSupport.readOnlyExchange()) {
+            putSettings(true, "23:30").statusCode(500);
+            assertStoredSettings(true, "23:30");
+            putSettings(false, "23:30").statusCode(500);
+            assertStoredSettings(false, "23:30");
+            assertEquals(old, Files.readString(desired));
+        }
+        assertEquals(List.of("update-check update null", "update update-settings 1 applyAt",
+                "update update-settings 1 autoUpdateEnabled"), auditShapes());
+
+        updates.reconcileDesiredUpdate();
+        assertFalse(Files.exists(desired), "the scheduler's next run removes it");
+    }
+
+    @Test
+    void settingsAnswerNormallyInAReadOnlyDirectoryWithoutAnOlderRequest() throws IOException {
+        ManifestServer.serveFixture();
+        try (Closeable readOnly = UpdateTestSupport.readOnlyExchange()) {
+            check("update-available");
+            putSettings(true, "23:30").statusCode(200).body("applyAt", equalTo("23:30"));
+            putSettings(false, "23:30").statusCode(200).body("autoUpdateEnabled", equalTo(false));
+        }
+        assertFalse(Files.exists(EXCHANGE.resolve("desired-update.json")));
+    }
+
+    private ValidatableResponse putSettings(boolean autoUpdateEnabled, String applyAt) {
+        return given().header("Authorization", "Bearer " + token).contentType("application/json")
+                .body(Map.of("autoUpdateEnabled", autoUpdateEnabled, "applyAt", applyAt))
+                .when().put("/api/manager/updates/settings").then();
+    }
+
+    private void assertStoredSettings(boolean autoUpdateEnabled, String applyAt) {
+        given().header("Authorization", "Bearer " + token)
+                .when().get("/api/manager/updates").then().statusCode(200)
+                .body("autoUpdateEnabled", equalTo(autoUpdateEnabled))
+                .body("applyAt", equalTo(applyAt));
     }
 
     @Test

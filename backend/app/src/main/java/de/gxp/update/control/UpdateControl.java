@@ -289,7 +289,10 @@ public class UpdateControl {
         return status;
     }
 
-    /** Audited one row per changed field; the desired file is reconciled at once. */
+    /**
+     * Audited one row per changed field; the desired file is reconciled at once. Fails if an older request stays
+     * behind; the settings are saved all the same, and the scheduler corrects the file.
+     */
     public UpdateStatusDto updateSettings(UpdateSettingsRequest request) {
         LocalTime applyAt;
         try {
@@ -305,7 +308,14 @@ public class UpdateControl {
             auditControl.record(AuditControl.ACTION_UPDATE, AuditControl.ENTITY_UPDATE_SETTINGS, "1",
                     AuditControl.changedFields(before, request));
         });
-        tryReconcile();
+        try {
+            reconcileDesiredUpdate();
+        } catch (RuntimeException e) {
+            if (files.mayHoldDesired()) {
+                throw e; // the updater could still install by the old request, so the manager must not read "off"
+            }
+            LOG.warnf("Update reconcile failed: %s", e.getClass().getName());
+        }
         return status();
     }
 

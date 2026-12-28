@@ -5,10 +5,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.Set;
 
 import de.gxp.audit.control.AuditControl;
 import de.gxp.property.control.PropertyControl;
@@ -62,6 +65,13 @@ public final class UpdateTestSupport {
             Files.delete(EXCHANGE);
             Files.move(aside, EXCHANGE);
         };
+    }
+
+    /** Write-protects the exchange directory with everything in it, until closed. */
+    public static Closeable readOnlyExchange() throws IOException {
+        Set<PosixFilePermission> before = Files.getPosixFilePermissions(EXCHANGE);
+        Files.setPosixFilePermissions(EXCHANGE, PosixFilePermissions.fromString("r-xr-xr-x"));
+        return () -> Files.setPosixFilePermissions(EXCHANGE, before);
     }
 
     /** The control of a box on {@code channel}, running 1.0.0; row, files and server are the shared ones. */

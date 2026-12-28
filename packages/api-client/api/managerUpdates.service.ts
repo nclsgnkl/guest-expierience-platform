@@ -209,7 +209,7 @@ export class ManagerUpdatesService extends BaseService {
 
     /**
      * Switch automatic updates and set the daily apply time
-     * applyAt is HH:MM in the property\&#39;s timezone. Audited (one row per changed field). The desired-update file is reconciled immediately.
+     * applyAt is HH:MM in the property\&#39;s timezone. Audited (one row per changed field). The desired-update file is reconciled immediately; if an older one stays behind because it cannot be replaced, the answer is 500 although the settings are stored.
      * @endpoint put /api/manager/updates/settings
      * @param updateSettingsRequest 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

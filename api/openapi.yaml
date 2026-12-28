@@ -684,7 +684,9 @@ paths:
       summary: Switch automatic updates and set the daily apply time
       description: >-
         applyAt is HH:MM in the property's timezone. Audited (one row per
-        changed field). The desired-update file is reconciled immediately.
+        changed field). The desired-update file is reconciled immediately; if
+        an older one stays behind because it cannot be replaced, the answer is
+        500 although the settings are stored.
       security:
         - bearerAuth: []
       requestBody:

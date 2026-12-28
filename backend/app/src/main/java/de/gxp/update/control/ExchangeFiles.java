@@ -118,6 +118,11 @@ class ExchangeFiles {
         }
     }
 
+    /** Also true if the directory is closed to the app: the updater is root and may see a file the app cannot. */
+    boolean mayHoldDesired() {
+        return Files.isDirectory(directory) && !Files.notExists(directory.resolve(DESIRED_FILE));
+    }
+
     /** The app's own file read back (after a restart); anything not exactly our layout is "none". */
     Optional<DesiredUpdate> readDesired() {
         Path file = directory.resolve(DESIRED_FILE);
