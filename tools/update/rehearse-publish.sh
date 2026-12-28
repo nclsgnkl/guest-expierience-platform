@@ -104,3 +104,61 @@ echo '{}' > "$work/damaged/manifest/int.json"
 git -C "$work/damaged" commit --quiet -am damaged
 git -C "$work/damaged" push --quiet origin HEAD
 is_refused "an unreadable published manifest" "$key" 1.0.14 "no readable version"
+
+# ---------------------------------------------------------------- the commands of README.md
+# block TEXT — the code block of the README with TEXT in it, without its indent
+block() {
+    awk -v text="$1" '/^ *```bash$/ { inside = 1; code = ""; found = 0; next }
+        /^ *```$/ { if (inside && found) { printf "%s", code; exit } inside = 0; next }
+        inside { code = code $0 "\n"; if (index($0, text)) found = 1 }' "$root/tools/update/README.md"
+}
+export HOME="$work/home"          # the owner's computer and, for ssh, the box
+mkdir -p "$HOME/gxp-release"
+rm -rf -- "$work/store.git"
+git init --quiet --bare "$work/store.git"
+mkdir -p "$source_repo/backend/app/src/main/resources/update"
+owner_keys="$source_repo/backend/app/src/main/resources/update/int-public-keys.pem"
+cat "$keys/test-signing-public-key-2.pem" "$keys/test-signing-public-key.pem" > "$owner_keys"
+commit_source
+released="$(git -C "$source_repo" rev-parse HEAD)"
+git -C "$source_repo" commit --quiet --allow-empty -m "after the release"
+git clone --quiet "$source_repo" "$work/checkout"
+publish "$key" 1.0.15 || problem "README: the release before"
+git clone --quiet "$store" "$HOME/gxp-int-manifest"
+gh() { git -C "$store" log -1 --format=%B -- manifest/int.json; }     # both calls: only `Source:` is looked for
+ssh() { HOME="$HOME" bash -c "$2"; }
+sudo() { "$@"; }
+export -f gh ssh sudo
+export store
+copy_files() { # LABEL EXPECTED-COMMIT-OR-EMPTY — section 7, step 3
+    rm -rf -- "$HOME/gxp-release"
+    mkdir "$HOME/gxp-release"
+    echo before > "$HOME/gxp-release/marker"
+    (cd "$work/checkout" && bash -c "$(block 'git archive' | sed 's/^box=.*/box=box/')") > "$work/output" 2>&1 || problem "$1: failed"
+    if [[ -n "$2" ]]; then
+        cmp -s "$owner_keys" "$HOME/gxp-release/backend/app/src/main/resources/update/int-public-keys.pem" || problem "$1: the files are not there"
+        [[ ! -e "$HOME/gxp-release/marker" ]] || problem "$1: the old files are still there"
+    else
+        [[ -e "$HOME/gxp-release/marker" ]] || problem "$1: the box was emptied"
+        says 'STOP, nothing was copied: the newest commit'
+    fi
+    echo "ok   $1"
+}
+sign_block="$(block 'new keys"' | sed "s|<version>|1.0.16|; s|<commit>|${released::12}|; s|<digest>|$digest|; s|<signing-private-key-2.pem>|$keys/test-signing-private-key-2.pem|")"
+(cd "$work/checkout" && bash -euc "$sign_block") > "$work/output" 2>&1 || problem "README, key 1 is stolen, step 4: failed"
+[[ "$(git -C "$store" log -1 --format='%(trailers:key=Source,valueonly)' | xargs)" == "$released" ]] || problem "README, key 1 is stolen, step 4: no source"
+echo "ok   README, key 1 is stolen, step 4: the commit names its source"
+copy_files "README, section 7, step 3: after that" "$released"
+git -C "$HOME/gxp-int-manifest" revert --no-edit HEAD > /dev/null
+git -C "$HOME/gxp-int-manifest" push --quiet
+copy_files "README, section 7, step 3: no source, nothing is emptied" ""
+
+check="$(cd "$work/checkout" && bash -c "$(block 'STILL THE OLD KEYS')")"
+for case in "test-signing-public-key-2.pem test-signing-public-key.pem|NEW KEYS" "test-signing-public-key.pem test-signing-public-key-2.pem|STILL THE OLD KEYS" "|STILL THE OLD KEYS"; do
+    TRUSTED_KEYS=""
+    for file in ${case%%|*}; do TRUSTED_KEYS+="${TRUSTED_KEYS:+,}$(pem_tokens "$keys/$file")"; done
+    CURRENT_VERSION=1.0.16 CURRENT_IMAGE="$image" state_json applied false "" 2026-09-01T10:00:00Z 1 > "$work/state.json"
+    answer="$(bash -c "${check//\/var\/lib\/gxp-updater/$work}")"
+    [[ "$answer" == "${case##*|}" ]] || { echo "$answer" > "$work/output"; problem "README, key 1 is stolen, step 5: ${case##*|}"; }
+done
+echo "ok   README, key 1 is stolen, step 5: tells new keys from old ones"

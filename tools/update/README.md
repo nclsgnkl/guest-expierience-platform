@@ -164,9 +164,19 @@ box=<user>@<address of the box>
 gh api -H 'Accept: application/vnd.github.raw+json' "repos/$store/contents/manifest/int.json"
 commit="$(gh api "repos/$store/commits?path=manifest/int.json&per_page=1" --jq '.[0].commit.message' | sed -n 's/^Source: //p')"
 git fetch -q origin
-git archive "$commit" backend/compose.yaml backend/updater backend/app/src/main/resources/update |
-  ssh "$box" 'rm -rf ~/gxp-release && mkdir ~/gxp-release && tar x -C ~/gxp-release'
+release="$(mktemp)"
+if [ -z "$commit" ]; then
+  echo 'STOP, nothing was copied: the newest commit in the manifest repository has no line "Source: <commit>".'
+elif git archive -o "$release" "$commit" backend/compose.yaml backend/updater backend/app/src/main/resources/update; then
+  ssh "$box" 'rm -rf ~/gxp-release && mkdir ~/gxp-release && tar x -C ~/gxp-release' < "$release"
+else
+  echo "STOP, nothing was copied: git cannot read commit $commit."
+fi
 ```
+
+After `STOP` with no line: `gh run list --branch <release branch>` shows the run that built this `version` (its
+last number is the number of the run). Set `commit` by hand as in "Key 1 is stolen or lost", step 4, and repeat the
+commands from `git fetch` on.
 
 Keep `version` and `artifactRef` from the output of the second command for the next steps.
 
@@ -363,18 +373,36 @@ Sign with key 2 until every box has the new set; a box that has not would refuse
    If the box may have installed one of them, unplug it now and go on with the box as below, after step 4.
 3. `bash tools/update/gen-signing-key.sh "$keys" 3`, write the public keys **3 and 2**, in this
    order, into `int-public-keys.pem` and merge it into the release branch and into `main`.
-4. Take version and digest from the summary of the release branch's run and sign with key 2:
+4. Sign with key 2. Version, digest and commit are in the summary of the release branch's run: the commit is what
+   follows `sha-` in the list of tags.
    ```bash
+   git fetch -q origin
    version=<version>
+   commit="$(git rev-parse --verify '<commit>^{commit}')"
    image=ghcr.io/nclsgnkl/guest-expierience-platform/gxp-backend@sha256:<digest>
    bash tools/update/sign-manifest.sh <signing-private-key-2.pem> ~/gxp-int-manifest/manifest \
      --channel int --version "$version" --artifact-ref "$image" --sha256 "${image##*:}" \
      --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
      --trusted-keys backend/app/src/main/resources/update/int-public-keys.pem
    git -C ~/gxp-int-manifest add manifest
-   git -C ~/gxp-int-manifest commit -m "int $version, new keys" && git -C ~/gxp-int-manifest push
+   git -C ~/gxp-int-manifest commit -m "int $version, new keys" -m "Source: ${commit:?is missing}" &&
+     git -C ~/gxp-int-manifest push
    ```
-5. When the box runs this version, create a new deploy key (section 2, last command), set both
+   Section 7, step 3 needs the line `Source:`.
+5. **Check that the box has the new keys.** That it runs the new version does not prove it. This prints a command;
+   run that on the box:
+   ```bash
+   printf "sudo grep -qF '\"trustedKeys\": \"%s\"' /var/lib/gxp-updater/state.json && echo NEW KEYS || echo STILL THE OLD KEYS\n" \
+     "$(grep -v -- ----- backend/app/src/main/resources/update/int-public-keys.pem | paste -sd, -)"
+   ```
+   After `STILL THE OLD KEYS` the stolen key still counts. `sudo cat /var/lib/gxp-updater/state.json` on the box says why:
+   - `currentVersion` is not a version of yours: the box has installed foreign software, go on as below.
+   - `attemptedVersion` is not the version from step 4: the box has not tried it yet. Wait, or look at "Is it working?" in
+     `backend/README.md`.
+   - `keys-outdated`, `downgrade-refused` or `already-rolled-back`: the version is too low. Push an empty commit to the
+     release branch and repeat step 4 with the version of that run.
+   - anything else: read its line in `backend/README.md`, "Is it working?", then repeat step 4 the same way.
+6. Only after `NEW KEYS`: create a new deploy key (section 2, last command), set both
    secrets as in section 4, but `INT_SIGNING_KEY` from `signing-private-key-3.pem`, and repeat
    section 6 from its second point.
 
@@ -396,4 +424,5 @@ up again from scratch:
    accounts and paired screens: change the passwords again and pair every screen anew.
 5. **Certificates:** do not restore `gxp-tls.tgz`, its key was on the box. The box creates a new certificate
    authority; remove the old one from every tablet and PC and install the new one.
-6. Install app and updater as in section 7, with the release signed in step 4 above.
+6. Install app and updater as in section 7, with the release signed in step 4 above. `install.sh` takes the new
+   keys from its files; the check in step 5 above does not apply to this box.
