@@ -73,6 +73,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
+      updater-changed: ${{ steps.updater.outputs.changed }}
     steps:
       - uses: actions/checkout@v6
       - name: Version
@@ -90,6 +91,18 @@ jobs:
             exit 1
           fi
           echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
+      - name: Does this touch the updater?
+        # When in doubt (a new branch, started by hand) it does.
+        id: updater
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=true
+          if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" &&
+            git diff --quiet "$BASE" HEAD -- backend/updater; then
+            changed=false
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
       - name: Rehearse publishing a manifest
         run: bash tools/update/rehearse-publish.sh
       - uses: actions/setup-node@v6
@@ -211,6 +224,53 @@ jobs:
           path: backend/app/target/quarkus-app
           if-no-files-found: error
           retention-days: 1
+      - name: Save the image for the updater's rehearsals
+        if: steps.updater.outputs.changed == 'true'
+        run: docker save gxp-backend:ci | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: steps.updater.outputs.changed == 'true'
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  updater:
+    # The rehearsals need root and install a systemd unit: only ever on GitHub's own runners.
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GXP_REHEARSAL_BASE_IMAGE: gxp-backend:ci
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Readers and file contract
+        run: bash backend/updater/test/parse.sh
+      - uses: actions/download-artifact@v4
+        if: needs.package.outputs.updater-changed == 'true'
+        with:
+          name: image
+          path: ${{ runner.temp }}
+      - name: Load the image
+        id: image
+        if: needs.package.outputs.updater-changed == 'true'
+        run: docker load -i "$RUNNER_TEMP/image.tar.gz"
+      # One failure does not hide the others.
+      - name: Rehearse an update
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: backend/updater/test/smoke-apply.sh
+      - name: Rehearse the way back
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: backend/updater/test/rehearse-rollback.sh all
+      - name: Rehearse the download from a registry
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: backend/updater/test/rehearse-registry.sh
+      - name: Rehearse installation and systemd unit
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: backend/updater/test/rehearse-systemd.sh
 
   publish:
     # The only job that may write, and only for the state of a shared branch.

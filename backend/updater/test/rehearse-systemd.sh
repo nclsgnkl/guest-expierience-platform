@@ -8,8 +8,9 @@
 #
 # REFUSES to run when /etc/gxp or the units already exist (a real install
 # must never be clobbered). Flow: throwaway project under /opt (PrivateTmp
-# hides /tmp, ProtectHome hides /home) → /etc/gxp/updater.conf pointing at
-# it and at the TEST key set → `install.sh --current-version 1.0.0` → timer
+# hides /tmp, ProtectHome hides /home) → a copy of the updater without keys →
+# install.sh refuses → the TEST key set beside the copy, where a release has
+# the real one → `install.sh --current-version 1.0.0` → timer
 # enabled, shadow seeded → run 1: no request → exit 0 → run 2: a rehearsal
 # seam in the conf → refused (exit 2, journal line) → run 3: a real request
 # for an image pushed to a local registry:2 → the digest-pull branch under
@@ -41,10 +42,16 @@ unit_result() { systemctl show -p Result -p ExecMainStatus gxp-updater.service |
 
 prepare_project
 say "conf for the throwaway project + install.sh --current-version 1.0.0"
+RELEASE="$WORK/release"
+mkdir -p -- "$RELEASE/updater" "$RELEASE/app/src/main/resources/update"
+cp -- "$UPDATER_DIR"/{install.sh,gxp-updater.sh,gxp-updater.service,gxp-updater.timer,updater.conf.example} "$RELEASE/updater/"
+"$RELEASE/updater/install.sh" --current-version 1.0.0 >/dev/null 2>&1 && install_rc=0 || install_rc=$?
+assert_eq "install.sh without a key set refuses" 2 "$install_rc"
+[[ -e /etc/gxp || -e /usr/local/lib/gxp || -e /etc/systemd/system/gxp-updater.timer ]] && touched=yes || touched=no
+assert_eq "...and installs nothing" no "$touched"
+RELEASE_KEYS="$RELEASE/app/src/main/resources/update/stable-public-keys.pem"
+cp -- "$TEST_PUBLIC_KEY" "$RELEASE_KEYS"
 install -d -m 0755 /etc/gxp
-# the unit runs with ProtectHome=yes: hand it a root-owned copy of the TEST set under the /opt work dir, not a checkout path
-UNIT_TEST_KEYS="$WORK/test-signing-public-keys.pem"
-install -m 0644 -- "$TEST_PUBLIC_KEY" "$UNIT_TEST_KEYS"
 (
     umask 077
     {
@@ -52,18 +59,17 @@ install -m 0644 -- "$TEST_PUBLIC_KEY" "$UNIT_TEST_KEYS"
         printf 'GXP_COMPOSE_PROJECT=%s\n' "$PROJECT"
         printf 'GXP_BACKUP_DIR=%s\n' "$BACKUPS"
         printf 'GXP_STATE_FILE=%s\n' "$SHADOW"
-        printf 'GXP_PUBLIC_KEYS=%s\n' "$UNIT_TEST_KEYS"
         printf 'GXP_HEALTH_TIMEOUT=180\nGXP_HEALTH_HOLD=5\n'
     } > /etc/gxp/updater.conf
 )
-install_out="$("$UPDATER_DIR/install.sh" --current-version 1.0.0 2>&1)" && install_rc=0 || install_rc=$?
+install_out="$("$RELEASE/updater/install.sh" --current-version 1.0.0 2>&1)" && install_rc=0 || install_rc=$?
 printf '%s\n' "$install_out" | sed 's/^/     install: /'
 assert_eq "install.sh exit code" 0 "$install_rc"
 assert_eq "timer enabled" enabled "$(systemctl is-enabled gxp-updater.timer 2>/dev/null)"
 assert_eq "timer active" active "$(systemctl is-active gxp-updater.timer 2>/dev/null)"
 assert_eq "timer listed" 1 "$(systemctl list-timers --all --no-legend 2>/dev/null | grep -c gxp-updater.timer)"
 assert_eq "script installed 0755 root" "755 0" "$(stat -c '%a %u' /usr/local/lib/gxp/gxp-updater.sh)"
-assert_eq "host key SET installed = the repo resource" "" "$(cmp /etc/gxp/update-signing-public-keys.pem "$BACKEND_DIR/app/src/main/resources/update/stable-public-keys.pem" 2>&1)"
+assert_eq "host key SET installed = the one of the release" "" "$(cmp /etc/gxp/update-signing-public-keys.pem "$RELEASE_KEYS" 2>&1)"
 assert_eq "install prints two fingerprints" 2 "$(printf '%s\n' "$install_out" | grep -c 'trust set key [12] SHA-256')"
 assert_eq "shadow seeded" 1.0.0 "$(shadow currentVersion)"
 assert_eq "shadow mode" 600 "$(stat -c %a -- "$SHADOW")"
