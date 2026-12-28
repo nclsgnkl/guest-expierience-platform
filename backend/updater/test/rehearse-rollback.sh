@@ -304,7 +304,7 @@ scenario_d() {
 }
 
 restore_runs() {
-    [[ "$(sql "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE 'COPY public.rehearsal_guest %' AND pid <> pg_backend_pid()" 2>/dev/null)" == 1 ]]
+    [[ "$(sql "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE 'COPY public.rehearsal_guest % FROM stdin%' AND pid <> pg_backend_pid()" 2>/dev/null)" == 1 ]]
 }
 
 scenario_e() {

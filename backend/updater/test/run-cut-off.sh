@@ -162,6 +162,11 @@ run CUT_OFF=new-app
 run
 assert_eq "it is not stopped again" "applied 0 $REF:good@sha256:$SHA" "$(own outcome) $(calls 'stop app') $(app_image)"
 
+from migrates-in-restore "the old version runs again already"
+run CUT_OFF=old-app
+run
+assert_eq "what has changed since is not restored away" "rolled-back-with-restore 0 $OLD" "$(own outcome) $(calls 'bash -o pipefail') $(app_image)"
+
 for phase in swap rollback restore restored; do
     from "migrates-in-$phase" "database away in $phase"
     before="$(app_image)"
