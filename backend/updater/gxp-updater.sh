@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gxp-updater.sh — the host-side updater of the Guest Experience Platform.
 # Runs as root from
-# gxp-updater.timer every 5 minutes; applies at most ONE update per run and
+# gxp-updater.timer every 30 seconds; applies at most ONE update per run and
 # at most one attempt per request.
 #
 #   0  flock (already running → exit 0), then the updater's own state: it comes before
@@ -28,7 +28,8 @@
 #   5  state: in-progress, phase prepare (BEFORE any side effect)
 #   6  less than 3 GB free where Docker keeps its data or the backups lie → disk-full
 #   7  docker pull <artifactRef>@sha256:<manifest.sha256> — Docker itself enforces the
-#      registry manifest digest → pull-failed | artifact-mismatch; the local image ID is recorded
+#      registry manifest digest → pull-failed (message registry-login: it wants another login) |
+#      artifact-mismatch; the local image ID is recorded
 #   8  the schema history, then pg_dump --format=custom into GXP_BACKUP_DIR, read back
 #      whole → backup-failed. Up to here the running app is not touched: cut off
 #      before → interrupted
@@ -51,6 +52,9 @@
 # Dumps hold guest names and the WiFi password: 0600 in a 0700 directory, and the
 # output of psql, pg_dump and pg_restore never reaches a log. Every run first
 # deletes dumps that are too old or too many (prune_backups).
+#
+# After `applied` the images of older versions go, after a rollback the one of the
+# version that failed (remove_old_images).
 #
 # Every outcome is written to the updater's OWN state file first
 # (GXP_STATE_FILE, root 0600 — the only memory of handled requests, the
@@ -82,11 +86,11 @@
 #   GXP_BACKUP_DIR       pre-update dumps, root 0700              (/var/lib/gxp/backups)
 #   GXP_STATE_FILE       the updater's own state, root 0600       (/var/lib/gxp-updater/state.json)
 #   GXP_PUBLIC_KEYS      the host copy of the trust set (PEM, 1..4 keys) (/etc/gxp/update-signing-public-keys.pem)
-#   GXP_HEALTH_TIMEOUT   seconds to wait for a healthy app        (180)
+#   GXP_HEALTH_TIMEOUT   seconds to wait for a healthy app        (300)
 #   GXP_HEALTH_HOLD      seconds to hold before the re-check      (30)
 #   GXP_KEEP_BACKUPS     newest dumps kept, 5 at most; none is kept longer than 30 days (5)
 #   GXP_DB_USER / GXP_DB_NAME   what compose.yaml gives Postgres  (gxp / gxp)
-#   GXP_LOCK_FILE        flock path                               (/run/lock/gxp-updater.lock)
+#   GXP_LOCK_FILE        flock path; holds what log_lasting has said (/run/lock/gxp-updater.lock)
 #   GXP_PULL_TIMEOUT     seconds for `docker pull`                (1800) → pull-failed
 #   GXP_DUMP_TIMEOUT     seconds for pg_dump, and again for reading the dump back (600) → backup-failed
 #   GXP_RESTORE_TIMEOUT  seconds for the restore                  (600)  → rollback-failed
@@ -126,7 +130,7 @@ GXP_COMPOSE_PROJECT="${GXP_COMPOSE_PROJECT:-gxp}"
 GXP_BACKUP_DIR="${GXP_BACKUP_DIR:-/var/lib/gxp/backups}"
 GXP_STATE_FILE="${GXP_STATE_FILE:-/var/lib/gxp-updater/state.json}"
 GXP_PUBLIC_KEYS="${GXP_PUBLIC_KEYS:-/etc/gxp/update-signing-public-keys.pem}"
-GXP_HEALTH_TIMEOUT="${GXP_HEALTH_TIMEOUT:-180}"
+GXP_HEALTH_TIMEOUT="${GXP_HEALTH_TIMEOUT:-300}"
 GXP_HEALTH_HOLD="${GXP_HEALTH_HOLD:-30}"
 GXP_KEEP_BACKUPS="${GXP_KEEP_BACKUPS:-5}"
 GXP_DB_USER="${GXP_DB_USER:-gxp}"
@@ -143,6 +147,7 @@ readonly PROBE_TIMEOUT=30
 readonly KILL_AFTER=30
 readonly SESSION_TIMEOUT=60          # for the database sessions of a stopped app
 readonly DATABASE_TIMEOUT=300        # for a database that does not answer: it recovers after a power cut
+readonly IMAGES_TIMEOUT=60           # for removing old images; the last command may go beyond it
 readonly MAX_SWAP_RESUMES=3          # then the new version has had its chance
 readonly MAX_RESUMES=10              # of the way back; then a person has to look at it
 readonly MIN_FREE_KIB=$((3 * 1024 * 1024))
@@ -458,7 +463,7 @@ place_file() {
 mirror_state() {
     [[ -n "${EXCHANGE:-}" ]] || return 0
     state_json "$1" "$2" "$3" "$4" 0 | place_file "$EXCHANGE" "$STATE_FILE" 0644 "$EXCHANGE_STAGE" \
-        || log "state.json could not be written for the app"
+        || log_lasting "state.json could not be written for the app"
 }
 
 # write_state OUTCOME ROLLED_BACK MESSAGE — the updater's own file first (0600), then the mirror (0644).
@@ -481,11 +486,22 @@ refresh_mirror() {
     snapshot_file "$EXCHANGE/$STATE_FILE" "$1" || return 0
     [[ "$(string_field "$1" outcome || true)" == in-progress ]] || return 0
     grep -vE "$OWN_FIELDS" -- "$GXP_STATE_FILE" | place_file "$EXCHANGE" "$STATE_FILE" 0644 "$EXCHANGE_STAGE" \
-        || log "state.json could not be written for the app"
+        || log_lasting "state.json could not be written for the app"
 }
 
+# <5> = notice: the unit keeps everything below that out of the journal
 log() {
-    printf 'gxp-updater: %s\n' "$*"
+    printf '<5>gxp-updater: %s\n' "$*"
+}
+
+# log_lasting MESSAGE — for a state that may last for days: logged when it begins,
+# not again by every run. What the last run has said this way (SAID) is kept in the
+# lock file, so a reboot forgets it. Configuration errors are not of this kind:
+# with them the unit fails, and the reason belongs next to that.
+SAID="" SAYS=""
+log_lasting() {
+    [[ $'\n'"$SAID"$'\n'"$SAYS" == *$'\n'"$1"$'\n'* ]] || log "$1"
+    SAYS+="$1"$'\n'
 }
 
 # seed_shadow VERSION IMAGE — install.sh --current-version: a shadow
@@ -504,9 +520,15 @@ seed_shadow() {
 
 # finish OUTCOME ROLLED_BACK MESSAGE — the one exit of every attempt
 finish() {
+    local tried="$NEW_IMAGE" tried_id="$NEW_IMAGE_ID"
     PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE=""
     write_state "$1" "$2" "$3" || { log "outcome=$1 version=${ATTEMPTED_VERSION:-none} could not be saved"; exit 1; }
-    log "outcome=$1 version=${ATTEMPTED_VERSION:-none}"
+    log "outcome=$1 version=${ATTEMPTED_VERSION:-none}${3:+ ($3)}"
+    case "$1" in
+        applied) remove_old_images "$tried" ;;
+        # nothing else: after several releases that failed this is no longer the previous version
+        rolled-back | rolled-back-with-restore) remove_old_images "$tried" "$tried_id" ;;
+    esac
     exit 0
 }
 
@@ -536,9 +558,19 @@ compose() {
     compose_t "$COMPOSE_TIMEOUT" "$@"
 }
 
-# pull_image REF → 0 when the pinned ref was pulled within GXP_PULL_TIMEOUT; 1 otherwise (timeout included)
+# login_refused ANSWER → 0 when Docker's ANSWER says that the registry wants a login, or another one
+login_refused() {
+    [[ "${1,,}" =~ (:\ denied|unauthorized|authentication\ required|no\ basic\ auth\ credentials|error\ getting\ credentials) ]]
+}
+
+# pull_image REF → 0 when the pinned ref was pulled within GXP_PULL_TIMEOUT; 1 otherwise (timeout included),
+# with PULL_ERROR=registry-login if that is why
 pull_image() {
-    bounded "$GXP_PULL_TIMEOUT" docker pull -q -- "$1" >/dev/null 2>&1
+    local answer
+    PULL_ERROR=""
+    ! answer="$(bounded "$GXP_PULL_TIMEOUT" docker pull -q -- "$1" 2>&1 >/dev/null)" || return 0
+    ! login_refused "$answer" || PULL_ERROR=registry-login
+    return 1
 }
 
 # ---------------------------------------------------------------- the database and its dumps
@@ -717,6 +749,41 @@ set_image() {
     sync -- "$GXP_COMPOSE_DIR" || true
 }
 
+# app_image_of_config → the app's image in the output of `compose config` on stdin
+app_image_of_config() {
+    awk '/^  app:$/ { in_app = 1; next } /^  [a-z]/ { in_app = 0 } in_app && /^    image: / { sub(/^    image: /, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }'
+}
+
+# repository_of REF → REF without its tag and digest
+repository_of() {
+    local name="${1%%@*}"
+    [[ "${name##*/}" != *:* ]] || name="${name%:*}"
+    printf '%s' "$name"
+}
+
+# remove_old_images REF [ID] — the images in REF's repository (with ID only that one),
+# except the running and the previous one. Only when no attempt is open. They are told
+# apart by ID: with the tag of an image Docker removes its digest, too, and that may be
+# what the .env names. Never forced, so an image that any container uses stays, and one
+# that has a name in another repository as well keeps that. Nothing depends on success.
+remove_old_images() {
+    local deadline=$(( $(uptime_s) + IMAGES_TIMEOUT )) repository keep container id name tag digest ref
+    repository="$(repository_of "$1")"
+    keep="$(bounded "$PROBE_TIMEOUT" docker image inspect -f '{{.Id}}' -- "$CURRENT_IMAGE" "$PREVIOUS_IMAGE" 2>/dev/null)" || return 0
+    container="$(app_container)" && [[ -n "$container" ]] || return 0
+    keep+=" $(bounded "$PROBE_TIMEOUT" docker inspect -f '{{.Image}}' -- "$container" 2>/dev/null)" || return 0
+    while read -r id name tag digest; do
+        [[ "$name" == "$repository" && "$id" =~ $RE_IMAGE_ID && "$keep" != *"$id"* ]] || continue
+        [[ -z "${2:-}" || "$id" == "$2" ]] || continue
+        for ref in "$name:$tag" "$name@$digest"; do
+            [[ "$ref" != *'<none>' ]] || continue
+            (( $(uptime_s) < deadline )) || return 0
+            ! bounded "$PROBE_TIMEOUT" docker image rm -- "$ref" >/dev/null 2>&1 </dev/null || log "removed old image $ref"
+        done
+    done < <(bounded "$PROBE_TIMEOUT" docker image ls --no-trunc --digests --filter "reference=$repository" \
+        --format '{{.ID}} {{.Repository}} {{.Tag}} {{.Digest}}' 2>/dev/null)
+}
+
 # start_app IMAGE — whatever the .env says: it may be impossible to write
 start_app() {
     GXP_IMAGE="$1" compose up -d --no-build --pull never app >/dev/null 2>&1
@@ -787,7 +854,7 @@ enter() {
 # defer — the database does not answer. Nothing can be judged without it, so the
 # attempt stays where it is, dump included.
 defer() {
-    log "the database does not answer, the next run goes on (phase=$PHASE)"
+    log_lasting "the database does not answer, the next run goes on (phase=$PHASE)"
     exit 0
 }
 
@@ -905,7 +972,7 @@ give_up() {
 # resume_attempt — takes up an attempt that was cut off and ends the run. All it
 # needs is the state, Docker and the database.
 resume_attempt() {
-    log "version=$ATTEMPTED_VERSION was cut off, phase=${PHASE:-unknown}"
+    log_lasting "version=$ATTEMPTED_VERSION was cut off, phase=${PHASE:-unknown}"
     [[ "$PHASE" != prepare ]] || finish interrupted false ""
     if [[ -z "$PHASE" || -z "$ATTEMPTED_VERSION" || -z "$NEW_IMAGE" || -z "$PREVIOUS_IMAGE" || -z "$BACKUP_FILE" || -z "$HISTORY_BEFORE" ]]; then
         # nobody knows what was swapped: only see to it that something runs
@@ -919,6 +986,7 @@ resume_attempt() {
     # the .env is rewritten before anything is started
     if [[ "$PHASE" == swap && "$(env_image)" != "$NEW_IMAGE" ]]; then finish interrupted false ""; fi
     wait_for_database || defer
+    : > "$GXP_LOCK_FILE" || true           # the waiting is over: the next time it is cut off is worth a line again
     RESUMES=$((RESUMES + 1))
     if [[ "$PHASE" == swap ]] && (( RESUMES > MAX_SWAP_RESUMES )); then
         FAILURE=cut-off-too-often
@@ -1028,14 +1096,19 @@ done
 
 # ---------------------------------------------------------------- 0  one run at a time
 mkdir -p -- "$(dirname -- "$GXP_LOCK_FILE")"
-exec 9> "$GXP_LOCK_FILE"
+exec 9<> "$GXP_LOCK_FILE"
 if ! flock -n 9; then
     exit 0
 fi
+SAID="$(head -c 4096 <&9)"
 
 # ---------------------------------------------------------------- the updater's own state
 WORK="$(mktemp -d)"
-trap 'rm -rf -- "$WORK"' EXIT
+at_exit() {
+    printf '%s' "$SAYS" > "$GXP_LOCK_FILE" || true
+    rm -rf -- "$WORK"
+}
+trap at_exit EXIT
 
 # what the updater's OWN previous state says (root 0600 — the exchange mirror is
 # never read back: the app could have replaced it). Tolerant: an
@@ -1130,7 +1203,7 @@ FILE_KEYS="$(pem_tokens "$GXP_PUBLIC_KEYS")" || fail_config "public key set is n
 # (a retired key stays retired even after install.sh copied an older resource again)
 EFFECTIVE_KEYS="${TRUSTED_KEYS:-$FILE_KEYS}"
 if [[ "$exchange_error" == "missing" ]]; then
-    log "volume ${GXP_COMPOSE_PROJECT}_gxp-updates not found — nothing to do"
+    log_lasting "volume ${GXP_COMPOSE_PROJECT}_gxp-updates not found — nothing to do"
     exit 0
 fi
 [[ -z "$exchange_error" ]] || fail_config "$exchange_error"
@@ -1161,7 +1234,7 @@ if [[ $snapshot_ok -eq 1 ]]; then
 fi
 
 # the effective image right now = what a rollback returns to; read before any state is written
-CURRENT_IMAGE="$(compose config 2>/dev/null | awk '/^  app:$/ { in_app = 1; next } /^  [a-z]/ { in_app = 0 } in_app && /^    image: / { sub(/^    image: /, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }' || true)"
+CURRENT_IMAGE="$(compose config 2>/dev/null | app_image_of_config || true)"
 [[ "$CURRENT_IMAGE" =~ $RE_ARTIFACT ]] || fail_config --code compose-config "cannot read the app image from compose (is every variable compose.yaml requires in $GXP_COMPOSE_DIR/.env?)"
 [[ $snapshot_ok -eq 1 ]] || finish malformed false ""
 
@@ -1290,7 +1363,10 @@ if [[ -n "$GXP_REHEARSAL_LOCAL_IMAGE" ]]; then
 else
     if ! pull_image "$PINNED"; then                            # bounded by GXP_PULL_TIMEOUT
         # offline (or timed out): the digest-pinned ref may already be known locally
-        docker image inspect -- "$PINNED" >/dev/null 2>&1 || finish pull-failed false ""
+        if ! docker image inspect -- "$PINNED" >/dev/null 2>&1; then
+            [[ -z "$PULL_ERROR" ]] || log "the registry refuses the download: the login in ${DOCKER_CONFIG:-the Docker configuration} is missing, wrong or expired (docker login)"
+            finish pull-failed false "$PULL_ERROR"
+        fi
     fi
     IMAGE_ID="$(docker image inspect -f '{{.Id}}' -- "$PINNED" 2>/dev/null || true)"
     [[ "$IMAGE_ID" =~ $RE_IMAGE_ID ]] || finish artifact-mismatch false ""

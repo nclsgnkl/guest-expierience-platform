@@ -253,6 +253,9 @@ jobs:
       - name: Whole runs with a mocked docker
         if: ${{ !cancelled() }}
         run: bash backend/updater/test/run-mocked.sh
+      - name: Installation on a mocked box
+        if: ${{ !cancelled() }}
+        run: bash backend/updater/test/run-install.sh
       - name: Runs killed at every step
         if: ${{ !cancelled() }}
         run: bash backend/updater/test/run-cut-off.sh

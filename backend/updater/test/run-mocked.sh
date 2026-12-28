@@ -69,6 +69,14 @@ for failure in "disk disk-full" "network pull-failed" "database backup-failed" "
     run
     assert_eq "a new request tries again" applied "$(seen outcome)"
 done
+new_box "login refused"
+ask 1.0.1 $R1
+run BROKEN="login network" DOCKER_CONFIG=/etc/gxp/docker
+assert_eq "the app reads why" "0 pull-failed registry-login" "$RC $(seen outcome) $(seen message)"
+assert_eq "the log names the login" yes "$([[ "$LOG" == *"the login in /etc/gxp/docker is missing, wrong or expired"* ]] && echo yes)"
+ask 1.0.1 $R2
+run BROKEN=login
+assert_eq "it does not matter for an image that is there already" "applied" "$(seen outcome)"
 new_box "no backup directory"
 ask 1.0.1 $R1
 : > "$BOX/file"
@@ -204,6 +212,58 @@ new_box "own state cannot be written"
 ask 1.0.1 $R1
 run BROKEN=state
 assert_eq "nothing begins" "1 0 none $OLD" "$RC $(starts) $(own outcome) $(app_image)"
+
+# ---------------------------------------------------------------- old images
+images() { # what else lies on the box, in the order of `docker image ls`
+    image_line "$REF" "<none>" "$REF:1.0.1@sha256:$SHA"; echo          # the new one, as it is pulled
+    image_line "$REF" int "$REF:1.0.1@sha256:$SHA"; echo               # …under a second name
+    image_line "$REF" 0.9.9; echo
+    image_line "$REF" "<none>" 0.9.8; echo
+    image_line gxp-backend old; echo
+    image_line registry.example.com/other 0.9.9; echo
+    image_line "$REF-other" 0.9.9; echo
+    echo "sha256:$SHA <none> <none> <none>"
+}
+removed() { sed -n 's/^docker image rm -- //p' "$BOX/calls" | tr '\n' ' ' | sed 's/ $//'; }
+new_box "old images"
+images > "$BOX/images"
+ask 1.0.1 $R1
+run
+assert_eq "applied: what is neither the running nor the previous version goes, and only from this repository" \
+    "applied $REF:0.9.9 $REF@sha256:$SHA $REF@sha256:$SHA" "$(seen outcome) $(removed)"
+assert_eq "once the state is saved" yes "$([[ "$(grep -n 'image rm' "$BOX/calls" | head -n 1 | cut -d: -f1)" -gt "$(grep -n '^mv .*own/state.json' "$BOX/calls" | tail -n 1 | cut -d: -f1)" ]] && echo yes)"
+assert_eq "nothing is forced or pruned" 0 "$(calls 'prune\|image rm.* -f\|--force\|rmi')"
+run
+assert_eq "a run without a request removes nothing" "" "$(removed)"
+new_box "old images after a rollback"
+{ images; image_line "$REF" "<none>" "$REF:broken@sha256:$SHA"; echo; } > "$BOX/images"
+ask 1.0.1 $R1 "$REF:broken"
+run
+assert_eq "only the version that failed goes" "rolled-back $REF@sha256:$SHA" "$(seen outcome) $(removed)"
+for failure in "network pull-failed" "database backup-failed" "restore rollback-failed"; do
+    read -r cause outcome <<< "$failure"
+    new_box "old images after $outcome"
+    images > "$BOX/images"
+    ask 1.0.1 $R1 "$REF:broken-migrates"
+    run BROKEN="$cause"
+    assert_eq "nothing goes" "$outcome" "$(seen outcome)$(removed)"
+done
+
+# ---------------------------------------------------------------- the journal
+new_box "quiet"
+run
+assert_eq "a run without a request says nothing" "0 " "$RC $LOG"
+ask 1.0.1 $R1
+run
+assert_eq "every line is a notice" 0 "$(grep -vc '^<5>gxp-updater: ' <<< "$LOG" || true)"
+new_box "no volume, for long"
+run BROKEN=volume
+assert_eq "said when it begins" 1 "$(grep -c 'not found' <<< "$LOG")"
+run BROKEN=volume
+assert_eq "…and not again" "" "$LOG"
+run
+run BROKEN=volume
+assert_eq "…until it begins again" 1 "$(grep -c 'not found' <<< "$LOG")"
 
 # ---------------------------------------------------------------- a version that was rolled back
 new_box "rolled back"

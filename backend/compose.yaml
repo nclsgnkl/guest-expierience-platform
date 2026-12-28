@@ -42,10 +42,9 @@ services:
       context: ./app
       dockerfile: src/main/docker/Dockerfile.jvm
     # The box reboots with the building (power cut): both services come back
-    # on their own, so the update timer's catch-up (Persistent=true) finds a
+    # on their own, so the updater, which looks 30 s after the boot, finds a
     # running database. `unless-stopped` respects an explicit `compose stop`
-    # — the updater's own stop/start on the restore rung never fights it
-    # (owner decision 2026-08-26, review 06 #6).
+    # — the updater's own stop/start on the restore rung never fights it.
     restart: unless-stopped
     # For a box with 4 GB that runs other services, too: 1 GB of heap (Dockerfile.jvm)
     # and what the JVM needs beside it. Docker ignores both limits, with a warning,

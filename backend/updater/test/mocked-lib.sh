@@ -32,6 +32,7 @@ assert_eq() { # LABEL EXPECTED ACTUAL
 mkdir -p -- "$ROOT/bin" "$ROOT/tmp"
 # An image is healthy unless its reference contains "broken"; one that contains
 # "migrates" changes the schema history when it starts, "drops" removes it.
+# Its ID is the checksum of its reference; $BOX/images is what `docker image ls` prints.
 # $BOX/database holds what is asked of the database, and in `app` the image of the
 # running container. Everything that comes out of it carries a guest's name on
 # stderr, as an error of PostgreSQL would.
@@ -43,6 +44,7 @@ image="${GXP_IMAGE:-$(sed -n 's/^GXP_IMAGE=//p' "$BOX/compose/.env")}"
 db="$BOX/database"
 runs="$(cat "$db/app" 2>/dev/null)"
 unhealthy() { [[ -e "$db/backoff" || "$runs" == *broken* ]] || { broken old-image && [[ ! -e "$db/restored" ]]; }; }
+image_id() { printf 'sha256:%s\n' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"; }
 commit_restore() {
     [[ -z "$runs" ]] || touch "$db/restored-under-a-running-app"
     cp -- "$db/dumped" "$db/history"
@@ -58,9 +60,13 @@ case "$*" in
 esac
 case "$*" in
     'volume inspect'*) ! broken volume || exit 1; printf '%s\n' "$BOX/volume/_data" ;;
-    'pull '*) ! broken network ;;
-    'image inspect -f'*) printf 'sha256:%064d\n' 1 ;;
+    'pull '*)
+        if broken login; then echo 'Error response from daemon: Head "https://user:ghp_Geheim@registry.example.com/v2/": denied: denied' >&2; fi
+        ! broken network ;;
+    'image inspect -f'*) for ref in "${@:6}"; do image_id "$ref"; done ;;
     'image inspect'*) ! broken network ;;
+    'image ls'*) cat -- "$BOX/images" 2>/dev/null ;;
+    'inspect -f {{.Image}}'*) image_id "$runs" ;;
     'inspect -f {{.State.Restarting}}'*) if unhealthy; then echo "true $runs"; else echo "false $runs"; fi ;;
     *' config') ! broken compose || exit 1; printf 'services:\n  app:\n    image: %s\n' "$image" ;;
     *' up -d '*' app')
@@ -157,7 +163,11 @@ new_box() { # NAME — runs 1.0.0, has never seen a request
     printf '%s' "$OLD" > "$BOX/database/app"
     : > "$BOX/compose/compose.yaml"
     printf 'GXP_TLS_HOST=localhost\nGXP_IMAGE=%s\n' "$OLD" > "$BOX/compose/.env"
+    printf '%s\n' "$(image_line gxp-backend old)" > "$BOX/images"
     GXP_STATE_FILE="$BOX/own/state.json" seed_shadow 1.0.0 "$OLD"
+}
+image_line() { # REPOSITORY TAG [REFERENCE] — as `docker image ls` prints it
+    printf 'sha256:%s %s %s sha256:%s' "$(printf '%s' "${3:-$1:$2}" | sha256sum | cut -c1-64)" "$1" "$2" "$SHA"
 }
 run() { # [ENV=VALUE...] → RC, LOG; BROKEN: what fails, CUT_OFF: when it is killed, see the mocks
     : > "$BOX/calls"

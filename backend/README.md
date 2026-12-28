@@ -84,7 +84,8 @@ echo 'GXP_IMAGE=ghcr.io/nclsgnkl/guest-expierience-platform/gxp-backend:int' >> 
 docker compose pull && docker compose up -d --no-build
 ```
 
-The same last line updates the box; take a backup first.
+The same last line updates the box; take a backup first. With the update channel
+(below) `GXP_IMAGE` names one version by its digest instead, and the updater rewrites it.
 
 ### Variables
 
@@ -675,18 +676,54 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup (without the timetable and the map's tiles, which the box loads again. The other
-# surroundings_* tables stay: they hold places the manager adopted and the source no longer has.)
-docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=surroundings_tile > gxp-backup.dump
-docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
+cd /opt/gxp/backend
+# The database, without the timetable and the map's tiles, which the box loads again. The other
+# surroundings_* tables stay: they hold places the manager adopted and the source no longer has.
+(umask 077; sudo docker compose exec -T db pg_dump -U gxp -d gxp --format=custom \
+  --exclude-table-data='transit_*' --exclude-table-data=surroundings_tile > ~/gxp-backup.dump)
+sudo docker compose exec -T db pg_restore -f /dev/null < ~/gxp-backup.dump && echo "the dump is complete"
+# The certificates
+(umask 077; sudo docker run --rm -v gxp_gxp-tls:/tls:ro postgres:17.11 tar cz -C /tls . > ~/gxp-tls.tgz)
+```
 
-# Restore (the app must be down: when it starts it sees that the map is missing and loads
-# it, unless automatic updates are off; until then guests see the places without a map)
-docker compose stop app
-docker compose up -d --wait db
-docker compose exec -T db pg_restore -U gxp -d gxp --clean --if-exists < gxp-backup.dump
-docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar xzf /backup/gxp-tls.tgz -C /tls
-docker compose up -d
+**Restore the database.** First paste this function; it puts a dump in the place of everything
+there is, or changes nothing. (`pg_restore --clean` would stop halfway at an error and leave
+the tables of a newer version behind.)
+
+```bash
+restore_dump() {
+  sudo docker compose exec -T db bash -o pipefail -c '
+    { echo "SET log_min_messages = panic; BEGIN;"
+      echo "DROP SCHEMA IF EXISTS gxp_factory_reset, public CASCADE;"
+      echo "CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;"
+      if pg_restore -f -; then echo "COMMIT;"; else printf "\n\\\\.\nSELECT 1/0;\n"; fi
+    } | psql -X -q -v ON_ERROR_STOP=1 -U gxp -d gxp > /dev/null 2>&1'
+}
+```
+
+Then, with your dump in the last line:
+
+```bash
+cd /opt/gxp/backend
+sudo systemctl stop gxp-updater.timer     # only if the updater is installed: no update in between
+sudo docker compose stop app
+sudo docker compose up -d --wait db
+sudo cat ~/gxp-backup.dump | restore_dump && echo RESTORED || echo "NOT RESTORED, the database is as it was"
+```
+
+After `RESTORED` start the app. `GXP_IMAGE` in `.env` must name the version the dump comes from
+or a newer one; an older one does not start on it. Until the map is loaded again, guests see the
+places without it; with automatic updates of the map off, load it in the manager app.
+
+```bash
+sudo docker compose up -d --no-build
+sudo systemctl start gxp-updater.timer    # only if the updater is installed
+```
+
+**Restore the certificates**, only if the volume is lost, before the app starts:
+
+```bash
+sudo docker run --rm -i -v gxp_gxp-tls:/tls postgres:17.11 tar xz -C /tls < ~/gxp-tls.tgz
 ```
 
 Binary assets (logo, artwork, images of places) live in the database as `BYTEA` precisely so
@@ -774,26 +811,90 @@ five-digit year that still formats but is not what this convention intends.
 
 ## Updating this box
 
-By hand for now: with a published image as in "From a published image", from the
-sources with `docker compose up -d --build`. `GXP_IMAGE` in `.env` pins one build.
-Take a backup first; nothing is rolled back automatically.
+With the update channel the box does it itself. Without it by hand: with a published image as in
+"From a published image", from the sources with `docker compose up -d --build`. `GXP_IMAGE` in
+`.env` pins one build. Take a backup first; by hand nothing is rolled back automatically.
 
 ### Update channel
 
-`docs/specs/update-channel.md` says how a box is to update itself. So far only the
-app's half works: with `GXP_UPDATE_BASE_URL` set it looks for signed releases, and
-`GET /api/manager/updates` shows what it found. It installs nothing itself but leaves
-a request in the `gxp-updates` volume for the updater on the host
-(`backend/updater/`), which is not ready for use yet. There are no signed releases
-yet either, nor keys in the image; until then every check ends in `no-trusted-keys`.
-Setting it up for the int box: `tools/update/README.md`.
+What it does: `docs/specs/update-channel.md`. Setting it up: `tools/update/README.md`. It needs
+`GXP_UPDATE_BASE_URL` in `.env`, keys in the image and the updater on the host
+(`backend/updater/`, a systemd timer): the app looks for signed releases and leaves a request in
+the `gxp-updates` volume, the updater checks it again and installs it.
 
-- **Switch it off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then
-  `docker compose up -d`. The app stops looking for updates and drops a waiting
-  request, one made by hand included.
-- **`GXP_UPDATE_TOKEN` expires:** note the date when you create it. From then on the
-  checks end in `token-rejected`; put a new one into `.env`, then
-  `docker compose up -d`. An update found before stays on offer.
-- **Before you hand a box on**, delete the updater's database backups in
-  `/var/lib/gxp/backups` (`GXP_BACKUP_DIR`) by hand. They hold guest names and the
-  WiFi password, and a factory reset leaves them there.
+All commands below run on the box, in `/opt/gxp/backend`.
+
+#### Is it working?
+
+```bash
+systemctl list-timers gxp-updater.timer      # LAST: at most half a minute ago, or an update is running
+sudo journalctl -u gxp-updater -n 30         # updates and faults only; empty until something happens
+sudo cat /var/lib/gxp-updater/state.json     # how the last attempt ended: outcome, message
+sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why the app finds nothing
+```
+
+| `outcome` | Meaning, and what to do |
+|---|---|
+| `none` | No attempt yet. |
+| `in-progress` | Running, or cut off; the next run goes on by itself. |
+| `applied` | The new version runs. |
+| `rolled-back` | The new version was not healthy (`message`), the previous one runs. Publish a repaired one. |
+| `rolled-back-with-restore` | The same, and the backup of the database was put back. |
+| `rollback-failed` | Needs you: see below. |
+| `pull-failed` | Download failed, the box tries again. With `registry-login`: the login below is missing or expired. |
+| `disk-full` | Less than 3 GB free, the box tries again. Make room: `df -h`, `sudo docker system df`. |
+| `backup-failed` | The database could not be saved, nothing was installed; the box tries again. See `sudo docker compose logs db`. |
+| `interrupted` | Cut off before the new version was started; the box tries again. |
+| `already-rolled-back` | This version was rolled back before. Wait for the next one, or install it by hand in the API. |
+| `downgrade-refused` | Not newer than the version that runs. |
+| `invalid-signature` | Signed with a key this box does not trust. Nobody but you should publish: find out who did. |
+| `wrong-channel` | A release of the other channel. |
+| `artifact-mismatch`, `malformed` | The release or the request is damaged. Publish again. |
+| `config-failed` | `.env` lacks something `compose.yaml` requires: `sudo docker compose config -q` names it. Only the app shows this one; the journal says more. |
+
+If the app finds nothing: `token-rejected` means `GXP_UPDATE_TOKEN` has expired, `no-trusted-keys`
+an image without keys for this channel, `unreachable` no internet, `http-error` a wrong
+`GXP_UPDATE_BASE_URL` or no access to the repository.
+
+#### After `rollback-failed`
+
+1. No further update meanwhile: `sudo systemctl stop gxp-updater.timer`
+2. Save the backup of this attempt (`backupFile` in `state.json`) from being deleted as one of the old ones:
+   `sudo cp /var/lib/gxp/backups/<backupFile> ~/`
+3. See what `message` says:
+   - `env-not-written`: the previous version runs, but `.env` could not be written. Make room, set
+     `GXP_IMAGE` there to `currentImage` from `state.json`, then go to the last step.
+   - `restore-failed`, `cut-off-too-often`, `state-unusable`: the database may still be the one of the
+     new version, or empty; then the app is off or does not get ready. Restore the saved backup:
+     "Backup & restore". It belongs to the version in `previousImage`; `GXP_IMAGE` must name that one.
+   - anything else: the backup is back, but the previous version is not healthy.
+     `sudo docker compose logs --tail 100 app` says why.
+4. Check with `sudo docker compose ps` that `app` is `healthy`, then
+   `sudo systemctl start gxp-updater.timer`
+
+#### A token expires
+
+Note both dates when you create them.
+
+- `GXP_UPDATE_TOKEN`: from then on the checks end in `token-rejected`. Put a new one into `.env`, then
+  `sudo docker compose up -d --no-build`. An update found before stays on offer.
+- The login for the registry (only for a private image): put in the new token when asked for the
+  password. An expired login fails even if the image is public by now; then log out instead.
+  ```bash
+  sudo docker --config /etc/gxp/docker login ghcr.io -u <github-user>
+  sudo docker --config /etc/gxp/docker logout ghcr.io
+  ```
+
+#### Switch it off, uninstall, hand the box on
+
+- **Off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then `sudo docker compose up -d --no-build`. The app
+  stops looking for updates and drops a waiting request, one made by hand included.
+- **Uninstall the updater:** `sudo bash ~/gxp-release/backend/updater/install.sh --uninstall`. That also
+  removes its state and the login for the registry; the app goes on running. The release directory
+  comes from `tools/update/README.md`, "Copy the files".
+- **Before you hand a box on**, uninstall, remove `GXP_UPDATE_TOKEN` from `.env` as well, and delete the
+  database backups. They hold guest names and the WiFi password; neither uninstalling nor a factory reset
+  deletes them. Remember copies of your own, such as `~/gxp-backup.dump`.
+  ```bash
+  sudo rm -rf /var/lib/gxp/backups
+  ```

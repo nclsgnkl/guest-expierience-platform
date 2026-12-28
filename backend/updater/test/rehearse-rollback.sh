@@ -47,12 +47,12 @@ scenario_a() {
     prepare_project
     mkdir -p -- "$WORK/context-a"
     printf 'FROM %s\nENTRYPOINT ["sleep","infinity"]\n' "$BASE_IMAGE" > "$WORK/context-a/Dockerfile"
-    docker build -q -t gxp-backend:rehearsal-a -- "$WORK/context-a" >/dev/null
-    DERIVED_IMAGES+=(gxp-backend:rehearsal-a)
-    ID="$(image_id gxp-backend:rehearsal-a)"
+    docker build -q -t gxp-rehearsal:a -- "$WORK/context-a" >/dev/null
+    DERIVED_IMAGES+=(gxp-rehearsal:a)
+    ID="$(image_id gxp-rehearsal:a)"
     create_marker
     REQUESTED="$(utc 0)"
-    write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$REQUESTED"
+    write_desired 9.9.9 gxp-rehearsal:a "$ID" "$(utc -60)" "$REQUESTED"
     sleep 1
     T0="$(date +%s)"
     GXP_HEALTH_TIMEOUT=40 run_updater
@@ -70,16 +70,18 @@ scenario_a() {
     assert_eq "/api/system/ready (old image serving)" 200 "$(ready_status)"
     assert_eq "marker intact" written-before-the-update "$(marker)"
     assert_eq "app starts (new image, then the old one)" 2 "$(app_starts "$T0")"
+    assert_ok "the image that failed is gone" bash -c '! docker image inspect gxp-rehearsal:a'
+    assert_ok "...the running one is not" docker image inspect "$BASE_IMAGE"
     assert_eq "dump was taken" 1 "$(find "$BACKUPS" -maxdepth 1 -type f -name 'pre-update-9.9.9-*.dump' | wc -l)"
     say "the hold rule on the host: the same request again → no second attempt"
     before="$(cat "$EXCHANGE/state.json")"
-    write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$REQUESTED"   # the app dropped it when it started
+    write_desired 9.9.9 gxp-rehearsal:a "$ID" "$(utc -60)" "$REQUESTED"   # the app dropped it when it started
     run_updater
     assert_eq "state unchanged" "$before" "$(cat "$EXCHANGE/state.json")"
     assert_eq "still two app starts" 2 "$(app_starts "$T0")"
     say "state.json cut off, so the app asks for the same version again → refused, state.json is whole again"
     truncate -s 40 -- "$EXCHANGE/state.json"
-    DESIRED_BY=auto write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$(utc 5)"
+    DESIRED_BY=auto write_desired 9.9.9 gxp-rehearsal:a "$ID" "$(utc -60)" "$(utc 5)"
     run_updater
     assert_eq "state.outcome" already-rolled-back "$(state outcome)"
     assert_eq "state.rolledBackVersion" 9.9.9 "$(state rolledBackVersion)"
@@ -90,7 +92,7 @@ scenario_a() {
 scenario_b() {
     say "scenario B — a failed migration row planted after the dump"
     prepare_project
-    TAG="gxp-backend:rehearsal-b"
+    TAG="gxp-rehearsal:b"
     tag_base "$TAG"
     ID="$(image_id "$TAG")"
     create_marker
@@ -168,9 +170,10 @@ scenario_c() {
     prepare_project
     mkdir -p -- "$WORK/context-c"
     printf 'FROM %s\nENTRYPOINT ["sleep","infinity"]\n' "$BASE_IMAGE" > "$WORK/context-c/Dockerfile"
-    docker build -q -t gxp-backend:rehearsal-c -- "$WORK/context-c" >/dev/null
-    DERIVED_IMAGES+=(gxp-backend:rehearsal-c)
-    ID="$(image_id gxp-backend:rehearsal-c)"
+    docker build -q -t gxp-rehearsal-kept:c -- "$WORK/context-c" >/dev/null
+    docker tag gxp-rehearsal-kept:c gxp-rehearsal:c        # this name goes with the first rollback
+    DERIVED_IMAGES+=(gxp-rehearsal:c gxp-rehearsal-kept:c)
+    ID="$(image_id gxp-rehearsal:c)"
     create_marker
     create_guests 100000      # most of the dump, so that it is cut off in the middle of them
     sql "INSERT INTO transit_stop_index (stop_id, name, search, station, parent) SELECT g, 'stop', 'stop', true, '' FROM generate_series(1, 1000) g;
@@ -178,7 +181,7 @@ scenario_c() {
     guests="$(guests)"
     history="$(migrations)"
     hook_migration true
-    write_desired 9.9.9 gxp-backend:rehearsal-c "$ID" "$(utc -60)" "$(utc 0)"
+    write_desired 9.9.9 gxp-rehearsal:c "$ID" "$(utc -60)" "$(utc 0)"
     sleep 1
     T0="$(date +%s)"
     GXP_HEALTH_TIMEOUT=40 run_updater GXP_REHEARSAL_AFTER_DUMP="$WORK/after-dump.sh"
@@ -195,9 +198,10 @@ scenario_c() {
     assert_eq "timetable and map tiles are left to the app" "0 0" \
         "$(sql "SELECT (SELECT count(*) FROM transit_stop_index) || ' ' || (SELECT count(*) FROM surroundings_tile)")"
 
+    docker tag gxp-rehearsal-kept:c gxp-rehearsal:c
     for percent in 30 70; do
         say "...the dump cut off at $percent %"
-        write_desired 9.9.9 gxp-backend:rehearsal-c "$ID" "$(utc -60)" "$(utc "$percent")"
+        write_desired 9.9.9 gxp-rehearsal:c "$ID" "$(utc -60)" "$(utc "$percent")"
         cat > "$WORK/cut.sh" <<EOF
 CUT_PERCENT=$percent bash "$WORK/after-dump.sh"
 docker compose --project-directory "$COMPOSE_DIR" --project-name "$PROJECT" exec -T db psql -U gxp -d gxp -tAc "SELECT count(*) FROM leftover_v999" > "$WORK/planted"
@@ -229,6 +233,22 @@ EOF
     assert_eq "not a byte of the database has changed" "$before" "$(database_sum)"
     assert_ok "the whole one is restored" restore_database "$WORK/whole.dump"
     assert_eq "...and what came after it is gone" "" "$(sql "SELECT to_regclass('after_the_dump')")"
+
+    say "...the restore by hand, as backend/README.md has it"
+    by_hand="$(sed -n '/^restore_dump() {$/,/^}$/p' "$BACKEND_DIR/README.md" | sed 's/sudo //')"
+    assert_ok "found there" test -n "$by_hand"
+    restore_by_hand() { (cd -- "$COMPOSE_DIR" && export COMPOSE_PROJECT_NAME="$PROJECT" && eval "$by_hand" && restore_dump) < "$1"; }
+    sql "CREATE TABLE after_the_dump(v int); UPDATE rehearsal_marker SET v = 'after the dump'" >/dev/null
+    before="$(database_sum)"
+    restored=""
+    for cut in 0 $((size / 10)) $((size / 2)) $((size * 9 / 10)) $((size - 40)) $((size - 1)); do
+        head -c "$cut" -- "$WORK/whole.dump" > "$WORK/cut.dump"
+        if restore_by_hand "$WORK/cut.dump" 2>/dev/null; then restored="$restored $cut"; fi
+    done
+    assert_eq "no cut dump counts as restored" "" "$restored"
+    assert_eq "not a byte of the database has changed" "$before" "$(database_sum)"
+    assert_ok "the whole one is restored" restore_by_hand "$WORK/whole.dump"
+    assert_eq "...and it is the one from the dump" "written-before-the-update " "$(marker) $(sql "SELECT to_regclass('after_the_dump')")"
     assert_eq "no guest's name in PostgreSQL's log" 0 "$(compose logs db 2>&1 | grep -c Geheim || true)"
     cleanup
 }
@@ -261,7 +281,7 @@ new_app_runs() {
 scenario_d() {
     say "scenario D — kill -9 and a power cut after the swap, a good version"
     prepare_project
-    NEW=gxp-backend:rehearsal-d
+    NEW=gxp-rehearsal:d
     tag_base "$NEW"
     create_marker
     create_guests 1000
@@ -284,7 +304,7 @@ scenario_d() {
     prepare_project
     mkdir -p -- "$WORK/context-d"
     printf 'FROM %s\nENTRYPOINT ["sleep","infinity"]\n' "$BASE_IMAGE" > "$WORK/context-d/Dockerfile"
-    NEW=gxp-backend:rehearsal-d-broken
+    NEW=gxp-rehearsal:d-broken
     docker build -q -t "$NEW" -- "$WORK/context-d" >/dev/null
     DERIVED_IMAGES+=("$NEW")
     create_marker
@@ -310,7 +330,7 @@ restore_runs() {
 scenario_e() {
     say "scenario E — kill -9 in the middle of the restore"
     prepare_project
-    NEW=gxp-backend:rehearsal-e
+    NEW=gxp-rehearsal:e
     tag_base "$NEW"
     create_marker
     create_guests 2000000     # some seconds of COPY

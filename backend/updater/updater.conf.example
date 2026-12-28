@@ -2,9 +2,9 @@
 # EnvironmentFile syntax: KEY=VALUE, no quotes needed, no shell expansion).
 # install.sh copies this file to /etc/gxp/updater.conf only if none exists.
 
-# The release channel of this box, int or stable. Must fit the key set in
-# GXP_PUBLIC_KEYS and GXP_UPDATE_CHANNEL in the .env of the deployment unit.
-GXP_CHANNEL=stable
+# The release channel of this box, int or stable: written by install.sh --channel together
+# with the key set in GXP_PUBLIC_KEYS. Another one needs --uninstall first.
+GXP_CHANNEL=
 # The directory holding compose.yaml and .env of the deployment unit. The
 # updater rewrites the GXP_IMAGE= line of that .env.
 GXP_COMPOSE_DIR=/opt/gxp/backend
@@ -24,9 +24,9 @@ GXP_STATE_FILE=/var/lib/gxp-updater/state.json
 # install.sh from the repo resource. A signed release may rotate the set;
 # the rotated set lives in GXP_STATE_FILE and beats this file.
 GXP_PUBLIC_KEYS=/etc/gxp/update-signing-public-keys.pem
-# Health check: seconds to wait for ready + Flyway, then the hold before the
-# second check.
-GXP_HEALTH_TIMEOUT=180
+# Health check: seconds to wait for ready + Flyway (a Pi 4 takes its time), then the
+# hold before the second check.
+GXP_HEALTH_TIMEOUT=300
 GXP_HEALTH_HOLD=30
 # Bounds on the steps that have no deadline of their own:
 # `docker pull` (a slow line: 1800 s ≈ 400 MB at 300 KB/s → pull-failed,

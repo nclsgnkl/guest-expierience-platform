@@ -18,14 +18,21 @@
 # the replay guard, also after the exchange mirror was deleted (the shadow
 # state is the memory). Before the first run two symlinks are
 # planted in the exchange dir (`.state.json.tmp` and `state.json` → a root
-# canary): the canary must be untouched afterwards.
+# canary): the canary must be untouched afterwards. An older version of the same
+# repository has to be removed, an image of another one not.
 # shellcheck source=rehearsal-lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/rehearsal-lib.sh"
 trap cleanup EXIT
 
 prepare_project
-TAG="gxp-backend:smoke-$(date -u +%Y%m%dT%H%M%SZ)"
+TAG="gxp-rehearsal:smoke-$(date -u +%Y%m%dT%H%M%SZ)"
 tag_base "$TAG"
+mkdir -p -- "$WORK/context-old"
+for old in gxp-rehearsal:0.9.0 gxp-rehearsal-other:0.9.0; do
+    printf 'FROM %s\nLABEL de.gxp.rehearsal=%s\n' "$BASE_IMAGE" "$old" > "$WORK/context-old/Dockerfile"
+    docker build -q -t "$old" -- "$WORK/context-old" >/dev/null
+    DERIVED_IMAGES+=("$old")
+done
 ID="$(image_id "$TAG")"
 create_marker
 
@@ -81,6 +88,9 @@ assert_eq "/api/system/ready" 200 "$(ready_status)"
 assert_eq "app starts since the request (exactly one restart)" 1 "$(app_starts "$T0")"
 assert_eq "marker still readable" written-before-the-update "$(marker)"
 assert_eq "GET /api/manager/updates → updater.outcome" applied "$(manager_updater_outcome)"
+assert_eq "of the new repository only the running version is left" "$TAG" "$(docker image ls --filter reference=gxp-rehearsal --format '{{.Repository}}:{{.Tag}}')"
+assert_ok "the previous version is still there" docker image inspect "$BASE_IMAGE"
+assert_ok "an image of another repository, too" docker image inspect gxp-rehearsal-other:0.9.0
 
 say "window negative: applyNotBefore one hour ahead → no action"
 before="$(cat "$EXCHANGE/state.json")"

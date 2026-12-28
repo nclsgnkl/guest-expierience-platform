@@ -94,6 +94,13 @@ assert_ok "second digest is 64 hex" bash -c '[[ "$1" =~ ^[0-9a-f]{64}$ ]]' _ "$D
 assert_eq "9.9.11 is a different artifact" yes "$distinct"
 PINNED2="$REGISTRY_REF:9.9.11@sha256:$DIGEST2"
 docker pull -q -- "$PINNED2" >/dev/null
+# and a version older than the one that runs, known by its digest only, as every update leaves it
+printf 'FROM %s\nLABEL de.gxp.rehearsal=old\n' "$BASE_IMAGE" > "$WORK/context-offline/Dockerfile"
+docker build -q -t "$REGISTRY_REF:9.9.8" -- "$WORK/context-offline" >/dev/null
+docker push -q -- "$REGISTRY_REF:9.9.8" >/dev/null
+OLD="$REGISTRY_REF@$(docker buildx imagetools inspect "$REGISTRY_REF:9.9.8" --format '{{println .Manifest.Digest}}' 2>/dev/null)"
+docker rmi -- "$REGISTRY_REF:9.9.8" >/dev/null
+docker pull -q -- "$OLD" >/dev/null
 docker rm -f -- "$REGISTRY_NAME" >/dev/null
 write_desired 9.9.11 "$REGISTRY_REF:9.9.11" "$DIGEST2" "$(utc -60)" "$(utc 10)"
 LOCAL_IMAGE_SEAM= run_updater
@@ -103,6 +110,9 @@ assert_eq "state.currentVersion" 9.9.11 "$(state currentVersion)"
 assert_eq ".env GXP_IMAGE = the second pinned ref" "$PINNED2" "$(env_image)"
 assert_eq "running container image = the second pinned ref" "$PINNED2" "$(docker inspect -f '{{.Config.Image}}' -- "$(compose ps -q app)")"
 assert_eq "app starts (one more)" 2 "$(app_starts "$T0")"
+assert_ok "the older version is gone" bash -c '! docker image inspect -- "$1"' _ "$OLD"
+assert_ok "the previous one is there, by the name a rollback would use" docker image inspect -- "$PINNED"
+assert_ok "the running one, too, although it has a second name" docker image inspect -- "$PINNED2"
 assert_eq "RestartCount of the second container" 0 "$(app_restart_count)"
 assert_eq "/api/system/ready" 200 "$(ready_status)"
 assert_eq "marker intact" written-before-the-update "$(marker)"

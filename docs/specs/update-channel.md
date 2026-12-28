@@ -17,10 +17,11 @@ rückgängig.
   Ablage gibt es keine Updates, auch kein schon gefundenes.
 - Ablauf: herunterladen, Datenbank sichern, neue Version starten, prüfen. Die Gästebildschirme sind dabei etwa eine Minute ohne
   Verbindung und zeigen den letzten Stand.
-- Wird die neue Version nicht gesund, kehrt die Box zur vorigen zurück. Hat das Release die Datenbank schon umgebaut, spielt sie
-  auch die Sicherung zurück. Fällt mittendrin der Strom aus, bringt sie das nach dem Start zu Ende; ist die Datenbank danach
-  verloren und die Sicherung nicht einzuspielen, bleibt die App aus. Stürzt eine Version erst ab, nachdem sie eine halbe Minute
-  gesund lief, kehrt die Box nicht mehr von selbst zurück.
+- Wird die neue Version nicht binnen 5 Minuten gesund, kehrt die Box zur vorigen zurück; so lange fehlt den Gästebildschirmen
+  die Verbindung. Hat das Release die Datenbank schon umgebaut, spielt sie auch die Sicherung zurück. Fällt mittendrin der
+  Strom aus, bringt sie das nach dem Start zu Ende; ist die Datenbank danach verloren und die Sicherung nicht einzuspielen,
+  bleibt die App aus. Stürzt eine Version erst ab, nachdem sie eine halbe Minute gesund lief, kehrt die Box nicht mehr von
+  selbst zurück.
 - Beim Zurückspielen geht verloren, was in den wenigen Minuten seit der Sicherung geändert wurde. Fahrplan und Karte sind nicht
   in der Sicherung; die Box lädt sie neu, bis dahin fehlen Abfahrten und Kartenbild. Wer das automatische Laden der Karte
   abgeschaltet hat, stößt es selbst an.

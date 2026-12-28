@@ -423,11 +423,11 @@ assert_eq "…and the dump is read back in ONE (whole, not --list)" 1 "$(grep -c
 assert_eq "the restore is ONE bounded command line (restore_database)" 1 "$(grep -cE '^[^#]*compose_t "\$GXP_RESTORE_TIMEOUT"' "$HERE/../gxp-updater.sh" || true)"
 assert_eq "pg_restore runs nowhere else than there and to read the dump back" 2 "$(grep -cE '^[^#]*pg_restore -' "$HERE/../gxp-updater.sh" || true)"
 assert_eq "no deadline depends on the clock (bash's SECONDS does)" 0 "$(grep -cE '^[^#]*(\(|\$|\{)SECONDS' "$HERE/../gxp-updater.sh" || true)"
-# the unit's TimeoutStartSec is above the sum of the defaults (arithmetic in the unit file: ~9010 s)
+# the unit's TimeoutStartSec is above the sum of the defaults (arithmetic in the unit file: ~9850 s)
 unit_timeout="$(sed -n 's/^TimeoutStartSec=//p' "$HERE/../gxp-updater.service")"
 assert_eq "gxp-updater.service TimeoutStartSec" 3h "$unit_timeout"
-assert_ok "3 h (10800 s) > config 300 + pull 1830 + dump and reading it 1260 + up 900 + stop 900 + sessions 600 + questions 450 + restore 630 + health 1740 + waiting 340 + 60" \
-    bash -c '(( 10800 > 300 + 1830 + 1260 + 900 + 900 + 600 + 450 + 630 + 1740 + 340 + 60 ))'
+assert_ok "3 h (10800 s) > config 300 + pull 1830 + dump and reading it 1260 + up 900 + stop 900 + sessions 600 + questions 450 + restore 630 + health 2460 + waiting 340 + old images 120 + 60" \
+    bash -c '(( 10800 > 300 + 1830 + 1260 + 900 + 900 + 600 + 450 + 630 + 2460 + 340 + 120 + 60 ))'
 
 printf 'parse.sh: %d checks, %d failures\n' "$checks" "$failures"
 [[ $failures -eq 0 ]]

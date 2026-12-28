@@ -170,14 +170,16 @@ assert_eq "what has changed since is not restored away" "rolled-back-with-restor
 for phase in swap rollback restore restored; do
     from "migrates-in-$phase" "database away in $phase"
     before="$(app_image)"
-    for _ in 1 2 3; do
+    for round in 1 2 3; do
         run BROKEN=away GXP_KEEP_BACKUPS=1
+        assert_eq "said when it begins, not by every run" "$(( round == 1 ? 2 : 0 ))" "$(grep -c . <<< "$LOG" || true)"
         assert_eq "nothing is decided and nothing given up" "0 in-progress $phase 0 $before" "$RC $(own outcome) $(own phase) $(starts) $(app_image)"
         assert_eq "the dump stays" yes "$([[ "$(backups)" =~ $DUMP ]] && echo yes)"
     done
     assert_eq "waiting is no attempt" 0 "$(number_field "$BOX/own/state.json" resumes)"
     run
     assert_eq "it goes on when the database is back" rolled-back-with-restore "$(own outcome)"
+    assert_eq "…and the lock file does not remember it" "" "$(run; cat -- "$BOX/lock")"
 done
 new_box "database away once the new version runs"
 ask 1.0.1 $R1 "$REF:good"

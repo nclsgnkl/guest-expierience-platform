@@ -7,8 +7,13 @@ Requires=docker.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/gxp/updater.conf
+# The login for the registry, if it needs one; no other Docker setting of root counts here.
+Environment=DOCKER_CONFIG=/etc/gxp/docker
 ExecStart=/usr/local/lib/gxp/gxp-updater.sh
 SyslogIdentifier=gxp-updater
+# Every 30 seconds: without this systemd's own "Starting" and "Finished" would fill the
+# journal. The script marks its lines as notice, systemd reports a failure as warning.
+LogLevelMax=notice
 # Root on purpose (docker is root-equivalent anyway); the surface is kept
 # small instead: /usr, /boot, /etc read-only, a private /tmp, no /home or
 # /root (the compose dir must live elsewhere — install.sh refuses one under
@@ -44,12 +49,13 @@ SystemCallArchitectures=native
 #   database sessions ×4: each 60 + 3 probes × 30 = 150 s   600 s
 #   other questions to the database: 15 × 30                450 s
 #   restore          GXP_RESTORE_TIMEOUT 600 + 30 kill grace  630 s
-#   health ×3: each 2 × (HEALTH_TIMEOUT 180 + 3 probes × 30 + 5) + HOLD 30
-#                  = 580 s, × 3                             1740 s
+#   health ×3: each 2 × (HEALTH_TIMEOUT 300 + 3 probes × 30 + 5) + HOLD 30
+#                  = 820 s, × 3                             2460 s
 #   waiting for a database that is away: once in full, then the run ends  340 s
+#   removing old images: 60 + the last one 30 + 30 grace    120 s
 #   volume/image inspect, prune, state writes                ~60 s
-#   sum                                                   ~9010 s ≈ 150 min
-# 3 h leaves ~30 min of margin. An operator raising GXP_PULL_TIMEOUT,
+#   sum                                                   ~9850 s ≈ 164 min
+# 3 h leaves ~15 min of margin. An operator raising GXP_PULL_TIMEOUT,
 # GXP_DUMP_TIMEOUT, GXP_RESTORE_TIMEOUT or GXP_HEALTH_TIMEOUT must keep the
 # sum below this value.
 TimeoutStartSec=3h
