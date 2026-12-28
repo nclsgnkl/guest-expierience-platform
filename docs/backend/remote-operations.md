@@ -517,7 +517,7 @@ explicitly instead of working around it.
 | Part | Feature | State |
 |---|---|---|
 | A | `auth-hardening` | **Built**, 06_review PASS, committed `bf6b698` |
-| C | `update-channel` | **Built, architect review closed, 06_review PASS — then dormanted 2026-12-22** (`remove-update-channel`): the project scaled back to a small core for one apartment and the capability moved to `attic/update-channel/`, restorable per `RESTORE.md`. Nothing below about Part C is withdrawn or refuted — it is the decision record for what was built |
+| C | `update-channel` | **Active**: `docs/specs/update-channel.md` describes what it does and wins over §6 and §12, for example on signing and timing. How far it is: `backend/README.md`, "Updating this box" |
 | B | `instance-identity-and-certs` | **Parked** — planned through the 04_analyze gate, not started |
 | D | `remote-manager-access` | **Parked** — not planned |
 

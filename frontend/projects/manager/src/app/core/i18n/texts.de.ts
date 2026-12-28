@@ -733,6 +733,11 @@ export const de = {
   'log.paragraph': 'Text unter der Überschrift',
   'log.arrivalTime': 'Übliche Anreisezeit',
   'log.departureTime': 'Übliche Abreisezeit',
+  'log.updateChecked': 'Nach einer neuen Version gesucht',
+  'log.updateRequested': 'Neue Version sofort angefordert',
+  'log.updateSettingsChanged': 'Einstellungen für Updates geändert',
+  'log.updateAutomatic': 'Automatische Updates',
+  'log.updateTime': 'Uhrzeit für Updates',
 
   'certificate.title': 'Browserwarnung abstellen',
   'certificate.why':

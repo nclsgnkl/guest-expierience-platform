@@ -82,17 +82,19 @@ class ScheduledJobInventoryTest {
      * {@code every = "24h"} on purpose: a relative interval restarts with the
      * process, and a building's power cut restarts the process.
      *
-     * <p>Five jobs → three ({@code remove-update-channel}, 2026-12-22):
-     * {@code UpdateScheduler}'s hourly manifest check (minute 17) and
-     * 15-minute desired-file reconcile left with the rest of the update
-     * channel, dormant in {@code attic/update-channel/}.
+     * <p>The update channel adds its manifest check, hourly on stable (minute 17)
+     * and every minute on int, and the reconcile of the desired-update file every
+     * 15 minutes.
      */
     private static final List<String> PINNED_INVENTORY = List.of(
             "de.gxp.infrastructure.scheduler.AuditScheduler#pruneExpiredEntries cron=\"0 0 2 * * ?\"",
             "de.gxp.infrastructure.scheduler.AuthScheduler#purgeExpiredTokens cron=\"0 0 2 * * ?\"",
             "de.gxp.infrastructure.scheduler.DeviceScheduler#sweepExpiredPairingRequests cron=\"0 0 2 * * ?\"",
             "de.gxp.infrastructure.scheduler.FactoryResetScheduler#abandonLeftBehind cron=\"0 * * * * ?\"",
-            "de.gxp.infrastructure.scheduler.ModuleScheduler#runModuleNightlyWork cron=\"0 0 3 * * ?\"");
+            "de.gxp.infrastructure.scheduler.ModuleScheduler#runModuleNightlyWork cron=\"0 0 3 * * ?\"",
+            "de.gxp.infrastructure.scheduler.UpdateScheduler#checkEveryMinute cron=\"0 * * * * ?\"",
+            "de.gxp.infrastructure.scheduler.UpdateScheduler#checkForUpdate cron=\"0 17 * * * ?\"",
+            "de.gxp.infrastructure.scheduler.UpdateScheduler#reconcileDesiredUpdate cron=\"0 */15 * * * ?\"");
 
     /** A class holding a {@code @Scheduled} method may not be named like these. */
     private static final List<String> FORBIDDEN_SUFFIXES = List.of("Control", "Resource", "Repository");

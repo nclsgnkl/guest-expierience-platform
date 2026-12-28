@@ -25,11 +25,11 @@ export interface AuditEntryDto {
     address: string;
     viaProxy: boolean;
     /**
-     * login-success, login-failure, create, update, delete, replace, confirm, rename, revoke, user-create, user-deactivate, user-reactivate, password-reset, password-change, second-factor-reset, second-factor-enroll, second-factor-confirm, second-factor-disable, recovery-codes-regenerate, factory-reset (the first entry of a box that was reset).
+     * login-success, login-failure, create, update, delete, replace, confirm, rename, revoke, user-create, user-deactivate, user-reactivate, password-reset, password-change, second-factor-reset, second-factor-enroll, second-factor-confirm, second-factor-disable, recovery-codes-regenerate, update-apply, update-check, factory-reset (the first entry of a box that was reset).
      */
     action: string;
     /**
-     * user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content. `confirm` names the room that a screen was paired with. A client also has to cope with others: entries of an earlier or later version stay in the trail.
+     * user, property, room, stay, asset, menu-config, action-cards, widgets, device, module-content, update, update-settings. `confirm` names the room that a screen was paired with. A client also has to cope with others: entries of an earlier or later version stay in the trail.
      */
     entity: string;
     /**

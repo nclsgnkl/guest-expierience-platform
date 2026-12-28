@@ -87,6 +87,9 @@ class FactoryResetTest {
                     (3, 'geheim-code-0', null), (7, 'geheim-code-1', '2026-04-05Z'), (7, 'geheim-code-2', null);
                 INSERT INTO audit_entry (occurred_at, actor, address, via_proxy, action, entity)
                     VALUES (now(), 'colleague', '192.168.1.9', false, 'update', 'property');
+                UPDATE update_channel SET auto_update_enabled = false, apply_at = '06:30',
+                    last_check_outcome = 'update-available', available_version = '1.0.1',
+                    available_manifest = 'geheim', manual_requested_version = '1.0.1', manual_requested_at = now();
                 """);
         logs.start();
     }
@@ -137,6 +140,17 @@ class FactoryResetTest {
         assertEquals(List.of("host 192.168.1.7 f factory-reset user host 2026-05-06"), rows(BOX, """
                 SELECT concat_ws(' ', actor, address, via_proxy, action, entity, entity_id, field,
                     (occurred_at AT TIME ZONE 'UTC')::date) FROM audit_entry"""));
+    }
+
+    @Test
+    void updatesAreAutomaticAtFourAgainAndNoneWaits() throws SQLException {
+        request(7);
+
+        reset().runIfRequested();
+
+        assertEquals(List.of("t 04:00:00 never-checked"), rows(BOX, """
+                SELECT concat_ws(' ', auto_update_enabled, apply_at, last_check_outcome, available_version,
+                    manual_requested_version, manual_requested_at) FROM update_channel"""));
     }
 
     /** A new table that belongs to an account has to be carried over, or left behind on purpose. */

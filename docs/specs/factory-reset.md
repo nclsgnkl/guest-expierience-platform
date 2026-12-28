@@ -14,9 +14,10 @@ Betroffen ist nur die Anwendung, nie der Raspberry Pi oder sein Betriebssystem.
   offene Kopplungen, geladene Fahrpläne, Karten, Orte und Wetterdaten, das Protokoll, der Stand der Einrichtung, alle
   anderen Konten und alle Sitzungen.
 - **Es bleiben** das Konto, das zurücksetzt, mit Passwort und zweitem Faktor; die Zertifizierungsstelle und das Zertifikat
-  der Box; ihre Adresse und was sonst bei der Installation festgelegt wurde; die installierte Version.
-- Danach ist die Box wie nach dem ersten Start: „Meine Unterkunft“, „Zimmer 1“, Texte ab Werk. Das neue Protokoll beginnt
-  mit einem Eintrag, wer wann zurückgesetzt hat.
+  der Box; ihre Adresse und was sonst bei der Installation festgelegt wurde; die installierte Version; die Sicherungen des
+  Update-Kanals. Sie enthalten Gastnamen und das WLAN-Passwort: Wer die Box weitergibt, löscht sie vorher von Hand.
+- Danach ist die Box wie nach dem ersten Start: „Meine Unterkunft“, „Zimmer 1“, Texte ab Werk, Updates automatisch um
+  4:00 Uhr. Ein angefordertes Update ist vergessen. Das neue Protokoll beginnt mit einem Eintrag, wer wann zurückgesetzt hat.
 - Die Box startet dabei neu und ist kurz nicht erreichbar. Die Seite wartet und führt zur Anmeldung; dort gilt das
   bisherige Passwort. Nach dem Anmelden beginnt die Ersteinrichtung (`manager-onboarding.md`).
 - Alles oder nichts: Misslingt es, ist nichts gelöscht, und die Übersicht sagt das nach dem Anmelden. Fällt der Strom aus,

@@ -182,32 +182,30 @@ class ContractSecuredOperationsDeniedTest {
      * manager login, health, ready). Auth-hardening T-07 (2026-08-26) raised
      * both floors by the five {@code manager-users} operations: 47 / 41;
      * T-09 (2026-08-26) by the six second-factor operations: 53 / 47;
-     * T-11 (2026-08-26) by the audit read: 54 / 48; update-channel T-03
-     * (2026-08-26) by the four {@code manager-updates} operations: 58 / 52.
+     * T-11 (2026-08-26) by the audit read: 54 / 48; then
+     * by the four {@code manager-updates} operations: 58 / 52.
      * guest-payload-consolidation T-01 (2026-08-27) LOWERED both by one —
      * the first deliberate drop: {@code getGuestSession} and
      * {@code getGuestHomeScreen} became the single {@code getGuestContent}
-     *, so 57 / 51. remove-update-channel T-09 (2026-12-22) LOWERED
-     * both by four — the {@code manager-updates} tag's four operations
-     * ({@code getUpdateStatus}, {@code updateUpdateSettings},
-     * {@code applyUpdateNow}, {@code checkForUpdateNow}) left the contract
-     * with the rest of the update channel, dormant in
-     * {@code attic/update-channel/} — so 53 / 47. A floor is lowered only
+     *, so 57 / 51. On 2026-12-22 both were LOWERED
+     * by four, when the {@code manager-updates} operations left the
+     * contract for a while, so 53 / 47. A floor is lowered only
      * with the removal that caused it named here. The {@code info} module's
      * read and replace raised both by two, so 55 / 49; the {@code wlan}
      * module's, so 57 / 51; the {@code transit} module's four, so 61 / 55;
      * {@code getGuestModuleData}, so 62 / 56; {@code getTransitTimetableStatus},
-     * so 63 / 57; the {@code weather} module's four, so 67 / 61.
+     * so 63 / 57; the {@code weather} module's four, so 67 / 61; the four
+     * {@code manager-updates} operations again, so 71 / 65.
      */
     @Test
     void theDerivationCoversTheWholeSecuredSurface() throws Exception {
         int totalOperations = allOperations().size();
-        assertTrue(totalOperations >= 67,
+        assertTrue(totalOperations >= 71,
                 "the contract declares fewer operations than it used to (" + totalOperations
-                        + " of 67) — a path or method disappeared, or the parse regressed. If the removal "
+                        + " of 71) — a path or method disappeared, or the parse regressed. If the removal "
                         + "is intentional, lower this floor deliberately.");
         List<String> operationIds = securedOperations().map(SecuredOperation::operationId).toList();
-        assertTrue(operationIds.size() >= 61,
+        assertTrue(operationIds.size() >= 65,
                 "the contract secures fewer operations than it used to (" + operationIds.size()
                         + ") — if that is intentional, lower this floor deliberately: " + operationIds);
         for (String pinned : List.of("getGuestContent", "putGuestPreferences", "listDevices", "revokeDevice",
@@ -218,7 +216,8 @@ class ContractSecuredOperationsDeniedTest {
                 "updateWlanModuleContent", "getTransitModuleContent", "updateTransitModuleContent",
                 "searchTransitStops", "getTransitPreview", "getTransitTimetableStatus", "getGuestModuleData",
                 "getWeatherModuleContent", "updateWeatherModuleContent", "searchWeatherStations",
-                "getWeatherForecastStatus")) {
+                "getWeatherForecastStatus", "getUpdateStatus", "updateUpdateSettings", "applyUpdateNow",
+                "checkForUpdateNow")) {
             assertTrue(operationIds.contains(pinned), pinned + " is no longer derived as a secured operation");
         }
     }

@@ -20,6 +20,7 @@ api/managerPreview.service.ts
 api/managerProperty.service.ts
 api/managerRooms.service.ts
 api/managerStays.service.ts
+api/managerUpdates.service.ts
 api/managerUsers.service.ts
 api/pairing.service.ts
 api/system.service.ts
@@ -38,6 +39,7 @@ model/assetUseDto.ts
 model/assetUsePlace.ts
 model/auditEntryDto.ts
 model/auditPageDto.ts
+model/availableUpdateDto.ts
 model/confirmPairingRequest.ts
 model/deviceDto.ts
 model/deviceUpdateRequest.ts
@@ -126,6 +128,10 @@ model/transitStopLinesDto.ts
 model/transitTimetableStatusDto.ts
 model/transitWidgetDepartureDto.ts
 model/transitWidgetDto.ts
+model/updateCheckOutcome.ts
+model/updateSettingsRequest.ts
+model/updateStatusDto.ts
+model/updaterStateDto.ts
 model/userCreateRequest.ts
 model/userDto.ts
 model/weatherForecastStatusDto.ts

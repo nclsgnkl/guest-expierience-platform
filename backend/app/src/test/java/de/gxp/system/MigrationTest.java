@@ -48,7 +48,7 @@ class MigrationTest {
     }
 
     @Test
-    void flywayHeadIsV28FactoryReset() {
+    void flywayHeadIsV29UpdateChannel() {
         // The head is pinned as a LITERAL on purpose: a migration cannot be
         // added silently, and updating this line is the conscious step.
         // What V8 and V9 do is asserted in de.gxp.menu, not here: this class
@@ -58,7 +58,7 @@ class MigrationTest {
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
                         + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
                 .getSingleResult();
-        assertEquals("28", head, "Flyway head must be V28 (the requested factory reset)");
+        assertEquals("29", head, "Flyway head must be V29 (the update channel)");
         java.util.List<?> contentTables = entityManager
                 .createNativeQuery("SELECT table_name FROM information_schema.tables"
                         + " WHERE table_name IN ('module_content', 'info_module_row',"
@@ -80,6 +80,20 @@ class MigrationTest {
                 .createNativeQuery("SELECT count(*) FROM device")
                 .getSingleResult();
         assertEquals(0L, devices.longValue(), "V4 ships no seeds — a fresh instance has zero devices");
+    }
+
+    @Test
+    void updateChannelHoldsTheOneSeededRowWithItsDefaults() {
+        Object[] row = (Object[]) entityManager
+                .createNativeQuery("SELECT id, auto_update_enabled, apply_at::text, last_check_outcome,"
+                        + " available_version, available_manifest FROM update_channel")
+                .getSingleResult();
+        assertEquals(1, ((Number) row[0]).intValue());
+        assertEquals(Boolean.TRUE, row[1]);
+        assertEquals("04:00:00", row[2]);
+        assertEquals("never-checked", row[3]);
+        assertEquals(null, row[4]);
+        assertEquals(null, row[5]);
     }
 
     @Test
