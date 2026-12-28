@@ -122,6 +122,7 @@ run
 assert_eq "the newest five by the time in their name" "$expected" "$(ls -A)"
 ask 1.0.1 $R1
 run
+run                                        # the mark it had for the swap goes with the next run
 assert_eq "a new one takes the place of the oldest" "5 0 1" "$(ls -A | wc -l) $(ls -A | grep -c -- "$(days_ago 5 | cut -c1-8)") $(ls -A | grep -c 'pre-update-1.0.1-')"
 running="$(own_dump 1.0.1 40)"
 touch -- "$running"
@@ -131,6 +132,74 @@ assert_eq "never the one of an attempt that was cut off" "$running" "$(ls -A)"
 run GXP_KEEP_BACKUPS=6
 assert_eq "more than five cannot be configured" 2 "$RC"
 cd -- "$ROOT"
+
+# ---------------------------------------------------------------- the dump after rollback-failed
+dumps() { backups | wc -w; }
+# two more dumps, newer than any other, that only the usual limits concern
+newer_dumps() { touch -- "$BOX/backups/pre-update-1.0.8-$(days_ago -2).dump" "$BOX/backups/pre-update-1.0.9-$(days_ago -3).dump"; }
+fail_twice() { # 1.0.1 and 1.0.2 end in rollback-failed; FIRST and SECOND are their dumps
+    ask 1.0.1 $R1 "$REF:broken-migrates"
+    run BROKEN=restore
+    FIRST="$(own backupFile)"
+    echo '1|11|t' > "$BOX/database/history"
+    ask 1.0.2 $R2 "$REF:broken-migrates"
+    run BROKEN=restore
+    SECOND="$(own backupFile)"
+    assert_eq "both failed, one dump each" "rollback-failed 1.0.2 $FIRST $SECOND" "$(own outcome) $(own attemptedVersion) $(backups)"
+}
+new_box "dumps after rollback-failed"
+fail_twice
+newer_dumps
+rm -f -- "$BOX/lock"                       # as after a reboot
+run LATER=40 GXP_KEEP_BACKUPS=1
+assert_eq "neither age nor number deletes them, only the others" "$FIRST $SECOND" "$(backups)"
+ask 1.0.3 $R3
+run LATER=40 GXP_KEEP_BACKUPS=1 BROKEN=network
+run LATER=40 GXP_KEEP_BACKUPS=1
+assert_eq "an attempt that never got to the swap changes nothing" "pull-failed $FIRST $SECOND" "$(own outcome) $(backups)"
+ask 1.0.3 $R1
+run LATER=40 GXP_KEEP_BACKUPS=1 CUT_OFF=env
+run LATER=40 GXP_KEEP_BACKUPS=1
+assert_eq "…nor does one that was cut off right before it" "interrupted 3" "$(own outcome) $(dumps)"
+run LATER=40 GXP_KEEP_BACKUPS=1
+assert_eq "…whose own dump is like any other" "$FIRST $SECOND" "$(backups)"
+rm -f -- "$EXCHANGE/desired-update.json"
+before="$(cat -- "$BOX/own/state.json")"
+for state in empty "cut off" none; do
+    case "$state" in
+        empty) : > "$BOX/own/state.json" ;;
+        "cut off") printf '%s' "${before:0:40}" > "$BOX/own/state.json" ;;
+        none) rm -f -- "$BOX/own/state.json" ;;
+    esac
+    run LATER=40 GXP_KEEP_BACKUPS=1
+    assert_eq "own state $state: they stay" "$FIRST $SECOND" "$(backups)"
+done
+rm -f -- "$BOX/backups/$FIRST"
+run LATER=40
+assert_eq "deleted by hand: nothing is left of it" "$SECOND $SECOND.keep" "$(ls -A -- "$BOX/backups" | tr '\n' ' ' | sed 's/ $//')"
+
+for case in "good applied" "broken rolled-back" "broken-drops rolled-back-with-restore"; do
+    read -r image outcome <<< "$case"
+    new_box "rollback-failed, then $outcome"
+    fail_twice
+    echo '1|11|t' > "$BOX/database/history"
+    ask 1.0.3 $R3 "$REF:$image"
+    run
+    assert_eq "the app was healthy at the end" "$outcome 3" "$(own outcome) $(dumps)"
+    run GXP_KEEP_BACKUPS=2
+    assert_eq "the usual number counts again" "2 0" "$(dumps) $(backups | grep -c -- "$FIRST")"
+    run LATER=40
+    assert_eq "…and the usual age" "" "$(backups)"
+done
+new_box "restored by hand"
+fail_twice
+rm -f -- "$BOX/backups/"*.keep
+run LATER=40
+assert_eq "without the mark the usual limits count" "" "$(backups)"
+new_box "the dump cannot be marked"
+ask 1.0.1 $R1
+run BROKEN=mark
+assert_eq "nothing is swapped" "0 disk-full 0 $OLD" "$RC $(seen outcome) $(starts) $(env_image)"
 
 # ---------------------------------------------------------------- the way back
 new_box "database unchanged"

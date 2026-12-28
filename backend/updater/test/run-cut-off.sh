@@ -91,6 +91,8 @@ every_step() {
             before="$(cat -- "$BOX/own/state.json")"
             run BROKEN="$broken"
             assert_eq "the run after that leaves it alone" "0 $before" "$(starts) $(cat -- "$BOX/own/state.json")"
+            run LATER=40
+            assert_eq "…and the usual limits count for its dump" "" "$(backups)"
         fi
         drop_box
     done
@@ -234,6 +236,8 @@ for (( runs = 1; runs < 30; runs++ )); do
 done
 assert_eq "ends, too, and says so" "12 rollback-failed cut-off-too-often $OLD 1.0.1" \
     "$runs $(own outcome) $(own message) $(app_image) $(own rolledBackVersion)"
+run LATER=40
+assert_eq "…and keeps the dump" yes "$([[ "$(backups)" =~ $DUMP ]] && echo yes)"
 new_box "the old version takes the box down each time"
 ask 1.0.1 $R1 "$REF:broken-migrates"
 for (( runs = 1; runs < 30; runs++ )); do
@@ -252,5 +256,11 @@ from migrates-in-rollback "own state without a phase"
 sed -i '/"phase"/d' "$BOX/own/state.json"
 run
 assert_eq "something runs, and nobody claims it was not swapped" "0 rollback-failed state-unusable 1" "$RC $(own outcome) $(own message) $(starts)"
+run LATER=40
+assert_eq "the dump stays" yes "$([[ "$(backups)" =~ $DUMP ]] && echo yes)"
+from migrates-in-swap "own state lost after the swap"
+rm -f -- "$BOX/own/state.json"
+run LATER=40
+assert_eq "the dump stays" yes "$([[ "$(backups)" =~ $DUMP ]] && echo yes)"
 
 verdict run-cut-off.sh

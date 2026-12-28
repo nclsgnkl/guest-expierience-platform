@@ -132,6 +132,12 @@ echo Avail
 if [ "$BROKEN" = disk ]; then echo 3145727; else echo 3145728; fi
 EOF
 printf '#!/bin/sh\n' > "$ROOT/bin/sleep"
+# LATER=n: for the age of the dumps it is n days later
+cat > "$ROOT/bin/date" <<EOF
+#!/usr/bin/env bash
+if [[ -n "\$LATER" && "\$*" == *' -30 days '* ]]; then set -- -u -d "\$((LATER - 30)) days" "\${@: -1}"; fi
+exec $(command -v date) "\$@"
+EOF
 for tool in sync mv; do
     cat > "$ROOT/bin/$tool" <<EOF
 #!/usr/bin/env bash
@@ -142,6 +148,7 @@ case "\$*" in
         [[ "\$CUT_OFF" != env ]] || cut_off
         ! broken env || exit 1
         ! broken env-back || ! grep -q "^GXP_IMAGE=.*:old" "\$BOX/compose/.env.tmp" || exit 1 ;;
+    *.keep) ! broken mark || exit 1 ;;
     *own/state.json) ! broken state || exit 1 ;;
     *own/.state.json.*)                    # what would take new space
         ! broken full || exit 1
@@ -177,7 +184,7 @@ run() { # [ENV=VALUE...] → RC, LOG; BROKEN: what fails, CUT_OFF: when it is ki
     : > "$BOX/calls"
     rm -f -- "$BOX/state-at-swap" "$BOX/step"
     RC=0
-    LOG="$(env PATH="$ROOT/bin:$PATH" BOX="$BOX" BROKEN= CUT_OFF= TMPDIR="$ROOT/tmp" GXP_CHANNEL=stable GXP_COMPOSE_DIR="$BOX/compose" \
+    LOG="$(env PATH="$ROOT/bin:$PATH" BOX="$BOX" BROKEN= CUT_OFF= LATER= TMPDIR="$ROOT/tmp" GXP_CHANNEL=stable GXP_COMPOSE_DIR="$BOX/compose" \
         GXP_BACKUP_DIR="$BOX/backups" GXP_STATE_FILE="$BOX/own/state.json" GXP_LOCK_FILE="$BOX/lock" \
         GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" GXP_HEALTH_TIMEOUT=5 GXP_HEALTH_HOLD=0 "$@" setsid -w timeout 60 bash "$UPDATER" 2>&1)" || RC=$?
     assert_eq "no guest's name in the log" no "$([[ "$LOG" == *Geheim* ]] && echo yes || echo no)"
@@ -191,7 +198,7 @@ env_image() { sed -n 's/^GXP_IMAGE=//p' "$BOX/compose/.env"; }
 app_image() { cat -- "$BOX/database/app" 2>/dev/null || printf 'stopped'; }
 calls() { grep -c -- "$1" "$BOX/calls" || true; }
 starts() { calls '^docker compose .* up -d .* app$'; }
-backups() { ls -A -- "$BOX/backups" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+backups() { ls -A -- "$BOX/backups" 2>/dev/null | { grep -v '\.keep$' || true; } | tr '\n' ' ' | sed 's/ $//'; }
 steps() { # what happened to image, database and app, in this order
     sed -nE 's/^docker pull .*/pull/p; s/.* pg_dump .*/dump/p; s/.* pg_restore -f \/dev\/null$/read/p; s/.* up -d .* app$/start/p
         s/.* stop app$/stop/p; s/.* bash -o pipefail -c .*/restore/p; s/.*pg_terminate_backend.*/terminate/p; s/.*version, checksum.*/history/p' \

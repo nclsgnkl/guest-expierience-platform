@@ -12,7 +12,7 @@ GXP_COMPOSE_DIR=/opt/gxp/backend
 # <project>_gxp-updates.
 GXP_COMPOSE_PROJECT=gxp
 # Pre-update dumps (root, 0700); the newest GXP_KEEP_BACKUPS are kept, 5 at most,
-# none longer than 30 days.
+# none longer than 30 days. After `rollback-failed` the dump of that attempt stays beyond that.
 GXP_BACKUP_DIR=/var/lib/gxp/backups
 GXP_KEEP_BACKUPS=5
 # The updater's OWN state (root, 0600): what was asked for, what runs and what

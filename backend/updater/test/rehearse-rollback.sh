@@ -211,6 +211,7 @@ EOF
         assert_eq "updater exit code" 0 "$UPDATER_RC"
         assert_eq "state.outcome" rollback-failed "$(state outcome)"
         assert_eq "state.message" restore-failed "$(state message)"
+        assert_ok "its dump is marked as kept" test -f "$BACKUPS/$(state backupFile).keep"
         assert_eq "every guest is there" "$guests" "$(guests)"
         assert_eq "the database is as the migration left it" "rewritten by the migration $(cat "$WORK/planted")" \
             "$(marker) $(sql 'SELECT count(*) FROM leftover_v999')"

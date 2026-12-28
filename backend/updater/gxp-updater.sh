@@ -35,8 +35,8 @@
 #      whole → backup-failed. Up to here the running app is not touched: cut off
 #      before → interrupted
 #   9  the state of phase rollback is written beside the own one, for a disk that is full
-#      by then; phase swap, with the dump's name; rewrite GXP_IMAGE= in <compose dir>/.env
-#      (temp + mv); compose up app   [start #1]
+#      by then; phase swap, with the dump's name; mark the dump as kept (keep_backup);
+#      rewrite GXP_IMAGE= in <compose dir>/.env (temp + mv); compose up app   [start #1]
 #  10  healthy? ready 200 + newest flyway_schema_history row success + not
 #      restarting, ≤ GXP_HEALTH_TIMEOUT s, then GXP_HEALTH_HOLD s and once more → applied
 #  11  phase rollback: stop the new app, wait until its database sessions are gone; is the
@@ -53,7 +53,8 @@
 #
 # Dumps hold guest names and the WiFi password: 0600 in a 0700 directory, and the
 # output of psql, pg_dump and pg_restore never reaches a log. Every run first
-# deletes dumps that are too old or too many (prune_backups).
+# deletes dumps that are too old or too many (prune_backups), but never one that
+# is marked as kept: after `rollback-failed` it may be all there is.
 #
 # After `applied` the images of older versions go, after a rollback the one of the
 # version that failed (remove_old_images).
@@ -90,7 +91,7 @@
 #   GXP_PUBLIC_KEYS      the host copy of the trust set (PEM, 1..4 keys) (/etc/gxp/update-signing-public-keys.pem)
 #   GXP_HEALTH_TIMEOUT   seconds to wait for a healthy app        (300)
 #   GXP_HEALTH_HOLD      seconds to hold before the re-check      (30)
-#   GXP_KEEP_BACKUPS     newest dumps kept, 5 at most; none is kept longer than 30 days (5)
+#   GXP_KEEP_BACKUPS     newest dumps kept, 5 at most; none is kept longer than 30 days, except after `rollback-failed` (5)
 #   GXP_DB_USER / GXP_DB_NAME   what compose.yaml gives Postgres  (gxp / gxp)
 #   GXP_LOCK_FILE        flock path; holds what log_lasting has said (/run/lock/gxp-updater.lock)
 #   GXP_PULL_TIMEOUT     seconds for `docker pull`                (1800) → pull-failed
@@ -703,28 +704,58 @@ restore_database() {
     [[ "${answer##*$'\n'}" == committed ]]
 }
 
+# keep_backup — marks BACKUP_FILE as kept, with an empty file beside it. Before the
+# swap, not after a failure: then the disk may be full, the state unusable or the
+# power gone. 1 when that fails.
+keep_backup() {
+    local mark="$GXP_BACKUP_DIR/$BACKUP_FILE.keep"
+    { : > "$mark" && sync -- "$mark" && sync -- "$GXP_BACKUP_DIR"; } 2>/dev/null
+}
+
+# release_backups — the marks go once the updater has seen the app healthy at the end
+# of an attempt. A healthy app alone proves nothing: on an empty database it sets itself
+# up as a new box and is healthy, too. Who has restored by hand removes the mark by hand.
+# Decided by the last outcome in the own state, at the start of the next run, so that a
+# run may be cut off anywhere; without a readable state every mark stays.
+release_backups() {
+    local dump
+    case "$(own outcome "$RE_CODE")" in
+        applied | rolled-back | rolled-back-with-restore) rm -f -- "$GXP_BACKUP_DIR"/pre-update-*.dump.keep || true ;;
+        # nothing was swapped: only the mark of this attempt
+        interrupted | disk-full)
+            dump="$(own backupFile "$RE_BACKUP")"
+            [[ -z "$dump" ]] || rm -f -- "$GXP_BACKUP_DIR/$dump.keep" || true ;;
+    esac
+}
+
 # prune_backups RUNNING — deletes dumps older than MAX_BACKUP_DAYS, all but the
 # newest GXP_KEEP_BACKUPS and what a run that was cut off left half written.
-# RUNNING (may be empty), the dump of an attempt that has not ended, is counted
-# but never deleted. Age and order come from the name; no other file is touched.
+# RUNNING (may be empty), the dump of an attempt that has not ended, and those marked
+# by keep_backup are counted first and never deleted. Their number needs no limit of its
+# own: each costs a new request of the app, and under MIN_FREE_KIB no dump is made.
+# Age and order come from the name; no other file is touched.
 prune_backups() {
-    local running="$1" oldest path name stamp kept=0
+    local running="$1" oldest path name stamp held kept=0
     oldest="$(date -u -d "-$MAX_BACKUP_DAYS days" +%Y%m%dT%H%M%SZ)" || return 0
-    [[ -z "$running" ]] || kept=1
-    while read -r stamp name; do
+    while read -r held stamp name; do
         kept=$((kept + 1))
+        [[ $held -eq 0 ]] || continue
         if (( kept > GXP_KEEP_BACKUPS )) || [[ "$stamp" < "$oldest" ]]; then
             rm -f -- "$GXP_BACKUP_DIR/$name" || true
         fi
     done < <(
         for path in "$GXP_BACKUP_DIR"/pre-update-*; do
             name="${path##*/}"
-            [[ -f "$path" && ! -L "$path" && -O "$path" && "$name" != "$running" ]] || continue
+            [[ -f "$path" && ! -L "$path" && -O "$path" ]] || continue
             if [[ "$name" =~ $RE_PARTIAL ]]; then
                 rm -f -- "$path" || true
             elif [[ "$name" =~ $RE_BACKUP ]]; then
+                held=0
+                [[ "$name" != "$running" && ! -e "$path.keep" ]] || held=1
                 stamp="${name%.dump}"
-                printf '%s %s\n' "${stamp##*-}" "$name"
+                printf '%s %s %s\n' "$held" "${stamp##*-}" "$name"
+            elif [[ "${name%.keep}" =~ $RE_BACKUP && ! -e "${path%.keep}" ]]; then
+                rm -f -- "$path" || true       # somebody has deleted its dump
             fi
         done | sort -r
     )
@@ -1142,6 +1173,7 @@ own() {
     [[ ! "$value" =~ $2 ]] || printf '%s' "$value"
 }
 if [[ -f "$GXP_STATE_FILE" ]]; then
+    release_backups
     if [[ "$(optional_string_field "$GXP_STATE_FILE" outcome 2>/dev/null || true)" == in-progress ]]; then
         cut_off=1
         RUNNING_BACKUP="$(own backupFile "$RE_BACKUP")"
@@ -1402,7 +1434,7 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
 fi
 
 # ---------------------------------------------------------------- 9  swap
-save_way_back && enter swap || finish disk-full false ""       # from now on no run deletes this dump
+save_way_back && enter swap && keep_backup || finish disk-full false ""   # from now on no run deletes this dump
 set_image "$NEW_IMAGE" || finish disk-full false ""
 try_new_version                                                        # step 10
 roll_back                                                              # steps 11 and 12

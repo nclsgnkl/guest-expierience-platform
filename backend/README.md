@@ -873,18 +873,25 @@ an image without keys for this channel, `unreachable` no internet, `http-error` 
 
 1. No further update meanwhile: stop the updater with the three commands in "Backup & restore",
    and go on only when it does not say `in-progress`.
-2. Save the backup of this attempt (`backupFile` in `state.json`) from being deleted as one of the old ones:
-   `sudo cp /var/lib/gxp/backups/<backupFile> ~/`
+2. The backup of this attempt is `/var/lib/gxp/backups/<backupFile>`; the name is in `state.json`, or it is the
+   newest one with a file `….dump.keep` beside it. While that file is there, the box does not delete the backup,
+   however old it gets.
 3. See what `message` says:
    - `env-not-written`: the previous version runs, but `.env` could not be written. Make room, set
      `GXP_IMAGE` there to `currentImage` from `state.json`, then go to the last step.
    - `restore-failed`, `cut-off-too-often`, `state-unusable`: the database may still be the one of the
-     new version, or empty; then the app is off or does not get ready. Restore the saved backup:
-     "Backup & restore". It belongs to the version in `previousImage`; `GXP_IMAGE` must name that one.
+     new version, or empty; then the app is off or does not get ready. Restore this backup:
+     "Backup & restore". Do not start the app before that: on an empty database it sets itself up as a
+     new box. The backup belongs to the version in `previousImage`; `GXP_IMAGE` must name that one.
    - anything else: the backup is back, but the previous version is not healthy.
      `sudo docker compose logs --tail 100 app` says why.
-4. Check with `sudo docker compose ps` that `app` is `healthy`, then
-   `sudo systemctl start gxp-updater.timer`
+4. Check with `sudo docker compose ps` that `app` is `healthy`, and in the manager app that rooms and stays are
+   there. Then release the backup; from then on it goes like all others, after 30 days at the latest. The box
+   does that by itself only when a later update has ended with a healthy app.
+   ```bash
+   sudo rm /var/lib/gxp/backups/<backupFile>.keep
+   sudo systemctl start gxp-updater.timer
+   ```
 
 #### A token expires
 
@@ -909,7 +916,8 @@ Note both dates when you create them.
   comes from `tools/update/README.md`, "Copy the files". `STOPPED` means that an update is running or was
   cut off: wait as it says, with the timer running, and repeat it.
 - **Before you hand a box on**, uninstall and go on only after `Uninstalled`: a running update still needs
-  its backup. Remove `GXP_UPDATE_TOKEN` from `.env` as well, and delete the database backups. They hold
+  its backup. Remove `GXP_UPDATE_TOKEN` from `.env` as well, and delete the database backups, those kept
+  after `rollback-failed` included. They hold
   guest names and the WiFi password; neither uninstalling nor a factory reset deletes them. Remember copies
   of your own, such as `~/gxp-backup.dump`.
   ```bash

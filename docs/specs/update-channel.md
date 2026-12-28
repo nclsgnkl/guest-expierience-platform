@@ -30,11 +30,12 @@ rückgängig.
   Wechsel (Download, Speicherplatz, Sicherung), versucht sie es wieder: int nach 15 Minuten, stable in der nächsten Nacht.
 - Der Manager kann automatische Updates abschalten, die Uhrzeit ändern, sofort suchen und sofort installieren. Er sieht die
   laufende und die verfügbare Version, wie der letzte Versuch ausging und ob der Zugang zur Ablage abgelaufen oder abgelehnt ist.
-  Was er ändert oder anstößt, steht im Protokoll. Lässt sich ein vorgemerkter Auftrag nicht an neue Einstellungen anpassen,
-  bekommt er einen Fehler; gespeichert sind sie trotzdem, und die Box passt den Auftrag nach, sobald es geht.
-- Sicherungen enthalten Gastnamen und das WLAN-Passwort. Es bleiben höchstens fünf, keine länger als 30 Tage; die für ein
-  laufendes Zurückspielen löscht die Box nie. Von den Versionen bleiben die laufende und die vorige. Anderes auf demselben Gerät
-  fasst sie nicht an.
+  Was er ändert oder anstößt, steht im Protokoll. Erscheint nach „sofort installieren“ noch eine neuere Version, bevor es
+  losgeht, verfällt der Klick, und die neuere wartet auf die Nacht (int installiert sie sofort). Lässt sich ein vorgemerkter
+  Auftrag nicht an neue Einstellungen anpassen, meldet die Box einen Fehler und holt es nach; gespeichert sind sie trotzdem.
+- Sicherungen enthalten Gastnamen und das WLAN-Passwort. Es bleiben höchstens fünf, keine länger als 30 Tage. Misslingt der
+  Rückweg, bleibt die Sicherung dieses Versuchs darüber hinaus, bis ein späterer Versuch mit einer gesunden App endet oder der
+  Besitzer sie freigibt. Von den Versionen bleiben die laufende und die vorige. Anderes auf dem Gerät fasst die Box nicht an.
 - Was beim Zurücksetzen auf Werkseinstellungen gilt, steht in `factory-reset.md`.
 - Weder Schlüssel noch Zugangsdaten erscheinen in einem Log, einer Antwort oder dem Protokoll.
 
