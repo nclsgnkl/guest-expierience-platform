@@ -56,6 +56,7 @@ ended() {
     assert_eq "the database is the one from before" "$history" "$(cat "$BOX/database/history")"
     assert_eq "never restored under a running app" no "$([[ -e "$BOX/database/restored-under-a-running-app" ]] && echo yes || echo no)"
     assert_eq "nothing left of the attempt" "" "$(own phase)$(own newImage)$(own historyBefore)$(own failure)"
+    assert_eq "…nor of what it kept space with" "" "$(find "$BOX/own" "$BOX/compose" -name '*.spare*' ! -name '*.spare.??????')"
 }
 # after a run: has anything been swapped?
 note_swap() { [[ "$(env_image) $(app_image)" == "$OLD $OLD" && "$(starts)" == 0 ]] || touch "$BOX/swapped"; }
@@ -129,9 +130,13 @@ in_background good sweep good applied "" swap
 in_background unhealthy sweep broken rolled-back "" swap rollback
 in_background migrates sweep broken-migrates rolled-back-with-restore "" swap rollback restore restored
 in_background data sweep broken rolled-back-with-restore old-image
+# the same with a disk that is full from the first start of the new version on
+in_background full-good sweep good applied full-from-swap swap
+in_background full-migrates sweep broken-migrates rolled-back-with-restore full-from-swap rollback
 wait
 for name in good good-in-swap unhealthy unhealthy-in-swap unhealthy-in-rollback \
-    migrates migrates-in-swap migrates-in-rollback migrates-in-restore migrates-in-restored data; do
+    migrates migrates-in-swap migrates-in-rollback migrates-in-restore migrates-in-restored data \
+    full-good full-good-in-swap full-migrates full-migrates-in-rollback; do
     read -r c f < "$ROOT/$name.counts" || { c=0 f=1; echo "FAIL $name did not get through"; }
     checks=$((checks + c)) failures=$((failures + f))
 done

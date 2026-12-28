@@ -24,9 +24,10 @@
 #      VERSION ≤ shadow.currentVersion → downgrade-refused; `minimumFromVersion` above
 #      that (or that unknown) → minimum-from-version-not-met; an `auto` request for
 #      the version last rolled back → already-rolled-back;
-#      an optional `trustedKeys` line (signed, must contain the signer, newer
-#      than the shadow's set) ROTATES the set — persisted in the shadow
-#   5  state: in-progress, phase prepare (BEFORE any side effect)
+#      an optional `trustedKeys` line ROTATES the set — persisted in the shadow. Signed by a
+#      dormant key only (see rotation_allowed), otherwise → malformed (keys-refused); older than
+#      the shadow's set → malformed (keys-outdated)
+#   5  state: in-progress, phase prepare (BEFORE any side effect); the spares (see reserve)
 #   6  less than 3 GB free where Docker keeps its data or the backups lie → disk-full
 #   7  docker pull <artifactRef>@sha256:<manifest.sha256> — Docker itself enforces the
 #      registry manifest digest → pull-failed (message registry-login: it wants another login) |
@@ -34,8 +35,7 @@
 #   8  the schema history, then pg_dump --format=custom into GXP_BACKUP_DIR, read back
 #      whole → backup-failed. Up to here the running app is not touched: cut off
 #      before → interrupted
-#   9  the state of phase rollback is written beside the own one, for a disk that is full
-#      by then; phase swap, with the dump's name; mark the dump as kept (keep_backup);
+#   9  phase swap, with the dump's name; mark the dump as kept (keep_backup);
 #      rewrite GXP_IMAGE= in <compose dir>/.env (temp + mv); compose up app   [start #1]
 #  10  healthy? ready 200 + newest flyway_schema_history row success + not
 #      restarting, ≤ GXP_HEALTH_TIMEOUT s, then GXP_HEALTH_HOLD s and once more → applied
@@ -462,6 +462,49 @@ place_file() {
     fi
 }
 
+# ---------------------------------------------------------------- the spares: writing on a full disk
+# FILE.spare lies beside the own state and the .env while an attempt runs, and keeps disk
+# space for them. What it holds is never read. use_spare writes the new content into it in the
+# moment of saving, in place, which takes no new space, and only then renames it. So nothing
+# prepared earlier, for another phase or another attempt, can ever become the state.
+
+# has_spare FILE → 0 when there is one. use_spare may have been cut off between its two
+# renames; the spare is then still called .old.
+has_spare() {
+    local spare="$1.spare"
+    if [[ ! -e "$spare" && -f "$spare.old" && ! "$spare.old" -ef "$1" ]]; then
+        mv -fT -- "$spare.old" "$spare" 2>/dev/null || return 1
+    fi
+    [[ ! -L "$spare" && -f "$spare" && -s "$spare" ]]
+}
+
+# reserve FILE → a new spare with room for FILE and 4 KiB more
+reserve() {
+    rm -f -- "$1.spare" "$1.spare.old" || return 1
+    head -c "$(( $(stat -c %s -- "$1") + 4096 ))" /dev/zero | place_file "$(dirname -- "$1")" "$(basename -- "$1").spare" 0600
+}
+
+# use_spare FILE — stdin → FILE, without any new space. FILE as it was becomes the next spare:
+# its blocks must not be freed, or whatever fills the disk takes them.
+use_spare() {
+    local file="$1" spare="$1.spare" content
+    content="$(cat)"
+    has_spare "$file" || return 1
+    # first, the names of the last time must be on the disk: until then this may still be FILE there
+    { sync -- "$(dirname -- "$file")" \
+        && printf '%s\n' "$content" 1<> "$spare" && truncate -s "$(( ${#content} + 1 ))" -- "$spare" \
+        && chmod --reference="$file" -- "$spare" && chown --reference="$file" -- "$spare" && sync -- "$spare"; } 2>/dev/null || return 1
+    ln -fT -- "$file" "$spare.old" 2>/dev/null || true
+    mv -fT -- "$spare" "$file" 2>/dev/null || return 1
+    mv -fT -- "$spare.old" "$spare" 2>/dev/null || true
+    log "$(basename -- "$file") written into the space kept for it"
+}
+
+drop_spares() {
+    rm -f -- "$GXP_STATE_FILE.spare" "$GXP_STATE_FILE.spare.old" \
+        "$GXP_COMPOSE_DIR/.env.spare" "$GXP_COMPOSE_DIR/.env.spare.old" || true
+}
+
 # mirror_state OUTCOME ROLLED_BACK MESSAGE NOW — tells the app; never fails, whatever the app put in the way
 mirror_state() {
     [[ -n "${EXCHANGE:-}" ]] || return 0
@@ -476,7 +519,8 @@ write_state() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     dir="$(dirname -- "$GXP_STATE_FILE")"
     mkdir -p -m 0700 -- "$dir" || return 1
-    state_json "$1" "$2" "$3" "$now" 1 | place_file "$dir" "$(basename -- "$GXP_STATE_FILE")" 0600 || return 1
+    state_json "$1" "$2" "$3" "$now" 1 | place_file "$dir" "$(basename -- "$GXP_STATE_FILE")" 0600 \
+        || state_json "$1" "$2" "$3" "$now" 1 | use_spare "$GXP_STATE_FILE" || return 1
     sync -- "$dir" || return 1
     mirror_state "$1" "$2" "$3" "$now"
 }
@@ -526,10 +570,12 @@ finish() {
     local tried="$NEW_IMAGE" tried_id="$NEW_IMAGE_ID"
     PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE=""
     write_state "$1" "$2" "$3" || { log "outcome=$1 version=${ATTEMPTED_VERSION:-none} could not be saved"; exit 1; }
-    rm -f -- "$GXP_STATE_FILE.rollback" || true
+    drop_spares
+    [[ -z "$NEW_KEYS" || "$NEW_KEYS" == "${TRUSTED_KEYS:-$FILE_KEYS}" ]] \
+        || log "the keys in the manifest of version=${ATTEMPTED_VERSION:-none} were NOT taken, this box trusts the same ones as before"
     case "$1" in
         # without a readable requestedAt nothing marks the request as handled: every run meets it again
-        malformed) log_lasting "outcome=$1 version=${ATTEMPTED_VERSION:-none} request=$REQUEST_ID" ;;
+        malformed) log_lasting "outcome=$1 version=${ATTEMPTED_VERSION:-none} request=$REQUEST_ID${3:+ ($3)}" ;;
         *) log "outcome=$1 version=${ATTEMPTED_VERSION:-none}${3:+ ($3)}" ;;
     esac
     case "$1" in
@@ -767,22 +813,33 @@ env_image() {
     sed -n 's/^GXP_IMAGE=//p' -- "$GXP_COMPOSE_DIR/.env" 2>/dev/null | tail -n 1
 }
 
+# env_with REF → the compose .env with REF in its GXP_IMAGE= line
+env_with() {
+    local line
+    if [[ -f "$GXP_COMPOSE_DIR/.env" ]]; then
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            [[ "$line" == GXP_IMAGE=* ]] || printf '%s\n' "$line" || return 1
+        done < "$GXP_COMPOSE_DIR/.env"
+    fi
+    printf 'GXP_IMAGE=%s\n' "$1"
+}
+
 # set_image REF — rewrite/append the GXP_IMAGE= line of the compose .env (temp + mv, mode AND owner kept).
 # 1 when that fails; the .env is then what it was.
 set_image() {
-    local ref="$1" env_file="$GXP_COMPOSE_DIR/.env" tmp="$GXP_COMPOSE_DIR/.env.tmp" line
+    local ref="$1" env_file="$GXP_COMPOSE_DIR/.env" tmp="$GXP_COMPOSE_DIR/.env.tmp"
     if [[ "$(env_image)" != "$ref" ]]; then
         (
             umask 077
             : > "$tmp" || exit 1
             if [[ -f "$env_file" ]]; then
                 chmod --reference="$env_file" -- "$tmp" && chown --reference="$env_file" -- "$tmp" || exit 1
-                while IFS= read -r line || [[ -n "$line" ]]; do
-                    [[ "$line" == GXP_IMAGE=* ]] || printf '%s\n' "$line" || exit 1
-                done < "$env_file" >> "$tmp"
             fi
-            printf 'GXP_IMAGE=%s\n' "$ref" >> "$tmp" && sync -- "$tmp" && mv -f -- "$tmp" "$env_file"
-        ) 2>/dev/null || { rm -f -- "$tmp"; log "the image could not be written to .env"; return 1; }
+            env_with "$ref" >> "$tmp" && sync -- "$tmp" && mv -f -- "$tmp" "$env_file"
+        ) 2>/dev/null || {
+            rm -f -- "$tmp"
+            env_with "$ref" | use_spare "$env_file" || { log "the image could not be written to .env"; return 1; }
+        }
     fi
     sync -- "$GXP_COMPOSE_DIR" || true
 }
@@ -889,20 +946,6 @@ enter() {
     write_state in-progress false "" || { log "phase=$1 could not be saved"; return 1; }
 }
 
-# save_way_back — before the swap: the state of phase rollback, in a file of its own. If the
-# disk is full later, take_way_back puts it in place; a rename needs no space. Without it the
-# next run would find the phase swap and try the version that has failed again.
-save_way_back() {
-    PHASE=rollback RESUMES=0 ROLLED_BACK_VERSION="$ATTEMPTED_VERSION" \
-        state_json in-progress false "" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 1 \
-        | place_file "$(dirname -- "$GXP_STATE_FILE")" "$(basename -- "$GXP_STATE_FILE").rollback" 0600
-}
-take_way_back() {
-    mv -fT -- "$GXP_STATE_FILE.rollback" "$GXP_STATE_FILE" 2>/dev/null || return 1
-    sync -- "$(dirname -- "$GXP_STATE_FILE")" || true
-    log "phase=rollback saved with the state from before the swap"
-}
-
 # defer — the database does not answer. Nothing can be judged without it, so the
 # attempt stays where it is, dump included.
 defer() {
@@ -961,7 +1004,7 @@ roll_back() {
     ROLLED_BACK_VERSION="$ATTEMPTED_VERSION"
     [[ "$PHASE" != swap ]] || RESUMES=0
     # an .env that names the previous image means "not swapped" in the phase before
-    if enter rollback || take_way_back; then set_image "$PREVIOUS_IMAGE" || true; fi
+    if enter rollback; then set_image "$PREVIOUS_IMAGE" || true; fi
     if start_previous; then finish_back rolled-back "$FAILURE"; fi
     restore_dump
 }
@@ -1079,10 +1122,18 @@ active_key() {
 # of OLD — never by the active one — so a thief of the active key cannot retire
 # the dormant key that exists to survive exactly that theft. Order and additions
 # count, too: with either he would first make a key of his a dormant one.
+# The unchanged set may be signed by any key; it changes nothing (see may_rotate).
 rotation_allowed() {
     local old="$1" new="$2" signer="$3"
     [[ ",$new," == *",$signer,"* ]] || return 1
-    [[ "$new" == "$old" || "$old" != *,* || "$signer" != "$(active_key "$old")" ]]
+    [[ "$new" == "$old" ]] || may_rotate "$old" "$signer"
+}
+
+# may_rotate OLD SIGNER → 0 when a manifest of SIGNER may touch what the box remembers about its
+# keys: the set and the version it came with. The version counts as much as the set: with a very
+# high one the thief of the active key would make every later rotation look outdated.
+may_rotate() {
+    [[ "$1" != *,* || "$2" != "$(active_key "$1")" ]]
 }
 
 if [[ "${GXP_UPDATER_LIBRARY_ONLY:-}" == "1" ]]; then
@@ -1129,7 +1180,7 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
     hook_mode="$(stat -c %a -- "$GXP_REHEARSAL_AFTER_DUMP")"
     [[ ! "${hook_mode: -2:1}" =~ [2367] && ! "${hook_mode: -1}" =~ [2367] ]] || fail_config "GXP_REHEARSAL_AFTER_DUMP must not be group/world-writable"
 fi
-for tool in docker openssl base64 flock date stat mktemp timeout dd sync df sha256sum; do
+for tool in docker openssl base64 flock date stat mktemp timeout dd sync df sha256sum ln truncate; do
     command -v -- "$tool" >/dev/null 2>&1 || fail_config "missing tool: $tool"
 done
 
@@ -1142,7 +1193,10 @@ fi
 SAID="$(head -c 4096 <&9)"
 
 # ---------------------------------------------------------------- the updater's own state
-WORK="$(mktemp -d)"
+# beside the lock, in memory: on a full disk no run could begin otherwise
+rm -rf -- "$GXP_LOCK_FILE".work.*          # of runs that were killed
+WORK="$(mktemp -d -- "$GXP_LOCK_FILE.work.XXXXXX")"
+export TMPDIR="$WORK"
 at_exit() {
     printf '%s' "$SAYS" > "$GXP_LOCK_FILE" || true
     rm -rf -- "$WORK"
@@ -1161,6 +1215,7 @@ CURRENT_VERSION=""
 PREVIOUS_IMAGE=""
 TRUSTED_KEYS=""
 TRUSTED_KEYS_VERSION=""
+FILE_KEYS="" NEW_KEYS=""
 RUNNING_BACKUP=""   # the dump of an attempt that was cut off
 PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE="" HEALTH_MESSAGE=""
 REQUEST_ID=""       # of a request that lies there unchanged, whatever it is
@@ -1196,11 +1251,11 @@ if [[ -f "$GXP_STATE_FILE" ]]; then
     [[ "$ROLLED_BACK_VERSION" =~ $RE_VERSION ]] || ROLLED_BACK_VERSION=""
     PREVIOUS_IMAGE="$(optional_string_field "$GXP_STATE_FILE" previousImage 2>/dev/null || true)"
     [[ "$PREVIOUS_IMAGE" =~ $RE_ARTIFACT ]] || PREVIOUS_IMAGE=""
-    # the rotated trust set: both lines or neither; an unreadable pair is "no rotation" (defensive — root wrote it)
+    # the rotated trust set: both lines or neither. Whether OpenSSL can read the keys is asked before they are used, not
+    # here: a set dropped because that fails for a moment would be lost with the next write, and a stolen key trusted again
     TRUSTED_KEYS="$(optional_string_field "$GXP_STATE_FILE" trustedKeys 2>/dev/null || true)"
     TRUSTED_KEYS_VERSION="$(optional_string_field "$GXP_STATE_FILE" trustedKeysVersion 2>/dev/null || true)"
-    if [[ -z "$TRUSTED_KEYS" || -z "$TRUSTED_KEYS_VERSION" ]] || ! [[ "$TRUSTED_KEYS_VERSION" =~ $RE_VERSION ]] \
-        || ! valid_key_set "$TRUSTED_KEYS"; then
+    if [[ -z "$TRUSTED_KEYS" || -z "$TRUSTED_KEYS_VERSION" ]] || ! [[ "$TRUSTED_KEYS_VERSION" =~ $RE_VERSION && "$TRUSTED_KEYS" =~ $RE_KEY_SET ]]; then
         TRUSTED_KEYS=""
         TRUSTED_KEYS_VERSION=""
     fi
@@ -1235,11 +1290,13 @@ if [[ $cut_off -eq 1 ]]; then
     BACKUP_FILE="$RUNNING_BACKUP"
     resume_attempt
 fi
+drop_spares                                # of a run that was killed right after its last write
 refresh_mirror "$WORK/mirror.json"
 
 # ---------------------------------------------------------------- 1  the trust set, then the request
 [[ -r "$GXP_PUBLIC_KEYS" ]] || fail_config "public key set not readable"
 FILE_KEYS="$(pem_tokens "$GXP_PUBLIC_KEYS")" || fail_config "public key set is not 1..$MAX_KEYS distinct Ed25519 PUBLIC KEY blocks"
+[[ -z "$TRUSTED_KEYS" ]] || valid_key_set "$TRUSTED_KEYS" || fail_config "the rotated keys in $GXP_STATE_FILE cannot be read"
 # the effective trust set: a rotation the shadow remembers beats the installed file
 # (a retired key stays retired even after install.sh copied an older resource again)
 EFFECTIVE_KEYS="${TRUSTED_KEYS:-$FILE_KEYS}"
@@ -1343,19 +1400,24 @@ if raw_field "$WORK/manifest.json" minimumFromVersion >/dev/null 2>&1; then
     optional_lines=$((optional_lines + 1))
     MINIMUM="$(checked "$WORK/manifest.json" minimumFromVersion "$RE_VERSION")" || manifest_ok=0
 fi
-NEW_KEYS=""
+keys_ok=1
 if raw_field "$WORK/manifest.json" trustedKeys >/dev/null 2>&1; then
     optional_lines=$((optional_lines + 1))
     NEW_KEYS="$(checked "$WORK/manifest.json" trustedKeys "$RE_KEY_SET" || true)"
     # a set must parse, must contain the key that signed this very manifest (retiring one's own signer is a
     # mistake), and a changed set must be signed by a dormant key of the current one
-    [[ -n "$NEW_KEYS" ]] && valid_key_set "$NEW_KEYS" && rotation_allowed "$EFFECTIVE_KEYS" "$NEW_KEYS" "$SIGNER" || manifest_ok=0
+    if ! [[ -n "$NEW_KEYS" ]] || ! valid_key_set "$NEW_KEYS"; then
+        manifest_ok=0
+    elif ! rotation_allowed "$EFFECTIVE_KEYS" "$NEW_KEYS" "$SIGNER"; then
+        keys_ok=0
+    fi
 fi
 [[ "$optional_lines" == "$((lines - 8))" ]] || manifest_ok=0
 [[ -n "$CHANNEL" && -n "$VERSION" && -n "$ARTIFACT" && -n "$SHA" ]] || manifest_ok=0
 if [[ $manifest_ok -ne 1 ]]; then
     finish malformed false ""
 fi
+[[ $keys_ok -eq 1 ]] || finish malformed false keys-refused
 ATTEMPTED_VERSION="$VERSION"
 if [[ "$CHANNEL" != "$GXP_CHANNEL" ]]; then
     finish wrong-channel false ""
@@ -1371,12 +1433,17 @@ fi
 if [[ "$REQUESTED_BY" == "auto" && "$VERSION" == "$ROLLED_BACK_VERSION" ]]; then
     finish already-rolled-back false ""
 fi
-# rotation: a signed set NEWER than the remembered one replaces it — persisted with the next state write,
-# whatever the outcome of the apply (trust is not tied to the swap succeeding); an older set is ignored (replay)
-if [[ -n "$NEW_KEYS" ]] && { [[ -z "$TRUSTED_KEYS_VERSION" ]] || ! version_le "$VERSION" "$TRUSTED_KEYS_VERSION"; }; then
-    TRUSTED_KEYS="$NEW_KEYS"
-    TRUSTED_KEYS_VERSION="$VERSION"
-    log "trust set rotated by version=$VERSION keys=$(( $(printf '%s' "$NEW_KEYS" | tr -cd ',' | wc -c) + 1 ))"
+# rotation: a set signed by a dormant key and NEWER than the remembered one replaces it — persisted with the next
+# state write, whatever the outcome of the apply (trust is not tied to the swap succeeding). Another set that is not
+# newer (a replay, or a rotation signed with too low a version) ends the attempt: nobody may take it for done.
+if [[ -n "$NEW_KEYS" ]] && may_rotate "$EFFECTIVE_KEYS" "$SIGNER"; then
+    if [[ -z "$TRUSTED_KEYS_VERSION" ]] || ! version_le "$VERSION" "$TRUSTED_KEYS_VERSION"; then
+        TRUSTED_KEYS="$NEW_KEYS"
+        TRUSTED_KEYS_VERSION="$VERSION"
+        log "trust set rotated by version=$VERSION keys=$(( $(printf '%s' "$NEW_KEYS" | tr -cd ',' | wc -c) + 1 ))"
+    elif [[ "$NEW_KEYS" != "$EFFECTIVE_KEYS" ]]; then
+        finish malformed false keys-outdated
+    fi
 fi
 # a ref that already carries a digest must carry THIS one
 PINNED="$(pinned_ref "$ARTIFACT" "$SHA")" || finish artifact-mismatch false ""
@@ -1386,6 +1453,7 @@ PREVIOUS_IMAGE="$CURRENT_IMAGE"
 BACKUP_FILE=""
 enter prepare
 log "applying version=$VERSION"
+{ reserve "$GXP_STATE_FILE" && reserve "$GXP_COMPOSE_DIR/.env"; } 2>/dev/null || finish disk-full false ""
 
 # ---------------------------------------------------------------- 6  room for the image and the dump
 mkdir -p -m 0700 -- "$GXP_BACKUP_DIR" 2>/dev/null && chown root:root -- "$GXP_BACKUP_DIR" && chmod 0700 -- "$GXP_BACKUP_DIR" \
@@ -1434,7 +1502,8 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
 fi
 
 # ---------------------------------------------------------------- 9  swap
-save_way_back && enter swap && keep_backup || finish disk-full false ""   # from now on no run deletes this dump
+enter swap && has_spare "$GXP_STATE_FILE" && has_spare "$GXP_COMPOSE_DIR/.env" && keep_backup \
+    || finish disk-full false ""                                       # from now on no run deletes this dump
 set_image "$NEW_IMAGE" || finish disk-full false ""
 try_new_version                                                        # step 10
 roll_back                                                              # steps 11 and 12

@@ -91,14 +91,16 @@ if [[ $uninstall -eq 1 ]]; then
         stop "An update was cut off, and only the updater knows how to finish it." \
             "Wait until it has: journalctl -u gxp-updater -f" \
             "It does so only while the timer runs: systemctl start gxp-updater.timer" \
-            "If it never does, delete $state_file and run this again; then check yourself that the app runs."
+            "If it never does: backend/README.md, \"When \`in-progress\` does not end\"."
     fi
+    compose_dir="$(conf_value GXP_COMPOSE_DIR /opt/gxp/backend)"
     systemctl disable --now gxp-updater.timer >/dev/null 2>&1 || true
     systemctl stop gxp-updater.service >/dev/null 2>&1 || true
     rm -f -- "$UNIT_DIR/gxp-updater.timer" "$UNIT_DIR/gxp-updater.service"
     systemctl daemon-reload
     systemctl reset-failed gxp-updater.service >/dev/null 2>&1 || true
-    rm -f -- "$LIB_DIR/gxp-updater.sh" "$HOST_KEY" "$CONF" "$state_file" "$state_file.rollback"
+    rm -f -- "$LIB_DIR/gxp-updater.sh" "$HOST_KEY" "$CONF" "$state_file"
+    rm -f -- {"$state_file","$compose_dir/.env"}.spare{,.old}     # of an attempt that was cut off
     rm -rf -- "$LOGIN_DIR"
     rmdir -- "$LIB_DIR" "$ETC_DIR" "$(dirname -- "$state_file")" 2>/dev/null || true
     echo "Uninstalled. The app goes on running with the version it has."

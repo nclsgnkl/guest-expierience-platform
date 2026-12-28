@@ -70,6 +70,8 @@ case "$*" in
     'inspect -f {{.State.Restarting}}'*) if unhealthy; then echo "true $runs"; else echo "false $runs"; fi ;;
     *' config') ! broken compose || exit 1; printf 'services:\n  app:\n    image: %s\n' "$image" ;;
     *' up -d '*' app')
+        touch "$BOX/swapped-once"
+        ! broken fill || fill-disk "$BOX/own"
         [[ -e "$BOX/state-at-swap" ]] || cp -- "$BOX/own/state.json" "$BOX/state-at-swap"
         ! broken up || [[ "$image" == *:old ]] || exit 1
         [[ "$runs" != "$image" ]] || exit 0
@@ -126,6 +128,15 @@ if [[ "$CUT_OFF" =~ ^[0-9]+$ ]]; then
     [[ $step -ne $CUT_OFF ]] || cut_off
 fi
 EOF
+# fill-disk DIRECTORY — takes every block there; one big file alone leaves some on ext4
+cat > "$ROOT/bin/fill-disk" <<'EOF'
+#!/usr/bin/env bash
+exec 2>/dev/null
+cat /dev/zero >> "$1/filler"
+n=0
+while echo x > "$1/filler.$BASHPID.$n"; do n=$((n + 1)); done
+true
+EOF
 cat > "$ROOT/bin/df" <<'EOF'
 #!/bin/sh
 echo Avail
@@ -138,22 +149,28 @@ cat > "$ROOT/bin/date" <<EOF
 if [[ -n "\$LATER" && "\$*" == *' -30 days '* ]]; then set -- -u -d "\$((LATER - 30)) days" "\${@: -1}"; fi
 exec $(command -v date) "\$@"
 EOF
-for tool in sync mv; do
+# What takes new space goes into a temporary file first: .env.tmp and .<name>.XXXXXX
+# `full`: none is left, `full-after-start`: since this run has started an app,
+# `full-from-swap`: since any run has.
+for tool in sync mv ln truncate; do
     cat > "$ROOT/bin/$tool" <<EOF
 #!/usr/bin/env bash
 source "\$BOX/../bin/cut-off"
 echo "$tool \$*" >> "\$BOX/calls"
 case "\$*" in
+    *compose/.env.tmp* | *own/.state.json.* | *compose/..env.spare.*)
+        ! broken full || exit 1
+        ! broken full-after-start || [[ ! -e "\$BOX/state-at-swap" ]] || exit 1
+        ! broken full-from-swap || [[ ! -e "\$BOX/swapped-once" ]] || exit 1
+        ! broken no-spare || [[ "\$*" != *.spare.* ]] || exit 1 ;;
+esac
+case "\$*" in
     *.env)
         [[ "\$CUT_OFF" != env ]] || cut_off
         ! broken env || exit 1
-        ! broken env-back || ! grep -q "^GXP_IMAGE=.*:old" "\$BOX/compose/.env.tmp" || exit 1 ;;
+        ! broken env-back || ! grep -qs "^GXP_IMAGE=.*:old" "\$BOX/compose/.env.tmp" "\$BOX/compose/.env.spare" || exit 1 ;;
     *.keep) ! broken mark || exit 1 ;;
     *own/state.json) ! broken state || exit 1 ;;
-    *own/.state.json.*)                    # what would take new space
-        ! broken full || exit 1
-        ! broken full-after-start || [[ ! -e "\$BOX/state-at-swap" ]] || exit 1
-        ! broken way-back || [[ "\$*" != *.rollback.* ]] || exit 1 ;;
 esac
 [[ "$tool" == sync ]] || exec $(command -v "$tool") "\$@"
 EOF

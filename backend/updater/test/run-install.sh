@@ -186,14 +186,30 @@ exec 8>&-
 CASE="uninstall, attempt cut off"
 sed -i 's/"outcome": ".*"/"outcome": "in-progress"/' "$STATE"
 refused "only the updater knows how to finish it" --uninstall
-sed -i 's/"outcome": ".*"/"outcome": "applied"/' "$STATE"
+
+CASE="attempt ended by hand, as in backend/README.md"
+refused "backend/README.md" --uninstall
+dump=/var/lib/gxp/backups/pre-update-1.0.10-20260902T100000Z.dump
+touch "$dump" "$dump.keep"
+rm -- "$STATE"
+install_from now --channel int --current-version 1.0.9
+assert_eq "installs again, with the version it is told" "0 none 1.0.9 $IMAGE" "$RC $(own outcome) $(own currentVersion) $(own currentImage)"
+assert_eq "the marked backup is still there" 2 "$(ls "$dump" "$dump.keep" | wc -l)"
+assert_eq "the timer runs again" 1 "$(grep -c '^restart gxp-updater.timer$' "$MOCK/calls")"
+sed -i "s|\"trustedKeys\": .*|\"trustedKeys\": \"$T3,$T2\",|; s/\"trustedKeysVersion\": .*/\"trustedKeysVersion\": \"1.0.9\",/" "$STATE"
+rm -- "$STATE"
+RELEASE=rotated refused "add --replace-key" --channel int --current-version 1.0.9
+install_from rotated --channel int --current-version 1.0.9 --replace-key
+assert_eq "after a change of keys the new ones, on purpose" "0 same" \
+    "$RC $(cmp -s /etc/gxp/update-signing-public-keys.pem "$ROOT/rotated/backend/app/src/main/resources/update/int-public-keys.pem" && echo same)"
+rm -- "$dump" "$dump.keep"
 
 CASE="uninstall"
-touch "$STATE.rollback"
+touch "$STATE.spare" "$STATE.spare.old" "$BOX/.env.spare" "$BOX/.env.spare.old"
 install_from now --uninstall
 assert_eq "says where the backups are" "0 yes" "$RC $([[ "$OUT" == *"still in /var/lib/gxp/backups"* ]] && echo yes || echo "$OUT")"
 assert_eq "nothing else is left" /var/lib/gxp/backups/pre-update-1.0.9-20260901T100000Z.dump \
-    "$(find /etc/gxp /etc/systemd/system /usr/local/lib /var/lib -type f 2>/dev/null)"
+    "$(find /etc/gxp /etc/systemd/system /usr/local/lib /var/lib "$BOX" -type f ! -name compose.yaml ! -name .env 2>/dev/null)"
 install_from now --uninstall
 assert_eq "twice does no harm" 0 "$RC"
 

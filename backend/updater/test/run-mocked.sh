@@ -6,13 +6,15 @@
 #   bash backend/updater/test/run-mocked.sh
 #
 # The script insists on root. As a normal user this runs as root of its own
-# user namespace, or through sudo where that is not allowed (GitHub's runners).
+# user namespace, or through sudo where that is not allowed (GitHub's runners); in a mount
+# namespace of its own, for the small disk it fills up.
 set -euo pipefail
 export LC_ALL=C
 
-if [[ $EUID -ne 0 ]]; then
-    if unshare -r true 2>/dev/null; then exec unshare -r -- bash "$0" "$@"; fi
-    exec sudo -n -- bash "$0" "$@"
+if [[ "${GXP_IN_NAMESPACE:-}" != 1 ]]; then
+    if [[ $EUID -eq 0 ]]; then exec env GXP_IN_NAMESPACE=1 unshare -m -- bash "$0"; fi
+    if unshare -rm true 2>/dev/null; then exec env GXP_IN_NAMESPACE=1 unshare -rm -- bash "$0"; fi
+    exec sudo -n -- env GXP_IN_NAMESPACE=1 unshare -m -- bash "$0"
 fi
 
 # shellcheck source=mocked-lib.sh
@@ -196,6 +198,27 @@ fail_twice
 rm -f -- "$BOX/backups/"*.keep
 run LATER=40
 assert_eq "without the mark the usual limits count" "" "$(backups)"
+new_box "in-progress ended by hand"                # what backend/README.md says
+ask 1.0.1 $R1 "$REF:broken-migrates"
+run BROKEN=away-after-start
+rm -f -- "$EXCHANGE/desired-update.json"         # as the app does
+assert_eq "it says what it waits for" "in-progress yes" "$(own outcome) $([[ "$LOG" == *"the database does not answer"* ]] && echo yes)"
+FIRST="$(own backupFile)"
+previous="$(own previousImage)" version="$(own currentVersion)"
+assert_eq "the state names what is needed" "$OLD 1.0.0 yes" "$previous $version $([[ -s "$BOX/backups/$FIRST" ]] && echo yes)"
+rm -- "$BOX/own/state.json"
+sed -i "s/^GXP_IMAGE=.*/GXP_IMAGE=$previous/" "$BOX/compose/.env"
+echo '1|11|t' > "$BOX/database/history"           # restored
+printf '%s' "$previous" > "$BOX/database/app"
+GXP_STATE_FILE="$BOX/own/state.json" seed_shadow "$version" "$previous"          # install.sh
+run LATER=40
+assert_eq "nothing is taken up again, and the app reads that it is over" "0 0 none none" "$RC $(starts) $(own outcome) $(seen outcome)"
+assert_eq "the backup stays while it is marked" "$FIRST" "$(backups)"
+ask 1.0.1 $R2
+run LATER=40
+assert_eq "the next update works" "applied 1.0.1" "$(own outcome) $(own currentVersion)"
+run LATER=40
+assert_eq "…and releases the backup" "" "$(ls -A -- "$BOX/backups")"
 new_box "the dump cannot be marked"
 ask 1.0.1 $R1
 run BROKEN=mark
@@ -282,31 +305,105 @@ new_box "own state cannot be written"
 ask 1.0.1 $R1
 run BROKEN=state
 assert_eq "nothing begins" "1 0 none $OLD" "$RC $(starts) $(own outcome) $(app_image)"
-new_box "no space for the way back"
+new_box "no space to be kept for the end"
 ask 1.0.1 $R1
-run BROKEN=way-back
+run BROKEN=no-spare
 assert_eq "no swap" "0 disk-full 0 $OLD $OLD" "$RC $(seen outcome) $(starts) $(env_image) $(app_image)"
-for case in broken broken-migrates "broken env-back" "broken-migrates env-back"; do
-    read -r image env <<< "$case"
-    new_box "disk full after the swap to $case"
+for case in "broken rolled-back" "broken-migrates rolled-back-with-restore"; do
+    read -r image outcome <<< "$case"
+    new_box "disk full after the swap to $image"
     DESIRED_BY=auto ask 1.0.1 $R1 "$REF:$image"
-    run BROKEN="full-after-start $env"
-    assert_eq "the old version is back, and that is noted" "1 $OLD rollback 1.0.1" "$RC $(app_image) $(own phase) $(own rolledBackVersion)"
-    run BROKEN=full
-    assert_eq "still full: nothing is done" "1 0 0 $OLD" "$RC $(starts) $(calls 'stop app') $(app_image)"
-    run
-    assert_eq "with space again: only the old version is started" "0 rolled-back 1 $OLD $OLD 1|11|t" \
-        "$RC $(seen outcome) $(starts) $(app_image) $(env_image) $(cat "$BOX/database/history")"
+    run BROKEN=full-after-start
+    assert_eq "the old version is back, and that is saved all the same" "0 $outcome 1.0.1 $OLD $OLD 1|11|t" \
+        "$RC $(own outcome) $(own rolledBackVersion) $(app_image) $(env_image) $(cat "$BOX/database/history")"
+    assert_eq "nothing is left beside state and .env" "state.json|.env compose.yaml" \
+        "$(ls -A -- "$BOX/own")|$(ls -A -- "$BOX/compose" | tr '\n' ' ' | sed 's/ $//')"
+    before="$(cat -- "$BOX/own/state.json")"
+    rm -f -- "$BOX/database/restored"
+    for broken in "full old-image" old-image; do     # the old version is slow just now
+        run BROKEN="$broken"
+        assert_eq "it is over: nothing is started, stopped or restored" "0 0 0 0 $before" \
+            "$RC $(starts) $(calls 'stop app') $(calls 'bash -o pipefail') $(cat -- "$BOX/own/state.json")"
+    done
     DESIRED_BY=auto ask 1.0.1 $R2 "$REF:$image"
     run
     assert_eq "the app may ask again" "0 already-rolled-back" "$(starts) $(seen outcome)"
 done
+for image in broken broken-migrates; do
+    new_box "disk full after the swap to $image, env not to be replaced at all"
+    ask 1.0.1 $R1 "$REF:$image"
+    run BROKEN="full-after-start env-back"
+    assert_eq "the old version runs, and the state says what is wrong" "0 rollback-failed env-not-written $OLD 1.0.1" \
+        "$RC $(own outcome) $(own message) $(app_image) $(own rolledBackVersion)"
+done
 new_box "disk full after the swap to a good version"
 ask 1.0.1 $R1
 run BROKEN=full-after-start
-assert_eq "it runs, but nobody could note it" "1 swap $REF:1.0.1@sha256:$SHA" "$RC $(own phase) $(app_image)"
-run
-assert_eq "noted with space again" "0 applied" "$RC $(seen outcome)"
+assert_eq "it runs, and that is saved" "0 applied 1.0.1 $REF:1.0.1@sha256:$SHA" "$RC $(own outcome) $(own currentVersion) $(app_image)"
+before="$(cat -- "$BOX/own/state.json")"
+touch -- "$BOX/database/backoff"
+echo 'a stay entered since' >> "$BOX/database/history"
+for broken in full ""; do
+    run BROKEN="$broken"
+    assert_eq "unhealthy when there is space again: nothing entered since is restored away" "0 0 0 $before a stay entered since" \
+        "$RC $(calls 'stop app') $(calls 'bash -o pipefail') $(cat -- "$BOX/own/state.json") $(tail -n 1 "$BOX/database/history")"
+done
+new_box "cut off, then the disk is full at the end of every run"
+ask 1.0.1 $R1
+run CUT_OFF=new-app
+assert_eq "cut off" "137 swap" "$RC $(own phase)"
+for _ in 1 2 3 4; do run BROKEN=full-after-start; done
+assert_eq "a healthy version is not rolled back for that" "0 applied $REF:1.0.1@sha256:$SHA" "$RC $(own outcome) $(app_image)"
+new_box "spares of another attempt"
+for file in own/state.json compose/.env; do
+    for spare in spare spare.old; do
+        echo '  "outcome": "in-progress", "phase": "rollback", GXP_IMAGE=foreign' > "$BOX/$file.$spare"
+    done
+done
+ask 1.0.1 $R1
+run BROKEN=full-after-start
+assert_eq "what they held counts for nothing" "0 applied 1.0.1 $REF:1.0.1@sha256:$SHA 0" \
+    "$RC $(own outcome) $(own currentVersion) $(env_image) $(cat -- "$BOX/own/state.json" "$BOX/compose/.env" | grep -c foreign || true)"
+
+# with a file system that really has no block left, not with a mock that says so: ext4 as on a
+# box where root may mount one, else a tmpfs
+small_disk() { # DIRECTORY
+    truncate -s 8M -- "$ROOT/small.img"
+    if mkfs.ext4 -q -F -m 0 -- "$ROOT/small.img" 2>/dev/null && mount -o loop -- "$ROOT/small.img" "$1" 2>/dev/null; then
+        echo ext4
+    else
+        mount -t tmpfs -o size=1m small "$1" && echo tmpfs
+    fi
+}
+for case in "good applied" "broken rolled-back" "broken-migrates rolled-back-with-restore"; do
+    read -r image outcome <<< "$case"
+    new_box "a disk that is really full, $outcome"
+    mkdir -- "$BOX/disk"
+    kind="$(small_disk "$BOX/disk")"
+    for dir in own compose volume; do
+        cp -a -- "$BOX/$dir" "$BOX/disk/"
+        mount --bind -- "$BOX/disk/$dir" "$BOX/$dir"
+    done
+    chmod 0640 -- "$BOX/compose/.env"
+    keys="$(pem_tokens "$TEST_PUBLIC_KEY_2"),$(pem_tokens "$TEST_PUBLIC_KEY_1")"
+    sed -i "s|\"trustedKeys\": .*|\"trustedKeys\": \"$keys\",|; s/\"trustedKeysVersion\": .*/\"trustedKeysVersion\": \"1.0.0\",/" "$BOX/own/state.json"
+    ask 1.0.1 $R1 "$REF:$image"
+    run BROKEN=fill TMPDIR="$BOX/own"
+    assert_eq "there was no block left on the $kind" yes "$([[ "$LOG" == *"state.json written into the space kept for it"* ]] && echo yes)"
+    expected="$OLD"
+    [[ "$outcome" != applied ]] || expected="$REF:$image@sha256:$SHA"
+    assert_eq "saved, with the rotated keys" "0 $outcome $expected $expected $keys 24" \
+        "$RC $(own outcome) $(own currentImage) $(env_image) $(own trustedKeys) $(line_count "$BOX/own/state.json")"
+    assert_eq ".env is whole, with its mode" "640 GXP_TLS_HOST=localhost GXP_IMAGE=$expected" "$(stat -c %a "$BOX/compose/.env") $(tr '\n' ' ' < "$BOX/compose/.env" | sed 's/ $//')"
+    "$ROOT/bin/fill-disk" "$BOX/own"
+    run TMPDIR="$BOX/own"
+    assert_eq "still full: a run gets through and changes nothing" "0 0 $outcome" "$RC $(starts) $(own outcome)"
+    rm -- "$BOX/own/filler"*
+    run
+    assert_eq "the app is told when there is space again" "$outcome" "$(seen outcome)"
+    umount -- "$BOX/own" "$BOX/compose" "$BOX/volume" "$BOX/disk"
+done
+echo "full disk: tested on $kind"
 
 # ---------------------------------------------------------------- old images
 images() { # what else lies on the box, in the order of `docker image ls`
@@ -465,6 +562,68 @@ assert_eq "key 1 is out" invalid-signature "$(seen outcome)"
 signed_by "$KEY_X" 1.0.2 $R3
 assert_eq "key 3 signs from now on" applied "$(seen outcome)"
 
+NOWHERE="$REF:gone"
+new_box "key 1 is stolen: the unchanged keys with a very high version"
+SIGN_KEY="$TEST_PRIVATE_KEY" TRUSTED_KEYS_PEM="$TEST_PUBLIC_KEY" ask 999999999.0.0 $R1 "$NOWHERE"
+run BROKEN=network
+assert_eq "the image does not exist, and nothing is remembered about keys" "pull-failed  " "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.1 $R2
+assert_eq "key 2 locks key 1 out all the same" "applied $(pem_tokens "$ROOT/set-32.pem") 1.0.1" "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+signed_by "$TEST_PRIVATE_KEY" 1.0.2 $R3
+assert_eq "key 1 is out" invalid-signature "$(seen outcome)"
+for cause in "none applied" "disk disk-full" "database backup-failed" "up rolled-back"; do
+    read -r broken outcome <<< "$cause"
+    new_box "key 1 signs the unchanged keys, $outcome"
+    SIGN_KEY="$TEST_PRIVATE_KEY" TRUSTED_KEYS_PEM="$TEST_PUBLIC_KEY" ask 1.0.1 $R1
+    run BROKEN="$broken"
+    assert_eq "nothing is remembered about keys" "$outcome  " "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+done
+new_box "key 1 is stolen: other channel, damaged and repeated lines"
+DESIRED_CHANNEL=int SIGN_KEY="$TEST_PRIVATE_KEY" TRUSTED_KEYS_PEM="$TEST_PUBLIC_KEY" ask 999999999.0.0 $R1
+run
+assert_eq "wrong channel" "wrong-channel  " "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+sign_edited() { # SED-SCRIPT REQUESTED-AT — a manifest changed before key 1 signs it
+    local d="$EXCHANGE/desired-update.json" m="$ROOT/edited.json"
+    SIGN_KEY="$TEST_PRIVATE_KEY" TRUSTED_KEYS_PEM="$TEST_PUBLIC_KEY" ask 999999999.0.0 "$2" "$NOWHERE"
+    string_field "$d" manifest | base64 -d | sed "$1" > "$m"
+    openssl pkeyutl -sign -rawin -inkey "$TEST_PRIVATE_KEY" -in "$m" -out "$m.sig"
+    sed -i "s|\"manifest\": .*|\"manifest\": \"$(base64 -w0 < "$m")\",|; s|\"signature\": .*|\"signature\": \"$(base64 -w0 < "$m.sig")\"|" "$d"
+}
+for edit in 's/"sha256": .*/"sha256": "0",/' 's/"publishedAt": .*/"publishedAt": "soon",/' '/"trustedKeys"/{p}' 's/"trustedKeys": "/&AAAA/' \
+    's/"trustedKeys": "[^,]*,/"trustedKeys": "/'; do
+    sign_edited "$edit" $R2
+    run BROKEN=network
+    assert_eq "[$edit]" "malformed  " "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+    sed -i 's/"lastRequestedAt": .*/"lastRequestedAt": null,/' "$BOX/own/state.json"
+done
+assert_eq "a refused change of keys has a reason of its own" "keys-refused 1" "$(seen message) $(grep -c 'were NOT taken' <<< "$LOG")"
+
+new_box "key 2 signs new keys with a version that is too low"
+SIGN_KEY="$TEST_PRIVATE_KEY_2" TRUSTED_KEYS_PEM="$ROOT/set-32.pem" ask 1.0.5 $R1
+run BROKEN=network
+SET_32="$(pem_tokens "$ROOT/set-32.pem")"
+assert_eq "rotated, though the download failed" "pull-failed $SET_32 1.0.5" "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+for version in 1.0.4 1.0.5; do
+    rotate "$TEST_PRIVATE_KEY_2" "$(key_set 2 "$P2")" $version "2026-09-0${version##*.}T10:00:00Z"
+    assert_eq "$version is not newer than the last change: nobody can take it for done" \
+        "malformed keys-outdated 0 $SET_32 1.0.5 1" \
+        "$(seen outcome) $(seen message) $(starts) $(own trustedKeys) $(own trustedKeysVersion) $(grep -c 'were NOT taken' <<< "$LOG")"
+done
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.4 $R2
+assert_eq "the keys it has already are no change" "applied $SET_32 1.0.5" "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
+rotate "$TEST_PRIVATE_KEY_2" "$(key_set 2 "$P2")" 1.0.3 $R3
+assert_eq "not newer than what runs: the log names the keys, too" "downgrade-refused $SET_32 1" \
+    "$(seen outcome) $(own trustedKeys) $(grep -c 'were NOT taken' <<< "$LOG")"
+new_box "the rotated keys cannot be checked"
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.1 $R1
+printf '#!/bin/sh\nexit 1\n' > "$BOX/openssl"
+chmod 0755 -- "$BOX/openssl"
+before="$(cat -- "$BOX/own/state.json")"
+signed_by "$TEST_PRIVATE_KEY" 1.0.2 $R2
+ask 1.0.2 $R3
+run PATH="$BOX:$ROOT/bin:$PATH"
+assert_eq "they are not forgotten for that" "2 $SET_32 1.0.1" "$RC $(own trustedKeys) $(own trustedKeysVersion)"
+
 new_box "no keys"
 ask 1.0.1 $R1
 run GXP_PUBLIC_KEYS="$BOX/none.pem"
@@ -524,7 +683,7 @@ new_box "synced"
 ask 1.0.1 $R1
 run
 unsynced="$(awk '$1 == "sync" { synced[$NF] = 1 } $1 == "mv" && !synced[$(NF - 1)] { n++ } END { print n + 0 }' "$BOX/calls")"
-assert_eq "every file is synced before it is renamed (own and app's state three times, the one for the way back, dump, .env)" "0 9" "$unsynced $(calls '^mv ')"
+assert_eq "every file is synced before it is renamed (own and app's state three times, the two spares, dump, .env)" "0 10" "$unsynced $(calls '^mv ')"
 unsaved="$(awk '$1 == "mv" && pending { n++ } $1 == "mv" { pending = "" } $1 == "mv" && $NF ~ /own\/state.json$|\.env$/ { pending = $NF; sub(/\/[^\/]*$/, "", pending) }
     $1 == "sync" && $NF == pending { pending = "" } $1 == "docker" && pending { n++ } END { print n + 0 }' "$BOX/calls")"
 assert_eq "own state and .env are there to stay before anything else happens" 0 "$unsaved"
