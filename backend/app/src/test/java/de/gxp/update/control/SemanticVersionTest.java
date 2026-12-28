@@ -36,11 +36,18 @@ class SemanticVersionTest {
     @Test
     void garbageIsRejectedWithoutEchoingIt() {
         for (String bad : List.of("", "1", "1.0", "v1.0.0", "1.0.0.0", "1.1.0; rm -rf /", "1.0.0-", "1.0.0-a b",
-                "01.0.0-" + "x".repeat(33), "99999999999.0.0")) {
+                "01.0.0-" + "x".repeat(33), "1234567890.0.0", "1.1234567890.0", "1.0.1234567890")) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> SemanticVersion.parse(bad), bad);
             assertFalse(e.getMessage().contains("rm"), "the message must not carry the input");
         }
         assertThrows(IllegalArgumentException.class, () -> SemanticVersion.parse(null));
+    }
+
+    /** The updater and sign-manifest.sh draw the same line: backend/updater/test/parse.sh. */
+    @Test
+    void aNumberHasNineDigitsAtMost() {
+        assertTrue(compare("999999999.999999999.999999999", "999999999.999999999.999999998") > 0);
+        assertThrows(IllegalArgumentException.class, () -> SemanticVersion.parse("1.0.1000000000"));
     }
 
     @Test

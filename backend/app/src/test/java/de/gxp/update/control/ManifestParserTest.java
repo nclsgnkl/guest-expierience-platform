@@ -106,7 +106,7 @@ class ManifestParserTest {
                 base.replace(SHA, SHA.substring(1)),                                             // 63 hex
                 base.replace("2026-09-01T10:00:00Z", "2026-09-01T10:00:00+02:00"),               // not Z
                 base.replace("2026-09-01T10:00:00Z", "2026-02-30T00:00:00Z"),                    // regex-valid, impossible (#3)
-                base.replace("\"1.0.1\"", "\"99999999999.0.0\""),                                  // regex-valid, overflows (#4)
+                base.replace("\"1.0.1\"", "\"1.0.1234567890\""),                                    // ten digits
                 base.replace("  \"sha256\"", "  \"channel\": \"stable\",\n  \"sha256\""),          // duplicate key (#13)
                 base.replace("\"stable\"", "\"Stable\""),
                 base.replace("  \"channel\": \"stable\",\n", ""),                                 // missing field
@@ -116,8 +116,8 @@ class ManifestParserTest {
         }
         assertThrows(IllegalArgumentException.class, () -> parser.parse(new byte[64 * 1024 + 1]), "above 64 KiB");
         assertThrows(IllegalArgumentException.class, () -> parser.parse(null));
-        // #4: an overflowing minimumFromVersion is rejected in parse, so accept can never throw
-        assertThrows(IllegalArgumentException.class, () -> parser.parse(manifest("stable", "2.0.0", "99999999999.0.0", 1)));
+        // rejected in parse already, so accept can never throw
+        assertThrows(IllegalArgumentException.class, () -> parser.parse(manifest("stable", "2.0.0", "1234567890.0.0", 1)));
     }
 
     @Test

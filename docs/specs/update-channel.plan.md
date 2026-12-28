@@ -13,6 +13,7 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 - **Zeit ab Veröffentlichung, ungünstigster Fall:** API-Cache 60* + Prüfung 75 (Takt 60, Anfrage 15) + Timer 31 + Vorlauf 15* + Download 60* +
   Sicherung 5 (Dump gemessen 0,67 s, dazu ganz lesen) + Start 60* = **306 s, gut 5 min**; als `applied` gemeldet nach 336 s. (* angenommen.)
   Bis 10 min bleiben 294 s: Der Download darf rund 350 s dauern, oder der Cache 5 min (dann 546 s).
+  Nicht mitgezählt: Bis zur Veröffentlichung braucht die CI rund 10 min, bei Änderungen an Updater, `compose.yaml` oder Migrationen rund 40.
 
 ## PR 1 Backend
 **1a Zurückholen**
@@ -65,36 +66,38 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 
 ## PR 3 Updater (`backend/updater/gxp-updater.sh`)
 **3a Proben in der CI** (zuerst: sie brauchen root, das hat `dev` lokal nicht)
-- [ ] Eigener Job mit dem Image aus `package`: `parse.sh` immer, die vier Proben (`rehearse-*`, `smoke-apply`) nur bei Änderungen in `backend/updater/`; alle grün
+- [x] Eigener Job mit dem Image aus `package`: nur bei Änderungen in `backend/updater/`, `backend/compose.yaml` oder den Migrationen; alle grün
 **3b Zustand und Auftrag**
-- [ ] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
+- [x] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
       eine Datei mit neuem `applyNotBefore` und gleichem, noch nicht erledigtem `requestedAt` gilt und läuft einmal. Eine zurückgerollte Version merkt er
       sich selbst und lehnt sie bei `auto` ab, mit `attemptedVersion` und einem Code außerhalb der vier unten. Fehler beim Spiegeln von `state.json`
       (etwa ein Verzeichnis dort) beenden den Lauf nie. Das Ablehnen ist Pflicht: Ist `state.json` unlesbar, fordert die App die zurückgerollte Version
       wieder an. Test mit abgeschnittener `state.json`
-- [ ] `state.json` bei jedem Versuch, auch `disk-full` und `interrupted`: `lastRequestedAt` (genaue Kopie), `attemptedVersion`, `updatedAt` (ab da zählt
+- [x] `state.json` bei jedem Versuch, auch `disk-full` und `interrupted`: `lastRequestedAt` (genaue Kopie), `attemptedVersion`, `updatedAt` (ab da zählt
       die App die 15 min). `pull-failed`, `disk-full`, `backup-failed`, `interrupted` nur, wenn nie getauscht wurde; jeder andere Code heißt: kein neuer
       Versuch von selbst. Neu: `rolledBackVersion` (Version oder `null`), bleibt über spätere Versuche und `config-failed`; auch in Fixtures und `parse.sh`
-- [ ] Kanal im Manifest muss der eigene sein. `sync` vor jedem Umbenennen, auch der `.env`. Tests: `parse.sh`, `smoke-apply.sh` je Fall
+- [x] Kanal im Manifest muss der eigene sein. `sync` vor jedem Umbenennen, auch der `.env`. Tests: `parse.sh`, `smoke-apply.sh` je Fall
 **3c Sichern und Zurückspielen**
-- [ ] Platz prüfen (3 GB, sonst `disk-full`), laden, dann sichern: ohne Daten von `transit_*` und `surroundings_tile`, unter vorläufigem Namen, ganz lesen
+- [x] Platz prüfen (3 GB, sonst `disk-full`), laden, dann sichern: ohne Daten von `transit_*` und `surroundings_tile`, unter vorläufigem Namen, ganz lesen
       (`pg_restore -f /dev/null`; `--list` übersieht abgeschnittene), sync, umbenennen. Höchstens fünf, 30 Tage, auch ohne Update; nie die eines laufenden Versuchs
-- [ ] Rollback: neue App stoppen, auf das Ende ihrer Datenbanksitzungen warten (60 s, dann beenden), `flyway_schema_history` auf `version`, `checksum`, `success` vergleichen
+- [x] Rollback: neue App stoppen, auf das Ende ihrer Datenbanksitzungen warten (60 s, dann beenden), `flyway_schema_history` auf `version`, `checksum`, `success` vergleichen
       (`installed_on` ändert ein Werksreset). Geändert → sofort zurückspielen, sonst altes Image, und erst wenn das nicht gesund wird, zurückspielen
-- [ ] Zurückspielen in einer Transaktion: `BEGIN`, `gxp_factory_reset` und `public` löschen, `public` anlegen, `pg_restore -f -`, `COMMIT` an `psql -v ON_ERROR_STOP=1`. `COMMIT` nur
+- [x] Zurückspielen in einer Transaktion: `BEGIN`, `gxp_factory_reset` und `public` löschen, `public` anlegen, `pg_restore -f -`, `COMMIT` an `psql -v ON_ERROR_STOP=1`. `COMMIT` nur
       nach Erfolg, sonst `\.` und ein absichtlicher SQL-Fehler. Nicht `psql -1`: Das schreibt bei abgerissener Eingabe die halbe Datenbank fest (nachgestellt).
       Fehler → `rollback-failed`, nie „zurückgerollt“
-- [ ] `rehearse-rollback.sh`: C neue Migration (über `GXP_REHEARSAL_AFTER_DUMP` nachgestellt; die Registry-Probe heißt heute auch „C“, umbenennen),
+- [x] `rehearse-rollback.sh`: C neue Migration (über `GXP_REHEARSAL_AFTER_DUMP` nachgestellt; die Registry-Probe heißt heute auch „C“, umbenennen),
       App wird nicht gesund → Daten da, `transit_*` leer, App bereit; bei 30 und 70 % abgeschnittene Sicherung → Datenbank unverändert
 **3d Fortsetzen**
-- [ ] Vor dem Tausch und vor jedem weiteren Schritt speichern: Phase, voriges Image, Name der Sicherung, Schema-Historie. Vor dem Tausch abgebrochen → `interrupted`;
+- [x] Vor dem Tausch und vor jedem weiteren Schritt speichern: Phase, voriges Image, Name der Sicherung, Schema-Historie. Vor dem Tausch abgebrochen → `interrupted`;
       danach ab der Phase weiter, ein Zurückspielen von vorn. Geht ohne `desired-update.json` (die App löscht sie bei `in-progress`) und ersetzt ein
-      liegen gebliebenes `in-progress`. Voriges Image aus dem Zustand, nicht aus der `.env`. Am Ende ist die App immer gestartet
-- [ ] Proben D (`kill -9` nach dem Tausch) und E (`kill -9` im Zurückspielen, große Tabelle): nächster Lauf bringt es zu Ende, Daten vollständig, App bereit
+      liegen gebliebenes `in-progress`. Voriges Image aus dem Zustand, nicht aus der `.env`. Am Ende ist die App gestartet,
+      außer die Datenbank ist leer oder unlesbar: Dann bleibt sie aus, sonst richtet sie sich über den verlorenen Daten neu ein. Antwortet die Datenbank nur
+      gerade nicht: warten (300 s), sonst macht der nächste Lauf in derselben Phase weiter. Schluss ist nach 3 Abbrüchen der neuen Version, 10 des Rückwegs
+- [x] Proben D (`kill -9` nach dem Tausch) und E (`kill -9` im Zurückspielen, große Tabelle): nächster Lauf bringt es zu Ende, Daten vollständig, App bereit
 **3e Installation**
-- [ ] Timer `OnBootSec=30s`, `OnUnitInactiveSec=30s`, `AccuracySec=1s`, keine Path-Unit; `LogLevelMax=notice`, eigene Zeilen mit `<5>`. `rehearse-systemd.sh`: Leerläufe ohne Journalzeile
-- [ ] `install.sh --channel int|stable --current-version` (beide Pflicht): gleicher Kanal in der `.env`, Registry-Anmeldung über `DOCKER_CONFIG=/etc/gxp/docker` (root, 0700/0600), Volume da.
-      Gesund-Frist 300 s (Pi 4), Summe der Fristen neu rechnen (rund 132 min, `TimeoutStartSec=3h` bleibt). Alte Images nur dieses Repos entfernen. Test: `smoke-apply.sh`
+- [x] Timer `OnBootSec=30s`, `OnUnitInactiveSec=30s`, `AccuracySec=1s`, keine Path-Unit; `LogLevelMax=notice`, eigene Zeilen mit `<5>`. `rehearse-systemd.sh`: Leerläufe ohne Journalzeile
+- [x] `install.sh --channel int|stable --current-version` (beide Pflicht): gleicher Kanal in der `.env`, Registry-Anmeldung über `DOCKER_CONFIG=/etc/gxp/docker` (root, 0700/0600), Volume da.
+      Gesund-Frist 300 s (Pi 4), Summe der Fristen neu rechnen (rund 164 min, `TimeoutStartSec=3h` bleibt). Alte Images nur dieses Repos entfernen. Test: `smoke-apply.sh`
 - [ ] **[Besitzer]** Int-Box: `compose.yaml`, `.env`, Token, erstes Image von Hand, `install.sh`. Guter Merge landet allein; Download und Start messen, Zeitrechnung berichtigen
 - [ ] **[Besitzer]** `release/probe`, das nur auf arm64 nicht startet (sonst hält die CI es auf), einmal ohne, einmal mit Migration: vorher angelegtes Zimmer ist noch da. Zweig löschen
 - [ ] Danach Rest des Attic und diesen Plan löschen

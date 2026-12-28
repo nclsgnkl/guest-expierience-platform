@@ -53,6 +53,8 @@ import jakarta.persistence.EntityManager;
 class UpdateCheckTest {
 
     private static final Clock FIXED = Clock.fixed(Instant.parse("2026-09-01T10:00:00Z"), ZoneOffset.UTC);
+    /** 4:00 in the seeded property's Berlin. */
+    private static final Instant NEXT_NIGHT = Instant.parse("2026-09-02T02:00:00Z");
 
     /** Seconds; the pause is random, so only a huge range makes a short one practically impossible. */
     private static final long ENDLESS = 1_000_000_000L;
@@ -378,6 +380,32 @@ class UpdateCheckTest {
         box.checkEveryMinute();
         assertTrue(files.readDesired().isEmpty(), "automatic updates are off");
         assertEquals("1.0.2", box.status().getAvailable().getVersion());
+    }
+
+    @Test
+    void aNewerVersionReplacesTheOneAskedForByHandAndWaitsForTheNightExceptOnInt() throws IOException {
+        ExchangeFiles files = new ExchangeFiles(UpdateTestSupport.EXCHANGE);
+        for (String channel : List.of("stable", "int")) {
+            UpdateControl box = UpdateTestSupport.box(channel, TestSigningKeys.PUBLIC_SET_RESOURCE);
+            box.useClock(FIXED);
+            UpdateTestSupport.serveSigned(UpdateTestSupport.manifest(channel, "1.0.1"));
+            box.runCheck();
+            store.recordManualRequest("1.0.1", FIXED.instant());
+            box.reconcileDesiredUpdate();
+            assertEquals("manual 1.0.1 " + FIXED.instant(), request(files));
+
+            UpdateTestSupport.serveSigned(UpdateTestSupport.manifest(channel, "1.0.2"));
+            box.useClock(Clock.offset(FIXED, Duration.ofMinutes(1)));
+            box.runCheck();
+            Instant due = channel.equals("int") ? FIXED.instant().plusSeconds(60) : NEXT_NIGHT;
+            assertEquals("auto 1.0.2 " + due, request(files), channel);
+            assertNull(store.load().manualRequestedAt, "the click has lapsed");
+        }
+    }
+
+    private static String request(ExchangeFiles files) {
+        ExchangeFiles.DesiredUpdate desired = files.readDesired().orElseThrow();
+        return desired.requestedBy() + " " + desired.version() + " " + desired.applyNotBefore();
     }
 
     @Test

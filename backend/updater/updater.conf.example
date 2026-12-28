@@ -2,17 +2,21 @@
 # EnvironmentFile syntax: KEY=VALUE, no quotes needed, no shell expansion).
 # install.sh copies this file to /etc/gxp/updater.conf only if none exists.
 
+# The release channel of this box, int or stable: written by install.sh --channel together
+# with the key set in GXP_PUBLIC_KEYS. Another one needs --uninstall first.
+GXP_CHANNEL=
 # The directory holding compose.yaml and .env of the deployment unit. The
 # updater rewrites the GXP_IMAGE= line of that .env.
 GXP_COMPOSE_DIR=/opt/gxp/backend
 # The compose project name (`name:` in compose.yaml); the exchange volume is
 # <project>_gxp-updates.
 GXP_COMPOSE_PROJECT=gxp
-# Pre-update dumps (root, 0700); the newest GXP_KEEP_BACKUPS are kept.
+# Pre-update dumps (root, 0700); the newest GXP_KEEP_BACKUPS are kept, 5 at most,
+# none longer than 30 days. After `rollback-failed` the dump of that attempt stays beyond that.
 GXP_BACKUP_DIR=/var/lib/gxp/backups
 GXP_KEEP_BACKUPS=5
-# The updater's OWN state (root, 0600): the replay guard and the downgrade
-# refusal read only this file; state.json in the exchange volume is a mirror
+# The updater's OWN state (root, 0600): what was asked for, what runs and what
+# was rolled back is read only from this file; state.json in the exchange volume is a mirror
 # for the app.
 GXP_STATE_FILE=/var/lib/gxp-updater/state.json
 # The host copy of the release signing TRUST SET (one PEM, 2..4 public keys:
@@ -20,13 +24,14 @@ GXP_STATE_FILE=/var/lib/gxp-updater/state.json
 # install.sh from the repo resource. A signed release may rotate the set;
 # the rotated set lives in GXP_STATE_FILE and beats this file.
 GXP_PUBLIC_KEYS=/etc/gxp/update-signing-public-keys.pem
-# Health check: seconds to wait for ready + Flyway, then the hold before the
-# second check.
-GXP_HEALTH_TIMEOUT=180
+# Health check: seconds to wait for ready + Flyway (a Pi 4 takes its time), then the
+# hold before the second check.
+GXP_HEALTH_TIMEOUT=300
 GXP_HEALTH_HOLD=30
 # Bounds on the steps that have no deadline of their own:
 # `docker pull` (a slow line: 1800 s ≈ 400 MB at 300 KB/s → pull-failed,
-# nothing swapped), pg_dump (→ backup-failed), pg_restore. The unit's
+# nothing swapped), pg_dump and reading its dump back (each; → backup-failed),
+# the restore (→ rollback-failed). The unit's
 # TimeoutStartSec=3h is sized above the sum of all bounds at these defaults —
 # raising one means checking that sum (arithmetic in gxp-updater.service).
 GXP_PULL_TIMEOUT=1800

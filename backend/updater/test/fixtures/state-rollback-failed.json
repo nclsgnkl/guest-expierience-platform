@@ -10,5 +10,6 @@
   "currentVersion": "1.0.0-SNAPSHOT",
   "previousImage": "gxp-backend:1.0.0-SNAPSHOT",
   "backupFile": "pre-update-1.0.1-20260902T020004Z.dump",
-  "message": "restore-failed"
+  "message": "restore-failed",
+  "rolledBackVersion": "1.0.1"
 }

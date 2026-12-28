@@ -13,19 +13,14 @@ set -euo pipefail
 export LC_ALL=C
 
 if [[ $EUID -ne 0 ]]; then
-    exec sudo -n -E -- "$0" "$@"
+    # by name: the sudo of newer Ubuntu releases ignores -E
+    exec sudo -n -- env GXP_REHEARSAL_BASE_IMAGE="${GXP_REHEARSAL_BASE_IMAGE:-}" "$0" "$@"
 fi
 
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"   # -P: a symlinked checkout under /home must not leak into paths a ProtectHome unit reads
 UPDATER_DIR="$(cd -- "$TEST_DIR/.." && pwd -P)"
 BACKEND_DIR="$(cd -- "$UPDATER_DIR/.." && pwd -P)"
 REPO_DIR="$(cd -- "$BACKEND_DIR/.." && pwd -P)"
-TEST_PRIVATE_KEY="$BACKEND_DIR/app/src/test/resources/update/test-signing-private-key.pem"
-TEST_PRIVATE_KEY_2="$BACKEND_DIR/app/src/test/resources/update/test-signing-private-key-2.pem"   # the dormant test key
-TEST_PUBLIC_KEY_1="$BACKEND_DIR/app/src/test/resources/update/test-signing-public-key.pem"
-TEST_PUBLIC_KEY_2="$BACKEND_DIR/app/src/test/resources/update/test-signing-public-key-2.pem"
-TEST_PUBLIC_KEY="$BACKEND_DIR/app/src/test/resources/update/test-signing-public-keys.pem"   # the two-key TEST set
-SIGN="$REPO_DIR/tools/update/sign-manifest.sh"
 BASE_IMAGE="${GXP_REHEARSAL_BASE_IMAGE:-gxp-backend:1.0.0-SNAPSHOT}"
 PROJECT="gxp-rehearsal"
 ADMIN_PASSWORD="rehearsal-admin-password"
@@ -36,6 +31,8 @@ GXP_UPDATER_LIBRARY_ONLY=1
 # shellcheck source=../gxp-updater.sh
 source "$UPDATER_DIR/gxp-updater.sh"
 unset GXP_UPDATER_LIBRARY_ONLY
+# shellcheck source=desired-lib.sh
+source "$TEST_DIR/desired-lib.sh"
 
 # GXP_REHEARSAL_WORK_BASE: the systemd rehearsal needs the project OUTSIDE /tmp (PrivateTmp) and /home (ProtectHome)
 WORK="$(mktemp -d "${GXP_REHEARSAL_WORK_BASE:-/tmp}/gxp-rehearsal.XXXXXX")"
@@ -111,6 +108,7 @@ services:
       QUARKUS_SCHEDULER_START_MODE: halted
 EOF
     start_event_stream
+    compose pull -q --policy missing db   # the updater itself never fetches it
     compose up -d --no-build --pull never >/dev/null
     wait_ready 360 || { echo "the base image never became ready within 360 s" >&2; exit 2; }
     EXCHANGE="$(docker volume inspect -f '{{.Mountpoint}}' -- "${PROJECT}_gxp-updates")"
@@ -127,49 +125,51 @@ image_id() { # REF → 64 hex
     docker image inspect -f '{{.Id}}' -- "$1" | sed 's/^sha256://'
 }
 
-# write_desired VERSION ARTIFACT SHA APPLY_NOT_BEFORE REQUESTED_AT — signs with the TEST key
-# (SIGN_KEY overrides; TRUSTED_KEYS_PEM adds a rotation line), writes atomically
-write_desired() {
-    local version="$1" artifact="$2" sha="$3" not_before="$4" requested="$5" out
-    local -a extra=()
-    [[ -z "${TRUSTED_KEYS_PEM:-}" ]] || extra=(--trusted-keys "$TRUSTED_KEYS_PEM")
-    out="$(mktemp -d)"
-    "$SIGN" "${SIGN_KEY:-$TEST_PRIVATE_KEY}" "$out" --channel stable --version "$version" --artifact-ref "$artifact" \
-        --sha256 "$sha" --published-at "$requested" "${extra[@]}" >/dev/null
-    {
-        printf '{\n'
-        printf '  "schemaVersion": 1,\n'
-        printf '  "version": "%s",\n' "$version"
-        printf '  "artifactRef": "%s",\n' "$artifact"
-        printf '  "sha256": "%s",\n' "$sha"
-        printf '  "requestedAt": "%s",\n' "$requested"
-        printf '  "requestedBy": "manual",\n'
-        printf '  "applyNotBefore": "%s",\n' "$not_before"
-        printf '  "applyWindowSeconds": 7200,\n'
-        printf '  "manifest": "%s",\n' "$(base64 -w0 < "$out/stable.json")"
-        printf '  "signature": "%s"\n' "$(cat "$out/stable.json.sig")"
-        printf '}\n'
-    } | place_file "$EXCHANGE" desired-update.json 0644 "$(dirname -- "$EXCHANGE")"
-    rm -rf -- "$out"
-}
-
-utc() { # OFFSET-SECONDS → instant
-    date -u -d "@$(( $(date -u +%s) + $1 ))" +%Y-%m-%dT%H:%M:%SZ
-}
-
 # run_updater [ENV=VALUE ...] → exit code in UPDATER_RC, output in UPDATER_LOG.
-# GXP_REHEARSAL_LOCAL_IMAGE=1 (default; LOCAL_IMAGE_SEAM= disables it — scenario
-# C runs the PRODUCTION pull branch against a local registry): the rehearsal
+# GXP_REHEARSAL_LOCAL_IMAGE=1 (default; LOCAL_IMAGE_SEAM= disables it —
+# rehearse-registry.sh runs the PRODUCTION pull branch): the rehearsal
 # images are local tags without a registry digest, so the updater's
 # rehearsal-only path compares the local image ID instead of pulling by
 # digest (refused under systemd).
-run_updater() {
-    UPDATER_RC=0
-    UPDATER_LOG="$(env GXP_COMPOSE_DIR="$COMPOSE_DIR" GXP_COMPOSE_PROJECT="$PROJECT" GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" \
+updater_command() { # [ENV=VALUE ...] → UPDATER_COMMAND
+    UPDATER_COMMAND=(env GXP_CHANNEL=stable GXP_COMPOSE_DIR="$COMPOSE_DIR" GXP_COMPOSE_PROJECT="$PROJECT" GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" \
         GXP_BACKUP_DIR="$BACKUPS" GXP_HEALTH_TIMEOUT="${GXP_HEALTH_TIMEOUT:-180}" GXP_HEALTH_HOLD="${GXP_HEALTH_HOLD:-5}" \
         GXP_LOCK_FILE="$WORK/updater.lock" GXP_STATE_FILE="$SHADOW" GXP_REHEARSAL_LOCAL_IMAGE="${LOCAL_IMAGE_SEAM-1}" \
-        "$@" bash "$UPDATER_DIR/gxp-updater.sh" 2>&1)" || UPDATER_RC=$?
+        "$@" bash "$UPDATER_DIR/gxp-updater.sh")
+}
+run_updater() {
+    updater_command "$@"
+    UPDATER_RC=0
+    UPDATER_LOG="$("${UPDATER_COMMAND[@]}" 2>&1)" || UPDATER_RC=$?
     printf '%s\n' "$UPDATER_LOG" | sed 's/^/     updater: /'
+}
+
+# cut_off_updater CONDITION [ENV=VALUE ...] — `kill -9` for the updater and all it has
+# started, as soon as the command CONDITION succeeds. What runs inside a container goes on.
+cut_off_updater() {
+    local condition="$1" pid deadline=$((SECONDS + 600))
+    updater_command "${@:2}"
+    setsid "${UPDATER_COMMAND[@]}" > "$WORK/cut-off.log" 2>&1 &
+    pid=$!
+    until "$condition"; do
+        if ! kill -0 "$pid" 2>/dev/null || (( SECONDS > deadline )); then
+            miss "killed when $condition: it never came to that"
+            break
+        fi
+        sleep 0.1
+    done
+    pkill -KILL -s "$pid" || true
+    wait "$pid" 2>/dev/null || true
+    sed 's/^/     updater (killed): /' "$WORK/cut-off.log"
+}
+
+# power_cut — both containers are gone at once; at boot Docker starts what ran, all at the same time
+power_cut() {
+    local db app
+    db="$(compose ps -q db)"
+    app="$(compose ps -q --status running app)"
+    docker kill -- $app "$db" >/dev/null
+    docker start -- $app "$db" >/dev/null
 }
 
 state() { # FIELD → value ("" for null)
@@ -224,6 +224,7 @@ annotate_events() {
 start_event_stream() {
     EVENTS_LOG="$WORK/app-events.log"
     : > "$EVENTS_LOG"
+    rm -f -- "$WORK/app-events.fifo"
     mkfifo -- "$WORK/app-events.fifo"
     docker events --filter type=container --filter event=create --filter event=start --filter event=die --filter event=stop \
         --filter "label=com.docker.compose.project=$PROJECT" --filter label=com.docker.compose.service=app \

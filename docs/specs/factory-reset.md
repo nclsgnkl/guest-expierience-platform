@@ -15,7 +15,8 @@ Betroffen ist nur die Anwendung, nie der Raspberry Pi oder sein Betriebssystem.
   anderen Konten und alle Sitzungen.
 - **Es bleiben** das Konto, das zurücksetzt, mit Passwort und zweitem Faktor; die Zertifizierungsstelle und das Zertifikat
   der Box; ihre Adresse und was sonst bei der Installation festgelegt wurde; die installierte Version; die Sicherungen des
-  Update-Kanals. Sie enthalten Gastnamen und das WLAN-Passwort: Wer die Box weitergibt, löscht sie vorher von Hand.
+  Update-Kanals. Sie enthalten Gastnamen und das WLAN-Passwort: Wer die Box weitergibt, löscht sie vorher von Hand; auch
+  das sagt die Seite.
 - Danach ist die Box wie nach dem ersten Start: „Meine Unterkunft“, „Zimmer 1“, Texte ab Werk, Updates automatisch um
   4:00 Uhr. Ein angefordertes Update ist vergessen. Das neue Protokoll beginnt mit einem Eintrag, wer wann zurückgesetzt hat.
 - Die Box startet dabei neu und ist kurz nicht erreichbar. Die Seite wartet und führt zur Anmeldung; dort gilt das

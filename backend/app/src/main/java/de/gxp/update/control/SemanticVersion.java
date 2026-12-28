@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
  * {@code MAJOR.MINOR.PATCH[-QUALIFIER]}.
  * Numeric parts compare numerically; a qualifier sorts BELOW the same
  * release ({@code 1.0.0-SNAPSHOT < 1.0.0}); two qualifiers compare
- * lexically. Same regex as the exchange-file table.
+ * lexically. Same regex as in the updater and in {@code sign-manifest.sh}: with
+ * nine digits a number fits into an int here and into bash's arithmetic there.
  *
  * <p><b>The updater must apply the same rule, and it is NOT what
  * {@code sort -V} does</b> (GNU {@code sort -V} orders
@@ -19,20 +20,17 @@ import java.util.regex.Pattern;
  */
 record SemanticVersion(int major, int minor, int patch, String qualifier) implements Comparable<SemanticVersion> {
 
-    static final Pattern PATTERN = Pattern.compile("^([0-9]+)\\.([0-9]+)\\.([0-9]+)(?:-([A-Za-z0-9.]{1,32}))?$");
+    static final Pattern PATTERN = Pattern.compile(
+            "^([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})(?:-([A-Za-z0-9.]{1,32}))?$");
 
     /** @throws IllegalArgumentException for anything the pattern does not admit (never echoes the input) */
     static SemanticVersion parse(String text) {
         Matcher matcher = text == null ? null : PATTERN.matcher(text);
-        if (matcher == null || !matcher.matches() || text.length() > 64) {
+        if (matcher == null || !matcher.matches()) {
             throw new IllegalArgumentException("not a semantic version");
         }
-        try {
-            return new SemanticVersion(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
-                    Integer.parseInt(matcher.group(3)), matcher.group(4));
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("not a semantic version");
-        }
+        return new SemanticVersion(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
+                Integer.parseInt(matcher.group(3)), matcher.group(4));
     }
 
     @Override

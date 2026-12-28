@@ -134,6 +134,8 @@ export const en: Texts = {
   'reset.kept': 'This stays',
   'reset.keptAccount': 'Your account “{user}” with its password',
   'reset.keptCertificate': 'The certificate: tablets and PCs still trust the box',
+  'reset.keptBackups':
+    'Backups that the box made before updates. They contain guest names and the Wi-Fi password: delete them by hand before you hand the box on.',
   'reset.keptPi': 'The Raspberry Pi itself',
   'reset.guest': 'Here right now: {guests}. Their screen will only show a pairing code afterwards.',
   'reset.guests':

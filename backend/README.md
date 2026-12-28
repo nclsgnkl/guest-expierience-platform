@@ -84,7 +84,8 @@ echo 'GXP_IMAGE=ghcr.io/nclsgnkl/guest-expierience-platform/gxp-backend:int' >> 
 docker compose pull && docker compose up -d --no-build
 ```
 
-The same last line updates the box; take a backup first.
+The same last line updates the box; take a backup first. With the update channel
+(below) `GXP_IMAGE` names one version by its digest instead, and the updater rewrites it.
 
 ### Variables
 
@@ -675,18 +676,67 @@ Instance state is the PostgreSQL database in the `gxp-pgdata` volume —
 key material):
 
 ```bash
-# Backup (without the timetable and the map's tiles, which the box loads again. The other
-# surroundings_* tables stay: they hold places the manager adopted and the source no longer has.)
-docker compose exec -T db pg_dump -U gxp -d gxp --format=custom --exclude-table-data='transit_*' --exclude-table-data=surroundings_tile > gxp-backup.dump
-docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar czf /backup/gxp-tls.tgz -C /tls .
+cd /opt/gxp/backend
+# The database, without the timetable and the map's tiles, which the box loads again. The other
+# surroundings_* tables stay: they hold places the manager adopted and the source no longer has.
+(umask 077; sudo docker compose exec -T db pg_dump -U gxp -d gxp --format=custom \
+  --exclude-table-data='transit_*' --exclude-table-data=surroundings_tile > ~/gxp-backup.dump)
+sudo docker compose exec -T db pg_restore -f /dev/null < ~/gxp-backup.dump && echo "the dump is complete"
+# The certificates
+(umask 077; sudo docker run --rm -v gxp_gxp-tls:/tls:ro postgres:17.11 tar cz -C /tls . > ~/gxp-tls.tgz)
+```
 
-# Restore (the app must be down: when it starts it sees that the map is missing and loads
-# it, unless automatic updates are off; until then guests see the places without a map)
-docker compose stop app
-docker compose up -d --wait db
-docker compose exec -T db pg_restore -U gxp -d gxp --clean --if-exists < gxp-backup.dump
-docker run --rm -v gxp_gxp-tls:/tls -v "$PWD":/backup alpine tar xzf /backup/gxp-tls.tgz -C /tls
-docker compose up -d
+**Restore the database.** First paste this function; it puts a dump in the place of everything
+there is, or changes nothing. (`pg_restore --clean` would stop halfway at an error and leave
+the tables of a newer version behind.)
+
+```bash
+restore_dump() {
+  sudo docker compose exec -T db bash -o pipefail -c '
+    { echo "SET log_min_messages = panic; BEGIN;"
+      echo "DROP SCHEMA IF EXISTS gxp_factory_reset, public CASCADE;"
+      echo "CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;"
+      if pg_restore -f -; then echo "COMMIT;"; else printf "\n\\\\.\nSELECT 1/0;\n"; fi
+    } | psql -X -q -v ON_ERROR_STOP=1 -U gxp -d gxp > /dev/null 2>&1'
+}
+```
+
+If the updater is installed, stop it. Stopping the timer does not end an update that is running;
+the second command waits for it, which can take several minutes:
+
+```bash
+sudo systemctl stop gxp-updater.timer
+sudo flock /run/lock/gxp-updater.lock true
+sudo grep '"outcome"' /var/lib/gxp-updater/state.json
+```
+
+If the last one says `in-progress`, an update was cut off, and only the updater can finish it:
+`sudo systemctl start gxp-updater.timer`, wait until it says something else, then stop it again
+with all three. A restart of the box starts the timer, too. If it stays `in-progress`: "When `in-progress`
+does not end" below.
+
+Then, with your dump in the last line:
+
+```bash
+cd /opt/gxp/backend
+sudo docker compose stop app
+sudo docker compose up -d --wait db
+sudo cat ~/gxp-backup.dump | restore_dump && echo RESTORED || echo "NOT RESTORED, the database is as it was"
+```
+
+After `RESTORED` start the app. `GXP_IMAGE` in `.env` must name the version the dump comes from
+or a newer one; an older one does not start on it. Until the map is loaded again, guests see the
+places without it; with automatic updates of the map off, load it in the manager app.
+
+```bash
+sudo docker compose up -d --no-build
+sudo systemctl start gxp-updater.timer    # only if the updater is installed
+```
+
+**Restore the certificates**, only if the volume is lost, before the app starts:
+
+```bash
+sudo docker run --rm -i -v gxp_gxp-tls:/tls postgres:17.11 tar xz -C /tls < ~/gxp-tls.tgz
 ```
 
 Binary assets (logo, artwork, images of places) live in the database as `BYTEA` precisely so
@@ -774,26 +824,152 @@ five-digit year that still formats but is not what this convention intends.
 
 ## Updating this box
 
-By hand for now: with a published image as in "From a published image", from the
-sources with `docker compose up -d --build`. `GXP_IMAGE` in `.env` pins one build.
-Take a backup first; nothing is rolled back automatically.
+With the update channel the box does it itself. Without it by hand: with a published image as in
+"From a published image", from the sources with `docker compose up -d --build`. `GXP_IMAGE` in
+`.env` pins one build. Take a backup first; by hand nothing is rolled back automatically.
 
 ### Update channel
 
-`docs/specs/update-channel.md` says how a box is to update itself. So far only the
-app's half works: with `GXP_UPDATE_BASE_URL` set it looks for signed releases, and
-`GET /api/manager/updates` shows what it found. It installs nothing itself but leaves
-a request in the `gxp-updates` volume for the updater on the host
-(`backend/updater/`), which is not ready for use yet. There are no signed releases
-yet either, nor keys in the image; until then every check ends in `no-trusted-keys`.
-Setting it up for the int box: `tools/update/README.md`.
+What it does: `docs/specs/update-channel.md`. Setting it up: `tools/update/README.md`. It needs
+`GXP_UPDATE_BASE_URL` in `.env`, keys in the image and the updater on the host
+(`backend/updater/`, a systemd timer): the app looks for signed releases and leaves a request in
+the `gxp-updates` volume, the updater checks it again and installs it.
 
-- **Switch it off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then
-  `docker compose up -d`. The app stops looking for updates and drops a waiting
-  request, one made by hand included.
-- **`GXP_UPDATE_TOKEN` expires:** note the date when you create it. From then on the
-  checks end in `token-rejected`; put a new one into `.env`, then
-  `docker compose up -d`. An update found before stays on offer.
-- **Before you hand a box on**, delete the updater's database backups in
-  `/var/lib/gxp/backups` (`GXP_BACKUP_DIR`) by hand. They hold guest names and the
-  WiFi password, and a factory reset leaves them there.
+All commands below run on the box, in `/opt/gxp/backend`.
+
+#### Is it working?
+
+```bash
+systemctl list-timers gxp-updater.timer      # LAST: at most half a minute ago, or an update is running
+sudo journalctl -u gxp-updater -n 30         # updates and faults only; empty until something happens
+sudo cat /var/lib/gxp-updater/state.json     # how the last attempt ended: outcome, message
+sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why the app finds nothing
+```
+
+| `outcome` | Meaning, and what to do |
+|---|---|
+| `none` | No attempt yet. |
+| `in-progress` | Running, or cut off; the next run goes on by itself. If that does not change: see below. |
+| `applied` | The new version runs. |
+| `rolled-back` | The new version was not healthy (`message`), the previous one runs. Publish a repaired one. |
+| `rolled-back-with-restore` | The same, and the backup of the database was put back. |
+| `rollback-failed` | Needs you: see below. With `backup-too-old` the backup is more than a day old, or the clock was wrong; the box did not put it over newer data, and the app may be off. |
+| `pull-failed` | Download failed, the box tries again. With `registry-login`: the login below is missing or expired. |
+| `disk-full` | Less than 3 GB free, the box tries again. Make room: `df -h`, `sudo docker system df`. |
+| `backup-failed` | The database could not be saved, nothing was installed; the box tries again. See `sudo docker compose logs db`. |
+| `interrupted` | Cut off before the new version was started; the box tries again. |
+| `already-rolled-back` | This version was rolled back before. Wait for the next one, or install it by hand in the API. |
+| `downgrade-refused` | Not newer than the version that runs. |
+| `invalid-signature` | Signed with a key this box does not trust. Nobody but you should publish: find out who did. |
+| `wrong-channel` | A release of the other channel. |
+| `minimum-from-version-not-met` | The version that runs is too old for this release. Install one in between first. |
+| `artifact-mismatch`, `malformed` | The release or the request is damaged. Publish again. With `keys-refused` or `keys-outdated` nothing was installed and the box trusts the same keys as before: its new keys were not signed with the offline key, or their version is not higher than that of the last change of keys. |
+| `config-failed` | `.env` lacks something `compose.yaml` requires: `sudo docker compose config -q` names it. Only the app shows this one; the journal says more. |
+
+If the app finds nothing: `token-rejected` means `GXP_UPDATE_TOKEN` has expired, `no-trusted-keys`
+an image without keys for this channel, `unreachable` no internet, `http-error` a wrong
+`GXP_UPDATE_BASE_URL` or no access to the repository.
+
+#### When `in-progress` does not end
+
+A download alone may take half an hour. If nothing changes after that, `sudo journalctl -u gxp-updater -n 30` says what
+the updater is waiting for. Leave its timer on: as soon as the cause is gone, it finishes the update by itself.
+
+- `could not be saved`: the disk is full. Make room: `df -h`, `sudo docker system df`. Do not delete images of the app, the
+  box may need the previous one.
+- `the database does not answer`: repair `db` first; `sudo docker compose logs --tail 100 db` says what is wrong, often a
+  full disk as well. Then `sudo docker compose up -d --wait db`.
+- nothing new at all: `systemctl list-timers gxp-updater.timer`. If it is off: `sudo systemctl start gxp-updater.timer`.
+
+**Only if the database cannot be repaired**, end the update by hand. Everything entered since its backup is lost.
+
+1. Stop the updater with the three commands in "Backup & restore". This time go on although it says `in-progress`.
+2. Copy the backup away and note the four values:
+   ```bash
+   sudo grep -E '"(backupFile|previousImage|currentVersion|trustedKeys)"' /var/lib/gxp-updater/state.json
+   sudo install -m 0600 -o "$USER" /var/lib/gxp/backups/<backupFile> ~/gxp-backup.dump
+   ```
+3. Let the updater forget this update, and set `GXP_IMAGE` in `.env` to `<previousImage>`: the backup belongs to it.
+   ```bash
+   sudo rm /var/lib/gxp-updater/state.json
+   sudo nano .env
+   ```
+4. Put an empty database in the place of the broken one. The second command deletes that for good:
+   ```bash
+   sudo docker compose rm -sf app db
+   sudo docker volume rm gxp_gxp-pgdata
+   sudo docker compose up -d --wait db
+   ```
+5. Restore `~/gxp-backup.dump` as in "Backup & restore", start the app after `RESTORED`, but not the timer. Do not start the
+   app before that: on an empty database it sets itself up as a new box.
+6. When `app` is `healthy` and rooms and stays are there, install the updater again; that starts the timer, too:
+   ```bash
+   sudo bash ~/gxp-release/backend/updater/install.sh --channel <channel> --current-version <currentVersion>
+   ```
+   If `trustedKeys` was not `null`, the box had got new keys and has forgotten them with `state.json`. Then copy the files of the
+   published release first (`tools/update/README.md`, section 7, step 3) and add `--replace-key`. Otherwise it trusts its first
+   keys again, maybe a stolen one.
+7. Release the backup: `sudo rm /var/lib/gxp/backups/<backupFile>.keep`, and delete `~/gxp-backup.dump`.
+
+The box now tries the same release once more, on int at once. If you do not want that, switch updates off before step 6 (below).
+
+#### After `rollback-failed`
+
+1. No further update meanwhile: stop the updater with the three commands in "Backup & restore",
+   and go on only when it does not say `in-progress` (if it always does: see above).
+2. The backup of this attempt is `/var/lib/gxp/backups/<backupFile>`; the name is in `state.json`, or it is the
+   newest one with a file `….dump.keep` beside it. While that file is there, the box does not delete the backup,
+   however old it gets.
+3. See what `message` says:
+   - `env-not-written`: the previous version runs, but `.env` could not be written. Make room, set
+     `GXP_IMAGE` there to `currentImage` from `state.json`, then go to the last step.
+   - `restore-failed`, `cut-off-too-often`, `state-unusable`: the database may still be the one of the
+     new version, or empty; then the app is off or does not get ready. Restore this backup:
+     "Backup & restore". Do not start the app before that: on an empty database it sets itself up as a
+     new box. The backup belongs to the version in `previousImage`; `GXP_IMAGE` must name that one.
+   - `backup-too-old`: the database is as it was, with everything entered since the backup. The app is off if the new version
+     had already changed it. Look first whether what was entered is worth keeping: the time in the name of the backup is in
+     UTC, `sudo journalctl -u gxp-updater` says what happened after it. Copy the backup away (`sudo install -m 0600 -o "$USER" /var/lib/gxp/backups/<backupFile> ~/gxp-backup.dump`).
+     Then either restore it, "Backup & restore", with `GXP_IMAGE` naming `previousImage`; or keep the data and publish a
+     repaired higher version: set `GXP_IMAGE` to its image, then `sudo docker --config /etc/gxp/docker compose pull app` and
+     `sudo docker compose up -d --no-build`.
+   - anything else: the backup is back, but the previous version is not healthy.
+     `sudo docker compose logs --tail 100 app` says why.
+4. Check with `sudo docker compose ps` that `app` is `healthy`, and in the manager app that rooms and stays are
+   there. Then release the backup; from then on it goes like all others, after 30 days at the latest. The box
+   does that by itself only when a later update has ended with a healthy app.
+   ```bash
+   sudo rm /var/lib/gxp/backups/<backupFile>.keep
+   sudo systemctl start gxp-updater.timer
+   ```
+
+#### A token expires
+
+Note both dates when you create them.
+
+- `GXP_UPDATE_TOKEN`: from then on the checks end in `token-rejected`. Put a new one into `.env`, then
+  `sudo docker compose up -d --no-build`. An update found before stays on offer.
+- The login for the registry (only for a private image): put in the new token when asked for the
+  password. An expired login fails even if the image is public by now; then log out instead.
+  ```bash
+  sudo docker --config /etc/gxp/docker login ghcr.io -u <github-user>
+  sudo docker --config /etc/gxp/docker logout ghcr.io
+  ```
+
+#### Switch it off, uninstall, hand the box on
+
+- **Off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then `sudo docker compose up -d --no-build`. The app
+  stops looking for updates and drops a waiting request, one made by hand included. An update that is
+  already running still comes to its end.
+- **Uninstall the updater:** `sudo bash ~/gxp-release/backend/updater/install.sh --uninstall`. That also
+  removes its state and the login for the registry; the app goes on running. The release directory
+  comes from `tools/update/README.md`, "Copy the files". `STOPPED` means that an update is running or was
+  cut off: wait as it says, with the timer running, and repeat it.
+- **Before you hand a box on**, uninstall and go on only after `Uninstalled`: a running update still needs
+  its backup. Remove `GXP_UPDATE_TOKEN` from `.env` as well, and delete the database backups, those kept
+  after `rollback-failed` included. They hold
+  guest names and the WiFi password; neither uninstalling nor a factory reset deletes them. Remember copies
+  of your own, such as `~/gxp-backup.dump`.
+  ```bash
+  sudo rm -rf /var/lib/gxp/backups
+  ```
