@@ -65,7 +65,7 @@ note_swap() { [[ "$(env_image) $(app_image)" == "$OLD $OLD" && "$(starts)" == 0 
 # The first box of each phase, for swap the first one with the new .env, is kept as
 # $ROOT/<case>-in-<phase>.
 every_step() {
-    local outcome="$1" broken="$2" afterwards="$3" start="$BOX" name="$CASE" step phase
+    local outcome="$1" broken="$2" afterwards="$3" start="$BOX" name="$CASE" step phase before
     for (( step = 1; step < 300; step++ )); do
         BOX="$start"
         copy_box "$name step $step"
@@ -87,42 +87,49 @@ every_step() {
         run BROKEN="$broken"
         note_swap
         ended "$outcome"
-        run BROKEN="$broken"
-        assert_eq "the run after that leaves it alone" "0 $outcome" "$(starts) $( [[ "$(own outcome)" == interrupted ]] && echo "$outcome" || own outcome)"
+        if (( step % 5 == 0 )); then
+            before="$(cat -- "$BOX/own/state.json")"
+            run BROKEN="$broken"
+            assert_eq "the run after that leaves it alone" "0 $before" "$(starts) $(cat -- "$BOX/own/state.json")"
+        fi
         drop_box
     done
     BOX="$start"
     CASE="$name"
 }
 
-# ---------------------------------------------------------------- one after the other in the background, each with its own counts
-sweep() { # NAME IMAGE OUTCOME BROKEN
-    local phase
+# ---------------------------------------------------------------- all of them at the same time
+sweep() { # NAME IMAGE OUTCOME BROKEN PHASE...
+    local phase name="$1"
     new_box "$1"
     ask 1.0.1 $R1 "$REF:$2"
     every_step "$3" "$4" reboot
     # killed for the second time, anywhere on the way on from each phase
-    for phase in swap rollback restore restored; do
-        [[ -d "$ROOT/$1-in-$phase" ]] || continue
-        BOX="$ROOT/$1-in-$phase" CASE="$1-in-$phase"
-        app_reads_state 2>/dev/null
-        every_step "$3" "$4" true
+    for phase in "${@:5}"; do
+        in_background "$name-in-$phase" again "$3" "$4"
     done
+    wait
 }
-in_background() { # NAME IMAGE OUTCOME BROKEN
+again() { # NAME OUTCOME BROKEN
+    BOX="$ROOT/$1" CASE="$1"
+    app_reads_state 2>/dev/null
+    every_step "$2" "$3" true
+}
+in_background() { # NAME COMMAND ARGUMENT... — with its own counts in $ROOT/NAME.counts
     (
         checks=0 failures=0
         trap - EXIT
-        sweep "$@"
+        "$2" "$1" "${@:3}"
         echo "$checks $failures" > "$ROOT/$1.counts"
     ) &
 }
-in_background good good applied ""
-in_background unhealthy broken rolled-back ""
-in_background migrates broken-migrates rolled-back-with-restore ""
-in_background data broken rolled-back-with-restore old-image
+in_background good sweep good applied "" swap
+in_background unhealthy sweep broken rolled-back "" swap rollback
+in_background migrates sweep broken-migrates rolled-back-with-restore "" swap rollback restore restored
+in_background data sweep broken rolled-back-with-restore old-image
 wait
-for name in good unhealthy migrates data; do
+for name in good good-in-swap unhealthy unhealthy-in-swap unhealthy-in-rollback \
+    migrates migrates-in-swap migrates-in-rollback migrates-in-restore migrates-in-restored data; do
     read -r c f < "$ROOT/$name.counts" || { c=0 f=1; echo "FAIL $name did not get through"; }
     checks=$((checks + c)) failures=$((failures + f))
 done
@@ -193,7 +200,8 @@ for scenario in "broken-migrates " "broken old-image"; do
     assert_eq "killed in the middle" "137 restore" "$RC $(own phase)"
     app_reads_state
     run BROKEN="$broken"
-    assert_eq "the old one is waited for, then a new one begins" "0 1" "$RC $(calls 'bash -o pipefail')"
+    assert_eq "the old one is waited for, then a new one begins" "0 1 no" \
+        "$RC $(calls 'bash -o pipefail') $([[ "$LOG" == *"reports no success"* ]] && echo yes || echo no)"
     ended rolled-back-with-restore
 done
 

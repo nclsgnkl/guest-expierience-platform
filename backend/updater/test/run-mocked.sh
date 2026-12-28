@@ -94,7 +94,8 @@ assert_eq "…already when the swap begins" "in-progress $dump" \
 assert_eq "for root only, whatever the directory was before" "700 600" "$(stat -c %a -- "$BOX/backups" "$BOX/backups/$dump" | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "without what the box loads again" 1 "$(calls "pg_dump .*--exclude-table-data=transit_\\* --exclude-table-data=surroundings_tile")"
 
-days_ago() { date -u -d "-$1 days" +%Y%m%dT%H%M%SZ; }
+NOW="$(date +%s)"          # the same second for every name
+days_ago() { date -u -d "@$((NOW - $1 * 86400))" +%Y%m%dT%H%M%SZ; }
 new_box "old dumps"
 mkdir -p -- "$BOX/backups/pre-update-1.0.0-$(days_ago 90).dump"
 cd -- "$BOX/backups"

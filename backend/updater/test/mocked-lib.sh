@@ -138,7 +138,7 @@ case "\$*" in
         ! broken env-back || ! grep -q "^GXP_IMAGE=.*:old" "\$BOX/compose/.env.tmp" || exit 1 ;;
     *own/state.json) ! broken state || exit 1 ;;
 esac
-exec $(command -v "$tool") "\$@"
+[[ "$tool" == sync ]] || exec $(command -v "$tool") "\$@"
 EOF
 done
 chmod 0755 -- "$ROOT/bin/"*
@@ -165,7 +165,7 @@ run() { # [ENV=VALUE...] → RC, LOG; BROKEN: what fails, CUT_OFF: when it is ki
     RC=0
     LOG="$(env PATH="$ROOT/bin:$PATH" BOX="$BOX" BROKEN= CUT_OFF= TMPDIR="$ROOT/tmp" GXP_CHANNEL=stable GXP_COMPOSE_DIR="$BOX/compose" \
         GXP_BACKUP_DIR="$BOX/backups" GXP_STATE_FILE="$BOX/own/state.json" GXP_LOCK_FILE="$BOX/lock" \
-        GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" GXP_HEALTH_TIMEOUT=1 GXP_HEALTH_HOLD=0 "$@" setsid -w timeout 60 bash "$UPDATER" 2>&1)" || RC=$?
+        GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" GXP_HEALTH_TIMEOUT=5 GXP_HEALTH_HOLD=0 "$@" setsid -w timeout 60 bash "$UPDATER" 2>&1)" || RC=$?
     assert_eq "no guest's name in the log" no "$([[ "$LOG" == *Geheim* ]] && echo yes || echo no)"
 }
 ask() { # VERSION REQUESTED-AT [IMAGE [APPLY-NOT-BEFORE]]

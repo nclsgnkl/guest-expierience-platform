@@ -257,13 +257,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash backend/updater/test/run-cut-off.sh
       - uses: actions/download-artifact@v4
-        if: needs.package.outputs.updater-changed == 'true'
+        if: ${{ !cancelled() && needs.package.outputs.updater-changed == 'true' }}
         with:
           name: image
           path: ${{ runner.temp }}
       - name: Load the image
         id: image
-        if: needs.package.outputs.updater-changed == 'true'
+        if: ${{ !cancelled() && needs.package.outputs.updater-changed == 'true' }}
         run: docker load -i "$RUNNER_TEMP/image.tar.gz"
       # One failure does not hide the others.
       - name: Rehearse an update
