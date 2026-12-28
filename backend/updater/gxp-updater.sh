@@ -21,7 +21,7 @@
 #      active, key 2 dormant); any key of the set may verify → else invalid-signature
 #   4  parse the VERIFIED manifest → VERSION ARTIFACT SHA (malformed before any
 #      docker command); another channel than GXP_CHANNEL → wrong-channel;
-#      VERSION ≤ shadow.currentVersion → downgrade-refused; `minimumFromVersion` above
+#      not newer than shadow.currentVersion (see is_newer) → downgrade-refused; `minimumFromVersion` above
 #      that (or that unknown) → minimum-from-version-not-met; an `auto` request for
 #      the version last rolled back → already-rolled-back;
 #      an optional `trustedKeys` line ROTATES the set — persisted in the shadow. Signed by a
@@ -163,7 +163,8 @@ readonly MAX_BACKUPS=5
 readonly MAX_BACKUP_DAYS=30
 
 # ---------------------------------------------------------------- the regex table
-readonly RE_VERSION='^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-[A-Za-z0-9.]{1,32})?$'
+# The same in SemanticVersion.java and sign-manifest.sh. Behind the "-": the number of the build, or a text.
+readonly RE_VERSION='^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-(0|[1-9][0-9]{0,8}|[0-9]{0,31}[A-Za-z.][A-Za-z0-9.]{0,31}))?$'
 readonly RE_ARTIFACT='^[a-z0-9][a-z0-9._-]{0,127}(:[0-9]{1,5})?(/[a-z0-9][a-z0-9._-]{0,127}){0,7}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(@sha256:[0-9a-f]{64})?$'
 readonly RE_SHA256='^[0-9a-f]{64}$'
 readonly RE_IMAGE_ID='^sha256:[0-9a-f]{64}$'
@@ -377,7 +378,9 @@ pinned_ref() {
 
 # ---------------------------------------------------------------- version_le A B  (never `sort -V`)
 # 0 when A ≤ B: the numeric triple decides; on an equal triple the side WITH a
-# qualifier is lower (1.0.0-SNAPSHOT < 1.0.0); two qualifiers compare byte-wise.
+# qualifier is lower (1.0.0-5 < 1.0.0). Two numbers compare as numbers, two texts
+# byte-wise, and a number is higher than a text: a build of the CI replaces a local one.
+# The app has the same rule (SemanticVersion.java); test/fixtures/versions.txt holds both to it.
 version_le() {
     local a="$1" b="$2" a_num b_num a_q="" b_q="" i
     a_num="${a%%-*}"
@@ -394,7 +397,16 @@ version_le() {
     if [[ -z "$a_q" && -z "$b_q" ]]; then return 0; fi
     if [[ -n "$a_q" && -z "$b_q" ]]; then return 0; fi
     if [[ -z "$a_q" && -n "$b_q" ]]; then return 1; fi
+    if [[ "$a_q" != *[!0-9]* && "$b_q" != *[!0-9]* ]]; then (( 10#$a_q <= 10#$b_q )); return; fi
+    if [[ "$a_q" != *[!0-9]* ]]; then return 1; fi
+    if [[ "$b_q" != *[!0-9]* ]]; then return 0; fi
     [[ "$a_q" < "$b_q" || "$a_q" == "$b_q" ]]
+}
+
+# is_newer A B — whether a box of this channel replaces B by A. A box on int takes every
+# higher build, any other one only a higher MAJOR.MINOR.PATCH (the app: ManifestParser).
+is_newer() {
+    if [[ "$GXP_CHANNEL" == int ]]; then ! version_le "$1" "$2"; else ! version_le "${1%%-*}" "${2%%-*}"; fi
 }
 
 # ---------------------------------------------------------------- state
@@ -1491,7 +1503,7 @@ ATTEMPTED_VERSION="$VERSION"
 if [[ "$CHANNEL" != "$GXP_CHANNEL" ]]; then
     finish wrong-channel false ""
 fi
-if [[ -n "$CURRENT_VERSION" ]] && version_le "$VERSION" "$CURRENT_VERSION"; then
+if [[ -n "$CURRENT_VERSION" ]] && ! is_newer "$VERSION" "$CURRENT_VERSION"; then
     finish downgrade-refused false ""
 fi
 if [[ -n "$MINIMUM" ]] && { [[ -z "$CURRENT_VERSION" ]] || ! version_le "$MINIMUM" "$CURRENT_VERSION"; }; then

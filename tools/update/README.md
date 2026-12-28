@@ -157,15 +157,18 @@ sudo cp -p .env .env.before
 ```
 
 **3. Copy the files** of the published version, on your own computer (`$store` is from the top of
-this page):
+this page). The first image must already have the present form of version, `1.0.0-23` with a `-`:
 
 ```bash
 box=<user>@<address of the box>
-gh api -H 'Accept: application/vnd.github.raw+json' "repos/$store/contents/manifest/int.json"
+published="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$store/contents/manifest/int.json")"
+echo "$published"
 commit="$(gh api "repos/$store/commits?path=manifest/int.json&per_page=1" --jq '.[0].commit.message' | sed -n 's/^Source: //p')"
 git fetch -q origin
 release="$(mktemp)"
-if [ -z "$commit" ]; then
+if ! grep -qE '^  "version": "[0-9.]+-[0-9]+",$' <<< "$published"; then
+  echo 'STOP, nothing was copied: the version has no number of the build behind a "-", as 1.0.0-23 has.'
+elif [ -z "$commit" ]; then
   echo 'STOP, nothing was copied: the newest commit in the manifest repository has no line "Source: <commit>".'
 elif git archive -o "$release" "$commit" backend/compose.yaml backend/updater backend/app/src/main/resources/update; then
   ssh "$box" 'rm -rf ~/gxp-release && mkdir ~/gxp-release && tar x -C ~/gxp-release' < "$release"
@@ -174,9 +177,17 @@ else
 fi
 ```
 
-After `STOP` with no line: `gh run list --branch <release branch>` shows the run that built this `version` (its
-last number is the number of the run). Set `commit` by hand as in "Key 1 is stolen or lost", step 4, and repeat the
-commands from `git fetch` on.
+After `STOP` because of the version: do not install this image. It was built before the present form, and `1.0.66`
+is higher than every `1.0.0-<n>`: the box would refuse all releases to come. On your own computer:
+
+1. `gh variable delete INT_MANIFEST_CHECK --repo "$repo"`. Without a manifest this check fails, and CI would never
+   publish a new one.
+2. Delete the directory `manifest` in the manifest repository and merge something into the release branch.
+3. When CI has published: `gh variable set INT_MANIFEST_CHECK --repo "$repo" --body true`, and repeat this step.
+
+After `STOP` with no line: `gh run list --branch <release branch>` lists the runs; the summary of the one that built this
+`version` names the commit, behind `sha-`. Set `commit` by hand as in "Key 1 is stolen or lost", step 4, and repeat
+the commands from `git fetch` on.
 
 Keep `version` and `artifactRef` from the output of the second command for the next steps.
 
@@ -220,7 +231,8 @@ sudo docker compose logs app | grep 'on JVM' | tail -n 1      # names <version>
 If it does not start (`sudo docker compose logs --tail 100 app` says why), go back: copy the two
 `.before` files over the new ones, then restore the database as in `backend/README.md`.
 
-**7. Install the updater:**
+**7. Install the updater.** `<version>` is the whole one, such as `1.0.0-23`: with `1.0.0` alone the box
+would refuse every `1.0.0-<n>` as older.
 
 ```bash
 sudo bash ~/gxp-release/backend/updater/install.sh --channel int --current-version <version>
@@ -252,8 +264,8 @@ calculation in `docs/specs/update-channel.plan.md`.
 First back up the database of the box as in section 7, step 2 (without copying the two files).
 
 The box now installs a **broken release on purpose**, twice. Each time the guest screens are without
-a connection for six to eight minutes. Only one release branch may be active: all branches count the
-same version number up, and the box takes the highest. So merge nothing into the real release branch
+a connection for six to eight minutes. Only one release branch may be active: each counts its builds on
+its own, so two reach the same version with different content. So merge nothing into the real release branch
 until you have cleaned up. First create a room in the manager app; it must survive both rounds.
 
 **Without a migration.** On your own computer:
@@ -277,10 +289,10 @@ On the box `sudo journalctl -u gxp-updater -f` must show, about 40 minutes later
 all rehearsals):
 
 ```
-applying version=1.0.<n>
+applying version=1.0.0-<n>
 image id=…
 new image unhealthy (health-timeout), rolling back      ← after 5 minutes
-outcome=rolled-back version=1.0.<n> (health-timeout)
+outcome=rolled-back version=1.0.0-<n> (health-timeout)
 removed old image …
 ```
 
@@ -306,7 +318,7 @@ This time, after `rolling back`:
 database sessions ended, schema history changed
 restoring the dump
 dump restored
-outcome=rolled-back-with-restore version=1.0.<n> (health-timeout)
+outcome=rolled-back-with-restore version=1.0.0-<n> (health-timeout)
 ```
 
 The room is there, and the table of the migration is gone, so this prints an empty line:
@@ -316,13 +328,16 @@ sudo docker compose exec -T db psql -U gxp -d gxp -tAc "SELECT to_regclass('prob
 ```
 
 **Clean up.** The broken version is still the published one, also under the tag `int`. The box does not
-install it again by itself, but a new box or "install now" would. The next release has a higher number and
-replaces it, so publish one right away:
+install it again by itself, but a new box or "install now" would. Replace it right away by a release with a
+higher number: one empty commit for each commit of the probe, and one more.
 
 ```bash
-git push origin --delete release/probe
-git switch release/alpha && git branch -D release/probe && git pull
-git commit --allow-empty -m "chore: release after the rehearsal" && git push
+git fetch origin && git switch release/alpha && git pull
+for commit in $(git rev-list release/alpha..release/probe) one-more; do
+  git commit --allow-empty -m "chore: release after the rehearsal"
+done
+git push
+git push origin --delete release/probe && git branch -D release/probe
 ```
 
 The box must install that one (`outcome=applied`). Then delete the room. The box has removed the broken
@@ -330,13 +345,20 @@ images itself; the two backups go like all others.
 
 ## Later
 
+- **The version** is `<version in backend/app/pom.xml>-<number of the build>`, for example `1.0.0-23`. You raise the
+  first part when you want to (all three numbers count); the merge that does is build 1, `1.1.0-1`, and every later
+  merge or push to the release branch adds 1. Boxes on `stable` react to the first part only: even a small fix for
+  them, or new keys, needs a new patch version (`1.0.1-1`). The number falls or repeats only after a force push, a
+  fast-forward to another branch, on a new release branch cut from `main`, or when an old version is set again; CI
+  then refuses to publish until you raise the version in the pom, or merge with a merge commit.
 - **A token expires.** CI: every run fails with `token-rejected`; create a new one and repeat its
   `gh secret set`. Box: see `backend/README.md`, "A token expires".
 - **Repeat a run** with "Re-run failed jobs". After a successful release "Re-run all jobs" fails,
   because its version is already published.
 - **The published manifest is broken.** Bad signature or wrong keys: delete `INT_MANIFEST_CHECK`, the
   next release repairs it; then set it again. Unreadable version: `git revert` in the manifest
-  repository. Version too high: raise the middle number of the version in `backend/app/pom.xml`.
+  repository. Version too high: set a higher one in `backend/app/pom.xml`; its last number is enough
+  (published `1.0.7-3`, pom `1.0.8-SNAPSHOT`, next release `1.0.8-1`).
 - **The summary of a run warns** about `backend/compose.yaml` or `backend/updater/`: updates do not
   bring them. Copy the files as in section 7, step 3. Then for `compose.yaml` step 4 without `.env`
   and `sudo docker compose up -d --no-build`; for the updater step 7. It keeps its state, keys,

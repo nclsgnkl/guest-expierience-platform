@@ -859,7 +859,7 @@ sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why th
 | `backup-failed` | The database could not be saved, nothing was installed; the box tries again. See `sudo docker compose logs db`. |
 | `interrupted` | Cut off before the new version was started; the box tries again. |
 | `already-rolled-back` | This version was rolled back before. Wait for the next one, or install it by hand in the API. |
-| `downgrade-refused` | Not newer than the version that runs. |
+| `downgrade-refused` | Not newer than the version that runs; on `stable` a higher number behind the `-` alone is not enough. |
 | `invalid-signature` | Signed with a key this box does not trust. Nobody but you should publish: find out who did. |
 | `wrong-channel` | A release of the other channel. |
 | `minimum-from-version-not-met` | The version that runs is too old for this release. Install one in between first. |

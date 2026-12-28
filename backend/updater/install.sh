@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # install.sh — installs the host-side updater, or replaces it by the one beside this script.
 #
-#   sudo bash backend/updater/install.sh --channel int|stable --current-version MAJOR.MINOR.PATCH [--replace-key]
+#   sudo bash backend/updater/install.sh --channel int|stable --current-version MAJOR.MINOR.PATCH-BUILD [--replace-key]
 #   sudo bash backend/updater/install.sh --uninstall
 #
 # --channel          the releases this box installs: the only place where that is decided. Takes
 #                    <channel>-public-keys.pem of this release, and .env must name the same channel.
 #                    To change it, --uninstall first.
-# --current-version  the version that runs now, so that no older one is accepted from the first
-#                    day on. Counts only the first time; later the updater knows better.
+# --current-version  the version that runs now, whole (1.0.0 alone is higher than every 1.0.0-<n>),
+#                    so that no older one is accepted from the first day on. Counts only the first
+#                    time; later the updater knows better.
 # --replace-key      take the keys of this release although the box trusts others; also forgets
 #                    a rotation. Without it a different set is refused: the keys decide what may
 #                    be installed here.
@@ -33,7 +34,7 @@ LOGIN_DIR="$ETC_DIR/docker"       # DOCKER_CONFIG in gxp-updater.service
 LOCK_WAIT=60                      # a run without a request takes a second or two
 
 usage() {
-    echo "usage: install.sh --channel int|stable --current-version MAJOR.MINOR.PATCH [--replace-key]" >&2
+    echo "usage: install.sh --channel int|stable --current-version MAJOR.MINOR.PATCH-BUILD [--replace-key]" >&2
     echo "       install.sh --uninstall" >&2
     exit 2
 }
@@ -123,7 +124,7 @@ done
 systemctl cat docker.service >/dev/null 2>&1 || stop "There is no docker.service on this box, and the updater needs it (Docker as a snap or without root is not enough)."
 
 GXP_UPDATER_LIBRARY_ONLY=1 source "$HERE/gxp-updater.sh"
-[[ "$current_version" =~ $RE_VERSION ]] || stop "--current-version $current_version is not a version like 1.0.123."
+[[ "$current_version" =~ $RE_VERSION ]] || stop "--current-version $current_version is not a version like 1.0.0-23."
 source_keys="$(pem_tokens "$SOURCE_KEY")" && [[ "$source_keys" == *,* ]] \
     || stop "$SOURCE_KEY must hold two to four different Ed25519 public keys: key 1 (active) and key 2 (offline)."
 

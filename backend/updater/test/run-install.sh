@@ -107,19 +107,20 @@ refused() { # WORDS ARGUMENT... — by the release `now`, and nothing has change
     assert_eq "nothing changed" "$before" "$(everything)"
     assert_eq "systemd left alone" "" "$(cat -- "$MOCK/calls")"
 }
-INT=(--channel int --current-version 1.0.5)
+INT=(--channel int --current-version 1.0.0-5)
 own() { optional_string_field "$STATE" "$1"; }
 
 # ---------------------------------------------------------------- what has to be there first
 env_file
-for arguments in "" "--channel int" "--current-version 1.0.5" "--channel main --current-version 1.0.5" "--channel" \
-    "--uninstall --channel int" "--channel int --current-version 1.0.5 --force"; do
+for arguments in "" "--channel int" "--current-version 1.0.0-5" "--channel main --current-version 1.0.0-5" "--channel" \
+    "--uninstall --channel int" "--channel int --current-version 1.0.0-5 --force"; do
     CASE="arguments [$arguments]"
     install_from now $arguments
     assert_eq "usage" "2 yes" "$RC $([[ "$OUT" == usage:* ]] && echo yes)"
 done
 CASE="no version";       refused "is not a version" --channel int --current-version latest
-CASE="no keys";          env_file ""; refused "stable-public-keys.pem is missing" --channel stable --current-version 1.0.5; env_file
+CASE="leading zero";     refused "is not a version" --channel int --current-version 1.0.0-05
+CASE="no keys";          env_file ""; refused "stable-public-keys.pem is missing" --channel stable --current-version 1.0.0-5; env_file
 CASE="one key";          RELEASE=one-key refused "key 1 (active) and key 2 (offline)" "${INT[@]}"
 CASE="other channel";    env_file GXP_UPDATE_CHANNEL=stable; refused "Set GXP_UPDATE_CHANNEL=int" "${INT[@]}"
 CASE="no channel";       env_file ""; refused "Set GXP_UPDATE_CHANNEL=int" "${INT[@]}"
@@ -141,7 +142,7 @@ assert_eq "installed, though the registry does not answer" "0 yes" "$RC $([[ "$O
 rm -- "$MOCK/registry"
 assert_eq "channel" GXP_CHANNEL=int "$(grep '^GXP_CHANNEL' /etc/gxp/updater.conf)"
 assert_eq "keys of this channel" same "$(cmp -s /etc/gxp/update-signing-public-keys.pem "$ROOT/now/backend/app/src/main/resources/update/int-public-keys.pem" && echo same)"
-assert_eq "state" "none 1.0.5 $IMAGE" "$(own outcome) $(own currentVersion) $(own currentImage)"
+assert_eq "state" "none 1.0.0-5 $IMAGE" "$(own outcome) $(own currentVersion) $(own currentImage)"
 assert_eq "only root reads login, configuration, state and backups" "700 600 600 700 600 700" \
     "$(stat -c %a /etc/gxp/docker /etc/gxp/docker/config.json /etc/gxp/updater.conf /var/lib/gxp-updater "$STATE" /var/lib/gxp/backups | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "timer on" yes "$([[ "$(tr '\n' ';' < "$MOCK/calls")" == "daemon-reload;enable gxp-updater.timer;restart gxp-updater.timer;" ]] && echo yes || cat -- "$MOCK/calls")"
@@ -173,7 +174,7 @@ assert_eq "on purpose only" "0 ||1.0.9" "$RC $(own trustedKeys)|$(own trustedKey
 CASE="other channel, installed already"
 release stable stable "$KEY_1" "$KEY_2"
 env_file GXP_UPDATE_CHANNEL=stable
-RELEASE=stable refused "installed for the channel int" --channel stable --current-version 1.0.5
+RELEASE=stable refused "installed for the channel int" --channel stable --current-version 1.0.0-5
 env_file
 
 # ---------------------------------------------------------------- not under a running attempt

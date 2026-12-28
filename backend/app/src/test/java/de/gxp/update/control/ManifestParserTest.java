@@ -75,7 +75,22 @@ class ManifestParserTest {
         assertEquals(UpdateCheckOutcome.NO_UPDATE, parser.accept(parser.parse(manifest("stable", "1.0.0-SNAPSHOT", null, 1)), "stable", RUNNING));
         assertEquals(UpdateCheckOutcome.NO_UPDATE, parser.accept(parser.parse(manifest("stable", "0.9.9", null, 1)), "stable", RUNNING));
         assertEquals(UpdateCheckOutcome.NO_UPDATE, parser.accept(parser.parse(manifest("stable", "1.0.1", null, 1)), "stable", SemanticVersion.parse("1.0.1")));
-        assertNull(parser.accept(parser.parse(manifest("stable", "1.0.0", null, 1)), "stable", RUNNING), "the 1.0.0 release is above 1.0.0-SNAPSHOT");
+        assertNull(parser.accept(parser.parse(manifest("int", "1.0.0", null, 1)), "int", RUNNING), "the 1.0.0 release is above 1.0.0-SNAPSHOT");
+        SemanticVersion ninth = SemanticVersion.parse("1.0.0-9");
+        assertNull(parser.accept(parser.parse(manifest("int", "1.0.0-10", "1.0.0-9", 1)), "int", ninth), "build 10 follows build 9");
+        assertEquals(UpdateCheckOutcome.NO_UPDATE, parser.accept(parser.parse(manifest("int", "1.0.0-8", null, 1)), "int", ninth));
+    }
+
+    @Test
+    void onStableOnlyAHigherProductVersionIsAnUpdate() {
+        SemanticVersion running = SemanticVersion.parse("1.0.0-23");
+        for (String version : new String[] { "1.0.0-24", "1.0.0" }) {
+            assertEquals(UpdateCheckOutcome.NO_UPDATE, parser.accept(parser.parse(manifest("stable", version, null, 1)), "stable", running), version);
+            assertNull(parser.accept(parser.parse(manifest("int", version, null, 1)), "int", running), version);
+        }
+        for (String version : new String[] { "1.0.1-1", "1.1.0-1" }) {
+            assertNull(parser.accept(parser.parse(manifest("stable", version, null, 1)), "stable", running), version);
+        }
     }
 
     @Test

@@ -7,14 +7,17 @@
 #
 # The script insists on root. As a normal user this runs as root of its own
 # user namespace, or through sudo where that is not allowed (GitHub's runners); in a mount
-# namespace of its own, for the small disk it fills up.
+# namespace of its own, for the small disk it fills up, and in a time namespace in which
+# this machine has just been started: a dump cannot be younger than the start of the box.
 set -euo pipefail
 export LC_ALL=C
 
 if [[ "${GXP_IN_NAMESPACE:-}" != 1 ]]; then
-    if [[ $EUID -eq 0 ]]; then exec env GXP_IN_NAMESPACE=1 unshare -m -- bash "$0"; fi
-    if unshare -rm true 2>/dev/null; then exec env GXP_IN_NAMESPACE=1 unshare -rm -- bash "$0"; fi
-    exec sudo -n -- env GXP_IN_NAMESPACE=1 unshare -m -- bash "$0"
+    # no --fork: unshare would then keep SIGTERM and SIGINT to itself
+    own=(--mount --time --boottime "$((600 - $(cut -d. -f1 /proc/uptime)))")
+    if [[ $EUID -eq 0 ]]; then exec env GXP_IN_NAMESPACE=1 unshare "${own[@]}" -- bash "$0"; fi
+    if unshare -r "${own[@]}" true 2>/dev/null; then exec env GXP_IN_NAMESPACE=1 unshare -r "${own[@]}" -- bash "$0"; fi
+    exec sudo -n -- env GXP_IN_NAMESPACE=1 unshare "${own[@]}" -- bash "$0"
 fi
 
 # shellcheck source=mocked-lib.sh
@@ -361,8 +364,13 @@ sed -i -E "s/(\"backupClock\": \"[^ ]+) [0-9]+/\1 $((200000 - DAY - 60))/" "$BOX
 echo '-3 days' > "$BOX/clock"
 mount --bind -- "$ROOT/uptime" /proc/uptime
 run
-umount /proc/uptime
 assert_eq "too old, whatever the clock says" "rollback-failed backup-too-old 0" "$(own outcome) $(own message) $(restores)"
+echo "$((40 * DAY)).00 1.00" > "$ROOT/uptime"
+cut_off_at "up for 40 days, dump of a few minutes" broken-migrates new-app
+echo "$((40 * DAY + 300)).00 1.00" > "$ROOT/uptime"
+run
+assert_eq "restored" "0 rolled-back-with-restore 1 $OLD" "$RC $(own outcome) $(restores) $(app_image)"
+umount /proc/uptime
 
 # ---------------------------------------------------------------- a start or a write that fails
 new_box "the new version is never started"
@@ -506,6 +514,35 @@ assert_eq "once the state is saved" yes "$([[ "$(grep -n 'image rm' "$BOX/calls"
 assert_eq "nothing is forced or pruned" 0 "$(calls 'prune\|image rm.* -f\|--force\|rmi')"
 run
 assert_eq "a run without a request removes nothing" "" "$(removed)"
+new_box "build numbers"
+GXP_STATE_FILE="$BOX/other/state.json" seed_shadow 1.0.0-9 "$REF:1.0.0-9"
+mv -f -- "$BOX/other/state.json" "$BOX/own/state.json"
+sed -i "s|^GXP_IMAGE=.*|GXP_IMAGE=$REF:1.0.0-9|" "$BOX/compose/.env"
+printf '%s' "$REF:1.0.0-9" > "$BOX/database/app"
+{ image_line "$REF" 1.0.0-8; echo; image_line "$REF" 1.0.0-9; echo; } > "$BOX/images"
+DESIRED_CHANNEL=int DESIRED_MINIMUM=1.0.0-10 ask 1.0.0-11 $R1
+run GXP_CHANNEL=int
+assert_eq "build 9 does not reach the minimum 10" "0 minimum-from-version-not-met" "$(starts) $(seen outcome)"
+DESIRED_CHANNEL=int DESIRED_MINIMUM=1.0.0-9 ask 1.0.0-10 $R2
+run GXP_CHANNEL=int
+assert_eq "10 follows 9" "applied 1.0.0-10" "$(seen outcome) $(seen currentVersion)"
+assert_eq "the dump names it" "yes $(backups)" "$([[ "$(backups)" =~ ^pre-update-1\.0\.0-10-[0-9]{8}T[0-9]{6}Z\.dump$ ]] && echo yes) $(seen backupFile)"
+assert_eq "only the image from before the previous one goes" "$REF:1.0.0-8 $REF@sha256:$SHA" "$(removed)"
+run LATER=40 GXP_CHANNEL=int
+assert_eq "its dump gets too old like any other" "" "$(backups)"
+DESIRED_CHANNEL=int ask 1.0.0-9 $R3
+run GXP_CHANNEL=int
+assert_eq "9 does not follow 10" "0 downgrade-refused 1.0.0-10" "$(starts) $(seen outcome) $(seen currentVersion)"
+for case in "stable 1.0.0-24 downgrade-refused" "stable 1.0.0 downgrade-refused" "stable 1.0.1-1 applied" "stable 1.1.0-1 applied" \
+    "int 1.0.0-24 applied" "int 1.0.0 applied" "int 1.0.0-22 downgrade-refused"; do
+    read -r channel version outcome <<< "$case"
+    new_box "1.0.0-23 on $channel, then $version"
+    sed -i 's/"currentVersion": .*/"currentVersion": "1.0.0-23",/' "$BOX/own/state.json"
+    DESIRED_CHANNEL="$channel" ask "$version" $R1          # by hand
+    run GXP_CHANNEL="$channel"
+    assert_eq "outcome" "$outcome" "$(seen outcome)"
+    [[ "$outcome" == applied ]] || assert_eq "nothing is even downloaded" "" "$(steps)"
+done
 new_box "old images after a rollback"
 { images; image_line "$REF" "<none>" "$REF:broken@sha256:$SHA"; echo; } > "$BOX/images"
 ask 1.0.1 $R1 "$REF:broken"
@@ -693,6 +730,12 @@ assert_eq "the keys it has already are no change" "applied $SET_32 1.0.5" "$(see
 rotate "$TEST_PRIVATE_KEY_2" "$(key_set 2 "$P2")" 1.0.3 $R3
 assert_eq "not newer than what runs: the log names the keys, too" "downgrade-refused $SET_32 1" \
     "$(seen outcome) $(own trustedKeys) $(grep -c 'were NOT taken' <<< "$LOG")"
+new_box "key 2 signs new keys on stable, only the number of the build is higher"
+sed -i 's/"currentVersion": .*/"currentVersion": "1.0.0-23",/' "$BOX/own/state.json"
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.0-24 $R1
+assert_eq "not taken, and the log says so" "downgrade-refused  1" "$(seen outcome) $(own trustedKeys) $(grep -c 'were NOT taken' <<< "$LOG")"
+rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.1-1 $R2
+assert_eq "a new patch version brings them" "applied $SET_32 1.0.1-1" "$(seen outcome) $(own trustedKeys) $(own trustedKeysVersion)"
 new_box "the rotated keys cannot be checked"
 rotate "$TEST_PRIVATE_KEY_2" "$ROOT/set-32.pem" 1.0.1 $R1
 printf '#!/bin/sh\nexit 1\n' > "$BOX/openssl"

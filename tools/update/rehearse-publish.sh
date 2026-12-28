@@ -73,19 +73,20 @@ key="$keys/test-signing-private-key.pem"
 foreign="$work/foreign.pem"
 openssl genpkey -algorithm ed25519 -out "$foreign"
 
-is_refused "a foreign key, nothing published yet" "$foreign" 1.0.8 "the signing key is not in"
-goes_out "the first manifest, into an empty repository" "$key" 1.0.9
+is_refused "a foreign key, nothing published yet" "$foreign" 1.0.0-8 "the signing key is not in"
+goes_out "the first manifest, into an empty repository" "$key" 1.0.0-9
 says "no earlier release to compare with"
 
-goes_out "a higher version (10 after 9)" "$key" 1.0.10
+goes_out "a higher version (10 after 9)" "$key" 1.0.0-10
 warns_not
-is_refused "the same version" "$key" 1.0.10 "1.0.10 is already published"
-is_refused "a lower version" "$key" 1.0.9 "1.0.10 is already published"
-is_refused "a foreign key" "$foreign" 1.0.11 "the signing key is not in"
+is_refused "the same version" "$key" 1.0.0-10 "1.0.0-10 is already published"
+is_refused "a lower version" "$key" 1.0.0-9 "1.0.0-10 is already published"
+says "raise the version in backend/app/pom.xml"
+is_refused "a foreign key" "$foreign" 1.0.0-11 "the signing key is not in"
 
 echo '# changed' >> "$source_repo/backend/updater/test/only-a-test.sh"
 commit_source
-goes_out "the second key of the set" "$keys/test-signing-private-key-2.pem" 1.0.11
+goes_out "the second key of the set" "$keys/test-signing-private-key-2.pem" 1.0.0-11
 warns_not
 
 echo '# changed' >> "$source_repo/backend/compose.yaml"
@@ -93,17 +94,17 @@ commit_source
 # this release never gets out, so the warning is due at the next one
 printf '#!/bin/sh\necho rejected-by-hook >&2\nexit 1\n' > "$store/hooks/pre-receive"
 chmod +x "$store/hooks/pre-receive"
-is_refused "a rejected push" "$key" 1.0.12 "rejected-by-hook"
+is_refused "a rejected push" "$key" 1.0.0-12 "rejected-by-hook"
 rm "$store/hooks/pre-receive"
 git -C "$source_repo" commit --quiet --allow-empty -m later
-goes_out "the release after a failed one" "$key" 1.0.13
+goes_out "the release after a failed one" "$key" 1.0.0-13
 says '- `backend/compose.yaml`'
 
 git clone --quiet "$store" "$work/damaged"
 echo '{}' > "$work/damaged/manifest/int.json"
 git -C "$work/damaged" commit --quiet -am damaged
 git -C "$work/damaged" push --quiet origin HEAD
-is_refused "an unreadable published manifest" "$key" 1.0.14 "no readable version"
+is_refused "an unreadable published manifest" "$key" 1.0.0-14 "no readable version"
 
 # ---------------------------------------------------------------- the commands of README.md
 # block TEXT — the code block of the README with TEXT in it, without its indent
@@ -123,41 +124,46 @@ commit_source
 released="$(git -C "$source_repo" rev-parse HEAD)"
 git -C "$source_repo" commit --quiet --allow-empty -m "after the release"
 git clone --quiet "$source_repo" "$work/checkout"
-publish "$key" 1.0.15 || problem "README: the release before"
+publish "$key" 1.0.0-15 || problem "README: the release before"
 git clone --quiet "$store" "$HOME/gxp-int-manifest"
-gh() { git -C "$store" log -1 --format=%B -- manifest/int.json; }     # both calls: only `Source:` is looked for
+gh() {
+    if [[ "$*" == *contents/manifest/int.json* ]]; then git -C "$store" show HEAD:manifest/int.json
+    else git -C "$store" log -1 --format=%B -- manifest/int.json; fi
+}
 ssh() { HOME="$HOME" bash -c "$2"; }
 sudo() { "$@"; }
 export -f gh ssh sudo
 export store
-copy_files() { # LABEL EXPECTED-COMMIT-OR-EMPTY — section 7, step 3
+copy_files() { # LABEL [WHY-NOT] — section 7, step 3
     rm -rf -- "$HOME/gxp-release"
     mkdir "$HOME/gxp-release"
     echo before > "$HOME/gxp-release/marker"
     (cd "$work/checkout" && bash -c "$(block 'git archive' | sed 's/^box=.*/box=box/')") > "$work/output" 2>&1 || problem "$1: failed"
-    if [[ -n "$2" ]]; then
+    if [[ -z "${2:-}" ]]; then
         cmp -s "$owner_keys" "$HOME/gxp-release/backend/app/src/main/resources/update/int-public-keys.pem" || problem "$1: the files are not there"
         [[ ! -e "$HOME/gxp-release/marker" ]] || problem "$1: the old files are still there"
     else
         [[ -e "$HOME/gxp-release/marker" ]] || problem "$1: the box was emptied"
-        says 'STOP, nothing was copied: the newest commit'
+        says "STOP, nothing was copied: $2"
     fi
     echo "ok   $1"
 }
-sign_block="$(block 'new keys"' | sed "s|<version>|1.0.16|; s|<commit>|${released::12}|; s|<digest>|$digest|; s|<signing-private-key-2.pem>|$keys/test-signing-private-key-2.pem|")"
+sign_block="$(block 'new keys"' | sed "s|<version>|1.0.0-16|; s|<commit>|${released::12}|; s|<digest>|$digest|; s|<signing-private-key-2.pem>|$keys/test-signing-private-key-2.pem|")"
 (cd "$work/checkout" && bash -euc "$sign_block") > "$work/output" 2>&1 || problem "README, key 1 is stolen, step 4: failed"
 [[ "$(git -C "$store" log -1 --format='%(trailers:key=Source,valueonly)' | xargs)" == "$released" ]] || problem "README, key 1 is stolen, step 4: no source"
 echo "ok   README, key 1 is stolen, step 4: the commit names its source"
-copy_files "README, section 7, step 3: after that" "$released"
+copy_files "README, section 7, step 3: after that"
 git -C "$HOME/gxp-int-manifest" revert --no-edit HEAD > /dev/null
 git -C "$HOME/gxp-int-manifest" push --quiet
-copy_files "README, section 7, step 3: no source, nothing is emptied" ""
+copy_files "README, section 7, step 3: no source, nothing is emptied" "the newest commit"
+publish "$key" 1.0.66 || problem "README: a release with the old scheme"
+copy_files "README, section 7, step 3: a version without the number of a build, nothing is emptied" "the version"
 
-check="$(cd "$work/checkout" && version=1.0.16 bash -c "$(block 'STOP: still the old keys')")"
+check="$(cd "$work/checkout" && version=1.0.0-16 bash -c "$(block 'STOP: still the old keys')")"
 new="test-signing-public-key-2.pem test-signing-public-key.pem"
 old="test-signing-public-key.pem test-signing-public-key-2.pem"
-for case in "$new|1.0.16|GO ON: new keys, and 1.0.16 runs" "$new|1.0.15|STOP: new keys, but 1.0.16 does not run" \
-    "$old|1.0.16|STOP: still the old keys" "|1.0.16|STOP: still the old keys" "|1.0.15|STOP: still the old keys"; do
+for case in "$new|1.0.0-16|GO ON: new keys, and 1.0.0-16 runs" "$new|1.0.0-15|STOP: new keys, but 1.0.0-16 does not run" \
+    "$old|1.0.0-16|STOP: still the old keys" "|1.0.0-16|STOP: still the old keys" "|1.0.0-15|STOP: still the old keys"; do
     IFS='|' read -r files running expected <<< "$case"
     TRUSTED_KEYS=""
     for file in $files; do TRUSTED_KEYS+="${TRUSTED_KEYS:+,}$(pem_tokens "$keys/$file")"; done

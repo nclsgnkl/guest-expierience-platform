@@ -3767,7 +3767,8 @@ components:
         / too-large = the fetch failed; token-rejected = the server refused the
         access token, expired or lacking rights; invalid-signature / malformed / wrong-schema-version
         / wrong-channel = the manifest was rejected; no-update = a valid
-        manifest at or below the running version; minimum-from-version-not-met
+        manifest at or below the running version, on stable also one that
+        differs from it only behind MAJOR.MINOR.PATCH; minimum-from-version-not-met
         = the running version is too old for the offered one;
         update-available = a verified, newer manifest is stored.
       enum: [never-checked, not-configured, no-trusted-keys, insecure-base-url, unreachable, http-error,
@@ -3821,7 +3822,7 @@ components:
       properties:
         currentVersion:
           type: string
-          description: The running application version, e.g. 1.0.0-SNAPSHOT.
+          description: The running application version, e.g. 1.0.0-23; 1.0.0-SNAPSHOT when built locally.
         channel:
           type: string
         configured:
