@@ -95,7 +95,8 @@ jobs:
           fi
           echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
       - name: Do the updater's tests have to run?
-        # The rehearsals start a box with compose.yaml, dump its database and restore it. When in
+        # The rehearsals start a box with compose.yaml, dump its database and restore it; what they
+        # install is signed by sign-manifest.sh. When in
         # doubt (a new branch, started by hand) all of them run. A push is compared with the last
         # one that passed: compared with the one before, a change whose tests failed would be
         # published by the next push.
@@ -112,7 +113,7 @@ jobs:
           fi
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" &&
             git diff --quiet "$BASE" HEAD -- backend/updater backend/compose.yaml \
-              backend/app/src/main/resources/db/migration; then
+              backend/app/src/main/resources/db/migration tools/update/sign-manifest.sh; then
             changed=false
           fi
           echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
