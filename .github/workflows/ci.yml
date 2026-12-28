@@ -182,11 +182,12 @@ jobs:
           export GXP_UPDATE_CHANNEL=int GXP_UPDATE_TOKEN="${INT_TOKEN:?secret INT_MANIFEST_READ_TOKEN is missing}"
           export GXP_UPDATE_BASE_URL="https://api.github.com/repos/${INT_REPOSITORY:?variable INT_MANIFEST_REPOSITORY is missing}/contents"
           start
-          for _ in 1 2 3 4 5 6; do
+          for _ in {1..10}; do
             outcome="$(check_for_update)"
             case "$outcome" in
               # not-configured: the app's own check is still running and this is the answer from before
-              not-configured | unreachable | http-error) sleep 10 ;;
+              # invalid-signature: a release just now, and GitHub still returns one of the two files from before
+              not-configured | unreachable | http-error | invalid-signature) sleep 10 ;;
               *) break ;;
             esac
           done
