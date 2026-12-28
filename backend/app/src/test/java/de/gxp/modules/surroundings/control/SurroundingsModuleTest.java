@@ -17,9 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -45,6 +42,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
+import de.gxp.infrastructure.testsupport.LoopbackServer;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -63,14 +61,10 @@ class SurroundingsModuleTest {
     public static class FakeSource implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-                String source = "http://127.0.0.1:" + free.getLocalPort();
-                return Map.of("gxp.surroundings.builds-url", source + "/builds.json",
-                        "gxp.surroundings.map-url", source + "/",
-                        "gxp.surroundings.extracts-url", source + "/index.json");
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            String source = "http://127.0.0.1:" + LoopbackServer.hold();
+            return Map.of("gxp.surroundings.builds-url", source + "/builds.json",
+                    "gxp.surroundings.map-url", source + "/",
+                    "gxp.surroundings.extracts-url", source + "/index.json");
         }
     }
 

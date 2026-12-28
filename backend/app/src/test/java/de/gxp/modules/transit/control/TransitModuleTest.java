@@ -19,9 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +51,7 @@ import de.gxp.api.model.TransitModuleContentDto;
 import de.gxp.api.model.TransitStopDto;
 import de.gxp.infrastructure.testsupport.DeviceFixtures;
 import de.gxp.infrastructure.testsupport.LogSweep;
+import de.gxp.infrastructure.testsupport.LoopbackServer;
 import de.gxp.infrastructure.testsupport.ManagerFixtures;
 import de.gxp.infrastructure.testsupport.MenuFixtures;
 import de.gxp.modulehost.control.ModuleHostControl;
@@ -76,15 +74,8 @@ class TransitModuleTest {
     public static class FakeSource implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-                    ServerSocket other = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-                return Map.of("gxp.transit.static-url",
-                        "http://127.0.0.1:" + free.getLocalPort() + "/latest.zip",
-                        "gxp.transit.realtime-url",
-                        "http://127.0.0.1:" + other.getLocalPort() + "/realtime.pb");
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            return Map.of("gxp.transit.static-url", "http://127.0.0.1:" + LoopbackServer.hold() + "/latest.zip",
+                    "gxp.transit.realtime-url", "http://127.0.0.1:" + LoopbackServer.hold() + "/realtime.pb");
         }
     }
 
