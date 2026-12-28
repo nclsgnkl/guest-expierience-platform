@@ -853,7 +853,7 @@ sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why th
 | `applied` | The new version runs. |
 | `rolled-back` | The new version was not healthy (`message`), the previous one runs. Publish a repaired one. |
 | `rolled-back-with-restore` | The same, and the backup of the database was put back. |
-| `rollback-failed` | Needs you: see below. |
+| `rollback-failed` | Needs you: see below. With `backup-too-old` the backup is more than a day old, or the clock was wrong; the box did not put it over newer data, and the app may be off. |
 | `pull-failed` | Download failed, the box tries again. With `registry-login`: the login below is missing or expired. |
 | `disk-full` | Less than 3 GB free, the box tries again. Make room: `df -h`, `sudo docker system df`. |
 | `backup-failed` | The database could not be saved, nothing was installed; the box tries again. See `sudo docker compose logs db`. |
@@ -927,6 +927,12 @@ The box now tries the same release once more, on int at once. If you do not want
      new version, or empty; then the app is off or does not get ready. Restore this backup:
      "Backup & restore". Do not start the app before that: on an empty database it sets itself up as a
      new box. The backup belongs to the version in `previousImage`; `GXP_IMAGE` must name that one.
+   - `backup-too-old`: the database is as it was, with everything entered since the backup. The app is off if the new version
+     had already changed it. Look first whether what was entered is worth keeping: the time in the name of the backup is in
+     UTC, `sudo journalctl -u gxp-updater` says what happened after it. Copy the backup away (`sudo install -m 0600 -o "$USER" /var/lib/gxp/backups/<backupFile> ~/gxp-backup.dump`).
+     Then either restore it, "Backup & restore", with `GXP_IMAGE` naming `previousImage`; or keep the data and publish a
+     repaired higher version: set `GXP_IMAGE` to its image, then `sudo docker --config /etc/gxp/docker compose pull app` and
+     `sudo docker compose up -d --no-build`.
    - anything else: the backup is back, but the previous version is not healthy.
      `sudo docker compose logs --tail 100 app` says why.
 4. Check with `sudo docker compose ps` that `app` is `healthy`, and in the manager app that rooms and stays are

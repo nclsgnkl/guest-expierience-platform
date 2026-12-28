@@ -72,6 +72,7 @@ case "$*" in
     *' up -d '*' app')
         touch "$BOX/swapped-once"
         ! broken fill || fill-disk "$BOX/own"
+        ! broken clock-leaps || echo '3 days' > "$BOX/clock"
         [[ -e "$BOX/state-at-swap" ]] || cp -- "$BOX/own/state.json" "$BOX/state-at-swap"
         ! broken up || [[ "$image" == *:old ]] || exit 1
         [[ "$runs" != "$image" ]] || exit 0
@@ -142,11 +143,16 @@ cat > "$ROOT/bin/df" <<'EOF'
 echo Avail
 if [ "$BROKEN" = disk ]; then echo 3145727; else echo 3145728; fi
 EOF
-printf '#!/bin/sh\n' > "$ROOT/bin/sleep"
-# LATER=n: for the age of the dumps it is n days later
+# time goes by without waiting; with $BOX/clock-comes the clock is right after that
+cat > "$ROOT/bin/sleep" <<'EOF'
+#!/bin/sh
+[ ! -e "$BOX/clock-comes" ] || rm -f -- "$BOX/clock-comes" "$BOX/clock"
+EOF
+# LATER=n: for the age of the dumps it is n days later; $BOX/clock: how wrong the clock is
 cat > "$ROOT/bin/date" <<EOF
 #!/usr/bin/env bash
 if [[ -n "\$LATER" && "\$*" == *' -30 days '* ]]; then set -- -u -d "\$((LATER - 30)) days" "\${@: -1}"; fi
+if [[ -e "\$BOX/clock" && "\$*" != *' -d '* ]]; then set -- -u -d "\$(cat "\$BOX/clock")" "\${@: -1}"; fi
 exec $(command -v date) "\$@"
 EOF
 # What takes new space goes into a temporary file first: .env.tmp and .<name>.XXXXXX
@@ -208,6 +214,15 @@ run() { # [ENV=VALUE...] → RC, LOG; BROKEN: what fails, CUT_OFF: when it is ki
 }
 ask() { # VERSION REQUESTED-AT [IMAGE [APPLY-NOT-BEFORE]]
     write_desired "$1" "${3:-$REF:$1}" "$SHA" "${4:-$(utc -60)}" "$2"
+}
+# age_dump SECONDS — the box has been restarted, and the dump of the open attempt is that old
+age_dump() {
+    local old new
+    old="$(own backupFile)"
+    new="pre-update-1.0.1-$(date -u -d "@$(( $(date +%s) - $1 ))" +%Y%m%dT%H%M%SZ).dump"
+    mv -- "$BOX/backups/$old" "$BOX/backups/$new"
+    mv -- "$BOX/backups/$old.keep" "$BOX/backups/$new.keep"
+    sed -i "s/$old/$new/; s/\"backupClock\": \"[^ ]*/\"backupClock\": \"00000000-0000-0000-0000-000000000000/" "$BOX/own/state.json"
 }
 own() { optional_string_field "$BOX/own/state.json" "$1" || printf 'unreadable'; }
 seen() { optional_string_field "$EXCHANGE/state.json" "$1" 2>/dev/null || printf 'unreadable'; }   # by the app

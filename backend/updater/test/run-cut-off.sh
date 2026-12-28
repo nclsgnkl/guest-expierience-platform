@@ -132,11 +132,34 @@ in_background migrates sweep broken-migrates rolled-back-with-restore "" swap ro
 in_background data sweep broken rolled-back-with-restore old-image
 # the same with a disk that is full from the first start of the new version on
 in_background full-good sweep good applied full-from-swap swap
-in_background full-migrates sweep broken-migrates rolled-back-with-restore full-from-swap rollback
+in_background full-migrates sweep broken-migrates rolled-back-with-restore full-from-swap
+# a dump that is too old by the time the attempt goes on: killed at every step of its end
+refused() { # NAME
+    local step killed
+    new_box "$1"
+    ask 1.0.1 $R1 "$REF:broken-migrates"
+    run CUT_OFF=new-app
+    app_reads_state
+    age_dump 90000
+    local start="$BOX"
+    for (( step = 1; step < 300; step++ )); do
+        BOX="$start"
+        copy_box "$1 step $step"
+        run CUT_OFF="$step"
+        killed="$RC"
+        [[ $killed -ne 137 ]] || run
+        assert_eq "the same end, nothing restored, nothing running" "0 rollback-failed backup-too-old stopped $OLD 2|22|t 2" \
+            "$RC $(own outcome) $(own message) $(app_image) $(env_image) $(tail -n 1 "$BOX/database/history") $(ls "$BOX/backups" | wc -l)"
+        drop_box
+        [[ $killed -eq 137 ]] || break
+    done
+    assert_eq "killed at every step before" yes "$( (( step > 10 )) && echo yes)"
+}
+in_background too-old refused
 wait
-for name in good good-in-swap unhealthy unhealthy-in-swap unhealthy-in-rollback \
+for name in too-old good good-in-swap unhealthy unhealthy-in-swap unhealthy-in-rollback \
     migrates migrates-in-swap migrates-in-rollback migrates-in-restore migrates-in-restored data \
-    full-good full-good-in-swap full-migrates full-migrates-in-rollback; do
+    full-good full-good-in-swap full-migrates; do
     read -r c f < "$ROOT/$name.counts" || { c=0 f=1; echo "FAIL $name did not get through"; }
     checks=$((checks + c)) failures=$((failures + f))
 done

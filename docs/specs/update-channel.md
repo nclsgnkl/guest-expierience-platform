@@ -23,9 +23,10 @@ rückgängig.
   Strom aus, bringt sie das nach dem Start zu Ende; ist die Datenbank danach verloren und die Sicherung nicht einzuspielen,
   bleibt die App aus. Stürzt eine Version erst ab, nachdem sie eine halbe Minute gesund lief, kehrt die Box nicht mehr von
   selbst zurück.
-- Beim Zurückspielen geht verloren, was in den wenigen Minuten seit der Sicherung geändert wurde. Fahrplan und Karte sind nicht
-  in der Sicherung; die Box lädt sie neu, bis dahin fehlen Abfahrten und Kartenbild. Wer das automatische Laden der Karte
-  abgeschaltet hat, stößt es selbst an.
+- Beim Zurückspielen geht verloren, was seit der Sicherung geändert wurde, meist nur wenige Minuten. Ist sie älter als ein Tag
+  oder ihr Alter unklar, ersetzt sie nur noch eine leere Datenbank; sonst entscheidet der Besitzer, und bis dahin bleibt die App
+  aus, wenn die vorige Version auf den Daten nicht läuft. Fahrplan und Karte sind nicht in der Sicherung; die Box lädt sie neu,
+  bis dahin fehlen Abfahrten und Kartenbild. Wer das automatische Laden der Karte abgeschaltet hat, stößt es selbst an.
 - Eine zurückgerollte Version versucht die Box nicht noch einmal von selbst; die nächste höhere schon. Kam es gar nicht erst zum
   Wechsel (Download, Speicherplatz, Sicherung), versucht sie es wieder: int nach 15 Minuten, stable in der nächsten Nacht.
 - Der Manager kann automatische Updates abschalten, die Uhrzeit ändern, sofort suchen und sofort installieren. Er sieht die

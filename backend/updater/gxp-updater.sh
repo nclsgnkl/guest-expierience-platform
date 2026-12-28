@@ -45,10 +45,13 @@
 #  12  history changed or lost, or the previous image not healthy: phase restore, the dump
 #      in ONE transaction; phase restored, the previous image [start #3], healthy?
 #      → rolled-back-with-restore. Anything that goes wrong → rollback-failed; the
-#      database is then as it was before the restore, and the previous image is started
+#      database is then as it was before the restore, and the previous image is started.
+#      A dump older than MAX_RESTORE_AGE only replaces a database without tables, otherwise
+#      → rollback-failed (backup-too-old)
 #
-# The app is started at the end of every attempt, with one exception: on a database
-# that has lost its tables it would set itself up as a new box. A database that only
+# The app is started at the end of every attempt, with two exceptions: on a database
+# that has lost its tables it would set itself up as a new box, and on a schema that
+# a dump too old was not allowed to undo the previous version cannot run. A database that only
 # does not answer ends the run, never the attempt: the phase stays, the next run goes on.
 #
 # Dumps hold guest names and the WiFi password: 0600 in a 0700 directory, and the
@@ -154,6 +157,8 @@ readonly IMAGES_TIMEOUT=60           # for removing old images; the last command
 readonly MAX_SWAP_RESUMES=3          # then the new version has had its chance
 readonly MAX_RESUMES=10              # of the way back; then a person has to look at it
 readonly MIN_FREE_KIB=$((3 * 1024 * 1024))
+readonly MAX_RESTORE_AGE=86400       # seconds; replacing newer data with an older dump is the owner's decision
+readonly CLOCK_TIMEOUT=300           # for a clock that lies before the dump: NTP sets it soon after the start
 readonly MAX_BACKUPS=5
 readonly MAX_BACKUP_DAYS=30
 
@@ -169,6 +174,7 @@ readonly RE_PARTIAL='^pre-update-[0-9A-Za-z.-]+-[0-9]{8}T[0-9]{6}Z\.dump\.partia
 readonly RE_BASE64='^[A-Za-z0-9+/]+={0,2}$'
 readonly RE_CODE='^[a-z0-9-]{1,32}$'
 readonly RE_INT='^(0|[1-9][0-9]{0,8})$'   # no leading zero: bash would read it as octal
+readonly RE_BACKUP_CLOCK='^[0-9a-f-]{36} (0|[1-9][0-9]{0,8})$'
 readonly RE_PHASE='^(prepare|swap|rollback|restore|restored)$'
 readonly RE_IDENT='^[a-z0-9][a-z0-9_-]{0,62}$'
 # one key TOKEN = base64 of the 44-byte Ed25519 SubjectPublicKeyInfo DER (60 chars); a set = 1..4, comma-separated
@@ -397,7 +403,8 @@ version_le() {
 # CURRENT_VERSION, PREVIOUS_IMAGE, BACKUP_FILE, ROLLED_BACK_VERSION, TRUSTED_KEYS,
 # TRUSTED_KEYS_VERSION. EXCHANGE is empty while there is nowhere to mirror to.
 # While an attempt runs also what its next run needs: PHASE, RESUMES (how often it was
-# taken up), NEW_IMAGE, NEW_IMAGE_ID, HISTORY_BEFORE, FAILURE (why it goes back).
+# taken up), NEW_IMAGE, NEW_IMAGE_ID, HISTORY_BEFORE, BACKUP_CLOCK (see dump_age), FAILURE
+# (why it goes back).
 json_or_null() {
     if [[ -z "$1" ]]; then printf 'null'; else printf '"%s"' "$1"; fi
 }
@@ -408,7 +415,7 @@ json_or_null() {
 # The updater's own copy additionally records the local image ID, the rotated
 # trust set with the version that introduced it and how far the attempt is
 # (OWN_FIELDS); the mirror keeps the app contract's 15-line layout.
-readonly OWN_FIELDS='^  "(currentImageId|trustedKeys|trustedKeysVersion|phase|resumes|newImage|newImageId|historyBefore|failure)": '
+readonly OWN_FIELDS='^  "(currentImageId|trustedKeys|trustedKeysVersion|phase|resumes|newImage|newImageId|historyBefore|backupClock|failure)": '
 state_json() {
     local outcome="$1" rolled_back="$2" message="$3" now="$4" with_image_id="$5"
     printf '{\n'
@@ -429,6 +436,7 @@ state_json() {
         printf '  "newImage": %s,\n' "$(json_or_null "${NEW_IMAGE:-}")"
         printf '  "newImageId": %s,\n' "$(json_or_null "${NEW_IMAGE_ID:-}")"
         printf '  "historyBefore": %s,\n' "$(json_or_null "${HISTORY_BEFORE:-}")"
+        printf '  "backupClock": %s,\n' "$(json_or_null "${BACKUP_CLOCK:-}")"
         printf '  "failure": %s,\n' "$(json_or_null "${FAILURE:-}")"
     fi
     printf '  "currentVersion": %s,\n' "$(json_or_null "${CURRENT_VERSION:-}")"
@@ -568,7 +576,7 @@ seed_shadow() {
 # finish OUTCOME ROLLED_BACK MESSAGE — the one exit of every attempt
 finish() {
     local tried="$NEW_IMAGE" tried_id="$NEW_IMAGE_ID"
-    PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE=""
+    PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" BACKUP_CLOCK="" FAILURE=""
     write_state "$1" "$2" "$3" || { log "outcome=$1 version=${ATTEMPTED_VERSION:-none} could not be saved"; exit 1; }
     drop_spares
     [[ -z "$NEW_KEYS" || "$NEW_KEYS" == "${TRUSTED_KEYS:-$FILE_KEYS}" ]] \
@@ -593,6 +601,13 @@ uptime_s() {
     local up
     read -r up _ < /proc/uptime
     printf '%s' "${up%%.*}"
+}
+
+# boot_clock → which start of the box this is, and the seconds since then
+boot_clock() {
+    local boot
+    read -r boot < /proc/sys/kernel/random/boot_id
+    printf '%s %s' "$boot" "$(uptime_s)"
 }
 
 # bounded SECONDS COMMAND... — the command and its process group are killed
@@ -1023,8 +1038,61 @@ put_dump_back() {
     [[ "$after" != "$before" ]]
 }
 
+# dump_age → seconds since the dump was made; 1 when nobody can say. A Pi has no clock that
+# runs without power: after a start the time lies behind until NTP sets it, and then it leaps.
+# So as long as the box has not been restarted, only its uptime counts. After a restart the
+# time in the name of the dump has to do, but the dump is at least as old as this start.
+dump_age() {
+    local boot up made now stamp
+    read -r boot up <<< "$(boot_clock)"
+    if [[ "${BACKUP_CLOCK% *}" == "$boot" ]]; then
+        printf '%s' $(( up - ${BACKUP_CLOCK#* } ))
+        return 0
+    fi
+    stamp="${BACKUP_FILE%.dump}"
+    stamp="${stamp##*-}"
+    made="$(to_epoch "${stamp:0:4}-${stamp:4:2}-${stamp:6:5}:${stamp:11:2}:${stamp:13:3}")" || return 1
+    now="$(date -u +%s)"
+    (( now >= made || up > MAX_RESTORE_AGE )) || return 1
+    printf '%s' $(( now - made > up ? now - made : up ))
+}
+
+# dump_too_old → 0 when the dump is older than MAX_RESTORE_AGE, or may be: with a clock that
+# still lies before the dump after CLOCK_TIMEOUT s nobody knows what has been entered since
+dump_too_old() {
+    local deadline=$(( $(uptime_s) + CLOCK_TIMEOUT )) round age=""
+    for (( round = 0; round <= CLOCK_TIMEOUT / 10; round++ )); do
+        ! age="$(dump_age)" || break
+        (( round > 0 )) || log "the clock lies before the time of the dump, waiting for it to be set"
+        (( $(uptime_s) < deadline )) || break
+        sleep 10
+    done
+    [[ -n "$age" ]] || { log "the clock still lies before the time of the dump, its age is unknown"; return 0; }
+    (( age > MAX_RESTORE_AGE )) || return 1
+    log "the dump is $(( age / 3600 )) hours old"
+}
+
+# refuse_old_dump — ends the attempt if the dump is too old to replace what the database holds.
+# A restore that was cut off has changed nothing, so it makes no difference here; and a database
+# that has lost its tables holds nothing that could be newer.
+refuse_old_dump() {
+    local state
+    dump_too_old || return 0
+    state="$(database_is)"
+    case "$state" in
+        away) defer ;;
+        lost) return 0 ;;
+        same) start_app "$PREVIOUS_IMAGE" || true ;;
+        *) stop_app || true ;;
+    esac
+    log "not restoring it over newer data (schema history $state)"
+    set_image "$PREVIOUS_IMAGE" || true    # whoever restores the dump needs it there; the message says what matters more
+    finish rollback-failed true backup-too-old
+}
+
 # restore_dump — the dump, then the previous image
 restore_dump() {
+    refuse_old_dump
     log "restoring the dump"
     enter restore || true
     if put_dump_back; then
@@ -1217,7 +1285,7 @@ TRUSTED_KEYS=""
 TRUSTED_KEYS_VERSION=""
 FILE_KEYS="" NEW_KEYS=""
 RUNNING_BACKUP=""   # the dump of an attempt that was cut off
-PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE="" HEALTH_MESSAGE=""
+PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" BACKUP_CLOCK="" FAILURE="" HEALTH_MESSAGE=""
 REQUEST_ID=""       # of a request that lies there unchanged, whatever it is
 ATTEMPT_AT="" REQUESTED_AT="" ATTEMPTED_VERSION="" BACKUP_FILE=""
 cut_off=0
@@ -1239,6 +1307,7 @@ if [[ -f "$GXP_STATE_FILE" ]]; then
         NEW_IMAGE="$(own newImage "$RE_ARTIFACT")"
         NEW_IMAGE_ID="$(own newImageId "$RE_IMAGE_ID")"
         HISTORY_BEFORE="$(own historyBefore "$RE_SHA256")"
+        BACKUP_CLOCK="$(own backupClock "$RE_BACKUP_CLOCK")"
         FAILURE="$(own failure "$RE_CODE")"
     fi
     LAST_REQUESTED_AT="$(optional_string_field "$GXP_STATE_FILE" lastRequestedAt 2>/dev/null || true)"
@@ -1491,6 +1560,7 @@ log "image id=$IMAGE_ID"
 
 # ---------------------------------------------------------------- 8  dump, as late as possible: what changes after it is lost in a restore
 HISTORY_BEFORE="$(schema_history)" || finish backup-failed false ""
+BACKUP_CLOCK="$(boot_clock)"
 BACKUP_FILE="pre-update-$VERSION-$(date -u +%Y%m%dT%H%M%SZ).dump"
 if ! [[ "$BACKUP_FILE" =~ $RE_BACKUP ]] || ! dump_database "$GXP_BACKUP_DIR/$BACKUP_FILE"; then
     BACKUP_FILE=""

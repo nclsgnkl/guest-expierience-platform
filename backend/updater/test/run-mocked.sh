@@ -285,6 +285,85 @@ ask 1.0.1 $R1 "$REF:broken-migrates"
 run BROKEN=stop
 assert_eq "nothing is restored under it" "rollback-failed 0" "$(seen outcome) $(calls 'bash -o pipefail')"
 
+# ---------------------------------------------------------------- a dump older than a day
+DAY=86400
+cut_off_at() { # NAME IMAGE CUT_OFF [BROKEN] — an open attempt
+    new_box "$1"
+    ask 1.0.1 $R1 "$REF:$2"
+    run CUT_OFF="$3" BROKEN="${4:-}"
+    assert_eq "cut off" 137 "$RC"
+    rm -f -- "$EXCHANGE/desired-update.json"
+}
+restores() { calls 'bash -o pipefail'; }
+for case in "120 new-app" "-60 new-app" "-60 restoring"; do      # seconds short of a day
+    read -r short cut <<< "$case"
+    cut_off_at "schema changed, a day less $short s, cut off at $cut" broken-migrates "$cut"
+    rm -f -- "$BOX/database/restoring"
+    age_dump $((DAY - short))
+    dump="$(own backupFile)"
+    run
+    if (( short > 0 )); then
+        assert_eq "restored" "0 rolled-back-with-restore 1 $OLD" "$RC $(own outcome) $(restores) $(app_image)"
+        continue
+    fi
+    assert_eq "not restored, and nothing runs on data it does not know" "0 rollback-failed backup-too-old 0 stopped 1.0.1" \
+        "$RC $(own outcome) $(own message) $(restores) $(app_image) $(own rolledBackVersion)"
+    assert_eq "the database is as it was, and .env names the version of the dump" "2|22|t $OLD" "$(tail -n 1 "$BOX/database/history") $(env_image)"
+    before="$(cat -- "$BOX/own/state.json")"
+    run LATER=40
+    assert_eq "that is the end: nothing happens any more, the dump stays" "0 0 $dump $before" "$(starts) $(restores) $(backups) $(cat -- "$BOX/own/state.json")"
+done
+cut_off_at "old dump, schema unchanged" broken new-app
+age_dump $((3 * DAY))
+run
+assert_eq "the old version needs no restore" "rolled-back 0 $OLD" "$(own outcome) $(restores) $(app_image)"
+cut_off_at "old dump, schema unchanged, old version unhealthy" broken new-app
+age_dump $((3 * DAY))
+run BROKEN=old-image
+assert_eq "not restored; the old version knows the schema and stays on" "rollback-failed backup-too-old 0 $OLD" "$(own outcome) $(own message) $(restores) $(app_image)"
+cut_off_at "old dump, good version" good new-app
+age_dump $((3 * DAY))
+run
+assert_eq "applied all the same" "applied 0" "$(own outcome) $(restores)"
+for cut in new-app restoring; do
+    cut_off_at "old dump, database lost, cut off at $cut" broken-migrates "$cut"
+    rm -f -- "$BOX/database/history" "$BOX/database/restoring"
+    age_dump $((3 * DAY))
+    run
+    assert_eq "there is nothing newer to lose" "rolled-back-with-restore 1 $OLD 1|11|t" "$(own outcome) $(restores) $(app_image) $(cat "$BOX/database/history")"
+done
+
+# the clock of a box without a battery
+new_box "clock leaps during the attempt"
+ask 1.0.1 $R1 "$REF:broken-migrates"
+run BROKEN=clock-leaps
+assert_eq "no dump of a few minutes is refused for that" "rolled-back-with-restore 1" "$(own outcome) $(restores)"
+for clock in "3 days" "-3 days"; do
+    cut_off_at "clock set by $clock between two runs" broken-migrates new-app
+    echo "$clock" > "$BOX/clock"
+    run
+    assert_eq "without a restart only the uptime counts" "rolled-back-with-restore 1" "$(own outcome) $(restores)"
+done
+cut_off_at "clock behind after a restart, then set" broken-migrates new-app
+age_dump 600
+echo '-1 day' > "$BOX/clock"
+: > "$BOX/clock-comes"
+run
+assert_eq "it is waited for" "rolled-back-with-restore 1" "$(own outcome) $(restores)"
+cut_off_at "clock behind after a restart, for good" broken-migrates new-app
+age_dump 600
+echo '-1 day' > "$BOX/clock"
+run
+assert_eq "an age that nobody knows counts as too old, and that ends it" "0 rollback-failed backup-too-old 0" "$RC $(own outcome) $(own message) $(restores)"
+echo "200000.00 1.00" > "$ROOT/uptime"
+cut_off_at "without a restart for more than a day" broken-migrates new-app
+sed -i -E "s/(\"backupClock\": \"[^ ]+) [0-9]+/\1 $((200000 - DAY - 60))/" "$BOX/own/state.json"
+echo '-3 days' > "$BOX/clock"
+mount --bind -- "$ROOT/uptime" /proc/uptime
+run
+umount /proc/uptime
+assert_eq "too old, whatever the clock says" "rollback-failed backup-too-old 0" "$(own outcome) $(own message) $(restores)"
+
 # ---------------------------------------------------------------- a start or a write that fails
 new_box "the new version is never started"
 ask 1.0.1 $R1
@@ -392,7 +471,7 @@ for case in "good applied" "broken rolled-back" "broken-migrates rolled-back-wit
     assert_eq "there was no block left on the $kind" yes "$([[ "$LOG" == *"state.json written into the space kept for it"* ]] && echo yes)"
     expected="$OLD"
     [[ "$outcome" != applied ]] || expected="$REF:$image@sha256:$SHA"
-    assert_eq "saved, with the rotated keys" "0 $outcome $expected $expected $keys 24" \
+    assert_eq "saved, with the rotated keys" "0 $outcome $expected $expected $keys 25" \
         "$RC $(own outcome) $(own currentImage) $(env_image) $(own trustedKeys) $(line_count "$BOX/own/state.json")"
     assert_eq ".env is whole, with its mode" "640 GXP_TLS_HOST=localhost GXP_IMAGE=$expected" "$(stat -c %a "$BOX/compose/.env") $(tr '\n' ' ' < "$BOX/compose/.env" | sed 's/ $//')"
     "$ROOT/bin/fill-disk" "$BOX/own"
