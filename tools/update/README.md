@@ -231,8 +231,11 @@ sudo journalctl -u gxp-updater -f -o short-precise
 ```
 
 About 10 minutes later, when CI has published: `applying version=…`, `image id=…` (download
-finished), `outcome=applied`. If nothing comes, or another outcome: `backend/README.md`, "Is it
-working?". With the times correct the calculation in `docs/specs/update-channel.plan.md`.
+finished), `outcome=applied`. A release that changes the updater, `compose.yaml` or migrations takes about
+30 minutes to publish: CI first rehearses updates with it, and publishes nothing if that fails.
+
+If nothing comes, or another outcome: `backend/README.md`, "Is it working?". With the times correct the
+calculation in `docs/specs/update-channel.plan.md`.
 
 ## 8. Rehearse the way back
 
@@ -260,7 +263,8 @@ if [ "$(uname -m)" = aarch64 ]; then export QUARKUS_HTTP_SSL_PORT=9443; fi
 git commit -am "probe: does not get ready on arm64" && git push -u origin release/probe
 ```
 
-On the box `sudo journalctl -u gxp-updater -f` must show, about 10 minutes later:
+On the box `sudo journalctl -u gxp-updater -f` must show, about 30 minutes later (on a new branch CI runs
+all rehearsals):
 
 ```
 applying version=1.0.<n>
@@ -356,8 +360,7 @@ Sign with key 2 until every box has the new set; a box that has not would refuse
    ```bash
    git -C ~/gxp-int-manifest revert --no-edit <commit> && git -C ~/gxp-int-manifest push
    ```
-   If the box has already installed a higher version from one, raise the middle number of the
-   version in `backend/app/pom.xml` above it, together with step 3.
+   If the box may have installed one of them, unplug it now and go on with the box as below, after step 4.
 3. `bash tools/update/gen-signing-key.sh "$keys" 3`, write the public keys **3 and 2**, in this
    order, into `int-public-keys.pem` and merge it into the release branch and into `main`.
 4. Take version and digest from the summary of the release branch's run and sign with key 2:
@@ -374,3 +377,23 @@ Sign with key 2 until every box has the new set; a box that has not would refuse
 5. When the box runs this version, create a new deploy key (section 2, last command), set both
    secrets as in section 4, but `INT_SIGNING_KEY` from `signing-private-key-3.pem`, and repeat
    section 6 from its second point.
+
+#### The box may have installed foreign software
+
+That includes every case in which you are not sure. A release with a higher version number is not enough
+then: the foreign software could have replaced the keys the box trusts, or the updater itself. Set the box
+up again from scratch:
+
+1. **Storage:** a new SD card or disk, or the old one erased completely, with a new operating system.
+   Take nothing over from the old one.
+2. **Other services on the same Raspberry Pi** are affected as well. Set them up again, too, with new
+   passwords and tokens. The foreign software was also inside your home network.
+3. **Everything secret that was on the box is known now.** Revoke both of its tokens, gxp-int-box and
+   gxp-int-box-images, and create new ones. Choose new passwords for the database, all accounts of the manager
+   app (with a new second factor) and the Raspberry Pi; new codes for doors and key boxes, and a new WiFi password.
+4. **Backup:** only one from before the theft that has been stored somewhere else than on the box since. If you
+   do not know when the key was stolen, take none and enter everything again. A backup brings back the old
+   accounts and paired screens: change the passwords again and pair every screen anew.
+5. **Certificates:** do not restore `gxp-tls.tgz`, its key was on the box. The box creates a new certificate
+   authority; remove the old one from every tablet and PC and install the new one.
+6. Install app and updater as in section 7, with the release signed in step 4 above.
