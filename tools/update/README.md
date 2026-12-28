@@ -242,7 +242,7 @@ sudo journalctl -u gxp-updater -f -o short-precise
 
 About 10 minutes later, when CI has published: `applying version=…`, `image id=…` (download
 finished), `outcome=applied`. A release that changes the updater, `compose.yaml` or migrations takes about
-30 minutes to publish: CI first rehearses updates with it, and publishes nothing if that fails.
+40 minutes to publish: CI first rehearses updates with it, and publishes nothing if that fails.
 
 If nothing comes, or another outcome: `backend/README.md`, "Is it working?". With the times correct the
 calculation in `docs/specs/update-channel.plan.md`.
@@ -273,7 +273,7 @@ if [ "$(uname -m)" = aarch64 ]; then export QUARKUS_HTTP_SSL_PORT=9443; fi
 git commit -am "probe: does not get ready on arm64" && git push -u origin release/probe
 ```
 
-On the box `sudo journalctl -u gxp-updater -f` must show, about 30 minutes later (on a new branch CI runs
+On the box `sudo journalctl -u gxp-updater -f` must show, about 40 minutes later (on a new branch CI runs
 all rehearsals):
 
 ```
@@ -347,7 +347,8 @@ images itself; the two backups go like all others.
 
 ### Key 1 is stolen or lost
 
-Sign with key 2 until every box has the new set; a box that has not would refuse the new key.
+Sign with key 2 until every box has the new keys in both places: the updater takes them from the signed release, the
+app only from its own image, so the release must also be running. Before that a box refuses everything signed with key 3.
 
 1. Lock the thief out. The first command shows the `<id>` of `gxp-ci`:
    ```bash
@@ -389,22 +390,44 @@ Sign with key 2 until every box has the new set; a box that has not would refuse
      git -C ~/gxp-int-manifest push
    ```
    Section 7, step 3 needs the line `Source:`.
-5. **Check that the box has the new keys.** That it runs the new version does not prove it. This prints a command;
-   run that on the box:
+5. **Check that the box has the new keys and runs the version from step 4.** Neither proves the other. This prints a
+   command (`$version` is from step 4); run that on the box:
    ```bash
-   printf "sudo grep -qF '\"trustedKeys\": \"%s\"' /var/lib/gxp-updater/state.json && echo NEW KEYS || echo STILL THE OLD KEYS\n" \
-     "$(grep -v -- ----- backend/app/src/main/resources/update/int-public-keys.pem | paste -sd, -)"
+   state=/var/lib/gxp-updater/state.json
+   new_keys="$(grep -v -- ----- backend/app/src/main/resources/update/int-public-keys.pem | paste -sd, -)"
+   echo "if sudo grep -qF '\"trustedKeys\": \"$new_keys\"' $state; then
+     if sudo grep -qF '\"currentVersion\": \"${version:?is missing}\"' $state; then echo 'GO ON: new keys, and $version runs'
+     else echo 'STOP: new keys, but $version does not run'; fi
+   else echo 'STOP: still the old keys'; fi"
    ```
-   After `STILL THE OLD KEYS` the stolen key still counts. `sudo cat /var/lib/gxp-updater/state.json` on the box says why:
+   `sudo cat /var/lib/gxp-updater/state.json` on the box says why it is `STOP`.
+
+   After `STOP: new keys, but … does not run` the app still has the old keys:
+   - `in-progress`: wait, then check again.
+   - `pull-failed`, `disk-full`, `backup-failed` or `interrupted`: the box tries again by itself; "Is it working?" in
+     `backend/README.md` says what it lacks.
+   - anything else, such as `rolled-back`: the attempt has ended with another version. Push the repair, or an empty
+     commit, to the release branch and repeat step 4 with the higher version of that run, still signed with **key 2**.
+
+   After `STOP: still the old keys` the stolen key still counts:
    - `currentVersion` is not a version of yours: the box has installed foreign software, go on as below.
    - `attemptedVersion` is not the version from step 4: the box has not tried it yet. Wait, or look at "Is it working?" in
      `backend/README.md`.
    - `keys-outdated`, `downgrade-refused` or `already-rolled-back`: the version is too low. Push an empty commit to the
      release branch and repeat step 4 with the version of that run.
    - anything else: read its line in `backend/README.md`, "Is it working?", then repeat step 4 the same way.
-6. Only after `NEW KEYS`: create a new deploy key (section 2, last command), set both
+6. Only after `GO ON`: create a new deploy key (section 2, last command), set both
    secrets as in section 4, but `INT_SIGNING_KEY` from `signing-private-key-3.pem`, and repeat
    section 6 from its second point.
+
+   **Went on too early?** Then the box refuses every release signed with key 3, but still takes one signed with key 2;
+   nobody has to visit it. Stop CI from publishing, and wait until no run of the release branch is running:
+   ```bash
+   gh variable delete INT_MANIFEST_PUBLISH --repo "$repo"
+   git -C ~/gxp-int-manifest pull
+   ```
+   Then push an empty commit to the release branch, repeat step 4 with the version of that run, signed with key 2, and
+   go on with step 5.
 
 #### The box may have installed foreign software
 

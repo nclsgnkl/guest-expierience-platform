@@ -256,7 +256,7 @@ jobs:
     needs: package
     if: needs.package.outputs.updater-changed == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       GXP_REHEARSAL_BASE_IMAGE: gxp-backend:ci
     steps:

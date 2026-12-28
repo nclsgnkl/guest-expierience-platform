@@ -13,7 +13,7 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 - **Zeit ab Veröffentlichung, ungünstigster Fall:** API-Cache 60* + Prüfung 75 (Takt 60, Anfrage 15) + Timer 31 + Vorlauf 15* + Download 60* +
   Sicherung 5 (Dump gemessen 0,67 s, dazu ganz lesen) + Start 60* = **306 s, gut 5 min**; als `applied` gemeldet nach 336 s. (* angenommen.)
   Bis 10 min bleiben 294 s: Der Download darf rund 350 s dauern, oder der Cache 5 min (dann 546 s).
-  Nicht mitgezählt: Bis zur Veröffentlichung braucht die CI rund 10 min, bei Änderungen an Updater, `compose.yaml` oder Migrationen rund 30.
+  Nicht mitgezählt: Bis zur Veröffentlichung braucht die CI rund 10 min, bei Änderungen an Updater, `compose.yaml` oder Migrationen rund 40.
 
 ## PR 1 Backend
 **1a Zurückholen**

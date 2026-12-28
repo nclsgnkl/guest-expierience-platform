@@ -153,12 +153,16 @@ git -C "$HOME/gxp-int-manifest" revert --no-edit HEAD > /dev/null
 git -C "$HOME/gxp-int-manifest" push --quiet
 copy_files "README, section 7, step 3: no source, nothing is emptied" ""
 
-check="$(cd "$work/checkout" && bash -c "$(block 'STILL THE OLD KEYS')")"
-for case in "test-signing-public-key-2.pem test-signing-public-key.pem|NEW KEYS" "test-signing-public-key.pem test-signing-public-key-2.pem|STILL THE OLD KEYS" "|STILL THE OLD KEYS"; do
+check="$(cd "$work/checkout" && version=1.0.16 bash -c "$(block 'STOP: still the old keys')")"
+new="test-signing-public-key-2.pem test-signing-public-key.pem"
+old="test-signing-public-key.pem test-signing-public-key-2.pem"
+for case in "$new|1.0.16|GO ON: new keys, and 1.0.16 runs" "$new|1.0.15|STOP: new keys, but 1.0.16 does not run" \
+    "$old|1.0.16|STOP: still the old keys" "|1.0.16|STOP: still the old keys" "|1.0.15|STOP: still the old keys"; do
+    IFS='|' read -r files running expected <<< "$case"
     TRUSTED_KEYS=""
-    for file in ${case%%|*}; do TRUSTED_KEYS+="${TRUSTED_KEYS:+,}$(pem_tokens "$keys/$file")"; done
-    CURRENT_VERSION=1.0.16 CURRENT_IMAGE="$image" state_json applied false "" 2026-09-01T10:00:00Z 1 > "$work/state.json"
+    for file in $files; do TRUSTED_KEYS+="${TRUSTED_KEYS:+,}$(pem_tokens "$keys/$file")"; done
+    CURRENT_VERSION="$running" CURRENT_IMAGE="$image" state_json applied false "" 2026-09-01T10:00:00Z 1 > "$work/state.json"
     answer="$(bash -c "${check//\/var\/lib\/gxp-updater/$work}")"
-    [[ "$answer" == "${case##*|}" ]] || { echo "$answer" > "$work/output"; problem "README, key 1 is stolen, step 5: ${case##*|}"; }
+    [[ "$answer" == "$expected" ]] || { echo "$answer" > "$work/output"; problem "README, key 1 is stolen, step 5: $expected"; }
 done
-echo "ok   README, key 1 is stolen, step 5: tells new keys from old ones"
+echo "ok   README, key 1 is stolen, step 5: go on only with the new keys and the new version"
