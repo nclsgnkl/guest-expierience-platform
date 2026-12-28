@@ -786,6 +786,7 @@ app's half works: with `GXP_UPDATE_BASE_URL` set it looks for signed releases, a
 a request in the `gxp-updates` volume for the updater on the host
 (`backend/updater/`), which is not ready for use yet. There are no signed releases
 yet either, nor keys in the image; until then every check ends in `no-trusted-keys`.
+Setting it up for the int box: `tools/update/README.md`.
 
 - **Switch it off:** remove `GXP_UPDATE_BASE_URL` from `.env`, then
   `docker compose up -d`. The app stops looking for updates and drops a waiting
