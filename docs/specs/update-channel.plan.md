@@ -77,14 +77,14 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
       Versuch von selbst. Neu: `rolledBackVersion` (Version oder `null`), bleibt über spätere Versuche und `config-failed`; auch in Fixtures und `parse.sh`
 - [x] Kanal im Manifest muss der eigene sein. `sync` vor jedem Umbenennen, auch der `.env`. Tests: `parse.sh`, `smoke-apply.sh` je Fall
 **3c Sichern und Zurückspielen**
-- [ ] Platz prüfen (3 GB, sonst `disk-full`), laden, dann sichern: ohne Daten von `transit_*` und `surroundings_tile`, unter vorläufigem Namen, ganz lesen
+- [x] Platz prüfen (3 GB, sonst `disk-full`), laden, dann sichern: ohne Daten von `transit_*` und `surroundings_tile`, unter vorläufigem Namen, ganz lesen
       (`pg_restore -f /dev/null`; `--list` übersieht abgeschnittene), sync, umbenennen. Höchstens fünf, 30 Tage, auch ohne Update; nie die eines laufenden Versuchs
-- [ ] Rollback: neue App stoppen, auf das Ende ihrer Datenbanksitzungen warten (60 s, dann beenden), `flyway_schema_history` auf `version`, `checksum`, `success` vergleichen
+- [x] Rollback: neue App stoppen, auf das Ende ihrer Datenbanksitzungen warten (60 s, dann beenden), `flyway_schema_history` auf `version`, `checksum`, `success` vergleichen
       (`installed_on` ändert ein Werksreset). Geändert → sofort zurückspielen, sonst altes Image, und erst wenn das nicht gesund wird, zurückspielen
-- [ ] Zurückspielen in einer Transaktion: `BEGIN`, `gxp_factory_reset` und `public` löschen, `public` anlegen, `pg_restore -f -`, `COMMIT` an `psql -v ON_ERROR_STOP=1`. `COMMIT` nur
+- [x] Zurückspielen in einer Transaktion: `BEGIN`, `gxp_factory_reset` und `public` löschen, `public` anlegen, `pg_restore -f -`, `COMMIT` an `psql -v ON_ERROR_STOP=1`. `COMMIT` nur
       nach Erfolg, sonst `\.` und ein absichtlicher SQL-Fehler. Nicht `psql -1`: Das schreibt bei abgerissener Eingabe die halbe Datenbank fest (nachgestellt).
       Fehler → `rollback-failed`, nie „zurückgerollt“
-- [ ] `rehearse-rollback.sh`: C neue Migration (über `GXP_REHEARSAL_AFTER_DUMP` nachgestellt; die Registry-Probe heißt heute auch „C“, umbenennen),
+- [x] `rehearse-rollback.sh`: C neue Migration (über `GXP_REHEARSAL_AFTER_DUMP` nachgestellt; die Registry-Probe heißt heute auch „C“, umbenennen),
       App wird nicht gesund → Daten da, `transit_*` leer, App bereit; bei 30 und 70 % abgeschnittene Sicherung → Datenbank unverändert
 **3d Fortsetzen**
 - [ ] Vor dem Tausch und vor jedem weiteren Schritt speichern: Phase, voriges Image, Name der Sicherung, Schema-Historie. Vor dem Tausch abgebrochen → `interrupted`;
@@ -94,7 +94,7 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 **3e Installation**
 - [ ] Timer `OnBootSec=30s`, `OnUnitInactiveSec=30s`, `AccuracySec=1s`, keine Path-Unit; `LogLevelMax=notice`, eigene Zeilen mit `<5>`. `rehearse-systemd.sh`: Leerläufe ohne Journalzeile
 - [ ] `install.sh --channel int|stable --current-version` (beide Pflicht): gleicher Kanal in der `.env`, Registry-Anmeldung über `DOCKER_CONFIG=/etc/gxp/docker` (root, 0700/0600), Volume da.
-      Gesund-Frist 300 s (Pi 4), Summe der Fristen neu rechnen (rund 132 min, `TimeoutStartSec=3h` bleibt). Alte Images nur dieses Repos entfernen. Test: `smoke-apply.sh`
+      Gesund-Frist 300 s (Pi 4), Summe der Fristen neu rechnen (rund 141 min, `TimeoutStartSec=3h` bleibt). Alte Images nur dieses Repos entfernen. Test: `smoke-apply.sh`
 - [ ] **[Besitzer]** Int-Box: `compose.yaml`, `.env`, Token, erstes Image von Hand, `install.sh`. Guter Merge landet allein; Download und Start messen, Zeitrechnung berichtigen
 - [ ] **[Besitzer]** `release/probe`, das nur auf arm64 nicht startet (sonst hält die CI es auf), einmal ohne, einmal mit Migration: vorher angelegtes Zimmer ist noch da. Zweig löschen
 - [ ] Danach Rest des Attic und diesen Plan löschen
