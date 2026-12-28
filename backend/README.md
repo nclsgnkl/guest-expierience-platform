@@ -712,7 +712,8 @@ sudo grep '"outcome"' /var/lib/gxp-updater/state.json
 
 If the last one says `in-progress`, an update was cut off, and only the updater can finish it:
 `sudo systemctl start gxp-updater.timer`, wait until it says something else, then stop it again
-with all three. A restart of the box starts the timer, too.
+with all three. A restart of the box starts the timer, too. If it stays `in-progress`: "When `in-progress`
+does not end" below.
 
 Then, with your dump in the last line:
 
@@ -848,7 +849,7 @@ sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why th
 | `outcome` | Meaning, and what to do |
 |---|---|
 | `none` | No attempt yet. |
-| `in-progress` | Running, or cut off; the next run goes on by itself. |
+| `in-progress` | Running, or cut off; the next run goes on by itself. If that does not change: see below. |
 | `applied` | The new version runs. |
 | `rolled-back` | The new version was not healthy (`message`), the previous one runs. Publish a repaired one. |
 | `rolled-back-with-restore` | The same, and the backup of the database was put back. |
@@ -862,17 +863,60 @@ sudo docker compose logs app | grep 'Update check failed' | tail -n 1   # why th
 | `invalid-signature` | Signed with a key this box does not trust. Nobody but you should publish: find out who did. |
 | `wrong-channel` | A release of the other channel. |
 | `minimum-from-version-not-met` | The version that runs is too old for this release. Install one in between first. |
-| `artifact-mismatch`, `malformed` | The release or the request is damaged. Publish again. |
+| `artifact-mismatch`, `malformed` | The release or the request is damaged. Publish again. With `keys-refused` or `keys-outdated` nothing was installed and the box trusts the same keys as before: its new keys were not signed with the offline key, or their version is not higher than that of the last change of keys. |
 | `config-failed` | `.env` lacks something `compose.yaml` requires: `sudo docker compose config -q` names it. Only the app shows this one; the journal says more. |
 
 If the app finds nothing: `token-rejected` means `GXP_UPDATE_TOKEN` has expired, `no-trusted-keys`
 an image without keys for this channel, `unreachable` no internet, `http-error` a wrong
 `GXP_UPDATE_BASE_URL` or no access to the repository.
 
+#### When `in-progress` does not end
+
+A download alone may take half an hour. If nothing changes after that, `sudo journalctl -u gxp-updater -n 30` says what
+the updater is waiting for. Leave its timer on: as soon as the cause is gone, it finishes the update by itself.
+
+- `could not be saved`: the disk is full. Make room: `df -h`, `sudo docker system df`. Do not delete images of the app, the
+  box may need the previous one.
+- `the database does not answer`: repair `db` first; `sudo docker compose logs --tail 100 db` says what is wrong, often a
+  full disk as well. Then `sudo docker compose up -d --wait db`.
+- nothing new at all: `systemctl list-timers gxp-updater.timer`. If it is off: `sudo systemctl start gxp-updater.timer`.
+
+**Only if the database cannot be repaired**, end the update by hand. Everything entered since its backup is lost.
+
+1. Stop the updater with the three commands in "Backup & restore". This time go on although it says `in-progress`.
+2. Copy the backup away and note the four values:
+   ```bash
+   sudo grep -E '"(backupFile|previousImage|currentVersion|trustedKeys)"' /var/lib/gxp-updater/state.json
+   sudo install -m 0600 -o "$USER" /var/lib/gxp/backups/<backupFile> ~/gxp-backup.dump
+   ```
+3. Let the updater forget this update, and set `GXP_IMAGE` in `.env` to `<previousImage>`: the backup belongs to it.
+   ```bash
+   sudo rm /var/lib/gxp-updater/state.json
+   sudo nano .env
+   ```
+4. Put an empty database in the place of the broken one. The second command deletes that for good:
+   ```bash
+   sudo docker compose rm -sf app db
+   sudo docker volume rm gxp_gxp-pgdata
+   sudo docker compose up -d --wait db
+   ```
+5. Restore `~/gxp-backup.dump` as in "Backup & restore", start the app after `RESTORED`, but not the timer. Do not start the
+   app before that: on an empty database it sets itself up as a new box.
+6. When `app` is `healthy` and rooms and stays are there, install the updater again; that starts the timer, too:
+   ```bash
+   sudo bash ~/gxp-release/backend/updater/install.sh --channel <channel> --current-version <currentVersion>
+   ```
+   If `trustedKeys` was not `null`, the box had got new keys and has forgotten them with `state.json`. Then copy the files of the
+   published release first (`tools/update/README.md`, section 7, step 3) and add `--replace-key`. Otherwise it trusts its first
+   keys again, maybe a stolen one.
+7. Release the backup: `sudo rm /var/lib/gxp/backups/<backupFile>.keep`, and delete `~/gxp-backup.dump`.
+
+The box now tries the same release once more, on int at once. If you do not want that, switch updates off before step 6 (below).
+
 #### After `rollback-failed`
 
 1. No further update meanwhile: stop the updater with the three commands in "Backup & restore",
-   and go on only when it does not say `in-progress`.
+   and go on only when it does not say `in-progress` (if it always does: see above).
 2. The backup of this attempt is `/var/lib/gxp/backups/<backupFile>`; the name is in `state.json`, or it is the
    newest one with a file `….dump.keep` beside it. While that file is there, the box does not delete the backup,
    however old it gets.
