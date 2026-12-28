@@ -76,8 +76,7 @@ class MigrationTest {
     @Test
     void aDatabaseWithOtherMigrationsIsRefusedAndStaysAsItIs() throws SQLException {
         String schema = "former_migrations";
-        Flyway onSchema = Flyway.configure().configuration(flyway.getConfiguration())
-                .dataSource(dataSource).defaultSchema(schema).schemas(schema).load();
+        Flyway onSchema = flywayOn(schema);
         execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
         try {
             onSchema.migrate();
@@ -96,6 +95,26 @@ class MigrationTest {
         } finally {
             execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
         }
+    }
+
+    /** In a schema of its own: other tests go through the guided setup in the one of the app. */
+    @Test
+    void aNewBoxStartsWithTheGuidedSetup() throws SQLException {
+        String schema = "new_box";
+        execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        try {
+            flywayOn(schema).migrate();
+            assertEquals("new {}", entityManager
+                    .createNativeQuery("SELECT state || ' ' || steps FROM " + schema + ".onboarding")
+                    .getSingleResult());
+        } finally {
+            execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    private Flyway flywayOn(String schema) {
+        return Flyway.configure().configuration(flyway.getConfiguration())
+                .dataSource(dataSource).defaultSchema(schema).schemas(schema).load();
     }
 
     private void execute(String sql) throws SQLException {
