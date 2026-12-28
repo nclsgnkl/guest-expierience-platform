@@ -7,14 +7,17 @@
 #
 # The script insists on root. As a normal user this runs as root of its own
 # user namespace, or through sudo where that is not allowed (GitHub's runners); in a mount
-# namespace of its own, for the small disk it fills up.
+# namespace of its own, for the small disk it fills up, and in a time namespace in which
+# this machine has just been started: a dump cannot be younger than the start of the box.
 set -euo pipefail
 export LC_ALL=C
 
 if [[ "${GXP_IN_NAMESPACE:-}" != 1 ]]; then
-    if [[ $EUID -eq 0 ]]; then exec env GXP_IN_NAMESPACE=1 unshare -m -- bash "$0"; fi
-    if unshare -rm true 2>/dev/null; then exec env GXP_IN_NAMESPACE=1 unshare -rm -- bash "$0"; fi
-    exec sudo -n -- env GXP_IN_NAMESPACE=1 unshare -m -- bash "$0"
+    # no --fork: unshare would then keep SIGTERM and SIGINT to itself
+    own=(--mount --time --boottime "$((600 - $(cut -d. -f1 /proc/uptime)))")
+    if [[ $EUID -eq 0 ]]; then exec env GXP_IN_NAMESPACE=1 unshare "${own[@]}" -- bash "$0"; fi
+    if unshare -r "${own[@]}" true 2>/dev/null; then exec env GXP_IN_NAMESPACE=1 unshare -r "${own[@]}" -- bash "$0"; fi
+    exec sudo -n -- env GXP_IN_NAMESPACE=1 unshare "${own[@]}" -- bash "$0"
 fi
 
 # shellcheck source=mocked-lib.sh
@@ -361,8 +364,13 @@ sed -i -E "s/(\"backupClock\": \"[^ ]+) [0-9]+/\1 $((200000 - DAY - 60))/" "$BOX
 echo '-3 days' > "$BOX/clock"
 mount --bind -- "$ROOT/uptime" /proc/uptime
 run
-umount /proc/uptime
 assert_eq "too old, whatever the clock says" "rollback-failed backup-too-old 0" "$(own outcome) $(own message) $(restores)"
+echo "$((40 * DAY)).00 1.00" > "$ROOT/uptime"
+cut_off_at "up for 40 days, dump of a few minutes" broken-migrates new-app
+echo "$((40 * DAY + 300)).00 1.00" > "$ROOT/uptime"
+run
+assert_eq "restored" "0 rolled-back-with-restore 1 $OLD" "$RC $(own outcome) $(restores) $(app_image)"
+umount /proc/uptime
 
 # ---------------------------------------------------------------- a start or a write that fails
 new_box "the new version is never started"
