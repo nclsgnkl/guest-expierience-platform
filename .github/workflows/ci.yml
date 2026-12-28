@@ -91,9 +91,9 @@ jobs:
             exit 1
           fi
           echo "version=$base.$RUN" | tee -a "$GITHUB_OUTPUT"
-      - name: Do the updater's rehearsals have to run?
-        # They start a box with compose.yaml, dump its database and restore it. When in
-        # doubt (a new branch, started by hand) they run.
+      - name: Do the updater's tests have to run?
+        # The rehearsals start a box with compose.yaml, dump its database and restore it. When in
+        # doubt (a new branch, started by hand) all of them run.
         id: updater
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -242,6 +242,7 @@ jobs:
   updater:
     # The rehearsals need root and install a systemd unit: only ever on GitHub's own runners.
     needs: package
+    if: needs.package.outputs.updater-changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -262,13 +263,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash backend/updater/test/run-cut-off.sh
       - uses: actions/download-artifact@v4
-        if: ${{ !cancelled() && needs.package.outputs.updater-changed == 'true' }}
+        if: ${{ !cancelled() }}
         with:
           name: image
           path: ${{ runner.temp }}
       - name: Load the image
         id: image
-        if: ${{ !cancelled() && needs.package.outputs.updater-changed == 'true' }}
+        if: ${{ !cancelled() }}
         run: docker load -i "$RUNNER_TEMP/image.tar.gz"
       # One failure does not hide the others.
       - name: Rehearse an update

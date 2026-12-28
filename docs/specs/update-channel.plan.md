@@ -65,7 +65,7 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 
 ## PR 3 Updater (`backend/updater/gxp-updater.sh`)
 **3a Proben in der CI** (zuerst: sie brauchen root, das hat `dev` lokal nicht)
-- [x] Eigener Job mit dem Image aus `package`: `parse.sh` immer, die vier Proben (`rehearse-*`, `smoke-apply`) nur bei Änderungen in `backend/updater/`; alle grün
+- [x] Eigener Job mit dem Image aus `package`: nur bei Änderungen in `backend/updater/`, `backend/compose.yaml` oder den Migrationen; alle grün
 **3b Zustand und Auftrag**
 - [x] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
       eine Datei mit neuem `applyNotBefore` und gleichem, noch nicht erledigtem `requestedAt` gilt und läuft einmal. Eine zurückgerollte Version merkt er
