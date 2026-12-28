@@ -5,7 +5,8 @@
 # at most one attempt per request.
 #
 #   0  flock (already running → exit 0), then the updater's own state: it comes before
-#      anything that can fail outside the box's control (keys, exchange directory, request)
+#      anything that can fail outside the box's control (keys, exchange directory, request).
+#      An attempt that was cut off is taken up from its phase and nothing else is done
 #   1  the trust set; EXCHANGE = docker volume inspect <project>_gxp-updates;
 #      no desired file → exit 0; the desired file is snapshotted ONCE
 #      (symlink / non-regular / > 64 KiB → malformed)
@@ -24,23 +25,28 @@
 #      the version last rolled back → already-rolled-back;
 #      an optional `trustedKeys` line (signed, must contain the signer, newer
 #      than the shadow's set) ROTATES the set — persisted in the shadow
-#   5  state: in-progress (BEFORE any side effect — a crash never re-attempts)
+#   5  state: in-progress, phase prepare (BEFORE any side effect)
 #   6  less than 3 GB free where Docker keeps its data or the backups lie → disk-full
 #   7  docker pull <artifactRef>@sha256:<manifest.sha256> — Docker itself enforces the
 #      registry manifest digest → pull-failed | artifact-mismatch; the local image ID is recorded
 #   8  the schema history, then pg_dump --format=custom into GXP_BACKUP_DIR, read back
-#      whole → backup-failed; its name goes into the state. Up to here the running app
-#      is not touched
-#   9  rewrite GXP_IMAGE= in <compose dir>/.env (temp + mv); compose up app   [start #1]
+#      whole → backup-failed. Up to here the running app is not touched: cut off
+#      before → interrupted
+#   9  phase swap, with the dump's name; rewrite GXP_IMAGE= in <compose dir>/.env
+#      (temp + mv); compose up app   [start #1]
 #  10  healthy? ready 200 + newest flyway_schema_history row success + not
 #      restarting, ≤ GXP_HEALTH_TIMEOUT s, then GXP_HEALTH_HOLD s and once more → applied
-#  11  rollback: stop the new app, wait until its database sessions are gone; is the
+#  11  phase rollback: stop the new app, wait until its database sessions are gone; is the
 #      schema history the one of step 8? Then the previous image [start #2], healthy?
 #      → rolled-back
-#  12  history changed or unknown, or the previous image not healthy: restore the dump
-#      in ONE transaction, start the previous image, healthy? → rolled-back-with-restore.
-#      Anything that goes wrong → rollback-failed; the database is then as it was before
-#      the restore, and the previous image is started if it can be read
+#  12  history changed or lost, or the previous image not healthy: phase restore, the dump
+#      in ONE transaction; phase restored, the previous image [start #3], healthy?
+#      → rolled-back-with-restore. Anything that goes wrong → rollback-failed; the
+#      database is then as it was before the restore, and the previous image is started
+#
+# The app is started at the end of every attempt, with one exception: on a database
+# that has lost its tables it would set itself up as a new box. A database that only
+# does not answer ends the run, never the attempt: the phase stays, the next run goes on.
 #
 # Dumps hold guest names and the WiFi password: 0600 in a 0700 directory, and the
 # output of psql, pg_dump and pg_restore never reaches a log. Every run first
@@ -60,7 +66,7 @@
 # snapshot_file (symlinks, non-regular files and > 64 KiB refused).
 # The script exits 0 after every outcome — a failed update is a state, not a
 # crash. Non-zero exits are reserved for configuration errors found before
-# anything was touched.
+# anything was touched, and for a state that cannot be saved.
 #
 # desired-update.json is written by the app container (uid 185) and is
 # treated as HOSTILE input: snapshotted once (≤ 64 KiB, regular file only),
@@ -90,8 +96,8 @@
 # config/up/stop` and PROBE_TIMEOUT for each question to a container (`psql`,
 # `curl`). A run therefore always ends, and the
 # unit's TimeoutStartSec is sized ABOVE the sum of these bounds (see
-# gxp-updater.service) — a kill by systemd mid-ladder would leave the box on
-# the unhealthy image with the request marked handled.
+# gxp-updater.service) — after a kill by systemd the box waits for the next
+# run on whatever image it has.
 #
 # A configuration error found AFTER the exchange directory is known (the
 # app's compose config unreadable — typically a `.env` missing a required
@@ -136,6 +142,9 @@ readonly COMPOSE_TIMEOUT=300
 readonly PROBE_TIMEOUT=30
 readonly KILL_AFTER=30
 readonly SESSION_TIMEOUT=60          # for the database sessions of a stopped app
+readonly DATABASE_TIMEOUT=300        # for a database that does not answer: it recovers after a power cut
+readonly MAX_SWAP_RESUMES=3          # then the new version has had its chance
+readonly MAX_RESUMES=10              # of the way back; then a person has to look at it
 readonly MIN_FREE_KIB=$((3 * 1024 * 1024))
 readonly MAX_BACKUPS=5
 readonly MAX_BACKUP_DAYS=30
@@ -144,6 +153,7 @@ readonly MAX_BACKUP_DAYS=30
 readonly RE_VERSION='^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]{1,32})?$'
 readonly RE_ARTIFACT='^[a-z0-9][a-z0-9._-]{0,127}(:[0-9]{1,5})?(/[a-z0-9][a-z0-9._-]{0,127}){0,7}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(@sha256:[0-9a-f]{64})?$'
 readonly RE_SHA256='^[0-9a-f]{64}$'
+readonly RE_IMAGE_ID='^sha256:[0-9a-f]{64}$'
 readonly RE_INSTANT='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 readonly RE_CHANNEL='^[a-z0-9-]{1,32}$'
 readonly RE_BACKUP='^pre-update-[0-9A-Za-z.-]+-[0-9]{8}T[0-9]{6}Z\.dump$'
@@ -151,6 +161,7 @@ readonly RE_PARTIAL='^pre-update-[0-9A-Za-z.-]+-[0-9]{8}T[0-9]{6}Z\.dump\.partia
 readonly RE_BASE64='^[A-Za-z0-9+/]+={0,2}$'
 readonly RE_CODE='^[a-z0-9-]{1,32}$'
 readonly RE_INT='^(0|[1-9][0-9]{0,8})$'   # no leading zero: bash would read it as octal
+readonly RE_PHASE='^(prepare|swap|rollback|restore|restored)$'
 readonly RE_IDENT='^[a-z0-9][a-z0-9_-]{0,62}$'
 # one key TOKEN = base64 of the 44-byte Ed25519 SubjectPublicKeyInfo DER (60 chars); a set = 1..4, comma-separated
 readonly RE_KEY_TOKEN='^[A-Za-z0-9+/]{59}=$'
@@ -377,6 +388,8 @@ version_le() {
 # LAST_REQUESTED_AT, ATTEMPTED_VERSION, CURRENT_IMAGE, CURRENT_IMAGE_ID,
 # CURRENT_VERSION, PREVIOUS_IMAGE, BACKUP_FILE, ROLLED_BACK_VERSION, TRUSTED_KEYS,
 # TRUSTED_KEYS_VERSION. EXCHANGE is empty while there is nowhere to mirror to.
+# While an attempt runs also what its next run needs: PHASE, RESUMES (how often it was
+# taken up), NEW_IMAGE, NEW_IMAGE_ID, HISTORY_BEFORE, FAILURE (why it goes back).
 json_or_null() {
     if [[ -z "$1" ]]; then printf 'null'; else printf '"%s"' "$1"; fi
 }
@@ -384,9 +397,10 @@ json_or_null() {
 # state_json OUTCOME ROLLED_BACK MESSAGE NOW WITH_IMAGE_ID → the document on stdout.
 # lastRequestedAt is carried forward from the previous state when the current
 # request has no usable one (malformed) — the replay guard never forgets.
-# The updater's own copy additionally records the local image ID and
-# the rotated trust set with the version that introduced it; the
-# mirror keeps the app contract's 15-line layout.
+# The updater's own copy additionally records the local image ID, the rotated
+# trust set with the version that introduced it and how far the attempt is
+# (OWN_FIELDS); the mirror keeps the app contract's 15-line layout.
+readonly OWN_FIELDS='^  "(currentImageId|trustedKeys|trustedKeysVersion|phase|resumes|newImage|newImageId|historyBefore|failure)": '
 state_json() {
     local outcome="$1" rolled_back="$2" message="$3" now="$4" with_image_id="$5"
     printf '{\n'
@@ -402,6 +416,12 @@ state_json() {
         printf '  "currentImageId": %s,\n' "$(json_or_null "${CURRENT_IMAGE_ID:-}")"
         printf '  "trustedKeys": %s,\n' "$(json_or_null "${TRUSTED_KEYS:-}")"
         printf '  "trustedKeysVersion": %s,\n' "$(json_or_null "${TRUSTED_KEYS_VERSION:-}")"
+        printf '  "phase": %s,\n' "$(json_or_null "${PHASE:-}")"
+        printf '  "resumes": %s,\n' "${RESUMES:-0}"
+        printf '  "newImage": %s,\n' "$(json_or_null "${NEW_IMAGE:-}")"
+        printf '  "newImageId": %s,\n' "$(json_or_null "${NEW_IMAGE_ID:-}")"
+        printf '  "historyBefore": %s,\n' "$(json_or_null "${HISTORY_BEFORE:-}")"
+        printf '  "failure": %s,\n' "$(json_or_null "${FAILURE:-}")"
     fi
     printf '  "currentVersion": %s,\n' "$(json_or_null "${CURRENT_VERSION:-}")"
     printf '  "previousImage": %s,\n' "$(json_or_null "${PREVIOUS_IMAGE:-}")"
@@ -441,13 +461,27 @@ mirror_state() {
         || log "state.json could not be written for the app"
 }
 
-# write_state OUTCOME ROLLED_BACK MESSAGE — the updater's own file first (0600), then the mirror (0644)
+# write_state OUTCOME ROLLED_BACK MESSAGE — the updater's own file first (0600), then the mirror (0644).
+# 1 when the own file could not be written; the last sync keeps the new name through a power cut.
 write_state() {
-    local now
+    local now dir
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    mkdir -p -m 0700 -- "$(dirname -- "$GXP_STATE_FILE")"
-    state_json "$1" "$2" "$3" "$now" 1 | place_file "$(dirname -- "$GXP_STATE_FILE")" "$(basename -- "$GXP_STATE_FILE")" 0600
+    dir="$(dirname -- "$GXP_STATE_FILE")"
+    mkdir -p -m 0700 -- "$dir" || return 1
+    state_json "$1" "$2" "$3" "$now" 1 | place_file "$dir" "$(basename -- "$GXP_STATE_FILE")" 0600 || return 1
+    sync -- "$dir" || return 1
     mirror_state "$1" "$2" "$3" "$now"
+}
+
+# refresh_mirror COPY — for an attempt that has ended while the app still reads
+# `in-progress`: the run was cut off between the two files, or there was nowhere
+# to write to. COPY takes the snapshot; nothing else is concluded from it.
+refresh_mirror() {
+    [[ -n "$EXCHANGE" && -f "$GXP_STATE_FILE" ]] || return 0
+    snapshot_file "$EXCHANGE/$STATE_FILE" "$1" || return 0
+    [[ "$(string_field "$1" outcome || true)" == in-progress ]] || return 0
+    grep -vE "$OWN_FIELDS" -- "$GXP_STATE_FILE" | place_file "$EXCHANGE" "$STATE_FILE" 0644 "$EXCHANGE_STAGE" \
+        || log "state.json could not be written for the app"
 }
 
 log() {
@@ -470,12 +504,21 @@ seed_shadow() {
 
 # finish OUTCOME ROLLED_BACK MESSAGE — the one exit of every attempt
 finish() {
-    write_state "$1" "$2" "$3"
+    PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE=""
+    write_state "$1" "$2" "$3" || { log "outcome=$1 version=${ATTEMPTED_VERSION:-none} could not be saved"; exit 1; }
     log "outcome=$1 version=${ATTEMPTED_VERSION:-none}"
     exit 0
 }
 
 # ---------------------------------------------------------------- bounded commands
+# uptime_s → for deadlines. Not bash's SECONDS: that follows the clock, which
+# leaps by days when NTP sets it soon after a power cut.
+uptime_s() {
+    local up
+    read -r up _ < /proc/uptime
+    printf '%s' "${up%%.*}"
+}
+
 # bounded SECONDS COMMAND... — the command and its process group are killed
 # after SECONDS (TERM, then KILL after KILL_AFTER); the exit status is the
 # command's, or 124 on a timeout — every caller treats both as "failed".
@@ -511,20 +554,48 @@ db_query() {
     compose_t "$PROBE_TIMEOUT" exec -T db psql -X -U "$GXP_DB_USER" -d "$GXP_DB_NAME" -v ON_ERROR_STOP=1 -tAc "$1" 2>/dev/null </dev/null
 }
 
-# schema_history → what Flyway has applied; 1 when that cannot be read or is
-# nothing. Without installed_on: a factory reset applies the same again later.
+# wait_for_database → 0 once it answers, 1 when it does not within DATABASE_TIMEOUT s
+wait_for_database() {
+    local deadline=$(( $(uptime_s) + DATABASE_TIMEOUT )) round
+    [[ "$(db_query 'SELECT 1')" != 1 ]] || return 0
+    compose_t "$PROBE_TIMEOUT" up -d --no-build --pull never db >/dev/null 2>&1 || true
+    for (( round = 0; round < DATABASE_TIMEOUT / 5 && $(uptime_s) < deadline; round++ )); do
+        [[ "$(db_query 'SELECT 1')" != 1 ]] || return 0
+        sleep 5
+    done
+    return 1
+}
+
+# schema_history → a checksum of what Flyway has applied; 1 when that cannot be read
+# or is nothing. Without installed_on: a factory reset applies the same again later.
 schema_history() {
     local rows
     rows="$(db_query 'SELECT version, checksum, success FROM flyway_schema_history ORDER BY 1, 2, 3')" || return 1
     [[ -n "$rows" ]] || return 1
-    printf '%s' "$rows"
+    rows="$(printf '%s' "$rows" | sha256sum)"
+    printf '%s' "${rows%% *}"
 }
 
-# history_unchanged → 0 when the schema history is HISTORY_BEFORE, 1 also when nobody knows
-history_unchanged() {
+# database_is → same | changed (the schema history against HISTORY_BEFORE), lost (it
+# answers, but there is no history to be read) or away (it does not answer)
+database_is() {
     local now
-    now="$(schema_history)" || return 1
-    [[ "$now" == "$HISTORY_BEFORE" ]]
+    for _ in 1 2; do
+        if now="$(schema_history)"; then
+            if [[ "$now" == "$HISTORY_BEFORE" ]]; then printf same; else printf changed; fi
+            return 0
+        fi
+        wait_for_database || { printf away; return 0; }
+    done
+    printf lost
+}
+
+# public_schema → its object ID, which only a restore that was committed changes
+public_schema() {
+    local oid
+    oid="$(db_query "SELECT coalesce(max(oid::text), 'none') FROM pg_namespace WHERE nspname = 'public'")" || return 1
+    [[ -n "$oid" ]] || return 1
+    printf '%s' "$oid"
 }
 
 # end_database_sessions — to be called with the app stopped. PostgreSQL finishes the
@@ -533,8 +604,8 @@ history_unchanged() {
 # the database does not answer.
 end_database_sessions() {
     local others="FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()"
-    local deadline=$((SECONDS + SESSION_TIMEOUT)) round
-    for (( round = 0; round < SESSION_TIMEOUT / 2 && SECONDS < deadline; round++ )); do
+    local deadline=$(( $(uptime_s) + SESSION_TIMEOUT )) round
+    for (( round = 0; round < SESSION_TIMEOUT / 2 && $(uptime_s) < deadline; round++ )); do
         [[ "$(db_query "SELECT count(*) $others")" != 0 ]] || return 0
         sleep 2
     done
@@ -620,6 +691,261 @@ prune_backups() {
     )
 }
 
+# ---------------------------------------------------------------- image and app
+# env_image → the image the compose .env names, nothing when it names none
+env_image() {
+    sed -n 's/^GXP_IMAGE=//p' -- "$GXP_COMPOSE_DIR/.env" 2>/dev/null | tail -n 1
+}
+
+# set_image REF — rewrite/append the GXP_IMAGE= line of the compose .env (temp + mv, mode AND owner kept).
+# 1 when that fails; the .env is then what it was.
+set_image() {
+    local ref="$1" env_file="$GXP_COMPOSE_DIR/.env" tmp="$GXP_COMPOSE_DIR/.env.tmp" line
+    if [[ "$(env_image)" != "$ref" ]]; then
+        (
+            umask 077
+            : > "$tmp" || exit 1
+            if [[ -f "$env_file" ]]; then
+                chmod --reference="$env_file" -- "$tmp" && chown --reference="$env_file" -- "$tmp" || exit 1
+                while IFS= read -r line || [[ -n "$line" ]]; do
+                    [[ "$line" == GXP_IMAGE=* ]] || printf '%s\n' "$line" || exit 1
+                done < "$env_file" >> "$tmp"
+            fi
+            printf 'GXP_IMAGE=%s\n' "$ref" >> "$tmp" && sync -- "$tmp" && mv -f -- "$tmp" "$env_file"
+        ) 2>/dev/null || { rm -f -- "$tmp"; log "the image could not be written to .env"; return 1; }
+    fi
+    sync -- "$GXP_COMPOSE_DIR" || true
+}
+
+# start_app IMAGE — whatever the .env says: it may be impossible to write
+start_app() {
+    GXP_IMAGE="$1" compose up -d --no-build --pull never app >/dev/null 2>&1
+}
+
+stop_app() {
+    compose stop app >/dev/null 2>&1
+}
+
+app_container() {
+    compose_t "$PROBE_TIMEOUT" ps -q app 2>/dev/null | head -n 1
+}
+
+app_answers() {
+    compose_t "$PROBE_TIMEOUT" exec -T app curl -fsk https://localhost:8443/api/system/ready >/dev/null 2>&1
+}
+
+# healthy IMAGE — sets HEALTH_MESSAGE on failure (health-timeout | flyway-failed | container-restarting).
+# The Flyway row is read BEFORE the restarting flag: with compose's
+# `restart: unless-stopped` a refused migration crash-loops, and the row is
+# the one signal that says why (the flag alone would say `container-restarting`
+# or nothing, depending on where in the back-off the probe lands). An app of
+# another image does not count: a start that failed leaves the old one running.
+# Each probe is bounded by PROBE_TIMEOUT, so one wait overshoots the deadline
+# by at most three probes + 5 s.
+healthy() {
+    local deadline=$(( $(uptime_s) + GXP_HEALTH_TIMEOUT )) cid row container
+    while (( $(uptime_s) < deadline )); do
+        row="$(db_query 'SELECT success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1' || true)"
+        if [[ "$row" == "f" ]]; then
+            HEALTH_MESSAGE=flyway-failed
+            return 1
+        fi
+        cid="$(app_container || true)"
+        container=""
+        [[ -z "$cid" ]] || container="$(docker inspect -f '{{.State.Restarting}} {{.Config.Image}}' -- "$cid" 2>/dev/null || true)"
+        if [[ "$container" == "true "* ]]; then
+            HEALTH_MESSAGE=container-restarting
+            return 1
+        fi
+        if [[ "$row" == "t" && "$container" == "false $1" ]] && app_answers; then
+            return 0
+        fi
+        sleep 5
+    done
+    HEALTH_MESSAGE=health-timeout
+    return 1
+}
+
+# healthy_and_held IMAGE — the check, the hold, the check again
+healthy_and_held() {
+    healthy "$1" || return 1
+    sleep "$GXP_HEALTH_HOLD"
+    healthy "$1"
+}
+
+# ---------------------------------------------------------------- the attempt from the swap on
+# Each phase is saved before it begins. A run can be cut off anywhere, and the
+# next one begins the saved phase again: every step here may run twice.
+
+# enter PHASE → 1 when it cannot be saved. On the way back that is no reason to
+# stop: from the phase before, the next run ends up in the same place.
+enter() {
+    PHASE="$1"
+    write_state in-progress false "" || { log "phase=$1 could not be saved"; return 1; }
+}
+
+# defer — the database does not answer. Nothing can be judged without it, so the
+# attempt stays where it is, dump included.
+defer() {
+    log "the database does not answer, the next run goes on (phase=$PHASE)"
+    exit 0
+}
+
+# end_sessions → 1 when the database answers and sessions are left all the same
+end_sessions() {
+    wait_for_database || defer
+    end_database_sessions && return 0
+    wait_for_database || defer             # it may have restarted meanwhile
+    end_database_sessions
+}
+
+# try_new_version — ends the run when it is healthy
+try_new_version() {
+    start_app "$NEW_IMAGE" || true                                     # start #1
+    if healthy_and_held "$NEW_IMAGE"; then
+        CURRENT_IMAGE="$NEW_IMAGE"
+        CURRENT_IMAGE_ID="$NEW_IMAGE_ID"
+        CURRENT_VERSION="$ATTEMPTED_VERSION"
+        finish applied false ""
+    fi
+    FAILURE="$HEALTH_MESSAGE"
+    wait_for_database || defer             # without a database no version is healthy
+    log "new image unhealthy ($FAILURE), rolling back"
+}
+
+# start_previous → 0 healthy, 1 not healthy, 2 not started: the database is not the one it knows
+start_previous() {
+    local sessions=ended state
+    stop_app || return 2
+    end_sessions || sessions=open
+    state="$(database_is)"
+    [[ "$state" != away ]] || defer
+    if [[ "$sessions" == open || "$state" != same ]]; then
+        log "database sessions $sessions, schema history $state"
+        return 2
+    fi
+    start_app "$PREVIOUS_IMAGE" || true                                # start #2 or #3
+    ! healthy_and_held "$PREVIOUS_IMAGE" || return 0
+    wait_for_database || defer
+    log "previous image unhealthy ($HEALTH_MESSAGE)"
+    return 1
+}
+
+# finish_back OUTCOME MESSAGE — the previous image runs; the .env has to name it, too
+finish_back() {
+    set_image "$PREVIOUS_IMAGE" || finish rollback-failed true env-not-written
+    finish "$1" true "$2"
+}
+
+# roll_back — the previous image, if the database is still the one it knows; else the dump first
+roll_back() {
+    ROLLED_BACK_VERSION="$ATTEMPTED_VERSION"
+    [[ "$PHASE" != swap ]] || RESUMES=0
+    # an .env that names the previous image means "not swapped" in the phase before
+    if enter rollback; then set_image "$PREVIOUS_IMAGE" || true; fi
+    if start_previous; then finish_back rolled-back "$FAILURE"; fi
+    restore_dump
+}
+
+# put_dump_back → 0 when the dump has taken the place of everything. That is decided
+# by the database: a restore that ran out of time may have been committed all the
+# same, even after its client was gone.
+put_dump_back() {
+    local before after
+    stop_app || return 1                   # never under a running app: it would write into the restored database
+    end_sessions || log "database sessions could not be ended"          # then the restore waits for their locks
+    before="$(public_schema)" || defer
+    restore_database "$GXP_BACKUP_DIR/$BACKUP_FILE" || log "the restore reports no success"
+    end_sessions || log "database sessions could not be ended"
+    after="$(public_schema)" || defer
+    [[ "$after" != "$before" ]]
+}
+
+# restore_dump — the dump, then the previous image
+restore_dump() {
+    log "restoring the dump"
+    enter restore || true
+    if put_dump_back; then
+        log "dump restored"
+        enter restored || true
+        start_restored
+    fi
+    log "restore failed"
+    case "$(database_is)" in
+        away) defer ;;
+        lost) log "database not readable, the app is not started" ;;
+        *) start_app "$PREVIOUS_IMAGE" || true ;;
+    esac
+    finish_back rollback-failed restore-failed
+}
+
+# start_restored — returns only when the database is not the one of the dump
+start_restored() {
+    local rc=0
+    start_previous || rc=$?
+    case $rc in
+        0) finish_back rolled-back-with-restore "$FAILURE" ;;
+        1) finish_back rollback-failed "$HEALTH_MESSAGE" ;;
+    esac
+}
+
+# give_up — the way back was cut off MAX_RESUMES times; maybe it is what cuts the
+# box off. The state comes first, so that this ends in any case.
+give_up() {
+    local state
+    log "cut off too often, giving up"
+    state="$(database_is)"
+    [[ "$state" != away ]] || defer
+    set_image "$PREVIOUS_IMAGE" || true
+    ( finish rollback-failed true cut-off-too-often ) || exit 1
+    [[ "$state" == lost ]] || start_app "$PREVIOUS_IMAGE" || true
+    exit 0
+}
+
+# resume_attempt — takes up an attempt that was cut off and ends the run. All it
+# needs is the state, Docker and the database.
+resume_attempt() {
+    log "version=$ATTEMPTED_VERSION was cut off, phase=${PHASE:-unknown}"
+    [[ "$PHASE" != prepare ]] || finish interrupted false ""
+    if [[ -z "$PHASE" || -z "$ATTEMPTED_VERSION" || -z "$NEW_IMAGE" || -z "$PREVIOUS_IMAGE" || -z "$BACKUP_FILE" || -z "$HISTORY_BEFORE" ]]; then
+        # nobody knows what was swapped: only see to it that something runs
+        case "$(database_is)" in
+            away) defer ;;
+            lost) ;;
+            *) start_app "$(env_image)" || true ;;
+        esac
+        finish rollback-failed false state-unusable
+    fi
+    # the .env is rewritten before anything is started
+    if [[ "$PHASE" == swap && "$(env_image)" != "$NEW_IMAGE" ]]; then finish interrupted false ""; fi
+    wait_for_database || defer
+    RESUMES=$((RESUMES + 1))
+    if [[ "$PHASE" == swap ]] && (( RESUMES > MAX_SWAP_RESUMES )); then
+        FAILURE=cut-off-too-often
+        roll_back
+    fi
+    (( RESUMES <= MAX_RESUMES )) || give_up
+    # without the count this could go on for ever
+    write_state in-progress false "" || { log "state could not be saved, nothing is done"; exit 1; }
+    case "$PHASE" in
+        swap)
+            case "$(database_is)" in
+                away) defer ;;
+                lost) FAILURE=database-lost; roll_back ;;
+            esac
+            # Docker starts the app at boot, before the database is ready: it may be
+            # caught in its restart back-off, which says nothing about the version
+            app_answers || stop_app || true
+            try_new_version
+            roll_back ;;
+        rollback) roll_back ;;
+        restore) restore_dump ;;
+        restored)
+            start_restored                 # Docker may have started the new version again
+            restore_dump ;;
+    esac
+}
+
 # ---------------------------------------------------------------- the rotation rule
 # active_key SET → the first token: key 1 of the set is the ACTIVE (daily-use)
 # key, every later one is dormant (kept offline).
@@ -696,7 +1022,7 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
     hook_mode="$(stat -c %a -- "$GXP_REHEARSAL_AFTER_DUMP")"
     [[ ! "${hook_mode: -2:1}" =~ [2367] && ! "${hook_mode: -1}" =~ [2367] ]] || fail_config "GXP_REHEARSAL_AFTER_DUMP must not be group/world-writable"
 fi
-for tool in docker openssl base64 flock date stat mktemp timeout dd sync df; do
+for tool in docker openssl base64 flock date stat mktemp timeout dd sync df sha256sum; do
     command -v -- "$tool" >/dev/null 2>&1 || fail_config "missing tool: $tool"
 done
 
@@ -724,10 +1050,27 @@ PREVIOUS_IMAGE=""
 TRUSTED_KEYS=""
 TRUSTED_KEYS_VERSION=""
 RUNNING_BACKUP=""   # the dump of an attempt that was cut off
+PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE="" HEALTH_MESSAGE=""
+ATTEMPT_AT="" REQUESTED_AT="" ATTEMPTED_VERSION="" BACKUP_FILE=""
+cut_off=0
+# own FIELD REGEX → its value, or nothing
+own() {
+    local value
+    value="$(optional_string_field "$GXP_STATE_FILE" "$1" 2>/dev/null || true)"
+    [[ ! "$value" =~ $2 ]] || printf '%s' "$value"
+}
 if [[ -f "$GXP_STATE_FILE" ]]; then
     if [[ "$(optional_string_field "$GXP_STATE_FILE" outcome 2>/dev/null || true)" == in-progress ]]; then
-        RUNNING_BACKUP="$(optional_string_field "$GXP_STATE_FILE" backupFile 2>/dev/null || true)"
-        [[ "$RUNNING_BACKUP" =~ $RE_BACKUP ]] || RUNNING_BACKUP=""
+        cut_off=1
+        RUNNING_BACKUP="$(own backupFile "$RE_BACKUP")"
+        PHASE="$(own phase "$RE_PHASE")"
+        RESUMES="$(number_field "$GXP_STATE_FILE" resumes || printf 0)"
+        ATTEMPT_AT="$(own lastAttemptAt "$RE_INSTANT")"
+        ATTEMPTED_VERSION="$(own attemptedVersion "$RE_VERSION")"
+        NEW_IMAGE="$(own newImage "$RE_ARTIFACT")"
+        NEW_IMAGE_ID="$(own newImageId "$RE_IMAGE_ID")"
+        HISTORY_BEFORE="$(own historyBefore "$RE_SHA256")"
+        FAILURE="$(own failure "$RE_CODE")"
     fi
     LAST_REQUESTED_AT="$(optional_string_field "$GXP_STATE_FILE" lastRequestedAt 2>/dev/null || true)"
     [[ "$LAST_REQUESTED_AT" =~ $RE_INSTANT ]] && to_epoch "$LAST_REQUESTED_AT" >/dev/null || LAST_REQUESTED_AT=""
@@ -771,6 +1114,14 @@ else
     fi
 fi
 [[ -z "$exchange_error" ]] || EXCHANGE=""
+
+# ---------------------------------------------------------------- an attempt that was cut off comes first, whatever else is missing
+if [[ $cut_off -eq 1 ]]; then
+    CURRENT_IMAGE="$STATE_IMAGE"
+    BACKUP_FILE="$RUNNING_BACKUP"
+    resume_attempt
+fi
+refresh_mirror "$WORK/mirror.json"
 
 # ---------------------------------------------------------------- 1  the trust set, then the request
 [[ -r "$GXP_PUBLIC_KEYS" ]] || fail_config "public key set not readable"
@@ -914,7 +1265,7 @@ PINNED="$(pinned_ref "$ARTIFACT" "$SHA")" || finish artifact-mismatch false ""
 # ---------------------------------------------------------------- 5  in-progress, before any side effect
 PREVIOUS_IMAGE="$CURRENT_IMAGE"
 BACKUP_FILE=""
-write_state in-progress false ""
+enter prepare
 log "applying version=$VERSION"
 
 # ---------------------------------------------------------------- 6  room for the image and the dump
@@ -942,8 +1293,10 @@ else
         docker image inspect -- "$PINNED" >/dev/null 2>&1 || finish pull-failed false ""
     fi
     IMAGE_ID="$(docker image inspect -f '{{.Id}}' -- "$PINNED" 2>/dev/null || true)"
-    [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]] || finish artifact-mismatch false ""
+    [[ "$IMAGE_ID" =~ $RE_IMAGE_ID ]] || finish artifact-mismatch false ""
 fi
+NEW_IMAGE="$PINNED"
+NEW_IMAGE_ID="$IMAGE_ID"
 log "image id=$IMAGE_ID"
 
 # ---------------------------------------------------------------- 8  dump, as late as possible: what changes after it is lost in a restore
@@ -953,134 +1306,13 @@ if ! [[ "$BACKUP_FILE" =~ $RE_BACKUP ]] || ! dump_database "$GXP_BACKUP_DIR/$BAC
     BACKUP_FILE=""
     finish backup-failed false ""
 fi
-write_state in-progress false ""      # from now on no run deletes this dump
 prune_backups "$BACKUP_FILE"
 if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
     bash -- "$GXP_REHEARSAL_AFTER_DUMP" || true
 fi
 
 # ---------------------------------------------------------------- 9  swap
-# set_image REF — rewrite/append the GXP_IMAGE= line of the compose .env (temp + mv, mode AND owner kept)
-set_image() {
-    local ref="$1" env_file="$GXP_COMPOSE_DIR/.env" tmp line
-    tmp="$env_file.tmp"
-    (
-        umask 077
-        : > "$tmp"
-    )
-    if [[ -f "$env_file" ]]; then
-        chmod --reference="$env_file" -- "$tmp"
-        chown --reference="$env_file" -- "$tmp"
-        while IFS= read -r line || [[ -n "$line" ]]; do
-            if [[ "$line" != GXP_IMAGE=* ]]; then
-                printf '%s\n' "$line" >> "$tmp"
-            fi
-        done < "$env_file"
-    fi
-    printf 'GXP_IMAGE=%s\n' "$ref" >> "$tmp"
-    sync -- "$tmp"
-    mv -f -- "$tmp" "$env_file"
-}
-
-start_app() {
-    compose up -d --no-build --pull never app >/dev/null 2>&1
-}
-
-stop_app() {
-    compose stop app >/dev/null 2>&1
-}
-
-app_container() {
-    compose_t "$PROBE_TIMEOUT" ps -q app 2>/dev/null | head -n 1
-}
-
-# healthy — sets HEALTH_MESSAGE on failure (health-timeout | flyway-failed | container-restarting).
-# The Flyway row is read BEFORE the restarting flag: with compose's
-# `restart: unless-stopped` a refused migration crash-loops, and the row is
-# the one signal that says why (the flag alone would say `container-restarting`
-# or nothing, depending on where in the back-off the probe lands). Each probe
-# is bounded by PROBE_TIMEOUT, so one wait overshoots the deadline by at most
-# two probes + 5 s.
-healthy() {
-    local deadline=$((SECONDS + GXP_HEALTH_TIMEOUT)) cid row
-    while (( SECONDS < deadline )); do
-        row="$(compose_t "$PROBE_TIMEOUT" exec -T db psql -U "$GXP_DB_USER" -d "$GXP_DB_NAME" -tAc \
-            'SELECT success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1' 2>/dev/null || true)"
-        if [[ "$row" == "f" ]]; then
-            HEALTH_MESSAGE=flyway-failed
-            return 1
-        fi
-        cid="$(app_container)"
-        if [[ -n "$cid" && "$(docker inspect -f '{{.State.Restarting}}' -- "$cid" 2>/dev/null || true)" == "true" ]]; then
-            HEALTH_MESSAGE=container-restarting
-            return 1
-        fi
-        if [[ "$row" == "t" ]] && compose_t "$PROBE_TIMEOUT" exec -T app curl -fsk https://localhost:8443/api/system/ready >/dev/null 2>&1; then
-            return 0
-        fi
-        sleep 5
-    done
-    HEALTH_MESSAGE=health-timeout
-    return 1
-}
-
-# healthy_and_held — the check, the hold, the check again
-healthy_and_held() {
-    healthy || return 1
-    sleep "$GXP_HEALTH_HOLD"
-    healthy
-}
-
-HEALTH_MESSAGE=""
-set_image "$PINNED"
-start_app || true                                                      # start #1
-
-# ---------------------------------------------------------------- 10  health
-if healthy_and_held; then
-    CURRENT_IMAGE="$PINNED"
-    CURRENT_IMAGE_ID="$IMAGE_ID"
-    CURRENT_VERSION="$VERSION"
-    finish applied false ""
-fi
-FAILURE="$HEALTH_MESSAGE"
-ROLLED_BACK_VERSION="$VERSION"
-log "new image unhealthy ($FAILURE), rolling back"
-
-# ---------------------------------------------------------------- 11  rollback: the previous image, if the database is still the one it knows
-set_image "$PREVIOUS_IMAGE"
-if stop_app && end_database_sessions && history_unchanged; then
-    start_app || true                                                  # start #2
-    if healthy_and_held; then
-        finish rolled-back true "$FAILURE"
-    fi
-    log "previous image unhealthy ($HEALTH_MESSAGE), restoring the dump"
-else
-    log "schema history changed or unknown, restoring the dump"
-fi
-
-# ---------------------------------------------------------------- 12  restore, then the previous image
-# never under a running app: it would write into the restored database
-restored=0
-if stop_app; then
-    end_database_sessions || log "database sessions could not be ended"     # then the restore waits for their locks
-    if restore_database "$GXP_BACKUP_DIR/$BACKUP_FILE" && history_unchanged; then
-        restored=1
-    fi
-fi
-if [[ $restored -eq 0 ]]; then
-    log "restore failed"
-    end_database_sessions || true      # a restore that was cut off may still hold its locks
-    # on a database without its tables the app would set itself up as new
-    if schema_history >/dev/null; then
-        start_app || true
-    else
-        log "database not readable, the app is not started"
-    fi
-    finish rollback-failed true restore-failed
-fi
-log "dump restored"
-start_app || true
-if healthy_and_held; then
-    finish rolled-back-with-restore true "$FAILURE"
-fi
-finish rollback-failed true "$HEALTH_MESSAGE"
+enter swap || finish disk-full false ""       # from now on no run deletes this dump
+set_image "$NEW_IMAGE" || finish disk-full false ""
+try_new_version                                                        # step 10
+roll_back                                                              # steps 11 and 12

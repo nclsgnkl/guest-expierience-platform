@@ -157,11 +157,11 @@ assert_eq "written state byte-equals state-applied.json (except updatedAt)" same
 S="$GXP_STATE_FILE"
 assert_eq "shadow state mode 0600" 600 "$(stat -c %a -- "$S")"
 assert_eq "shadow state dir mode 0700" 700 "$(stat -c %a -- "$WORK/shadow")"
-assert_eq "shadow state: 18 lines (+ currentImageId, trustedKeys, trustedKeysVersion)" 18 "$(line_count "$S")"
+assert_eq "shadow state: 24 lines" 24 "$(line_count "$S")"
 assert_eq "shadow trustedKeys is null before any rotation" "" "$(optional_string_field "$S" trustedKeys)"
 assert_eq "shadow trustedKeysVersion is null before any rotation" "" "$(optional_string_field "$S" trustedKeysVersion)"
 assert_eq "shadow currentImageId is null when unknown" "" "$(optional_string_field "$S" currentImageId)"
-assert_eq "mirror = shadow minus currentImageId/trustedKeys/trustedKeysVersion" "$(cat "$W")" "$(sed '/^  "currentImageId": \|^  "trustedKeys": \|^  "trustedKeysVersion": /d' "$S")"
+assert_eq "mirror = shadow without its own fields" "$(cat "$W")" "$(grep -vE "$OWN_FIELDS" "$S")"
 CURRENT_IMAGE_ID="sha256:$(printf 'a%.0s' {1..64})"
 write_state applied false ""
 assert_eq "shadow records the local image ID" "$CURRENT_IMAGE_ID" "$(optional_string_field "$S" currentImageId)"
@@ -290,7 +290,7 @@ assert_eq "seeded shadow dir mode" 700 "$(stat -c %a -- "$WORK/seed")"
 assert_eq "seeded outcome" none "$(checked "$GXP_STATE_FILE" outcome "$RE_CODE")"
 assert_eq "seeded currentVersion" 1.2.3 "$(optional_string_field "$GXP_STATE_FILE" currentVersion)"
 assert_eq "seeded lastRequestedAt null (no request handled yet)" "" "$(optional_string_field "$GXP_STATE_FILE" lastRequestedAt)"
-assert_eq "seeded shadow has the full 18-line shadow layout" 18 "$(line_count "$GXP_STATE_FILE")"
+assert_eq "seeded shadow has the full 24-line shadow layout" 24 "$(line_count "$GXP_STATE_FILE")"
 assert_fails "seed_shadow never overwrites" seed_shadow 9.9.9 gxp-backend:9
 assert_eq "…still 1.2.3" 1.2.3 "$(optional_string_field "$GXP_STATE_FILE" currentVersion)"
 assert_fails "seed_shadow refuses a shell-shaped version" bash -c 'GXP_STATE_FILE="$1" seed_shadow "1.2.3; rm -rf /" x' _ "$WORK/seed2/state.json"
@@ -422,11 +422,12 @@ assert_eq "pg_dump appears in ONE command line (dump_database)" 1 "$(grep -cE '^
 assert_eq "…and the dump is read back in ONE (whole, not --list)" 1 "$(grep -cE '^[^#]*compose_t "\$GXP_DUMP_TIMEOUT" .*pg_restore -f /dev/null ' "$HERE/../gxp-updater.sh" || true)"
 assert_eq "the restore is ONE bounded command line (restore_database)" 1 "$(grep -cE '^[^#]*compose_t "\$GXP_RESTORE_TIMEOUT"' "$HERE/../gxp-updater.sh" || true)"
 assert_eq "pg_restore runs nowhere else than there and to read the dump back" 2 "$(grep -cE '^[^#]*pg_restore -' "$HERE/../gxp-updater.sh" || true)"
-# the unit's TimeoutStartSec is above the sum of the defaults (arithmetic in the unit file: ~7710 s)
+assert_eq "no deadline depends on the clock (bash's SECONDS does)" 0 "$(grep -cE '^[^#]*(\(|\$|\{)SECONDS' "$HERE/../gxp-updater.sh" || true)"
+# the unit's TimeoutStartSec is above the sum of the defaults (arithmetic in the unit file: ~9010 s)
 unit_timeout="$(sed -n 's/^TimeoutStartSec=//p' "$HERE/../gxp-updater.service")"
 assert_eq "gxp-updater.service TimeoutStartSec" 3h "$unit_timeout"
-assert_ok "3 h (10800 s) > config 300 + pull 1830 + dump and reading it 1260 + up 900 + stop 600 + sessions 450 + history 120 + restore 630 + health 1560 + 60" \
-    bash -c '(( 10800 > 300 + 1830 + 1260 + 900 + 600 + 450 + 120 + 630 + 1560 + 60 ))'
+assert_ok "3 h (10800 s) > config 300 + pull 1830 + dump and reading it 1260 + up 900 + stop 900 + sessions 600 + questions 450 + restore 630 + health 1740 + waiting 340 + 60" \
+    bash -c '(( 10800 > 300 + 1830 + 1260 + 900 + 900 + 600 + 450 + 630 + 1740 + 340 + 60 ))'
 
 printf 'parse.sh: %d checks, %d failures\n' "$checks" "$failures"
 [[ $failures -eq 0 ]]

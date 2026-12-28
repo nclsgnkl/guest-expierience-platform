@@ -87,14 +87,16 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 - [x] `rehearse-rollback.sh`: C neue Migration (über `GXP_REHEARSAL_AFTER_DUMP` nachgestellt; die Registry-Probe heißt heute auch „C“, umbenennen),
       App wird nicht gesund → Daten da, `transit_*` leer, App bereit; bei 30 und 70 % abgeschnittene Sicherung → Datenbank unverändert
 **3d Fortsetzen**
-- [ ] Vor dem Tausch und vor jedem weiteren Schritt speichern: Phase, voriges Image, Name der Sicherung, Schema-Historie. Vor dem Tausch abgebrochen → `interrupted`;
+- [x] Vor dem Tausch und vor jedem weiteren Schritt speichern: Phase, voriges Image, Name der Sicherung, Schema-Historie. Vor dem Tausch abgebrochen → `interrupted`;
       danach ab der Phase weiter, ein Zurückspielen von vorn. Geht ohne `desired-update.json` (die App löscht sie bei `in-progress`) und ersetzt ein
-      liegen gebliebenes `in-progress`. Voriges Image aus dem Zustand, nicht aus der `.env`. Am Ende ist die App immer gestartet
-- [ ] Proben D (`kill -9` nach dem Tausch) und E (`kill -9` im Zurückspielen, große Tabelle): nächster Lauf bringt es zu Ende, Daten vollständig, App bereit
+      liegen gebliebenes `in-progress`. Voriges Image aus dem Zustand, nicht aus der `.env`. Am Ende ist die App gestartet,
+      außer die Datenbank ist leer oder unlesbar: Dann bleibt sie aus, sonst richtet sie sich über den verlorenen Daten neu ein. Antwortet die Datenbank nur
+      gerade nicht: warten (300 s), sonst macht der nächste Lauf in derselben Phase weiter. Schluss ist nach 3 Abbrüchen der neuen Version, 10 des Rückwegs
+- [x] Proben D (`kill -9` nach dem Tausch) und E (`kill -9` im Zurückspielen, große Tabelle): nächster Lauf bringt es zu Ende, Daten vollständig, App bereit
 **3e Installation**
 - [ ] Timer `OnBootSec=30s`, `OnUnitInactiveSec=30s`, `AccuracySec=1s`, keine Path-Unit; `LogLevelMax=notice`, eigene Zeilen mit `<5>`. `rehearse-systemd.sh`: Leerläufe ohne Journalzeile
 - [ ] `install.sh --channel int|stable --current-version` (beide Pflicht): gleicher Kanal in der `.env`, Registry-Anmeldung über `DOCKER_CONFIG=/etc/gxp/docker` (root, 0700/0600), Volume da.
-      Gesund-Frist 300 s (Pi 4), Summe der Fristen neu rechnen (rund 141 min, `TimeoutStartSec=3h` bleibt). Alte Images nur dieses Repos entfernen. Test: `smoke-apply.sh`
+      Gesund-Frist 300 s (Pi 4), Summe der Fristen neu rechnen (rund 162 min, `TimeoutStartSec=3h` bleibt). Alte Images nur dieses Repos entfernen. Test: `smoke-apply.sh`
 - [ ] **[Besitzer]** Int-Box: `compose.yaml`, `.env`, Token, erstes Image von Hand, `install.sh`. Guter Merge landet allein; Download und Start messen, Zeitrechnung berichtigen
 - [ ] **[Besitzer]** `release/probe`, das nur auf arm64 nicht startet (sonst hält die CI es auf), einmal ohne, einmal mit Migration: vorher angelegtes Zimmer ist noch da. Zweig löschen
 - [ ] Danach Rest des Attic und diesen Plan löschen

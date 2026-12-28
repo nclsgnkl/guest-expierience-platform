@@ -74,7 +74,7 @@ assert_eq "state.json mode" 644 "$(stat -c %a -- "$EXCHANGE/state.json")"
 assert_eq "shadow state mode" 600 "$(stat -c %a -- "$SHADOW")"
 assert_eq "shadow.outcome" applied "$(shadow outcome)"
 assert_eq "shadow.currentImageId" "sha256:$ID" "$(shadow currentImageId)"
-assert_eq "mirror = shadow minus currentImageId/trustedKeys/trustedKeysVersion" "$(cat "$EXCHANGE/state.json")" "$(sed '/^  "currentImageId": \|^  "trustedKeys": \|^  "trustedKeysVersion": /d' "$SHADOW")"
+assert_eq "mirror = shadow without its own fields" "$(cat "$EXCHANGE/state.json")" "$(grep -vE "$OWN_FIELDS" "$SHADOW")"
 assert_eq ".env GXP_IMAGE" "$TAG" "$(env_image)"
 assert_eq "running container image" "$TAG" "$(docker inspect -f '{{.Config.Image}}' -- "$(compose ps -q app)")"
 assert_eq "/api/system/ready" 200 "$(ready_status)"
@@ -149,7 +149,7 @@ run_updater
 assert_eq "exit code" 0 "$UPDATER_RC"
 [[ -e "$EXCHANGE/state.json" ]] && mirror=recreated || mirror=absent
 assert_eq "mirror not recreated (the guard exited before any write)" absent "$mirror"
-assert_eq "shadow unchanged" "$(sed '/^  "currentImageId": \|^  "trustedKeys": \|^  "trustedKeysVersion": /d' "$SHADOW")" "$before"
+assert_eq "shadow unchanged" "$(grep -vE "$OWN_FIELDS" "$SHADOW")" "$before"
 assert_eq "no further app start" 1 "$(app_starts "$T0")"
 
 say "a symlinked desired file → malformed, nothing followed"

@@ -131,13 +131,45 @@ image_id() { # REF → 64 hex
 # images are local tags without a registry digest, so the updater's
 # rehearsal-only path compares the local image ID instead of pulling by
 # digest (refused under systemd).
-run_updater() {
-    UPDATER_RC=0
-    UPDATER_LOG="$(env GXP_CHANNEL=stable GXP_COMPOSE_DIR="$COMPOSE_DIR" GXP_COMPOSE_PROJECT="$PROJECT" GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" \
+updater_command() { # [ENV=VALUE ...] → UPDATER_COMMAND
+    UPDATER_COMMAND=(env GXP_CHANNEL=stable GXP_COMPOSE_DIR="$COMPOSE_DIR" GXP_COMPOSE_PROJECT="$PROJECT" GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" \
         GXP_BACKUP_DIR="$BACKUPS" GXP_HEALTH_TIMEOUT="${GXP_HEALTH_TIMEOUT:-180}" GXP_HEALTH_HOLD="${GXP_HEALTH_HOLD:-5}" \
         GXP_LOCK_FILE="$WORK/updater.lock" GXP_STATE_FILE="$SHADOW" GXP_REHEARSAL_LOCAL_IMAGE="${LOCAL_IMAGE_SEAM-1}" \
-        "$@" bash "$UPDATER_DIR/gxp-updater.sh" 2>&1)" || UPDATER_RC=$?
+        "$@" bash "$UPDATER_DIR/gxp-updater.sh")
+}
+run_updater() {
+    updater_command "$@"
+    UPDATER_RC=0
+    UPDATER_LOG="$("${UPDATER_COMMAND[@]}" 2>&1)" || UPDATER_RC=$?
     printf '%s\n' "$UPDATER_LOG" | sed 's/^/     updater: /'
+}
+
+# cut_off_updater CONDITION [ENV=VALUE ...] — `kill -9` for the updater and all it has
+# started, as soon as the command CONDITION succeeds. What runs inside a container goes on.
+cut_off_updater() {
+    local condition="$1" pid deadline=$((SECONDS + 600))
+    updater_command "${@:2}"
+    setsid "${UPDATER_COMMAND[@]}" > "$WORK/cut-off.log" 2>&1 &
+    pid=$!
+    until "$condition"; do
+        if ! kill -0 "$pid" 2>/dev/null || (( SECONDS > deadline )); then
+            miss "killed when $condition: it never came to that"
+            break
+        fi
+        sleep 0.1
+    done
+    pkill -KILL -s "$pid" || true
+    wait "$pid" 2>/dev/null || true
+    sed 's/^/     updater (killed): /' "$WORK/cut-off.log"
+}
+
+# power_cut — both containers are gone at once; at boot Docker starts what ran, all at the same time
+power_cut() {
+    local db app
+    db="$(compose ps -q db)"
+    app="$(compose ps -q --status running app)"
+    docker kill -- $app "$db" >/dev/null
+    docker start -- $app "$db" >/dev/null
 }
 
 state() { # FIELD → value ("" for null)

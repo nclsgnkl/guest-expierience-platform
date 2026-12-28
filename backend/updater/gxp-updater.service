@@ -29,9 +29,9 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 RestrictRealtime=yes
 SystemCallArchitectures=native
-# A run must end, but it must end by ITS OWN deadlines, never
-# by this one: a SIGKILL from systemd mid-ladder leaves the box on the
-# unhealthy image with the request marked handled. Every
+# A run must end, but it must end by ITS OWN deadlines, never by this one: after
+# a SIGKILL from systemd mid-ladder the box stays on whatever image it has until
+# the next run goes on. Every
 # step of gxp-updater.sh is therefore bounded by `timeout`, and this value
 # sits ABOVE the sum of those bounds at the defaults (conf keys in
 # updater.conf; the fixed ones in the script):
@@ -40,15 +40,16 @@ SystemCallArchitectures=native
 #   pg_dump          GXP_DUMP_TIMEOUT    600 + 30 kill grace  630 s
 #   reading it back  GXP_DUMP_TIMEOUT    600 + 30 kill grace  630 s
 #   compose up ×3 (swap, rollback, restore) 3 × 300         900 s
-#   compose stop ×2                                         600 s
-#   database sessions ×3: each 60 + 3 probes × 30 = 150 s   450 s
-#   schema history ×4                                       120 s
+#   compose stop ×3                                         900 s
+#   database sessions ×4: each 60 + 3 probes × 30 = 150 s   600 s
+#   other questions to the database: 15 × 30                450 s
 #   restore          GXP_RESTORE_TIMEOUT 600 + 30 kill grace  630 s
-#   health ×3: each 2 × (HEALTH_TIMEOUT 180 + 2 probes × 30 + 5) + HOLD 30
-#                  = 520 s, × 3                             1560 s
+#   health ×3: each 2 × (HEALTH_TIMEOUT 180 + 3 probes × 30 + 5) + HOLD 30
+#                  = 580 s, × 3                             1740 s
+#   waiting for a database that is away: once in full, then the run ends  340 s
 #   volume/image inspect, prune, state writes                ~60 s
-#   sum                                                   ~7710 s ≈ 129 min
-# 3 h leaves ~50 min of margin. An operator raising GXP_PULL_TIMEOUT,
+#   sum                                                   ~9010 s ≈ 150 min
+# 3 h leaves ~30 min of margin. An operator raising GXP_PULL_TIMEOUT,
 # GXP_DUMP_TIMEOUT, GXP_RESTORE_TIMEOUT or GXP_HEALTH_TIMEOUT must keep the
 # sum below this value.
 TimeoutStartSec=3h

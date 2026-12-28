@@ -15,127 +15,8 @@ if [[ $EUID -ne 0 ]]; then
     exec sudo -n -- bash "$0" "$@"
 fi
 
-TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-UPDATER="$TEST_DIR/../gxp-updater.sh"
-BACKEND_DIR="$(cd -- "$TEST_DIR/../.." && pwd -P)"
-REPO_DIR="$(cd -- "$BACKEND_DIR/.." && pwd -P)"
-GXP_UPDATER_LIBRARY_ONLY=1
-# shellcheck source=../gxp-updater.sh
-source "$UPDATER"
-unset GXP_UPDATER_LIBRARY_ONLY
-# shellcheck source=desired-lib.sh
-source "$TEST_DIR/desired-lib.sh"
-
-ROOT="$(mktemp -d)"
-trap 'rm -rf -- "${ROOT:?}"' EXIT
-OLD=gxp-backend:old
-REF=registry.example.com/gxp-backend
-SHA="$(printf 'b%.0s' {1..64})"
-
-failures=0
-checks=0
-assert_eq() { # LABEL EXPECTED ACTUAL
-    checks=$((checks + 1))
-    if [[ "$2" != "$3" ]]; then
-        printf 'FAIL %s: %s: expected [%s] got [%s]\n' "$CASE" "$1" "$2" "$3"
-        failures=$((failures + 1))
-    fi
-}
-
-# ---------------------------------------------------------------- the mocks
-mkdir -p -- "$ROOT/bin"
-# An image is healthy unless its reference contains "broken"; one that contains
-# "migrates" changes the schema history when it starts, "drops" removes it.
-# $BOX/database holds what is asked of the database. Everything that comes out
-# of it carries a guest's name on stderr, as an error of PostgreSQL would.
-cat > "$ROOT/bin/docker" <<'EOF'
-#!/usr/bin/env bash
-printf 'docker %s\n' "${*//$'\n'/ }" >> "$BOX/calls"
-image="$(sed -n 's/^GXP_IMAGE=//p' "$BOX/compose/.env")"
-db="$BOX/database"
-broken() { [[ " $BROKEN " == *" $1 "* ]]; }
-unhealthy() { [[ "$image" == *broken* ]] || { broken old-image && [[ ! -e "$db/restored" ]]; }; }
-[[ "$*" != *' exec '* ]] || echo 'ERROR: Familie Geheim' >&2
-case "$*" in
-    'volume inspect'*) ! broken volume || exit 1; printf '%s\n' "$BOX/volume/_data" ;;
-    'pull '*) ! broken network ;;
-    'image inspect -f'*) printf 'sha256:%064d\n' 1 ;;
-    'image inspect'*) ! broken network ;;
-    'inspect -f {{.State.Restarting}}'*) if unhealthy; then echo true; else echo false; fi ;;
-    *' config') ! broken compose || exit 1; printf 'services:\n  app:\n    image: %s\n' "$image" ;;
-    *' up -d'*)
-        [[ -e "$BOX/state-at-swap" ]] || cp -- "$BOX/own/state.json" "$BOX/state-at-swap"
-        touch "$db/app-runs"
-        [[ "$image" != *migrates* ]] || echo '2|22|t' >> "$db/history"
-        [[ "$image" != *drops* ]] || rm -f -- "$db/history" ;;
-    *' stop app') ! broken stop || exit 1; rm -f -- "$db/app-runs" ;;
-    *pg_dump*) ! broken database || exit 1; cp -- "$db/history" "$db/dumped"; echo PGDMP Familie Geheim ;;
-    *'pg_restore -f /dev/null') cat > /dev/null; ! broken dump ;;
-    *' bash -o pipefail -c '*)
-        cat > "$db/restore-input"
-        [[ ! -e "$db/app-runs" ]] || touch "$db/restored-under-a-running-app"
-        echo 'Familie Geheim'
-        ! broken restore || exit 3
-        ! broken commit || exit 0
-        cp -- "$db/dumped" "$db/history"
-        touch "$db/restored"
-        echo committed ;;
-    *pg_terminate_backend*) echo 0 > "$db/sessions" ;;
-    *pg_stat_activity*) cat -- "$db/sessions" ;;
-    *'version, checksum'*) cat -- "$db/history" ;;
-    *psql*) echo t ;;
-    *'ps -q app') echo c0ffee ;;
-esac
-EOF
-cat > "$ROOT/bin/df" <<'EOF'
-#!/bin/sh
-echo Avail
-if [ "$BROKEN" = disk ]; then echo 3145727; else echo 3145728; fi
-EOF
-printf '#!/bin/sh\n' > "$ROOT/bin/sleep"
-for tool in sync mv; do
-    printf '#!/bin/sh\necho "%s $*" >> "$BOX/calls"\nexec %s "$@"\n' "$tool" "$(command -v "$tool")" > "$ROOT/bin/$tool"
-done
-chmod 0755 -- "$ROOT/bin/"*
-
-# ---------------------------------------------------------------- the box
-CASE=""
-new_box() { # NAME — runs 1.0.0, has never seen a request
-    CASE="$1"
-    BOX="$ROOT/${1// /-}"
-    EXCHANGE="$BOX/volume/_data"
-    EXCHANGE_STAGE="$BOX/volume"
-    mkdir -p -- "$EXCHANGE" "$BOX/compose" "$BOX/database"
-    echo '1|11|t' > "$BOX/database/history"
-    echo 0 > "$BOX/database/sessions"
-    : > "$BOX/compose/compose.yaml"
-    printf 'GXP_TLS_HOST=localhost\nGXP_IMAGE=%s\n' "$OLD" > "$BOX/compose/.env"
-    GXP_STATE_FILE="$BOX/own/state.json" seed_shadow 1.0.0 "$OLD"
-}
-run() { # [ENV=VALUE...] → RC, LOG; BROKEN: what fails, see the mocks
-    : > "$BOX/calls"
-    rm -f -- "$BOX/state-at-swap" "$BOX/database/restored"
-    RC=0
-    LOG="$(env PATH="$ROOT/bin:$PATH" BOX="$BOX" BROKEN= GXP_CHANNEL=stable GXP_COMPOSE_DIR="$BOX/compose" \
-        GXP_BACKUP_DIR="$BOX/backups" GXP_STATE_FILE="$BOX/own/state.json" GXP_LOCK_FILE="$BOX/lock" \
-        GXP_PUBLIC_KEYS="$TEST_PUBLIC_KEY" GXP_HEALTH_TIMEOUT=1 GXP_HEALTH_HOLD=0 "$@" timeout 60 bash "$UPDATER" 2>&1)" || RC=$?
-    assert_eq "no guest's name in the log" no "$([[ "$LOG" == *Geheim* ]] && echo yes || echo no)"
-}
-ask() { # VERSION REQUESTED-AT [IMAGE [APPLY-NOT-BEFORE]]
-    write_desired "$1" "${3:-$REF:$1}" "$SHA" "${4:-$(utc -60)}" "$2"
-}
-own() { optional_string_field "$BOX/own/state.json" "$1" || printf 'unreadable'; }
-seen() { optional_string_field "$EXCHANGE/state.json" "$1" 2>/dev/null || printf 'unreadable'; }   # by the app
-env_image() { sed -n 's/^GXP_IMAGE=//p' "$BOX/compose/.env"; }
-calls() { grep -c -- "$1" "$BOX/calls" || true; }
-starts() { calls '^docker compose .* up -d'; }
-backups() { ls -A -- "$BOX/backups" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
-steps() { # what happened to image, database and app, in this order
-    sed -nE 's/^docker pull .*/pull/p; s/.* pg_dump .*/dump/p; s/.* pg_restore -f \/dev\/null$/read/p; s/.* up -d .*/start/p
-        s/.* stop app$/stop/p; s/.* bash -o pipefail -c .*/restore/p; s/.*pg_terminate_backend.*/terminate/p; s/.*version, checksum.*/history/p' \
-        "$BOX/calls" | tr '\n' ' ' | sed 's/ $//'
-}
-R1=2026-09-01T10:00:00Z R2=2026-09-01T10:00:01Z R3=2026-09-02T10:00:00Z
+# shellcheck source=mocked-lib.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/mocked-lib.sh"
 
 # ---------------------------------------------------------------- which requests count
 new_box "applied once"
@@ -255,11 +136,12 @@ run
 assert_eq "they are ended before anything is compared" "rolled-back start stop terminate history start" \
     "$(seen outcome) $(steps | sed 's/.*read //')"
 
-for image in broken-migrates broken-drops; do
+for case in "broken-migrates history" "broken-drops history history"; do
+    read -r image asked <<< "$case"          # a history that is gone is asked for twice: maybe the database was only away
     new_box "$image"
     ask 1.0.1 $R1 "$REF:$image"
     run
-    assert_eq "restored at once" "rolled-back-with-restore 1.0.1 $OLD start stop history stop restore history start" \
+    assert_eq "restored at once" "rolled-back-with-restore 1.0.1 $OLD start stop $asked stop restore stop history start" \
         "$(seen outcome) $(seen rolledBackVersion) $(env_image) $(steps | sed 's/.*read //')"
     assert_eq "from this attempt's dump" same "$(cmp -s -- "$BOX/database/restore-input" "$BOX/backups/$(seen backupFile)" && echo same)"
 done
@@ -267,7 +149,7 @@ done
 new_box "old image unhealthy, too"
 ask 1.0.1 $R1 "$REF:broken"
 run BROKEN=old-image
-assert_eq "restored then" "rolled-back-with-restore start stop history start stop restore history start" \
+assert_eq "restored then" "rolled-back-with-restore start stop history start stop restore stop history start" \
     "$(seen outcome) $(steps | sed 's/.*read //')"
 assert_eq "never under a running app" no "$([[ -e "$BOX/database/restored-under-a-running-app" ]] && echo yes || echo no)"
 
@@ -283,6 +165,15 @@ for cause in restore commit; do
     run BROKEN="old-image $cause"
     assert_eq "is never called rolled back" "rollback-failed restore-failed" "$(seen outcome) $(seen message)"
 done
+new_box "restore reports a timeout, but was committed"
+ask 1.0.1 $R1 "$REF:broken"
+run BROKEN="old-image answer"
+assert_eq "the database decides" "rolled-back-with-restore 1 $OLD" "$(seen outcome) $(calls 'bash -o pipefail') $(app_image)"
+new_box "restore is committed after its timeout"
+ask 1.0.1 $R1 "$REF:broken-migrates"
+run BROKEN=late
+assert_eq "it is waited for" "rolled-back-with-restore $OLD no" \
+    "$(seen outcome) $(app_image) $([[ -e "$BOX/database/restored-under-a-running-app" ]] && echo yes || echo no)"
 new_box "restore fails, database unreadable"
 ask 1.0.1 $R1 "$REF:broken-drops"
 run BROKEN=restore
@@ -291,6 +182,27 @@ new_box "the new app cannot be stopped"
 ask 1.0.1 $R1 "$REF:broken-migrates"
 run BROKEN=stop
 assert_eq "nothing is restored under it" "rollback-failed 0" "$(seen outcome) $(calls 'bash -o pipefail')"
+
+# ---------------------------------------------------------------- a start or a write that fails
+new_box "the new version is never started"
+ask 1.0.1 $R1
+run BROKEN=up
+assert_eq "the old one, still running and healthy, does not pass for it" "rolled-back $OLD" "$(seen outcome) $(env_image)"
+new_box "env cannot be written before the swap"
+ask 1.0.1 $R1
+run BROKEN=env
+assert_eq "a clean end without a swap" "0 disk-full 0 $OLD $OLD" "$RC $(seen outcome) $(starts) $(env_image) $(app_image)"
+for image in broken broken-migrates; do
+    new_box "env cannot be written on the way back from $image"
+    ask 1.0.1 $R1 "$REF:$image"
+    run BROKEN=env-back
+    assert_eq "the old version runs all the same, and the state says what is wrong" "0 rollback-failed env-not-written $OLD 1.0.1" \
+        "$RC $(seen outcome) $(seen message) $(app_image) $(seen rolledBackVersion)"
+done
+new_box "own state cannot be written"
+ask 1.0.1 $R1
+run BROKEN=state
+assert_eq "nothing begins" "1 0 none $OLD" "$RC $(starts) $(own outcome) $(app_image)"
 
 # ---------------------------------------------------------------- a version that was rolled back
 new_box "rolled back"
@@ -390,6 +302,8 @@ ask 1.0.1 $R1
 run
 unsynced="$(awk '$1 == "sync" { synced[$NF] = 1 } $1 == "mv" && !synced[$(NF - 1)] { n++ } END { print n + 0 }' "$BOX/calls")"
 assert_eq "every file is synced before it is renamed (own and app's state three times, dump, .env)" "0 8" "$unsynced $(calls '^mv ')"
+unsaved="$(awk '$1 == "mv" && pending { n++ } $1 == "mv" { pending = "" } $1 == "mv" && $NF ~ /own\/state.json$|\.env$/ { pending = $NF; sub(/\/[^\/]*$/, "", pending) }
+    $1 == "sync" && $NF == pending { pending = "" } $1 == "docker" && pending { n++ } END { print n + 0 }' "$BOX/calls")"
+assert_eq "own state and .env are there to stay before anything else happens" 0 "$unsaved"
 
-printf 'run-mocked.sh: %d checks, %d failures\n' "$checks" "$failures"
-[[ $failures -eq 0 ]]
+verdict run-mocked.sh
