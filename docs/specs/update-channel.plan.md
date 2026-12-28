@@ -42,9 +42,9 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 
 ## PR 2 CI
 **2a Version**
-- [ ] `1.0.<run_number>` (erste zwei Zahlen aus dem Pom) einmal bestimmen, in `package` per `-Dquarkus.application.version`, in `publish` als Tag. Kommentar in `ci.yml`:
+- [x] `1.0.<run_number>` (erste zwei Zahlen aus dem Pom) einmal bestimmen, in `package` per `-Dquarkus.application.version`, in `publish` als Tag. Kommentar in `ci.yml`:
       nicht umbenennen, ohne die mittlere Zahl zu erhöhen; nur ein aktiver `release/**`-Zweig. Prüfung: Startzeile der frischen Box nennt sie
-- [ ] „A new box starts with it“ meldet sich als Manager an und verlangt `not-configured`
+- [x] „A new box starts with it“ meldet sich als Manager an und verlangt `not-configured`
 **2b Manifest-Job** (Probe mit Testschlüssel und lokalem Git-Ziel, ohne echte Zugänge)
 - [ ] `tools/update/publish-manifest.sh`: nutzt `sign-manifest.sh`, ein Commit mit Manifest und Signatur. Bricht ab, wenn der Schlüssel nicht in `int-public-keys.pem`
       steht oder die veröffentlichte Version gleich oder höher ist. Probe in der CI: höher geht; gleich, niedriger, fremder Schlüssel nicht
