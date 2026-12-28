@@ -9,9 +9,10 @@
 # --trusted-keys ROTATES the trust set: the PEM's PUBLIC KEY
 # blocks (1..4, e.g. the repo resource of the release being signed) become
 # the set every box trusts from this version on — it must include the key
-# that signs (the signer's own public half), or both verifiers refuse the
-# manifest as malformed. Sign a rotation with the DORMANT key when the
-# active one is lost or stolen; the retired key is refused afterwards.
+# that signs (the signer's own public half). Whatever changes a set of
+# several keys, their order included, is signed with a DORMANT one (any but
+# the first of the set the boxes trust now), or the boxes refuse the manifest
+# as malformed. A retired key is refused afterwards.
 #
 # Produces <out-dir>/<channel>.json in the FIXED line layout every reader
 # (de.gxp.update.control.ManifestParser, the updater's sed readers) expects,
@@ -35,7 +36,7 @@ set -euo pipefail
 export LC_ALL=C   # bash =~ character classes are locale-dependent; pin them
 
 usage() {
-    sed -n '2,24p' "$0" >&2
+    sed -n '2,25p' "$0" >&2
     exit 2
 }
 
@@ -58,7 +59,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-readonly RE_VERSION='^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]{1,32})?$'
+readonly RE_VERSION='^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-[A-Za-z0-9.]{1,32})?$'
 readonly RE_ARTIFACT='^[a-z0-9][a-z0-9._-]{0,127}(:[0-9]{1,5})?(/[a-z0-9][a-z0-9._-]{0,127}){0,7}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(@sha256:[0-9a-f]{64})?$'
 readonly RE_SHA256='^[0-9a-f]{64}$'
 readonly RE_INSTANT='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'

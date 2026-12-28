@@ -6,15 +6,16 @@ rückgängig.
 
 ## Verhalten
 - Die Box fragt selbst nach einer neuen Version; nichts verbindet sich zu ihr. Die Anfrage nennt weder Haus noch Version.
-  Ohne Internet läuft die Box unverändert weiter; eine schon gefundene neue Version bleibt vorgemerkt.
+  Ohne Internet läuft die Box unverändert weiter; eine schon gefundene neue Version bleibt vorgemerkt. Wer Docker auf der Box
+  anhält, hält auch die Updates an; sie gehen weiter, sobald er es wieder startet.
 - Jede Box gehört zu einem Kanal: **int** für die eigene Testbox, **stable** für Kundenboxen. Er wird bei der Installation
   festgelegt und lässt sich weder in der App noch über das Netz ändern.
 - **int** bekommt jeden Stand, der auf einen Release-Zweig gelangt, und installiert ihn sofort: höchstens 10 Minuten nach der
   Veröffentlichung läuft er, auch tagsüber. **stable** bekommt nur, was von Hand freigegeben ist, und installiert es nachts
   zur eingestellten Uhrzeit (ab Werk 4:00 Uhr Ortszeit).
-- Installiert wird nur, was mit einem Schlüssel des eigenen Kanals signiert und neuer als die laufende Version ist. App und
-  Installationsdienst prüfen das unabhängig voneinander; im Zweifel gilt der Dienst. Ohne Schlüssel oder ohne Adresse der
-  Ablage gibt es keine Updates, auch kein schon gefundenes.
+- Installiert wird nur, was mit einem Schlüssel des eigenen Kanals signiert und neuer als die laufende Version ist; verlangt es
+  eine Mindestversion, muss die laufende sie erreichen. App und Installationsdienst prüfen das unabhängig voneinander; im Zweifel
+  gilt der Dienst. Ohne Schlüssel oder ohne Adresse der Ablage gibt es keine Updates, auch kein schon gefundenes.
 - Ablauf: herunterladen, Datenbank sichern, neue Version starten, prüfen. Die Gästebildschirme sind dabei etwa eine Minute ohne
   Verbindung und zeigen den letzten Stand.
 - Wird die neue Version nicht binnen 5 Minuten gesund, kehrt die Box zur vorigen zurück; so lange fehlt den Gästebildschirmen
@@ -48,5 +49,6 @@ Wechsel auf eine ältere Version, Wechsel des Kanals ohne Neuinstallation des Di
 - Die Ablage von int ist privat und mit einem Zugang lesbar, der nur für sie gilt: Neues ist dort schneller sichtbar.
 - Dasselbe Image für beide Kanäle: Kunden bekommen genau das, was auf int lief. Den Kanal bestimmt deshalb die Box.
 - Je Kanal zwei Schlüssel, einer davon liegt offline: So lässt sich ein gestohlener ohne Besuch vor Ort sperren.
+  Die Schlüssel ändern kann nur der offline liegende, sonst könnte der Dieb ihn aussperren.
 - Nach einem Umbau der Datenbank immer die Sicherung: Die alte Version startet auf der umgebauten Datenbank nicht.
 - Die Container-Beschreibung kommt nicht über den Kanal: Sie bestimmt, was der Container auf dem Gerät darf.

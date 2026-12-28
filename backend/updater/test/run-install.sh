@@ -189,6 +189,7 @@ refused "only the updater knows how to finish it" --uninstall
 sed -i 's/"outcome": ".*"/"outcome": "applied"/' "$STATE"
 
 CASE="uninstall"
+touch "$STATE.rollback"
 install_from now --uninstall
 assert_eq "says where the backups are" "0 yes" "$RC $([[ "$OUT" == *"still in /var/lib/gxp/backups"* ]] && echo yes || echo "$OUT")"
 assert_eq "nothing else is left" /var/lib/gxp/backups/pre-update-1.0.9-20260901T100000Z.dump \

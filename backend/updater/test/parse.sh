@@ -93,6 +93,21 @@ assert_eq "…but the manifest inside names the real ref" "ghcr.io/example/gxp-b
 sed 's|^  "version": "1.0.1",$|  "version": "1.1.0; rm -rf /",|' "$M" > "$WORK/manifest-shell.json"
 assert_eq "shell version is still the raw string" "1.1.0; rm -rf /" "$(string_field "$WORK/manifest-shell.json" version)"
 assert_fails "shell version fails the version regex (malformed)" checked "$WORK/manifest-shell.json" version "$RE_VERSION"
+# nine digits a number, in the updater as in sign-manifest.sh (the app: SemanticVersionTest)
+signs() { # VERSION [MINIMUM]
+    bash "$HERE/../../../tools/update/sign-manifest.sh" "$TEST_KEYS/test-signing-private-key.pem" "$WORK/signed" --channel stable --version "$1" \
+        --artifact-ref "gxp-backend:x" --sha256 "$(printf 'b%.0s' {1..64})" --published-at 2026-09-01T10:00:00Z ${2:+--minimum-from-version "$2"}
+}
+reads() { [[ "$1" =~ $RE_VERSION ]]; }
+for version in 0.0.0 999999999.999999999.999999999 1.0.1-rc.1; do
+    assert_ok "$version is read" reads "$version"
+    assert_ok "$version is signed" signs "$version" "$version"
+done
+for version in 1000000000.0.0 1.1000000000.0 1.0.1000000000 1.0.18446744073709551617 1.0 1..1; do
+    assert_fails "$version is not read" reads "$version"
+    assert_fails "$version is not signed" signs "$version"
+    assert_fails "$version is not signed as minimumFromVersion" signs 1.0.1 "$version"
+done
 # a duplicated key is malformed, a quote or backslash inside a value is malformed, an extra line changes the count
 { cat "$M"; printf '  "version": "9.9.9"\n'; } > "$WORK/manifest-dup.json"
 assert_fails "duplicated key" raw_field "$WORK/manifest-dup.json" version
@@ -101,7 +116,7 @@ assert_fails "quote inside a value" string_field "$WORK/manifest-quote.json" cha
 assert_eq "extra line is counted" 9 "$(line_count "$WORK/manifest-dup.json")"
 
 # ---------------------------------------------------------------- state-*.json — every outcome (+ in-progress, + a future schema)
-expected_states="none in-progress applied rolled-back rolled-back-with-restore rollback-failed backup-failed pull-failed artifact-mismatch downgrade-refused invalid-signature malformed config-failed disk-full interrupted wrong-channel already-rolled-back"
+expected_states="none in-progress applied rolled-back rolled-back-with-restore rollback-failed backup-failed pull-failed artifact-mismatch downgrade-refused minimum-from-version-not-met invalid-signature malformed config-failed disk-full interrupted wrong-channel already-rolled-back"
 count=0
 for outcome in $expected_states; do
     S="$FIXTURES/state-$outcome.json"
@@ -116,7 +131,7 @@ for outcome in $expected_states; do
         assert_ok "state-$outcome $optional readable" optional_string_field "$S" "$optional"
     done
 done
-assert_eq "every outcome has a fixture" 17 "$count"
+assert_eq "every outcome has a fixture" 18 "$count"
 for outcome in rolled-back rolled-back-with-restore rollback-failed already-rolled-back; do
     assert_eq "state-$outcome rolledBackVersion" 1.0.1 "$(optional_string_field "$FIXTURES/state-$outcome.json" rolledBackVersion)"
 done
@@ -367,15 +382,15 @@ assert_fails "the fixture has no trustedKeys" raw_field "$FIXTURES/manifest.json
 assert_fails "1.0.2 is not ≤ 1.0.1 → a 1.0.2 set replaces a 1.0.1 set" version_le 1.0.2 1.0.1
 assert_ok "1.0.1 ≤ 1.0.2 → a replayed 1.0.1 set is ignored" version_le 1.0.1 1.0.2
 
-# ---------------------------------------------------------------- a removal must be signed by a DORMANT key
+# ---------------------------------------------------------------- a changed set must be signed by a DORMANT key
 P1="$(active_key "$(pem_tokens "$FOREIGN_SET")")"
 assert_eq "active_key = the first token of the set" "$T1" "$(active_key "$T1,$T2")"
-assert_ok "set_removes_key: {k1,k2} → {k2} removes" set_removes_key "$T1,$T2" "$T2"
-assert_fails "set_removes_key: {k1,k2} → {k1,k2,p1} adds only" set_removes_key "$T1,$T2" "$T1,$T2,$P1"
-assert_fails "set_removes_key: identical set" set_removes_key "$T1,$T2" "$T2,$T1"
+assert_ok "ACTIVE key 1 signs the set as it is → accepted" rotation_allowed "$T1,$T2" "$T1,$T2" "$T1"
 assert_fails "ACTIVE key 1 signs {key 1} (retires the dormant key 2) → refused" rotation_allowed "$T1,$T2" "$T1" "$T1"
 assert_ok "DORMANT key 2 signs {key 2} (retires the active key 1) → accepted" rotation_allowed "$T1,$T2" "$T2" "$T2"
-assert_ok "active key 1 signs {key 1, key 2, p1} (adds only) → accepted" rotation_allowed "$T1,$T2" "$T1,$T2,$P1" "$T1"
+assert_fails "active key 1 signs {key 2, key 1} (would be dormant then) → refused" rotation_allowed "$T1,$T2" "$T2,$T1" "$T1"
+assert_ok "dormant key 2 signs {key 2, key 1} → accepted" rotation_allowed "$T1,$T2" "$T2,$T1" "$T2"
+assert_fails "active key 1 signs {key 1, key 2, p1} (p1 would be dormant then) → refused" rotation_allowed "$T1,$T2" "$T1,$T2,$P1" "$T1"
 assert_ok "dormant key 2 signs {key 1, key 2, p1} (adds only) → accepted" rotation_allowed "$T1,$T2" "$T1,$T2,$P1" "$T2"
 assert_fails "a set that retires its own signer → refused (dormant signer too)" rotation_allowed "$T1,$T2" "$T1" "$T2"
 assert_fails "the single key of a one-key set cannot be replaced by its own signature" rotation_allowed "$T2" "$T1" "$T2"

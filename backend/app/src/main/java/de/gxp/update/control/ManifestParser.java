@@ -56,11 +56,9 @@ final class ManifestParser {
     /**
      * @throws IllegalArgumentException for anything that is not a well-formed
      *         manifest v1 — size, JSON, a missing or unknown field, a value
-     *         outside its regex, an impossible instant, an overflowing
-     *         version. This is the ONLY exception the method throws
-     *         (the Control maps it to {@code MALFORMED}), and every version {@link #accept} later
-     *         parses is proven parseable here. The message never carries
-     *         body content.
+     *         outside its regex, an impossible instant. This is the ONLY
+     *         exception the method throws (the Control maps it to
+     *         {@code MALFORMED}). The message never carries body content.
      */
     Manifest parse(byte[] body) {
         if (body == null || body.length > MAX_BODY_BYTES) {
@@ -76,11 +74,12 @@ final class ManifestParser {
             throw new IllegalArgumentException("manifest lacks schemaVersion");
         }
         String channel = require("channel", raw.channel, CHANNEL);
-        String version = requireVersion("version", raw.version);
+        String version = require("version", raw.version, SemanticVersion.PATTERN);
         String artifactRef = require("artifactRef", raw.artifactRef, ARTIFACT_REF);
         String sha256 = require("sha256", raw.sha256, SHA256);
         Instant publishedAt = requireInstant("publishedAt", raw.publishedAt);
-        String minimum = raw.minimumFromVersion == null ? null : requireVersion("minimumFromVersion", raw.minimumFromVersion);
+        String minimum = raw.minimumFromVersion == null ? null
+                : require("minimumFromVersion", raw.minimumFromVersion, SemanticVersion.PATTERN);
         String trustedKeys = raw.trustedKeys == null ? null : requireKeySet("trustedKeys", raw.trustedKeys);
         return new Manifest(raw.schemaVersion, channel, version, artifactRef, sha256, publishedAt, minimum, trustedKeys);
     }
@@ -108,17 +107,6 @@ final class ManifestParser {
 
     private static String require(String field, String value, Pattern pattern) {
         if (value == null || !pattern.matcher(value).matches()) {
-            throw invalid(field);
-        }
-        return value;
-    }
-
-    /** Regex AND a full {@link SemanticVersion#parse} ({@code 99999999999.0.0} matches the regex but overflows). */
-    private static String requireVersion(String field, String value) {
-        require(field, value, SemanticVersion.PATTERN);
-        try {
-            SemanticVersion.parse(value);
-        } catch (IllegalArgumentException e) {
             throw invalid(field);
         }
         return value;

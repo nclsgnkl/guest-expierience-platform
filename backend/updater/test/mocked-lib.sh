@@ -143,6 +143,10 @@ case "\$*" in
         ! broken env || exit 1
         ! broken env-back || ! grep -q "^GXP_IMAGE=.*:old" "\$BOX/compose/.env.tmp" || exit 1 ;;
     *own/state.json) ! broken state || exit 1 ;;
+    *own/.state.json.*)                    # what would take new space
+        ! broken full || exit 1
+        ! broken full-after-start || [[ ! -e "\$BOX/state-at-swap" ]] || exit 1
+        ! broken way-back || [[ "\$*" != *.rollback.* ]] || exit 1 ;;
 esac
 [[ "$tool" == sync ]] || exec $(command -v "$tool") "\$@"
 EOF

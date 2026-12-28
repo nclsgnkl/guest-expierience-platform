@@ -21,7 +21,8 @@
 #      active, key 2 dormant); any key of the set may verify → else invalid-signature
 #   4  parse the VERIFIED manifest → VERSION ARTIFACT SHA (malformed before any
 #      docker command); another channel than GXP_CHANNEL → wrong-channel;
-#      VERSION ≤ shadow.currentVersion → downgrade-refused; an `auto` request for
+#      VERSION ≤ shadow.currentVersion → downgrade-refused; `minimumFromVersion` above
+#      that (or that unknown) → minimum-from-version-not-met; an `auto` request for
 #      the version last rolled back → already-rolled-back;
 #      an optional `trustedKeys` line (signed, must contain the signer, newer
 #      than the shadow's set) ROTATES the set — persisted in the shadow
@@ -33,7 +34,8 @@
 #   8  the schema history, then pg_dump --format=custom into GXP_BACKUP_DIR, read back
 #      whole → backup-failed. Up to here the running app is not touched: cut off
 #      before → interrupted
-#   9  phase swap, with the dump's name; rewrite GXP_IMAGE= in <compose dir>/.env
+#   9  the state of phase rollback is written beside the own one, for a disk that is full
+#      by then; phase swap, with the dump's name; rewrite GXP_IMAGE= in <compose dir>/.env
 #      (temp + mv); compose up app   [start #1]
 #  10  healthy? ready 200 + newest flyway_schema_history row success + not
 #      restarting, ≤ GXP_HEALTH_TIMEOUT s, then GXP_HEALTH_HOLD s and once more → applied
@@ -155,7 +157,7 @@ readonly MAX_BACKUPS=5
 readonly MAX_BACKUP_DAYS=30
 
 # ---------------------------------------------------------------- the regex table
-readonly RE_VERSION='^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]{1,32})?$'
+readonly RE_VERSION='^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-[A-Za-z0-9.]{1,32})?$'
 readonly RE_ARTIFACT='^[a-z0-9][a-z0-9._-]{0,127}(:[0-9]{1,5})?(/[a-z0-9][a-z0-9._-]{0,127}){0,7}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(@sha256:[0-9a-f]{64})?$'
 readonly RE_SHA256='^[0-9a-f]{64}$'
 readonly RE_IMAGE_ID='^sha256:[0-9a-f]{64}$'
@@ -523,7 +525,12 @@ finish() {
     local tried="$NEW_IMAGE" tried_id="$NEW_IMAGE_ID"
     PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE=""
     write_state "$1" "$2" "$3" || { log "outcome=$1 version=${ATTEMPTED_VERSION:-none} could not be saved"; exit 1; }
-    log "outcome=$1 version=${ATTEMPTED_VERSION:-none}${3:+ ($3)}"
+    rm -f -- "$GXP_STATE_FILE.rollback" || true
+    case "$1" in
+        # without a readable requestedAt nothing marks the request as handled: every run meets it again
+        malformed) log_lasting "outcome=$1 version=${ATTEMPTED_VERSION:-none} request=$REQUEST_ID" ;;
+        *) log "outcome=$1 version=${ATTEMPTED_VERSION:-none}${3:+ ($3)}" ;;
+    esac
     case "$1" in
         applied) remove_old_images "$tried" ;;
         # nothing else: after several releases that failed this is no longer the previous version
@@ -851,6 +858,20 @@ enter() {
     write_state in-progress false "" || { log "phase=$1 could not be saved"; return 1; }
 }
 
+# save_way_back — before the swap: the state of phase rollback, in a file of its own. If the
+# disk is full later, take_way_back puts it in place; a rename needs no space. Without it the
+# next run would find the phase swap and try the version that has failed again.
+save_way_back() {
+    PHASE=rollback RESUMES=0 ROLLED_BACK_VERSION="$ATTEMPTED_VERSION" \
+        state_json in-progress false "" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 1 \
+        | place_file "$(dirname -- "$GXP_STATE_FILE")" "$(basename -- "$GXP_STATE_FILE").rollback" 0600
+}
+take_way_back() {
+    mv -fT -- "$GXP_STATE_FILE.rollback" "$GXP_STATE_FILE" 2>/dev/null || return 1
+    sync -- "$(dirname -- "$GXP_STATE_FILE")" || true
+    log "phase=rollback saved with the state from before the swap"
+}
+
 # defer — the database does not answer. Nothing can be judged without it, so the
 # attempt stays where it is, dump included.
 defer() {
@@ -909,7 +930,7 @@ roll_back() {
     ROLLED_BACK_VERSION="$ATTEMPTED_VERSION"
     [[ "$PHASE" != swap ]] || RESUMES=0
     # an .env that names the previous image means "not swapped" in the phase before
-    if enter rollback; then set_image "$PREVIOUS_IMAGE" || true; fi
+    if enter rollback || take_way_back; then set_image "$PREVIOUS_IMAGE" || true; fi
     if start_previous; then finish_back rolled-back "$FAILURE"; fi
     restore_dump
 }
@@ -1021,29 +1042,16 @@ active_key() {
     printf '%s' "${1%%,*}"
 }
 
-# set_removes_key OLD NEW → 0 when at least one token of OLD is absent from NEW
-set_removes_key() {
-    local old="$1" new="$2" token
-    local IFS=,
-    for token in $old; do
-        [[ ",$new," == *",$token,"* ]] || return 0
-    done
-    return 1
-}
-
 # rotation_allowed OLD NEW SIGNER → 0 when NEW may replace OLD given who signed it:
 # NEW must contain SIGNER (a set that retires its own signer is a mistake);
-# a NEW that REMOVES a key of OLD must be signed by a DORMANT key of OLD — never
-# by the active one — so a thief of the active key cannot retire the dormant
-# key that exists to survive exactly that theft. A NEW that only adds keys may
-# be signed by any member of OLD.
+# a NEW that differs from an OLD of several keys must be signed by a DORMANT key
+# of OLD — never by the active one — so a thief of the active key cannot retire
+# the dormant key that exists to survive exactly that theft. Order and additions
+# count, too: with either he would first make a key of his a dormant one.
 rotation_allowed() {
     local old="$1" new="$2" signer="$3"
     [[ ",$new," == *",$signer,"* ]] || return 1
-    if set_removes_key "$old" "$new"; then
-        [[ "$signer" != "$(active_key "$old")" ]] || return 1
-    fi
-    return 0
+    [[ "$new" == "$old" || "$old" != *,* || "$signer" != "$(active_key "$old")" ]]
 }
 
 if [[ "${GXP_UPDATER_LIBRARY_ONLY:-}" == "1" ]]; then
@@ -1124,6 +1132,7 @@ TRUSTED_KEYS=""
 TRUSTED_KEYS_VERSION=""
 RUNNING_BACKUP=""   # the dump of an attempt that was cut off
 PHASE="" RESUMES=0 NEW_IMAGE="" NEW_IMAGE_ID="" HISTORY_BEFORE="" FAILURE="" HEALTH_MESSAGE=""
+REQUEST_ID=""       # of a request that lies there unchanged, whatever it is
 ATTEMPT_AT="" REQUESTED_AT="" ATTEMPTED_VERSION="" BACKUP_FILE=""
 cut_off=0
 # own FIELD REGEX → its value, or nothing
@@ -1223,6 +1232,7 @@ ATTEMPTED_VERSION=""
 SNAPSHOT="$WORK/desired.json"
 snapshot_ok=1
 snapshot_file "$DESIRED" "$SNAPSHOT" || snapshot_ok=0
+REQUEST_ID="$(if [[ $snapshot_ok -eq 1 ]]; then cat -- "$SNAPSHOT"; else stat -c '%F %i %s %Y' -- "$DESIRED" 2>/dev/null; fi | sha256sum | cut -c1-12 || true)"
 if [[ $snapshot_ok -eq 1 ]]; then
     REQUESTED_AT="$(checked "$SNAPSHOT" requestedAt "$RE_INSTANT" || true)"
     if [[ -n "$REQUESTED_AT" ]] && ! to_epoch "$REQUESTED_AT" >/dev/null; then
@@ -1296,16 +1306,17 @@ SHA="$(checked "$WORK/manifest.json" sha256 "$RE_SHA256" || true)"
 checked "$WORK/manifest.json" publishedAt "$RE_INSTANT" >/dev/null || manifest_ok=0
 # the optional lines: minimumFromVersion, trustedKeys — exactly (lines − 8) of them must be present
 optional_lines=0
+MINIMUM=""
 if raw_field "$WORK/manifest.json" minimumFromVersion >/dev/null 2>&1; then
     optional_lines=$((optional_lines + 1))
-    checked "$WORK/manifest.json" minimumFromVersion "$RE_VERSION" >/dev/null || manifest_ok=0
+    MINIMUM="$(checked "$WORK/manifest.json" minimumFromVersion "$RE_VERSION")" || manifest_ok=0
 fi
 NEW_KEYS=""
 if raw_field "$WORK/manifest.json" trustedKeys >/dev/null 2>&1; then
     optional_lines=$((optional_lines + 1))
     NEW_KEYS="$(checked "$WORK/manifest.json" trustedKeys "$RE_KEY_SET" || true)"
     # a set must parse, must contain the key that signed this very manifest (retiring one's own signer is a
-    # mistake), and a set that REMOVES a key must be signed by a dormant key of the current set
+    # mistake), and a changed set must be signed by a dormant key of the current one
     [[ -n "$NEW_KEYS" ]] && valid_key_set "$NEW_KEYS" && rotation_allowed "$EFFECTIVE_KEYS" "$NEW_KEYS" "$SIGNER" || manifest_ok=0
 fi
 [[ "$optional_lines" == "$((lines - 8))" ]] || manifest_ok=0
@@ -1319,6 +1330,9 @@ if [[ "$CHANNEL" != "$GXP_CHANNEL" ]]; then
 fi
 if [[ -n "$CURRENT_VERSION" ]] && version_le "$VERSION" "$CURRENT_VERSION"; then
     finish downgrade-refused false ""
+fi
+if [[ -n "$MINIMUM" ]] && { [[ -z "$CURRENT_VERSION" ]] || ! version_le "$MINIMUM" "$CURRENT_VERSION"; }; then
+    finish minimum-from-version-not-met false ""
 fi
 # the app does not ask for it again by itself either, unless it could not read
 # state.json; a person may
@@ -1388,7 +1402,7 @@ if [[ -n "$GXP_REHEARSAL_AFTER_DUMP" ]]; then
 fi
 
 # ---------------------------------------------------------------- 9  swap
-enter swap || finish disk-full false ""       # from now on no run deletes this dump
+save_way_back && enter swap || finish disk-full false ""       # from now on no run deletes this dump
 set_image "$NEW_IMAGE" || finish disk-full false ""
 try_new_version                                                        # step 10
 roll_back                                                              # steps 11 and 12

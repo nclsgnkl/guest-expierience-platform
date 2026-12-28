@@ -11,11 +11,12 @@ SIGN="$REPO_DIR/tools/update/sign-manifest.sh"
 
 # write_desired VERSION ARTIFACT SHA APPLY_NOT_BEFORE REQUESTED_AT — signs with the TEST key
 # (SIGN_KEY overrides; TRUSTED_KEYS_PEM adds a rotation line), writes atomically.
-# DESIRED_CHANNEL (stable) and DESIRED_BY (manual) set what their names say.
+# DESIRED_CHANNEL (stable), DESIRED_BY (manual) and DESIRED_MINIMUM (none) set what their names say.
 write_desired() {
     local version="$1" artifact="$2" sha="$3" not_before="$4" requested="$5" channel="${DESIRED_CHANNEL:-stable}" out
     local -a extra=()
     [[ -z "${TRUSTED_KEYS_PEM:-}" ]] || extra=(--trusted-keys "$TRUSTED_KEYS_PEM")
+    [[ -z "${DESIRED_MINIMUM:-}" ]] || extra+=(--minimum-from-version "$DESIRED_MINIMUM")
     out="$(mktemp -d)"
     "$SIGN" "${SIGN_KEY:-$TEST_PRIVATE_KEY}" "$out" --channel "$channel" --version "$version" --artifact-ref "$artifact" \
         --sha256 "$sha" --published-at "$requested" "${extra[@]}" >/dev/null

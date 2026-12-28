@@ -90,6 +90,7 @@ if [[ $uninstall -eq 1 ]]; then
     if grep -qs '^  "outcome": "in-progress",$' -- "$state_file"; then
         stop "An update was cut off, and only the updater knows how to finish it." \
             "Wait until it has: journalctl -u gxp-updater -f" \
+            "It does so only while the timer runs: systemctl start gxp-updater.timer" \
             "If it never does, delete $state_file and run this again; then check yourself that the app runs."
     fi
     systemctl disable --now gxp-updater.timer >/dev/null 2>&1 || true
@@ -97,7 +98,7 @@ if [[ $uninstall -eq 1 ]]; then
     rm -f -- "$UNIT_DIR/gxp-updater.timer" "$UNIT_DIR/gxp-updater.service"
     systemctl daemon-reload
     systemctl reset-failed gxp-updater.service >/dev/null 2>&1 || true
-    rm -f -- "$LIB_DIR/gxp-updater.sh" "$HOST_KEY" "$CONF" "$state_file"
+    rm -f -- "$LIB_DIR/gxp-updater.sh" "$HOST_KEY" "$CONF" "$state_file" "$state_file.rollback"
     rm -rf -- "$LOGIN_DIR"
     rmdir -- "$LIB_DIR" "$ETC_DIR" "$(dirname -- "$state_file")" 2>/dev/null || true
     echo "Uninstalled. The app goes on running with the version it has."

@@ -26,6 +26,7 @@ assert_eq "outcome" "0 applied" "$RC $(seen outcome)"
 assert_eq "lastRequestedAt is the text of the request" $R2 "$(seen lastRequestedAt)"
 assert_eq "nothing was rolled back" "" "$(seen rolledBackVersion)"
 assert_eq "one start" 1 "$(starts)"
+assert_eq "nothing but the state is left beside it" state.json "$(ls -A -- "$BOX/own")"
 before="$(cat "$BOX/own/state.json")"
 run
 assert_eq "the same request again: no start" 0 "$(starts)"
@@ -212,6 +213,31 @@ new_box "own state cannot be written"
 ask 1.0.1 $R1
 run BROKEN=state
 assert_eq "nothing begins" "1 0 none $OLD" "$RC $(starts) $(own outcome) $(app_image)"
+new_box "no space for the way back"
+ask 1.0.1 $R1
+run BROKEN=way-back
+assert_eq "no swap" "0 disk-full 0 $OLD $OLD" "$RC $(seen outcome) $(starts) $(env_image) $(app_image)"
+for case in broken broken-migrates "broken env-back" "broken-migrates env-back"; do
+    read -r image env <<< "$case"
+    new_box "disk full after the swap to $case"
+    DESIRED_BY=auto ask 1.0.1 $R1 "$REF:$image"
+    run BROKEN="full-after-start $env"
+    assert_eq "the old version is back, and that is noted" "1 $OLD rollback 1.0.1" "$RC $(app_image) $(own phase) $(own rolledBackVersion)"
+    run BROKEN=full
+    assert_eq "still full: nothing is done" "1 0 0 $OLD" "$RC $(starts) $(calls 'stop app') $(app_image)"
+    run
+    assert_eq "with space again: only the old version is started" "0 rolled-back 1 $OLD $OLD 1|11|t" \
+        "$RC $(seen outcome) $(starts) $(app_image) $(env_image) $(cat "$BOX/database/history")"
+    DESIRED_BY=auto ask 1.0.1 $R2 "$REF:$image"
+    run
+    assert_eq "the app may ask again" "0 already-rolled-back" "$(starts) $(seen outcome)"
+done
+new_box "disk full after the swap to a good version"
+ask 1.0.1 $R1
+run BROKEN=full-after-start
+assert_eq "it runs, but nobody could note it" "1 swap $REF:1.0.1@sha256:$SHA" "$RC $(own phase) $(app_image)"
+run
+assert_eq "noted with space again" "0 applied" "$RC $(seen outcome)"
 
 # ---------------------------------------------------------------- old images
 images() { # what else lies on the box, in the order of `docker image ls`
@@ -265,6 +291,21 @@ run
 run BROKEN=volume
 assert_eq "…until it begins again" 1 "$(grep -c 'not found' <<< "$LOG")"
 
+for kind in "no time" symlink; do
+    new_box "malformed, $kind"
+    D="$EXCHANGE/desired-update.json"
+    ask 1.0.1 $R1
+    sed -i 's/"requestedAt": ".*"/"requestedAt": "soon"/' "$D"
+    [[ "$kind" != symlink ]] || { rm -- "$D"; ln -s -- "$BOX/compose/.env" "$D"; }
+    run
+    assert_eq "said once" "0 malformed 1" "$RC $(seen outcome) $(grep -c 'outcome=malformed' <<< "$LOG")"
+    run
+    assert_eq "…and not again while it lies there unchanged" "0 malformed " "$RC $(seen outcome) $LOG"
+    if [[ "$kind" == symlink ]]; then rm -- "$D"; ln -s -- /etc/passwd "$D"; else sed -i 's/soon/later/' "$D"; fi
+    run
+    assert_eq "another one is said again" 1 "$(grep -c 'outcome=malformed' <<< "$LOG")"
+done
+
 # ---------------------------------------------------------------- a version that was rolled back
 new_box "rolled back"
 DESIRED_BY=auto ask 1.0.1 $R1 "$REF:broken"
@@ -302,6 +343,58 @@ for channel in "" main; do
     run GXP_CHANNEL="$channel"
     assert_eq "GXP_CHANNEL=[$channel] is refused" 2 "$RC"
 done
+
+new_box "minimumFromVersion"
+DESIRED_MINIMUM=1.0.1 ask 1.0.2 $R1
+run
+assert_eq "above the version that runs: refused before anything is loaded" "0 minimum-from-version-not-met 1.0.2 " \
+    "$RC $(seen outcome) $(seen attemptedVersion) $(steps)"
+DESIRED_MINIMUM=1.0.0 ask 1.0.2 $R2
+run
+assert_eq "the version that runs is enough" applied "$(seen outcome)"
+sed -i 's/"currentVersion": ".*"/"currentVersion": null/' "$BOX/own/state.json"
+DESIRED_MINIMUM=1.0.0 ask 1.0.3 $R3
+run
+assert_eq "nobody knows which one runs: refused" "0 minimum-from-version-not-met" "$(starts) $(seen outcome)"
+
+# ---------------------------------------------------------------- who may change the keys
+KEY_X="$ROOT/key-x.pem"             # of the thief, or key 3 of the owner
+openssl genpkey -algorithm ed25519 -out "$KEY_X"
+openssl pkey -in "$KEY_X" -pubout -out "$ROOT/public-x.pem"
+key_set() { # NAME PUBLIC-KEY... → a PEM file with them in this order
+    cat -- "${@:2}" > "$ROOT/set-$1.pem"
+    printf '%s' "$ROOT/set-$1.pem"
+}
+P1="$TEST_PUBLIC_KEY_1" P2="$TEST_PUBLIC_KEY_2" PX="$ROOT/public-x.pem"
+rotate() { # PRIVATE-KEY SET VERSION REQUESTED-AT
+    SIGN_KEY="$1" TRUSTED_KEYS_PEM="$2" ask "$3" "$4"
+    run
+}
+signed_by() { # PRIVATE-KEY VERSION REQUESTED-AT
+    SIGN_KEY="$1" ask "$2" "$3"
+    run
+}
+new_box "key 1 is stolen: reorder, then remove"
+rotate "$TEST_PRIVATE_KEY" "$(key_set 21 "$P2" "$P1")" 1.0.1 $R1
+assert_eq "{1,2} → {2,1}" "malformed " "$(seen outcome) $(own trustedKeys)"
+rotate "$TEST_PRIVATE_KEY" "$(key_set 1 "$P1")" 1.0.2 $R2
+assert_eq "→ {1}" "malformed " "$(seen outcome) $(own trustedKeys)"
+signed_by "$TEST_PRIVATE_KEY_2" 1.0.3 $R3
+assert_eq "key 2 still counts" applied "$(seen outcome)"
+new_box "key 1 is stolen: add, then remove"
+rotate "$TEST_PRIVATE_KEY" "$(key_set 12x "$P1" "$P2" "$PX")" 1.0.1 $R1
+assert_eq "{1,2} → {1,2,X}" "malformed " "$(seen outcome) $(own trustedKeys)"
+rotate "$KEY_X" "$(key_set 1x "$P1" "$PX")" 1.0.2 $R2
+assert_eq "→ {1,X}" "invalid-signature " "$(seen outcome) $(own trustedKeys)"
+signed_by "$TEST_PRIVATE_KEY_2" 1.0.3 $R3
+assert_eq "key 2 still counts" applied "$(seen outcome)"
+new_box "key 1 is stolen: what tools/update/README.md does"
+rotate "$TEST_PRIVATE_KEY_2" "$(key_set 32 "$PX" "$P2")" 1.0.1 $R1
+assert_eq "key 2 signs {3,2}" "applied $(pem_tokens "$ROOT/set-32.pem")" "$(seen outcome) $(own trustedKeys)"
+signed_by "$TEST_PRIVATE_KEY" 1.0.2 $R2
+assert_eq "key 1 is out" invalid-signature "$(seen outcome)"
+signed_by "$KEY_X" 1.0.2 $R3
+assert_eq "key 3 signs from now on" applied "$(seen outcome)"
 
 new_box "no keys"
 ask 1.0.1 $R1
@@ -362,7 +455,7 @@ new_box "synced"
 ask 1.0.1 $R1
 run
 unsynced="$(awk '$1 == "sync" { synced[$NF] = 1 } $1 == "mv" && !synced[$(NF - 1)] { n++ } END { print n + 0 }' "$BOX/calls")"
-assert_eq "every file is synced before it is renamed (own and app's state three times, dump, .env)" "0 8" "$unsynced $(calls '^mv ')"
+assert_eq "every file is synced before it is renamed (own and app's state three times, the one for the way back, dump, .env)" "0 9" "$unsynced $(calls '^mv ')"
 unsaved="$(awk '$1 == "mv" && pending { n++ } $1 == "mv" { pending = "" } $1 == "mv" && $NF ~ /own\/state.json$|\.env$/ { pending = $NF; sub(/\/[^\/]*$/, "", pending) }
     $1 == "sync" && $NF == pending { pending = "" } $1 == "docker" && pending { n++ } END { print n + 0 }' "$BOX/calls")"
 assert_eq "own state and .env are there to stay before anything else happens" 0 "$unsaved"
