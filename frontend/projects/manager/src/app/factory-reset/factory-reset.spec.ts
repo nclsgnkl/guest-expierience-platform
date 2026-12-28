@@ -130,6 +130,18 @@ describe('reset to factory settings', () => {
     expect(said()).toContain('Dein Konto „lisa“ mit seinem Passwort');
   });
 
+  it.each([
+    ['de', 'Gastnamen und das WLAN-Passwort: Lösche sie von Hand, bevor du die Box weitergibst.'],
+    ['en', 'guest names and the Wi-Fi password: delete them by hand before you hand the box on.'],
+  ] as const)('says that the backups stay on the box (%s)', async (language, text) => {
+    await openReset();
+    TestBed.inject(TextService).choose(language);
+    await fixture.whenStable();
+
+    const kept = page.querySelectorAll('.lists section')[1];
+    expect(kept.textContent).toContain(text);
+  });
+
   it('needs the tick and the password', async () => {
     await openReset();
     expect(button().disabled).toBe(true);

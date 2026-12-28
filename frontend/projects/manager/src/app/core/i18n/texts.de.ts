@@ -134,6 +134,8 @@ export const de = {
   'reset.kept': 'Das bleibt',
   'reset.keptAccount': 'Dein Konto „{user}“ mit seinem Passwort',
   'reset.keptCertificate': 'Das Zertifikat: Tablets und PCs vertrauen der Box weiter',
+  'reset.keptBackups':
+    'Sicherungen, die die Box vor Updates angelegt hat. Darin stehen Gastnamen und das WLAN-Passwort: Lösche sie von Hand, bevor du die Box weitergibst.',
   'reset.keptPi': 'Der Raspberry Pi selbst',
   'reset.guest': 'Gerade da: {guests}. Ihr Bildschirm zeigt danach nur noch einen Kopplungscode.',
   'reset.guests':
