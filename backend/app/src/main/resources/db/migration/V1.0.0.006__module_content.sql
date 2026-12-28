@@ -1,5 +1,10 @@
-ALTER TABLE asset DROP CONSTRAINT asset_kind_check;
-ALTER TABLE asset ADD CONSTRAINT asset_kind_check CHECK (kind IN ('LOGO', 'ARTWORK', 'PLACE'));
+-- One content document per module; the key names the module and its menu entry.
+-- No seed rows: a release must not put content on a property's screens.
+CREATE TABLE module_content (
+    menu_item_key   text    PRIMARY KEY REFERENCES menu_item_definition (key) ON DELETE CASCADE,
+    schema_version  integer NOT NULL,
+    content         jsonb   NOT NULL CHECK (jsonb_typeof(content) = 'object')
+);
 
 -- The images each module's content names, written together with it: they cannot be deleted.
 CREATE TABLE module_image (

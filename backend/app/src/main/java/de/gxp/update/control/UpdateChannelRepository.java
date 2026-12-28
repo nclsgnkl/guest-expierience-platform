@@ -9,7 +9,7 @@ import jakarta.persistence.LockModeType;
 
 /**
  * Control (data access) — package-private, the only JPA access of the
- * feature. Single-row table: V29 seeds exactly one row
+ * feature. Single-row table: the migrations seed exactly one row
  * with {@code id = 1}.
  */
 @ApplicationScoped

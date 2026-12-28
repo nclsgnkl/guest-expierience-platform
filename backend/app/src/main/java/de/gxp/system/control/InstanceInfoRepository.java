@@ -15,7 +15,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 class InstanceInfoRepository implements PanacheRepository<InstanceInfo> {
 
-    /** Single-row table: the V1 baseline seeds exactly one row with id = 1. */
+    /** Single-row table: the migrations seed exactly one row with id = 1. */
     InstanceInfo theRow() {
         return findAll().singleResult();
     }

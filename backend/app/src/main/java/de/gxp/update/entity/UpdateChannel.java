@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 
 /**
  * Entity — the single {@code update_channel} row, state
- * only. Schema and seed come from Flyway {@code V29__update_channel.sql}.
+ * only.
  *
  * <p>Public type, and public fields where {@code de.gxp.update.control}
  * (the state store and the Control) reads or writes them — Java has no

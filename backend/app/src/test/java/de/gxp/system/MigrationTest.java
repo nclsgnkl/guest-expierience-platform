@@ -1,85 +1,137 @@
 package de.gxp.system;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import javax.sql.DataSource;
+
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.exception.FlywayValidateException;
 import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
-/**
- * Asserts Flyway applied the V1 baseline in the Dev Services database:
- * schema history has a successful V1 entry and the
- * seeded single-row table holds exactly one row.
- */
+/** The migrations and what they leave in a new database. */
 @QuarkusTest
 class MigrationTest {
+
+    private static final Pattern NAME = Pattern.compile("V(\\d+\\.\\d+\\.\\d+)\\.(\\d{3})__[a-z0-9_]+\\.sql");
 
     @Inject
     EntityManager entityManager;
 
+    @Inject
+    DataSource dataSource;
+
+    @Inject
+    Flyway flyway;
+
+    /** V, the product version, a number from 001 on for each product version, and what it is about. */
     @Test
-    void flywayAppliedV1Baseline() {
-        Number applied = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM flyway_schema_history"
-                        + " WHERE version = '1' AND success = true")
-                .getSingleResult();
-        assertTrue(applied.longValue() >= 1, "V1 migration not recorded as applied");
+    void everyMigrationIsNamedAfterTheProductVersionAndNumberedWithinIt() throws IOException {
+        Map<String, List<Integer>> numbers = new TreeMap<>();
+        try (Stream<Path> files = Files.list(Path.of("src/main/resources/db/migration"))) {
+            for (String file : files.map(path -> path.getFileName().toString()).sorted().toList()) {
+                Matcher name = NAME.matcher(file);
+                assertTrue(name.matches(), file + " is not named like V1.0.0.001__description.sql");
+                numbers.computeIfAbsent(name.group(1), version -> new ArrayList<>())
+                        .add(Integer.valueOf(name.group(2)));
+            }
+        }
+        numbers.forEach((version, found) -> assertEquals(IntStream.rangeClosed(1, found.size()).boxed().toList(),
+                found, "the numbers of " + version));
     }
 
+    /** A literal on purpose: a migration cannot be added silently. */
     @Test
-    void instanceInfoHoldsExactlyTheSeededRow() {
-        Number rows = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM instance_info")
-                .getSingleResult();
-        assertEquals(1L, rows.longValue(), "instance_info must hold exactly the one seeded row");
-    }
-
-    @Test
-    void flywayAppliedTheDomainMigrationsV2AndV3() {
-        // boot reaches V3; V1 stays untouched
-        Number applied = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM flyway_schema_history"
-                        + " WHERE version IN ('2', '3') AND success = true")
-                .getSingleResult();
-        assertEquals(2L, applied.longValue(), "V2 (domain) and V3 (credential) must both be applied");
-    }
-
-    @Test
-    void flywayHeadIsV29UpdateChannel() {
-        // The head is pinned as a LITERAL on purpose: a migration cannot be
-        // added silently, and updating this line is the conscious step.
-        // What V8 and V9 do is asserted in de.gxp.menu, not here: this class
-        // shares the suite's database and has no @AfterEach, so an enablement
-        // assertion would be order-dependent.
-        String head = (String) entityManager
+    void theNewestMigrationIsTheUpdateChannel() {
+        assertEquals("1.0.0.012", entityManager
                 .createNativeQuery("SELECT version FROM flyway_schema_history"
-                        + " WHERE success = true ORDER BY installed_rank DESC LIMIT 1")
-                .getSingleResult();
-        assertEquals("29", head, "Flyway head must be V29 (the update channel)");
-        java.util.List<?> contentTables = entityManager
-                .createNativeQuery("SELECT table_name FROM information_schema.tables"
-                        + " WHERE table_name IN ('module_content', 'info_module_row',"
-                        + " 'info_module_row_translation')")
-                .getResultList();
-        assertEquals(java.util.List.of("module_content"), contentTables,
-                "V11 replaces the info module's tables with the one content table");
-        Number totpColumns = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM information_schema.columns"
-                        + " WHERE table_name = 'manager_user'"
-                        + " AND column_name IN ('totp_secret', 'totp_confirmed_at', 'totp_last_step')")
-                .getSingleResult();
-        assertEquals(3L, totpColumns.longValue(), "V6 adds the three TOTP columns");
-        Number codeRows = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM manager_recovery_code")
-                .getSingleResult();
-        assertEquals(0L, codeRows.longValue(), "a fresh instance has no recovery codes");
-        Number devices = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM device")
-                .getSingleResult();
-        assertEquals(0L, devices.longValue(), "V4 ships no seeds — a fresh instance has zero devices");
+                        + " WHERE success ORDER BY installed_rank DESC LIMIT 1")
+                .getSingleResult());
+    }
+
+    /**
+     * During alpha migrations are replaced, and a box that has the former ones must be set up anew:
+     * the app must not start on them, nor touch them. With the app's own settings for Flyway.
+     */
+    @Test
+    void aDatabaseWithOtherMigrationsIsRefusedAndStaysAsItIs() throws SQLException {
+        String schema = "former_migrations";
+        Flyway onSchema = flywayOn(schema);
+        execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        try {
+            onSchema.migrate();
+            execute("UPDATE " + schema + ".flyway_schema_history SET version = installed_rank"
+                    + " WHERE version IS NOT NULL");
+            execute("DROP TABLE " + schema + ".update_channel");
+            String history = "SELECT string_agg(h::text, ' ' ORDER BY installed_rank) FROM " + schema
+                    + ".flyway_schema_history h";
+            Object before = entityManager.createNativeQuery(history).getSingleResult();
+
+            assertThrows(FlywayValidateException.class, onSchema::migrate);
+
+            assertEquals(before, entityManager.createNativeQuery(history).getSingleResult());
+            assertEquals(0L, entityManager.createNativeQuery("SELECT count(*) FROM pg_tables WHERE schemaname = '"
+                    + schema + "' AND tablename = 'update_channel'").getSingleResult());
+        } finally {
+            execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    /** In a schema of its own: other tests go through the guided setup in the one of the app. */
+    @Test
+    void aNewBoxStartsWithTheGuidedSetup() throws SQLException {
+        String schema = "new_box";
+        execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        try {
+            flywayOn(schema).migrate();
+            assertEquals("new {}", entityManager
+                    .createNativeQuery("SELECT state || ' ' || steps FROM " + schema + ".onboarding")
+                    .getSingleResult());
+        } finally {
+            execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    private Flyway flywayOn(String schema) {
+        return Flyway.configure().configuration(flyway.getConfiguration())
+                .dataSource(dataSource).defaultSchema(schema).schemas(schema).load();
+    }
+
+    private void execute(String sql) throws SQLException {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    @Test
+    void aNewDatabaseHoldsOneInstanceAndNeitherScreensNorRecoveryCodes() {
+        assertEquals(1L, count("instance_info"));
+        assertEquals(0L, count("device"));
+        assertEquals(0L, count("manager_recovery_code"));
+    }
+
+    private Object count(String table) {
+        return entityManager.createNativeQuery("SELECT count(*) FROM " + table).getSingleResult();
     }
 
     /**
@@ -90,13 +142,13 @@ class MigrationTest {
     @Test
     void nothingInABackupPointsToATableThatIsLeftOut() {
         String leftOut = "(%1$s LIKE 'transit\\_%%' OR %1$s = 'surroundings_tile')";
-        java.util.List<?> broken = entityManager
+        List<?> broken = entityManager
                 .createNativeQuery("SELECT source.relname || '.' || c.conname || ' -> ' || target.relname"
                         + " FROM pg_constraint c JOIN pg_class source ON source.oid = c.conrelid"
                         + " JOIN pg_class target ON target.oid = c.confrelid WHERE c.contype = 'f'"
                         + " AND " + leftOut.formatted("target.relname") + " AND NOT " + leftOut.formatted("source.relname"))
                 .getResultList();
-        assertEquals(java.util.List.of(), broken, "a restore would fail on these foreign keys");
+        assertEquals(List.of(), broken, "a restore would fail on these foreign keys");
     }
 
     @Test
@@ -113,18 +165,11 @@ class MigrationTest {
         assertEquals(null, row[5]);
     }
 
+    /** The migrations create no account; FirstUserSeeder writes the one at the start. */
     @Test
-    void adminCredentialTableIsGoneAndTheFirstUserIsSeededByCode() {
-        // V5 dropped admin_credential …
-        Number oldTable = (Number) entityManager
-                .createNativeQuery("SELECT count(*) FROM information_schema.tables"
-                        + " WHERE table_name = 'admin_credential'")
-                .getSingleResult();
-        assertEquals(0L, oldTable.longValue(), "V5 must drop admin_credential");
-        // … and ships manager_user WITHOUT a seed row; in the test profile
-        // FirstUserSeeder wrote exactly one on startup
+    void theFirstAccountIsWrittenByTheAppNotByAMigration() {
         @SuppressWarnings("unchecked")
-        java.util.List<Object[]> rows = entityManager
+        List<Object[]> rows = entityManager
                 .createNativeQuery("SELECT username, password_hash, active FROM manager_user")
                 .getResultList();
         assertEquals(1, rows.size(), "the seeder must have written exactly one account");

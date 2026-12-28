@@ -152,6 +152,7 @@ sudo docker compose ps             # app and db: healthy
 after `the dump is complete`. Also keep the two files you are about to change:
 
 ```bash
+cd /opt/gxp/backend
 sudo cp -p compose.yaml compose.yaml.before
 sudo cp -p .env .env.before
 ```
@@ -195,6 +196,7 @@ Keep `version` and `artifactRef` from the output of the second command for the n
 changed `compose.yaml` yourself, do that again in the new one.
 
 ```bash
+cd /opt/gxp/backend
 diff compose.yaml ~/gxp-release/backend/compose.yaml
 sudo cp ~/gxp-release/backend/compose.yaml compose.yaml
 sudo nano .env
@@ -219,9 +221,12 @@ asked for the password. Docker warns that it is stored unencrypted; only root ca
 sudo docker --config /etc/gxp/docker login ghcr.io -u nclsgnkl
 ```
 
-**6. Start this version**, by hand for the last time:
+**6. Start this version**, by hand for the last time. If the box has a database from before the migrations were named
+`V1.0.0.001` and so on, this version does not start on it: do `backend/README.md`, "Set the database up anew", from
+its step 2 on. It ends with the updater installed; then go on here with "Afterwards" in step 7.
 
 ```bash
+cd /opt/gxp/backend
 sudo docker --config /etc/gxp/docker compose pull app
 sudo docker compose up -d --no-build
 sudo docker compose ps             # again until app is healthy; a Pi 4 takes up to 5 minutes
@@ -238,9 +243,12 @@ would refuse every `1.0.0-<n>` as older.
 sudo bash ~/gxp-release/backend/updater/install.sh --channel int --current-version <version>
 ```
 
-If something is missing it changes nothing and says what to do. Afterwards:
+If something is missing it changes nothing and says what to do.
+
+Afterwards:
 
 ```bash
+cd /opt/gxp/backend
 systemctl list-timers gxp-updater.timer      # LAST is never more than half a minute ago
 sudo docker compose logs app | grep 'Update check failed'     # nothing
 sudo rm .env.before                          # it holds the passwords
@@ -299,14 +307,14 @@ removed old image …
 The screens come back, the room is there, `sudo docker compose logs app | grep 'on JVM' | tail -n 1`
 names the version from before.
 
-**With a migration.** On the same branch; CI expects the number of the newest migration in a test:
+**With a migration.** On the same branch; CI expects the version of the newest migration in a test:
 
 ```bash
-echo 'CREATE TABLE probe (id int);' > backend/app/src/main/resources/db/migration/V30__probe.sql
+echo 'CREATE TABLE probe (id int);' > backend/app/src/main/resources/db/migration/V1.0.0.013__probe.sql
 ```
 
-In `backend/app/src/test/java/de/gxp/system/MigrationTest.java` change `assertEquals("29", head` to `"30"`.
-(If there is a newer migration than V29 by now: one more than that, in both places.)
+In `backend/app/src/test/java/de/gxp/system/MigrationTest.java` change `"1.0.0.012"` to `"1.0.0.013"`.
+(If there is a newer migration by now: one more than that, in both places.)
 
 ```bash
 git add backend/app && git commit -m "probe: with a migration" && git push
@@ -364,7 +372,8 @@ images itself; the two backups go like all others.
   and `sudo docker compose up -d --no-build`; for the updater step 7. It keeps its state, keys,
   backups and login.
 - **Changes to stored data** are always Flyway migrations: by them the box recognises that it has
-  to restore the backup when it goes back.
+  to restore the backup when it goes back. A release that replaces migrations, possible during alpha only, is
+  rolled back until you have done `backend/README.md`, "Set the database up anew".
 - **Uninstall, or hand a box on:** `backend/README.md`, "Switch it off, uninstall, hand the box on".
 
 ### Key 1 is stolen or lost

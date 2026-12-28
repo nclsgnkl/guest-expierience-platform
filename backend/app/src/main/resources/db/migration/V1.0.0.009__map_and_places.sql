@@ -1,9 +1,9 @@
--- The map and the places around the property (module umgebung). Everything here is
+-- The map and the places around the property (module surroundings). Everything here is
 -- a copy of public data and can be loaded again.
 
 -- What the box loads in the background, one row for each part that was ever tried.
 -- A row still 'running' without a run was cut off with the process.
-CREATE TABLE umgebung_part (
+CREATE TABLE surroundings_part (
     part       text PRIMARY KEY CHECK (part IN ('map', 'places')),
     status     text NOT NULL CHECK (status IN ('running', 'finished', 'failed')),
     error      text,                  -- of the last run; NULL: it went well
@@ -18,17 +18,15 @@ CREATE TABLE umgebung_part (
 );
 
 -- Vector tiles as the source packs them (gzip).
-CREATE TABLE umgebung_tile (
+CREATE TABLE surroundings_tile (
     z    smallint NOT NULL,
     x    integer  NOT NULL,
     y    integer  NOT NULL,
-    data bytea    NOT NULL,
+    data bytea    STORAGE EXTERNAL NOT NULL,  -- packed already: do not try again
     PRIMARY KEY (z, x, y)
 );
--- packed already: do not try again
-ALTER TABLE umgebung_tile ALTER COLUMN data SET STORAGE EXTERNAL;
 
-CREATE TABLE umgebung_place (
+CREATE TABLE surroundings_place (
     id       text PRIMARY KEY,        -- node|way|relation/id, as in OpenStreetMap
     name     text NOT NULL,
     search   text NOT NULL,           -- the name as the search compares it

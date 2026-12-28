@@ -26,7 +26,7 @@ import jakarta.persistence.EntityManager;
 /**
  * What a release that adds a section does to a running property: the five
  * original sections keep positions 0..4, the added {@code wlan} entry follows,
- * and a guest does not see it until the manager says so — V8's explicit
+ * and a guest does not see it until the manager says so — an explicit
  * property-scope {@code enabled = false} row, because absence of a config row
  * resolves to *enabled*.
  *

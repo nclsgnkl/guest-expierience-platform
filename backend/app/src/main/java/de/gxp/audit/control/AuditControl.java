@@ -26,7 +26,7 @@ import jakarta.transaction.Transactional;
  *
  * <p><b>Never a value</b> (principle 3): a row carries who / when / attributed
  * address / action / entity / entity id / changed field NAME. The table has
- * no value column at all (V7); {@link #changedFields} compares two DTOs and
+ * no value column at all; {@link #changedFields} compares two DTOs and
  * returns property names only — it never returns, stringifies or logs a value.
  *
  * <p><b>Transactions</b> (D19, REQ-624): {@link #record} joins the mutation's

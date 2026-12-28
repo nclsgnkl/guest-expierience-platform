@@ -283,7 +283,8 @@ class FactoryResetTest {
         request(7);
         List<String> attemptsDuringTheWork = new ArrayList<>();
 
-        assertThrows(PowerCut.class, () -> resetWith(cutThePowerAfter("20", attemptsDuringTheWork)).runIfRequested());
+        assertThrows(PowerCut.class,
+                () -> resetWith(cutThePowerAfter("1.0.0.007", attemptsDuringTheWork)).runIfRequested());
 
         assertEquals(List.of("1"), attemptsDuringTheWork, "counted before the work begins");
         assertEquals("requested 1", request());
@@ -301,7 +302,8 @@ class FactoryResetTest {
     void theThirdAttemptIsTheLast() throws SQLException {
         request(7);
         for (int attempt = 1; attempt <= 3; attempt++) {
-            assertThrows(PowerCut.class, () -> resetWith(cutThePowerAfter("1", new ArrayList<>())).runIfRequested());
+            assertThrows(PowerCut.class,
+                    () -> resetWith(cutThePowerAfter("1.0.0.001", new ArrayList<>())).runIfRequested());
             assertEquals("requested " + attempt, request());
         }
 

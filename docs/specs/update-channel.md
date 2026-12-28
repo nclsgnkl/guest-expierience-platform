@@ -30,6 +30,10 @@ rückgängig.
   oder ihr Alter unklar, ersetzt sie nur noch eine leere Datenbank; sonst entscheidet der Besitzer, und bis dahin bleibt die App
   aus, wenn die vorige Version auf den Daten nicht läuft. Fahrplan und Karte sind nicht in der Sicherung; die Box lädt sie neu,
   bis dahin fehlen Abfahrten und Kartenbild. Wer das automatische Laden der Karte abgeschaltet hat, stößt es selbst an.
+- Bis zur ersten produktiven Version (Alpha) darf ein Release die Migrationen ersetzen. Auf der Datenbank eines früheren startet
+  es nicht und ändert nichts daran: Die Box kehrt zur vorigen Version zurück, auch bei jedem weiteren Release, bis der Besitzer
+  die Datenbank von Hand neu aufsetzt; dabei gehen alle Daten verloren. Ab der ersten produktiven Version wird keine
+  ausgelieferte Migration mehr geändert.
 - Eine zurückgerollte Version versucht die Box nicht noch einmal von selbst; die nächste höhere schon. Kam es gar nicht erst zum
   Wechsel (Download, Speicherplatz, Sicherung), versucht sie es wieder: int nach 15 Minuten, stable in der nächsten Nacht.
 - Der Manager kann automatische Updates abschalten, die Uhrzeit ändern, sofort suchen und sofort installieren. Er sieht die

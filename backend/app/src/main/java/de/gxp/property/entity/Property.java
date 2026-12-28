@@ -8,7 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * The single property row (invariant 4 — {@code CHECK (id = 1)} in V2).
+ * The single property row ({@code CHECK (id = 1)}).
  * Asset references are plain FK values, the kind checks go through
  * {@code AssetControl} (cross-feature Controls only, spec §4).
  *

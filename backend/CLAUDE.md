@@ -54,8 +54,11 @@ The Javadoc in `de.gxp.modulespi` is the contract; the kiosk's half is in
 - No SQL, bind-parameter or request-body logging.
 
 ## Database, scheduling, config
-- Flyway only. **Never edit an applied migration**, comments included
-  (checksum).
+- Flyway only, files named `V1.0.0.001__topic.sql`: product version, then a
+  number from 001. Until the first productive version (alpha), existing
+  migrations may be changed, merged or removed; the box's database is then set
+  up anew. **From the first version that goes into production, never edit a
+  shipped migration**, comments included (checksum).
 - `@Scheduled` only in `de.gxp.infrastructure.scheduler`, never on a Boundary:
   one delegating call, cron (not `every`), `concurrentExecution = SKIP`, catch
   `RuntimeException` and log the class name only. New jobs must be listed in

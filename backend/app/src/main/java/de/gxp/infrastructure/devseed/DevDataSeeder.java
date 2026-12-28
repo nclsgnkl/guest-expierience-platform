@@ -296,7 +296,7 @@ public class DevDataSeeder {
     }
 
     /**
-     * The V2-seeded default room ('Zimmer 1', code '1') — as a list, so its
+     * The default room of a new box ('Zimmer 1', code '1') — as a list, so its
      * absence is a fact and not an exception. A developer who deletes or
      * renames that room through the manager API would otherwise turn the next
      * {@code quarkus:dev} start into a {@code NoResultException} thrown from a

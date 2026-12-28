@@ -10,8 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * A named manager account (auth-hardening REQ-607/REQ-613, design A2) with
- * its optional second factor (V6, REQ-614..616): {@code totpSecret} set and
+ * A named manager account with
+ * its optional second factor: {@code totpSecret} set and
  * {@code totpConfirmedAt} null = enrollment pending; both set = confirmed;
  * {@code totpLastStep} is the per-user replay guard.
  *
