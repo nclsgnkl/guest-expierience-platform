@@ -36,7 +36,8 @@ scenario_a() {
     DERIVED_IMAGES+=(gxp-backend:rehearsal-a)
     ID="$(image_id gxp-backend:rehearsal-a)"
     create_marker
-    write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$(utc 0)"
+    REQUESTED="$(utc 0)"
+    write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$REQUESTED"
     sleep 1
     T0="$(date +%s)"
     GXP_HEALTH_TIMEOUT=40 run_updater
@@ -57,6 +58,7 @@ scenario_a() {
     assert_eq "dump was taken" 1 "$(find "$BACKUPS" -maxdepth 1 -type f -name 'pre-update-9.9.9-*.dump' | wc -l)"
     say "the hold rule on the host: the same request again → no second attempt"
     before="$(cat "$EXCHANGE/state.json")"
+    write_desired 9.9.9 gxp-backend:rehearsal-a "$ID" "$(utc -60)" "$REQUESTED"   # the app dropped it when it started
     run_updater
     assert_eq "state unchanged" "$before" "$(cat "$EXCHANGE/state.json")"
     assert_eq "still two app starts" 2 "$(app_starts "$T0")"

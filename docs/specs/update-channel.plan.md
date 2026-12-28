@@ -65,17 +65,17 @@ Jeder Block ist ein `dev`-Lauf. **[Besitzer]** wartet auf ihn, alles andere geht
 
 ## PR 3 Updater (`backend/updater/gxp-updater.sh`)
 **3a Proben in der CI** (zuerst: sie brauchen root, das hat `dev` lokal nicht)
-- [ ] Eigener Job mit dem Image aus `package`: `parse.sh` immer, die vier Proben (`rehearse-*`, `smoke-apply`) nur bei Änderungen in `backend/updater/`; alle grün
+- [x] Eigener Job mit dem Image aus `package`: `parse.sh` immer, die vier Proben (`rehearse-*`, `smoke-apply`) nur bei Änderungen in `backend/updater/`; alle grün
 **3b Zustand und Auftrag**
-- [ ] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
+- [x] Reihenfolge: Sperre, eigener Zustand, Fortsetzen, dann Schlüssel und Auftrag. Erledigt ist ein Auftrag nur bei gleichem `requestedAt` (heute `<=`);
       eine Datei mit neuem `applyNotBefore` und gleichem, noch nicht erledigtem `requestedAt` gilt und läuft einmal. Eine zurückgerollte Version merkt er
       sich selbst und lehnt sie bei `auto` ab, mit `attemptedVersion` und einem Code außerhalb der vier unten. Fehler beim Spiegeln von `state.json`
       (etwa ein Verzeichnis dort) beenden den Lauf nie. Das Ablehnen ist Pflicht: Ist `state.json` unlesbar, fordert die App die zurückgerollte Version
       wieder an. Test mit abgeschnittener `state.json`
-- [ ] `state.json` bei jedem Versuch, auch `disk-full` und `interrupted`: `lastRequestedAt` (genaue Kopie), `attemptedVersion`, `updatedAt` (ab da zählt
+- [x] `state.json` bei jedem Versuch, auch `disk-full` und `interrupted`: `lastRequestedAt` (genaue Kopie), `attemptedVersion`, `updatedAt` (ab da zählt
       die App die 15 min). `pull-failed`, `disk-full`, `backup-failed`, `interrupted` nur, wenn nie getauscht wurde; jeder andere Code heißt: kein neuer
       Versuch von selbst. Neu: `rolledBackVersion` (Version oder `null`), bleibt über spätere Versuche und `config-failed`; auch in Fixtures und `parse.sh`
-- [ ] Kanal im Manifest muss der eigene sein. `sync` vor jedem Umbenennen, auch der `.env`. Tests: `parse.sh`, `smoke-apply.sh` je Fall
+- [x] Kanal im Manifest muss der eigene sein. `sync` vor jedem Umbenennen, auch der `.env`. Tests: `parse.sh`, `smoke-apply.sh` je Fall
 **3c Sichern und Zurückspielen**
 - [ ] Platz prüfen (3 GB, sonst `disk-full`), laden, dann sichern: ohne Daten von `transit_*` und `surroundings_tile`, unter vorläufigem Namen, ganz lesen
       (`pg_restore -f /dev/null`; `--list` übersieht abgeschnittene), sync, umbenennen. Höchstens fünf, 30 Tage, auch ohne Update; nie die eines laufenden Versuchs

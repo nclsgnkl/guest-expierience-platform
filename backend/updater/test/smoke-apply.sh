@@ -57,7 +57,8 @@ assert_eq "updater exit code" 0 "$UPDATER_RC"
 assert_eq "canary untouched despite the planted symlinks" "untouched 600" "$(cat "$CANARY") $(stat -c %a -- "$CANARY")"
 [[ -L "$EXCHANGE/state.json" ]] && dest=symlink || dest=regular
 assert_eq "state.json is a regular file now" regular "$dest"
-assert_eq "exchange dir holds exactly the planted temp link + the two files" ".state.json.tmp desired-update.json state.json" "$(ls -A -- "$EXCHANGE" | sort | tr '\n' ' ' | sed 's/ $//')"
+# the request is gone: this box has no address for updates, and the app drops it when it starts
+assert_eq "exchange dir holds exactly the planted temp link + the state" ".state.json.tmp state.json" "$(ls -A -- "$EXCHANGE" | sort | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "no temp file left in the volume's parent (staging dir)" "_data" "$(ls -A -- "$(dirname -- "$EXCHANGE")" | tr '\n' ' ' | sed 's/ $//')"
 rm -f -- "$EXCHANGE/.state.json.tmp"
 dump="$(find "$BACKUPS" -maxdepth 1 -type f -name 'pre-update-9.9.9-*.dump' | head -n 1)"
